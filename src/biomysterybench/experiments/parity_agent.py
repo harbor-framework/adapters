@@ -150,7 +150,9 @@ class ParityAgent(BaseAgent):
                 reason = body.get("stop_reason")
                 if reason == "refusal":
                     (evidence / "refusal.json").write_text(
-                        json.dumps({"turn": turn, "stop_details": body.get("stop_details")})
+                        json.dumps(
+                            {"turn": turn, "stop_details": body.get("stop_details")}
+                        )
                     )
                     raise RuntimeError("Solver refused; no retry or model substitution")
                 if reason not in {"tool_use", "end_turn"}:
@@ -160,7 +162,9 @@ class ParityAgent(BaseAgent):
                 if reason == "end_turn":
                     if calls:
                         raise ValueError("Tool calls in an end_turn response")
-                    (evidence / "complete.json").write_text(json.dumps({"turns": turn + 1}))
+                    (evidence / "complete.json").write_text(
+                        json.dumps({"turns": turn + 1})
+                    )
                     return
                 if not calls:
                     raise ValueError("tool_use response without tools")
@@ -198,7 +202,11 @@ class ParityAgent(BaseAgent):
                             + f"\n[tool output truncated at {options.max_tool_output_chars} characters]"
                         )
                     results.append(
-                        {"type": "tool_result", "tool_use_id": call["id"], "content": output}
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": call["id"],
+                            "content": output,
+                        }
                     )
                 messages.append({"role": "user", "content": results})
         raise RuntimeError("Turn budget exhausted; no continuation on another model")

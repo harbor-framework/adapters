@@ -215,7 +215,8 @@ def test_judge_failures_are_not_scores(monkeypatch):
 
     problem = {"question": "Q", "answer_rubric": "A"}
     assert (
-        module.grade(problem, "A", "analysis", client('{"score": 1}'), config)["score"] == 1
+        module.grade(problem, "A", "analysis", client('{"score": 1}'), config)["score"]
+        == 1
     )
     for value in ['{"score": true}', '{"score": 0.5}', "invalid"]:
         with pytest.raises(ValueError):
@@ -225,9 +226,15 @@ def test_judge_failures_are_not_scores(monkeypatch):
         {"refusal": "Cannot grade this"},
     ):
         with pytest.raises(ValueError):
-            module.grade(problem, "A", "analysis", client('{"score": 1}', **kwargs), config)
+            module.grade(
+                problem, "A", "analysis", client('{"score": 1}', **kwargs), config
+            )
     result = module.grade(
-        problem, "A", "analysis", client('{"score": 1}', model="resolved-snapshot"), config
+        problem,
+        "A",
+        "analysis",
+        client('{"score": 1}', model="resolved-snapshot"),
+        config,
     )
     assert result["judge_response_model"] == "resolved-snapshot"
 
@@ -271,7 +278,9 @@ def test_custom_judge_endpoint_is_private_to_verifier(tmp_path):
     task = output / "biomysterybench-hb001"
     config = tomllib.loads((task / "task.toml").read_text())
     assert config["verifier"]["env"]["JUDGE_MODEL"] == "${JUDGE_MODEL}"
-    assert config["verifier"]["env"]["OPENAI_BASE_URL"] == "https://judge.example/api/v1"
+    assert (
+        config["verifier"]["env"]["OPENAI_BASE_URL"] == "https://judge.example/api/v1"
+    )
     assert config["verifier"]["environment"]["allowed_hosts"] == ["judge.example"]
     assert "judge.example" not in config["environment"]["allowed_hosts"]
     assert (task / "tests/judge.py").read_bytes() == (

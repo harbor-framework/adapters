@@ -17,7 +17,9 @@ def main() -> None:
     parser.add_argument("--task", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--judge-model", help="Defaults to required JUDGE_MODEL")
-    parser.add_argument("--judge-base-url", help="Defaults to OPENAI_BASE_URL or OpenAI")
+    parser.add_argument(
+        "--judge-base-url", help="Defaults to OPENAI_BASE_URL or OpenAI"
+    )
     args = parser.parse_args()
     judge = JudgeConfig.from_env(args.judge_model, args.judge_base_url)
     if args.output.exists():

@@ -18,7 +18,9 @@ def endpoint_host(base_url: str) -> str:
         or url.query
         or url.fragment
     ):
-        raise ValueError("Judge base URL must be an absolute HTTP(S) URL without credentials")
+        raise ValueError(
+            "Judge base URL must be an absolute HTTP(S) URL without credentials"
+        )
     return url.hostname
 
 
@@ -57,7 +59,10 @@ class JudgeConfig:
         )
 
     def completion_options(self) -> dict:
-        options: dict = {"model": self.model, "response_format": {"type": "json_object"}}
+        options: dict = {
+            "model": self.model,
+            "response_format": {"type": "json_object"},
+        }
         if self.temperature is not None:
             options["temperature"] = self.temperature
         return options

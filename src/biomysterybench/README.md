@@ -18,7 +18,7 @@ Analyze anonymized biological datasets to identify tissues, organisms, variants 
 - Pinned sources and self-contained generated tasks.
 - Separate private verifier and explicit failure behavior.
 - Retained verifier evidence and reproduction configuration.
-- Prepared Sonnet 5 reproduction and separate GT fixture experiment (not run).
+- Prepared Sonnet 5 reproduction and separate GT fixtures; three GT smoke tasks passed.
 
 ## Generated Task Structure
 
@@ -57,7 +57,8 @@ Notes for the required reference assets.
 
 ### Prepared Sonnet 5 and GT experiments
 
-The setup in `experiments/` is prepared but unexecuted. From the repository root:
+The setup in `experiments/` prepares both experiments. Sonnet 5 parity has not
+been run; the three-task GT smoke result is described below. From the repository root:
 
 ```bash
 uv run --project src/biomysterybench \
@@ -102,22 +103,12 @@ of all 90 source IDs to plain answers. GT acceptance tests verifier plumbing,
 not independent biological analysis. Keep these answer-bearing outputs private.
 
 The image recipe follows the author's published tool inventory with Python 3.11,
-R 4.3 and conda. Its packages have not been resolved or built. Before collecting
-scores, build it, freeze the image digest and package list across all tasks/runs,
+R 4.3 and conda. It built successfully for the three-task GT smoke run. Before
+collecting parity scores, freeze the image digest and package list across all tasks/runs,
 and record the Harbor version and source commit. The experiment adds EBI and
 Reactome from the author reply to the CSV's scientific-domain allowlist.
 
-Future run commands, after image and fixture review:
-
-```bash
-export PYTHONPATH="$PWD/src/biomysterybench/experiments"
-# Host credentials: ANTHROPIC_API_KEY for solver, OPENAI_API_KEY for judge.
-# Set JUDGE_MODEL to the chosen judge's pinned model ID before running.
-harbor run -c datasets/biomysterybench-preparation/gt-oracle.yaml
-harbor run -c datasets/biomysterybench-preparation/pilot.yaml
-# Only after reviewing the fixed eight-task pilot:
-harbor run -c datasets/biomysterybench-preparation/sonnet5.yaml
-```
+Run commands are in the parity section below.
 
 The solver calls `claude-sonnet-5` directly from the host with native bash tools,
 adaptive thinking at high effort, with no configured model substitution or
@@ -216,6 +207,19 @@ use ../../datasets/biomysterybench from the project to match the repo-root run c
 No measured model parity is claimed. No placeholder parity JSON is committed;
 the structural validator will report that required file as pending.
 
+After preparation and image/fixture review, use these commands from the repository
+root. They launch paid judge/solver calls; preparation alone does not run them.
+
+```bash
+export PYTHONPATH="$PWD/src/biomysterybench/experiments"
+# Host credentials: ANTHROPIC_API_KEY for solver, OPENAI_API_KEY for judge.
+# Set JUDGE_MODEL to the chosen judge's pinned model ID before running.
+harbor run -c datasets/biomysterybench-preparation/gt-oracle.yaml
+harbor run -c datasets/biomysterybench-preparation/pilot.yaml
+# Only after reviewing the fixed eight-task pilot:
+harbor run -c datasets/biomysterybench-preparation/sonnet5.yaml
+```
+
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|
 | Pending | Pending | See text | 0 | 90 | Not measured | Not measured |
@@ -262,6 +266,13 @@ No released reference solutions were found. --oracle-dir accepts ID.txt answers
 and ID.md reports. Without them the oracle launcher fails explicitly. Independent
 analysis solutions and GT acceptance fixtures must be labeled separately: the
 prepared GT experiment checks verifier plumbing, not biological solvability.
+
+The local `biomysterybench-oracle-smoke-3-retry` job completed on 2026-10-20:
+`hb001`, `hb002` and `hb003` each received `correct=1`, with no trial exceptions.
+The earlier `biomysterybench-oracle-smoke-3` job had three Docker setup failures
+and no verifier scores. These are inspected local results, not published evidence
+or a full 90-task oracle validation.
+
 --data-dir accepts a local HF snapshot but does not verify its claimed revision;
 the experiment downloads missing inputs from the pinned Hub revision. Supplied
 input directories are trusted; its manifest records their paths and hashes task
@@ -271,7 +282,8 @@ contain gated material and must remain local pending review of distribution term
 
 ## Installation / Prerequisites
 
-Python 3.11+, uv, Docker, and external Harbor 0.24.0 with separate verifier support.
+Python 3.11+ for the adapter, uv, Docker with Compose v2 and Buildx, and external
+Harbor 0.24.0 with separate verifier support (Harbor requires Python 3.12+).
 Run uv sync inside this adapter's independent project. Source-access, assets,
 credential and platform requirements are listed in Notes.
 
@@ -300,12 +312,11 @@ uv run ruff format --check .
 uv run ty check
 ```
 
-The upstream source environment variables enable integration cases without network
-requests. Type checks cover generator code and ordinary tests; generated runtime
-modules are checked in their own containers or evaluator environment. The custom
-experiment agent requires the external Harbor environment. New experiment code
-and the latest network/judge changes have not been executed under the preparation-only
-instruction.
+The local tests use synthetic inputs without network requests. Type checks cover
+generator code and ordinary tests; generated runtime modules and the custom
+experiment agent are excluded from this type-check configuration. The GT smoke
+run exercised generation, the prepared environment and verifier on three tasks;
+the custom parity agent and transcript audit remain untested against live APIs.
 
 ## Troubleshooting
 
