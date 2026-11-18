@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y tmux && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir \
     httpx==0.27.2 \
     ipython==8.17.2 \
-    numpy==1.26.4 \
+    numpy==1.24.4 \
     openai==1.54.3 \
     pandas==1.5.3 \
     pytz==2022.7 \

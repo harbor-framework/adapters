@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shlex
 from pathlib import Path
@@ -10,6 +11,8 @@ from pathlib import Path
 from harbor.agents.base import BaseAgent
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
+
+logger = logging.getLogger(__name__)
 
 
 class OpenRCAParityAgent(BaseAgent):
@@ -37,6 +40,9 @@ class OpenRCAParityAgent(BaseAgent):
 
     async def setup(self, environment: BaseEnvironment) -> None:
         await environment.upload_file(self._runner_path, "/openrca_parity_runner.py")
+        await environment.upload_dir(
+            self._runner_path.parent / "upstream_prompts", "/upstream_prompts"
+        )
         await environment.exec(
             command="chmod +x /openrca_parity_runner.py", user="root"
         )
@@ -77,6 +83,18 @@ class OpenRCAParityAgent(BaseAgent):
             "temperature": self.temperature,
             "return_code": result.return_code,
         }
+        # Remote environments do not mount agent logs into the host until after
+        # this method returns. Fetch the small summary now so it can populate
+        # the trial context; mounted environments already have the file.
+        log_path = self.logs_dir / "openrca-parity-agent.json"
+        if result.return_code == 0 and not log_path.exists():
+            try:
+                await environment.download_file(
+                    source_path="/logs/agent/openrca-parity-agent.json",
+                    target_path=log_path,
+                )
+            except Exception:
+                logger.exception("Could not download OpenRCA agent summary")
         self._populate_context_from_log(context)
         if result.return_code != 0:
             raise RuntimeError(
@@ -90,6 +108,8 @@ class OpenRCAParityAgent(BaseAgent):
             if value := os.environ.get(key):
                 env[key] = value
         if "OPENAI_API_KEY" not in env and "OPENROUTER_API_KEY" in env:
+            if "OPENAI_BASE_URL" not in env:
+                raise ValueError("Set OPENAI_BASE_URL when using OPENROUTER_API_KEY")
             env["OPENAI_API_KEY"] = env["OPENROUTER_API_KEY"]
         return env
 

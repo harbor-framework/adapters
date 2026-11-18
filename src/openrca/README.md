@@ -81,7 +81,7 @@ must be completed before registry runs can use `harborframework/openrca`.
 ### Using Job Configurations
 
 ```bash
-uv run --project src/openrca --with harbor harbor run -c src/openrca/run_openrca.yaml
+uv run --project src/openrca --extra harbor harbor run -c src/openrca/run_openrca.yaml
 ```
 
 The included config defaults to the oracle agent so adapter changes can be
@@ -92,13 +92,13 @@ validated before parity runs are coordinated.
 Launch the generated dataset as a job:
 
 ```bash
-uv run --project src/openrca --with harbor harbor run -p datasets/openrca -a oracle
+uv run --project src/openrca --extra harbor harbor run -p datasets/openrca -a oracle
 ```
 
 Run a single generated task as a one-off trial:
 
 ```bash
-uv run --project src/openrca --with harbor harbor trial start -p datasets/openrca/openrca-bank-0 -a oracle
+uv run --project src/openrca --extra harbor harbor trial start -p datasets/openrca/openrca-bank-0 -a oracle
 ```
 
 ## Usage: Create Task Directories
@@ -107,7 +107,7 @@ From the repository root:
 
 ```bash
 cd src/openrca
-uv sync
+uv sync --extra harbor
 uv run openrca \
   --base-data-dir /tmp/openrca/extracted \
   --output-dir ../../datasets/openrca \
@@ -155,12 +155,11 @@ two-level workflow: a controller model issues analysis instructions, an
 executor model writes Python against a stateful IPython kernel, and the final
 answer is written as OpenRCA JSON.
 
-The Harbor parity agent is adapted to the Harbor task sandbox: it reads only
-`/workspace/telemetry`, writes `/workspace/answer.txt`, and does not expose
-`query.csv`, `record.csv`, scoring points, or oracle files. The agent is intended to match the upstream custom-agent interaction
-semantics. The task environment allows internet access because the adapter-local
-custom parity agent calls an OpenAI-compatible model API from inside the
-container, matching upstream OpenRCA's in-process `RCA_Agent` execution model.
+The Harbor parity agent runs in the Harbor task sandbox and writes
+`/workspace/answer.txt`. It uses the system-specific prompts from OpenRCA
+commit `2a481ae63cb045c3eadbeca9eddaa10ec1151979`. The task environment
+allows internet access because the adapter-local custom parity agent calls an
+OpenAI-compatible model API from inside the container.
 
 Historical parity results:
 
@@ -170,26 +169,31 @@ Historical parity results:
   on the same 28 task IDs with the same model family, OpenAI-compatible base
   URL, temperature, and controller step limit. Completed runs have overlapping
   score ranges: original `[0.1400, 0.2264]`, Harbor `[0.0832, 0.1757]`.
-  The mean partial-score gap remains to be investigated for this migration.
-- Single-date Harbor tasks put telemetry directly under `/workspace/telemetry`.
-  The upstream-style `dataset/<system>/telemetry` links therefore lack the
-  date directory used in upstream prompt examples. This difference may affect
-  parity and needs investigation before drawing conclusions from new runs.
+  The mean partial-score gap remains to be investigated. The new setup has not
+  been compared with the original runner using a model.
+- The historical runs used different prompt context and potentially different
+  telemetry. Their score ranges overlap, but that alone does not establish parity.
 - As a standard-agent generalization smoke, Harbor-side `terminus-2` plus
   `openai/gpt-5.1-codex-mini` ran three times on the 28-task parity subset:
   `0.1575`, `0.1875`, `0.1043` (mean plus sample SEM `0.1498 +/- 0.0243`).
 
-The original-side runner below records the historical invocation, but its
-telemetry setup is incomplete. The upstream agent expects telemetry under
-`dataset/<system>/telemetry` in its working directory. The script does not
-prepare those paths or isolate them from reference files. Before rerunning,
-establish and verify a task-matched telemetry setup that does not expose gold
-answers. Generate `datasets/openrca-parity` using the command above first.
-The historical upstream checkout was at `/tmp/openrca-upstream`.
+The original-side runner uses OpenRCA's Docker sandbox at commit
+`2a481ae63cb045c3eadbeca9eddaa10ec1151979`. It stages one generated task's
+telemetry at a time and scores the result on the host. It does not mount the
+task's reference files in the sandbox. Generate `datasets/openrca-parity` from
+the full source data first; older generated tasks may have cropped logs.
+The original executor runs in a separate sandbox with an 8 GB memory limit and
+a 60-second cell timeout. The Harbor agent runs its executor inside the task
+container with a 12 GB task limit. Its controller and executor also retain some
+behavioral differences from upstream. Agree on the experiment and these
+differences with the Harbor team before running model evaluations.
 
-Original-side Scenario 3 invocation (not yet verified for this migration):
+Original-side setup and invocation from the repository root:
 
 ```bash
+git clone https://github.com/microsoft/OpenRCA /tmp/openrca-upstream
+git -C /tmp/openrca-upstream checkout 2a481ae63cb045c3eadbeca9eddaa10ec1151979
+docker build -t openrca-executor:local /tmp/openrca-upstream/rca/baseline/rca_agent/sandbox
 python3 - <<'PY'
 import json
 import os
@@ -239,7 +243,7 @@ uv run openrca \
   --overwrite
 
 cd ../..
-uv run --project src/openrca --with harbor harbor run \
+uv run --project src/openrca --extra harbor harbor run \
   -c src/openrca/run_openrca_parity.yaml \
   --env-file /path/to/openrouter.env \
   --job-name openrca-scenario3-parity-gpt51-codex-mini-upstreamstyle-run1
@@ -255,7 +259,7 @@ The historical run means were computed from these local artifacts in the origina
 Standard-agent generalization can be reproduced with:
 
 ```bash
-uv run --project src/openrca --with harbor harbor run -p datasets/openrca-parity \
+uv run --project src/openrca --extra harbor harbor run -p datasets/openrca-parity \
   -a terminus-2 \
   -m openai/gpt-5.1-codex-mini \
   --env-file /path/to/openrouter.env \
@@ -265,7 +269,8 @@ uv run --project src/openrca --with harbor harbor run -p datasets/openrca-parity
   --force-build
 ```
 
-These historical checks have not been repeated for the standalone migration.
+These historical checks have not been repeated with the new prompts, full logs,
+or sandboxed original-side runner.
 Coordinate any new parity runs with the Harbor team.
 
 `parity_experiment.json` records the three raw run means and reports mean plus
@@ -275,7 +280,7 @@ artifacts are uploaded at https://huggingface.co/datasets/harborframework/parity
 Reproduction command:
 
 ```bash
-uv run --project src/openrca --with harbor harbor run -c src/openrca/run_openrca.yaml
+uv run --project src/openrca --extra harbor harbor run -c src/openrca/run_openrca.yaml
 ```
 
 ## Notes & Caveats
@@ -297,15 +302,14 @@ metric series needed for OpenRCA's global-threshold workflow. The adapter copies
 `metric/` and `trace/` directories for that date, using hardlinks where the
 filesystem supports them to avoid duplicating the same daily telemetry hundreds
 of times. Cross-midnight tasks include each touched date under
-`/workspace/telemetry/{YYYY_MM_DD}/`. If a task's `log/` directory exceeds
-100MB, log CSV files with a `timestamp` column are truncated to the failure
-window plus or minus one hour; metric and trace data are not truncated.
+`/workspace/telemetry/{YYYY_MM_DD}/`. Logs are copied in full, so generated
+task images can be large.
 
 Generated tasks request 12GB of memory. The real OpenRCA metric and trace
 tables are large enough that the custom parity agent can otherwise be killed
 while executing pandas-heavy analysis during parity runs.
 The task image pins the same major analysis stack used by upstream OpenRCA
-(`pandas==1.5.3`, `numpy==1.26.4`, `ipython==8.17.2`) to avoid parity drift
+(`pandas==1.5.3`, `numpy==1.24.4`, `ipython==8.17.2`) to avoid parity drift
 from dataframe behavior or IPython kernel differences.
 
 
@@ -328,6 +332,14 @@ Historical verification reported in [the original adapter PR](https://github.com
   on `openrca-bank-10` at $0.014222 reported agent cost.
 
 ## Installation / Prerequisites
+
+Use Python 3.12 and install the Harbor extra to run the agent or tests:
+
+```bash
+cd src/openrca
+uv sync --extra harbor
+uv run --extra harbor pytest
+```
 
 The telemetry data is distributed separately from the OpenRCA repository and is
 large. The upstream README recommends at least 80GB of disk and 32GB of memory.

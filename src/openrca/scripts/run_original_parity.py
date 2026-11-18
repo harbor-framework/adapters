@@ -4,6 +4,13 @@ This script is for Scenario 3 parity measurement. It imports the upstream
 OpenRCA repository, runs its RCA_Agent controller/executor loop against the
 same task instructions used by Harbor, and scores predictions with upstream
 OpenRCA evaluation logic.
+
+This runner targets upstream commit 2a481ae, whose SandboxedKernel executes
+model-generated code in Docker. A per-task dataset root is injected into that
+kernel; the sandbox mounts only the task's telemetry, never the answer files.
+Build the upstream sandbox image from that checkout before running. The
+telemetry is the Harbor-generated slice, including any log truncation, so a
+comparison against the full upstream dataset requires separate coordination.
 """
 
 from __future__ import annotations
@@ -11,13 +18,78 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from pathlib import Path
+import re
+import shutil
 import signal
+import subprocess
 import sys
+import tempfile
+from datetime import datetime
+from functools import partial
+from pathlib import Path
 from types import FrameType
 from typing import Any
+from unittest.mock import patch
 
 import pandas as pd
+
+UPSTREAM_REVISION = "2a481ae63cb045c3eadbeca9eddaa10ec1151979"
+DATE_RE = re.compile(
+    r"(?:January|February|March|April|May|June|July|August|September|October|November|December)"
+    r" \d{1,2}, \d{4}"
+)
+
+
+def _check_upstream_revision(upstream_dir: Path) -> None:
+    """Reject a checkout whose agent, evaluator or sandbox differs from the pin."""
+
+    def git(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", "-C", str(upstream_dir), *args],
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+
+    try:
+        actual = git("rev-parse", "HEAD").stdout.strip()
+        if actual != UPSTREAM_REVISION:
+            raise ValueError(
+                f"OpenRCA checkout must be at {UPSTREAM_REVISION}, got {actual}"
+            )
+        git("diff", "--quiet", "HEAD", "--", "rca", "main/evaluate.py")
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ValueError(
+            "Cannot verify a clean pinned OpenRCA source checkout"
+        ) from exc
+
+
+def _link_or_copy(source: str, destination: str) -> str:
+    try:
+        os.link(source, destination)
+    except OSError:
+        shutil.copy2(source, destination)
+    return destination
+
+
+def _prepare_task_dataset(task_dir: Path, dataset_root: Path) -> None:
+    """Place only this task's telemetry under upstream's date-based paths."""
+    system = _system_from_source_id(_source_id(task_dir))
+    telemetry = task_dir / "environment" / "telemetry"
+    if not telemetry.is_dir():
+        raise FileNotFoundError(f"Task telemetry not found: {telemetry}")
+    target = dataset_root / system / "telemetry"
+    if any((telemetry / name).is_dir() for name in ("metric", "trace", "log")):
+        instruction = _extract_section(
+            (task_dir / "instruction.md").read_text(), "Task"
+        )
+        match = DATE_RE.search(instruction)
+        if match is None:
+            raise ValueError(f"Cannot determine telemetry date for {task_dir.name}")
+        date_name = datetime.strptime(match.group(), "%B %d, %Y").strftime("%Y_%m_%d")
+        shutil.copytree(telemetry, target / date_name, copy_function=_link_or_copy)
+    else:
+        shutil.copytree(telemetry, target, copy_function=_link_or_copy)
 
 
 class _StdoutLogger:
@@ -46,8 +118,6 @@ def _timeout_handler(signum: int, frame: FrameType | None) -> None:
 
 
 def _extract_section(markdown: str, heading: str) -> str:
-    import re
-
     pattern = rf"^## {re.escape(heading)}\s*\n+(.*?)(?=\n## |\Z)"
     match = re.search(pattern, markdown, flags=re.MULTILINE | re.DOTALL)
     return match.group(1).strip() if match else ""
@@ -81,8 +151,9 @@ def _load_prompt_module(system: str) -> Any:
 
 
 def run_task(task_dir: Path, args: argparse.Namespace) -> dict[str, Any]:
-    from main.evaluate import evaluate
     import rca.baseline.rca_agent.prompt.agent_prompt as ap
+    from main.evaluate import evaluate
+    from rca.baseline.rca_agent import controller
     from rca.baseline.rca_agent.rca_agent import RCA_Agent
 
     source_id = _source_id(task_dir)
@@ -97,18 +168,25 @@ def run_task(task_dir: Path, args: argparse.Namespace) -> dict[str, Any]:
     signal.signal(signal.SIGALRM, _timeout_handler)
     signal.alarm(args.timeout)
     try:
-        agent = RCA_Agent(ap, bp)
-        prediction, trajectory, prompt = agent.run(
-            instruction,
-            logger,
-            max_step=args.controller_max_step,
-            max_turn=args.controller_max_turn,
-        )
+        with tempfile.TemporaryDirectory(prefix="openrca-parity-") as tmp:
+            dataset_root = Path(tmp) / "dataset"
+            _prepare_task_dataset(task_dir, dataset_root)
+            # The pinned controller constructs SandboxedKernel with no arguments.
+            # Inject only dataset_root; upstream still owns the sandbox lifecycle.
+            kernel = partial(controller.SandboxedKernel, dataset_root=dataset_root)
+            with patch.object(controller, "SandboxedKernel", kernel):
+                agent = RCA_Agent(ap, bp)
+                prediction, trajectory, prompt = agent.run(
+                    instruction,
+                    logger,
+                    max_step=args.controller_max_step,
+                    max_turn=args.controller_max_turn,
+                )
         signal.alarm(0)
         passed, failed, score = evaluate(prediction, scoring_points)
         status = "completed"
         error = None
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - record failed tasks and continue
         signal.alarm(0)
         prediction = ""
         trajectory = []
@@ -161,6 +239,7 @@ def main() -> None:
     upstream_dir = args.upstream_dir.resolve()
     dataset_dir = args.dataset_dir.resolve()
     output_path = args.output.resolve()
+    _check_upstream_revision(upstream_dir)
     if args.api_config_path is not None:
         os.environ["API_CONFIG_PATH"] = str(args.api_config_path.resolve())
     os.chdir(upstream_dir)

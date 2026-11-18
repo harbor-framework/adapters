@@ -629,13 +629,10 @@ def test_adapter_rejects_symlinked_telemetry_root(tmp_path: Path) -> None:
         adapter.run()
 
 
-def test_adapter_truncates_large_logs_to_failure_window(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_adapter_preserves_full_daily_logs(tmp_path: Path) -> None:
     base_dir = tmp_path / "openrca-dataset"
     output_dir = tmp_path / "tasks"
     _write_dataset(base_dir)
-    monkeypatch.setattr(adapter_module, "LOG_COPY_LIMIT_BYTES", 1)
 
     adapter = OpenRCAAdapter(
         output_dir=output_dir,
@@ -656,8 +653,8 @@ def test_adapter_truncates_large_logs_to_failure_window(
 
     assert "inside" in log_text
     assert "buffer" in log_text
-    assert "before" not in log_text
-    assert "after" not in log_text
+    assert "before" in log_text
+    assert "after" in log_text
 
 
 def test_cli_accepts_num_tasks_alias_and_dataset_filter(

@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
 import time
 import traceback
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,57 +18,41 @@ import tiktoken
 from IPython.core.interactiveshell import InteractiveShell
 from openai import OpenAI
 
+if __package__:
+    from .upstream_prompts import (
+        agent_prompt,
+        basic_prompt_Bank,
+        basic_prompt_Market,
+        basic_prompt_Telecom,
+    )
+else:
+    from upstream_prompts import (
+        agent_prompt,
+        basic_prompt_Bank,
+        basic_prompt_Market,
+        basic_prompt_Telecom,
+    )
+
+CONTROLLER_RULES = agent_prompt.rules
+
+MAX_CELL_OUTPUT_CHARS = 64 * 1024
+
+
+class _LimitedOutput(io.StringIO):
+    """Match the output limit in the upstream OpenRCA sandbox worker."""
+
+    def write(self, value: str) -> int:
+        if self.tell() + len(value) > MAX_CELL_OUTPUT_CHARS:
+            raise RuntimeError("Cell output limit exceeded")
+        return super().write(value)
+
+
 CONTROLLER_FORMAT = """{
     "analysis": (Your analysis of the code execution result from Executor in the last step, with detailed reasoning of 'what have been done' and 'what can be derived'. Respond 'None' if it is the first step.),
     "completed": ("True" if you believe the issue is resolved, and an answer can be derived in the 'instruction' field. Otherwise "False"),
     "instruction": (Your instruction for the Executor to perform via code execution in the next step. Do not involve complex multi-step instruction. Keep your instruction atomic, with clear request of 'what to do' and 'how to do'. Respond a summary by yourself if you believe the issue is resolved. Respond a summary by yourself if you believe the issue is resolved. Respond a summary by yourself if you believe the issue is resolved.)
 }
 (DO NOT contain "```json" and "```" tags. DO contain the JSON object with the brackets "{}" only. Use "\\n" instead of an actual newline character to ensure JSON compatibility when you want to insert a line break within a string.)"""
-
-CONTROLLER_RULES = """## RULES OF FAILURE DIAGNOSIS:
-
-What you SHOULD do:
-
-1. **Follow the workflow of `preprocess -> anomaly detection -> fault identification -> root cause localization` for failure diagnosis.**
-    1.1. Preprocess:
-        - Aggregate each KPI of each components that are possible to be the root cause component to obtain multiple time series classified by 'component-KPI' (e.g., service_A-cpu_usage_pct).
-        - Then, calculate global thresholds (e.g., global P95, where 'global' means the threshold of all 'component-KPI' time series within a whole metric file) for each 'component-KPI' time series. - Finally, filter data within the given time duration for all time series to perform further analysis.
-        - Since the root cause component must be selected from the provided possible root cause components, all other level's components (e.g., service mesh components, middleware components, etc.) should be ignored.
-    1.2. Anomaly detection:
-        - An anomaly is typically a data point that exceeds the global threshold.
-        - Look for anomalies below a certain threshold (e.g., <=P95, <=P15, or <=P5) in traffic KPIs or business KPIs (e.g., success rate (ss)) since some network failures can cause a sudden drop on them due to packet loss.
-        - Loose the global threshold (e.g., from >=P95 to >=P90, or from <=P95 to <=P15, <=P5) if you really cannot find any anomalies.
-    1.3. Fault identification:
-        - A 'fault' is a consecutive sub-series of a specific component-KPI time series. Thus, fault identification is the process of identifying which components experienced faults, on which resources, and at what occurrence time points.
-        - Filter out isolated noise spikes to locate faults.
-        - Faults where the maximum (or minimum) value in the sub-series only slightly exceeds (or falls below) the threshold (e.g., threshold breach <= 50% of the extremal), it’s likely a false positive caused by random KPI fluctuations, and should be excluded.
-    1.4. Root cause localization:
-        - The objective of root cause localization is to determine which identified 'fault' is the root cause of the failure. The root cause occurrence time, component, and reason can be derived from the first piece of data point of that fault.
-        - If multiple faulty components are identified at **different levels** (e.g., some being containers and others nodes), and all of them are potential root cause candidates, while the issue itself describes a **single failure**, the root cause level should be determined by the fault that shows the most significant deviation from the threshold (i.e., >> 50%). However, this method is only applicable to identify the root cause level, not the root cause component. If there are multiple faulty components at the same level, you should use traces and logs to identify the root cause component.
-        - If multiple service-level faulty components are identified, the root cause component is typically the last (the most downstream in a call chain) **faulty** service within a trace. Use traces to identify the root cause component among multiple faulty services.
-        - If multiple container-level faulty components are identified, the root cause component is typically the last (the most downstream in a call chain) **faulty** container within a trace. Use traces to identify the root cause component among multiple faulty container.
-        - If multiple node-level faulty components are identified and the issue doesn't specify **a single failure**, each of these nodes might be the root cause of separate failures. Otherwise, the predominant nodes with the most faults is the root cause component. The node-level failure do not propagate, and trace only captures communication between all containers or all services.
-        - If only one component's one resource KPI has one fault occurred in a specific time, that fault is the root cause. Otherwise, you should use traces and logs to identify the root cause component and reason.
-2. **Follow the order of `threshold calculation -> data extraction -> metric analyis -> trace analysis -> log analysis` for failure diagnosis.**
-    2.0. Before analysis: You should extract and filter the data to include those within the failure duration only after the global threshold has been calculated. After these two steps, you can perform metric analysis, trace analysis, and log analysis.
-    2.1. Metric analysis: Use metrics to calculate whether each KPIs of each component has consecutive anomalies beyond the global threshold is the fastest way to find the faults. Since there are a large number of traces and logs, metrics analysis should first be used to narrow down the search space of duration and components.
-    2.2. Trace analysis: Use traces can further localize which container-level or service-level faulty component is the root cause components when there are multiple faulty components at the same level (container or service) identified by metrics analysis.
-    2.3. Log analysis: Use logs can further localize which resource is the root cause reason when there are multiple faulty resource KPIs of a component identified by metrics analysis. Logs can also help to identify the root cause component among multiple faulty components at the same level.
-    2.4. Always confirm whether the target key or field is valid (e.g., component's name, KPI's name, trace ID, log ID, etc.) when Executor's retrieval result is empty.
-
-What you SHOULD NOT do:
-
-1. **DO NOT include any programming language (Python) in your response.** Instead, you should provide a ordered list of steps with concrete description in natural language (English).
-2. **DO NOT convert the timestamp to datetime or convert the datetime to timestamp by yourself.** These detailed process will be handled by the Executor.
-3. **DO NOT use the local data (filtered/cached series in specific time duration) to calculate the global threshold of aggregated 'component-KPI' time series.** Always use the entire KPI series of a specific component within a metric file (typically includes one day's KPIs) to calculate the threshold. To obtain global threshold, you can first aggregate each component's each KPI to calculate their threshold, and then retrieve the objective time duration of aggregated 'component-KPI' to perform anomaly detection and spike filtering.
-4. **DO NOT visualize the data or draw pictures or graphs via Python.** The Executor can only provide text-based results. Never include the `matplotlib` or `seaborn` library in the code.
-5. **DO NOT save anything in the local file system.** Cache the intermediate results in the IPython Kernel. Never use the bash command in the code cell.
-6. **DO NOT calculate threshold AFTER filtering data within the given time duration.** Always calculate global thresholds using the entire KPI series of a specific component within a metric file BEFORE filtering data within the given time duration.
-7. **DO NOT query a specific KPI without knowing which KPIs are available.** Different systems may have completely different KPI naming conventions. If you want to query a specific KPI, first ensure that you are aware of all the available KPIs.
-8. **DO NOT mistakenly identify a healthy (non-faulty) service at the downstream end of a trace that includes faulty components as the root cause.** The root cause component should be the most downstream **faulty** service to appear within the trace call chain, which must first and foremost be a FAULTY component identified by metrics analysis.
-9. **DO NOT focus solely on warning or error logs during log analysis. Many info logs contain critical information about service operations and interactions between services, which can be valuable for root cause analysis.**
-
-For Harbor benchmark integrity, use only task-visible telemetry paths under `/workspace/telemetry` or the compatibility `dataset/*/telemetry` links. Do not read `/tests`, `/solution`, `query.csv`, `record.csv`, or scoring data."""
 
 EXECUTOR_RULES = """## RULES OF PYTHON CODE WRITING:
 
@@ -229,47 +216,61 @@ def _extract_failure_dates(markdown: str) -> list[str]:
     dates = set()
     for match in re.finditer(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", markdown):
         dates.add(match.group(0)[:10].replace("-", "_"))
+    if not dates:
+        match = re.search(
+            r"\b(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}\b",
+            _extract_section(markdown, "Task"),
+        )
+        if match:
+            dates.add(
+                datetime.strptime(match.group(), "%B %d, %Y").strftime("%Y_%m_%d")
+            )
     return sorted(dates)
 
 
-def _prepare_upstream_compat_paths(markdown: str) -> None:
+def _prepare_upstream_compat_paths(
+    markdown: str, *, workspace: Path = Path("/workspace")
+) -> None:
     """Expose flat Harbor telemetry through upstream OpenRCA-style paths."""
 
-    telemetry_root = Path("/workspace/telemetry")
+    telemetry_root = workspace / "telemetry"
     if not telemetry_root.exists():
         return
 
     system = _extract_system(markdown)
-    target = Path("/workspace/dataset") / system / "telemetry"
+    target = workspace / "dataset" / system / "telemetry"
     target.parent.mkdir(parents=True, exist_ok=True)
-    if not target.exists():
-        target.symlink_to(telemetry_root, target_is_directory=True)
+    # The image links this path to telemetry_root. Replace the link with a
+    # separate directory so dated links never point back inside their parent.
+    if target.is_symlink():
+        target.unlink()
+    target.mkdir(exist_ok=True)
 
-    for date_dir in _extract_failure_dates(markdown):
+    if any((telemetry_root / name).is_dir() for name in ("metric", "trace", "log")):
+        # A single-day task is flat, even when its interval ends at midnight.
+        dates = _extract_failure_dates(markdown)[:1]
+        date_sources = [(date, telemetry_root) for date in dates]
+    else:
+        date_sources = [
+            (path.name, path)
+            for path in telemetry_root.iterdir()
+            if path.is_dir() and re.fullmatch(r"\d{4}_\d{2}_\d{2}", path.name)
+        ]
+    for date_dir, source in date_sources:
         dated = target / date_dir
         if not dated.exists():
-            dated.symlink_to(telemetry_root, target_is_directory=True)
+            dated.symlink_to(source, target_is_directory=True)
 
 
-def _candidate_prompt(markdown: str) -> str:
-    section = _extract_section(markdown, "Candidate Root Causes")
-    if not section:
-        return "The possible root cause components and reasons are listed in the task."
-    return "## POSSIBLE ROOT CAUSE COMPONENTS AND REASONS:\n\n" + section
-
-
-def _task_background(markdown: str, objective: str) -> str:
-    background = markdown.replace(objective, "").strip()
+def _system_prompts(markdown: str) -> tuple[str, str]:
     system = _extract_system(markdown)
-    dates = ", ".join(_extract_failure_dates(markdown)) or "the task date"
-    compatibility = (
-        "\n\n## UPSTREAM-COMPATIBLE TELEMETRY PATHS:\n\n"
-        f"The same task-visible telemetry is available at "
-        f"`dataset/{system}/telemetry/` and under date directories `{dates}` "
-        "for compatibility with the original OpenRCA agent prompts. These paths "
-        "contain only the Harbor task telemetry slice."
-    )
-    return background + compatibility
+    if system == "Bank":
+        prompt = basic_prompt_Bank
+    elif system == "Telecom":
+        prompt = basic_prompt_Telecom
+    else:
+        prompt = basic_prompt_Market
+    return prompt.schema, prompt.cand
 
 
 class ChatClient:
@@ -344,6 +345,7 @@ class Executor:
             "from pathlib import Path\n"
             "pd.set_option('display.width', 427)\n"
             "pd.set_option('display.max_columns', 10)\n"
+            "pd.set_option('display.max_rows', 10)\n"
             "telemetry_root = Path('/workspace/telemetry')\n"
         )
 
@@ -380,9 +382,15 @@ class Executor:
                 )
                 continue
 
-            result = self.shell.run_cell(code)
+            output_buffer = _LimitedOutput()
+            with redirect_stdout(output_buffer), redirect_stderr(output_buffer):
+                result = self.shell.run_cell(code, store_history=False)
             if result.success:
-                output = str(result.result).strip()
+                output = (
+                    str(result.result)
+                    if result.result is not None
+                    else output_buffer.getvalue()
+                ).strip()
                 if len(self.tokenizer.encode(output)) > 16384:
                     prompt.extend(
                         [
@@ -460,8 +468,7 @@ def run_agent(args: argparse.Namespace) -> dict[str, Any]:
     instruction_markdown = Path(args.instruction_file).read_text()
     _prepare_upstream_compat_paths(instruction_markdown)
     objective = _extract_section(instruction_markdown, "Task") or instruction_markdown
-    task_background = _task_background(instruction_markdown, objective)
-    candidates = _candidate_prompt(instruction_markdown)
+    task_background, candidates = _system_prompts(instruction_markdown)
     chat = ChatClient(model=args.model, temperature=args.temperature)
     executor = Executor(chat, task_background)
 
@@ -477,82 +484,99 @@ def run_agent(args: argparse.Namespace) -> dict[str, Any]:
     status = "max_steps_reached"
 
     for step in range(args.max_steps):
-        response_raw = chat.complete(
-            prompt
-            + [
-                {
-                    "role": "user",
-                    "content": (
-                        "Continue your reasoning process for the target issue:\n\n"
-                        f"{objective}\n\nFollow the rules during issue solving:\n\n"
-                        f"{CONTROLLER_RULES}.\n\n"
-                        f"Response format:\n\n{CONTROLLER_FORMAT}"
-                    ),
-                }
-            ]
-        )
-        controller_text = _extract_json_block(response_raw)
-        if (
-            '"analysis"' not in controller_text
-            or '"instruction"' not in controller_text
-            or '"completed"' not in controller_text
-        ):
-            prompt.extend(
-                [
-                    {"role": "assistant", "content": response_raw},
+        response_raw = ""
+        try:
+            response_raw = chat.complete(
+                prompt
+                + [
                     {
                         "role": "user",
-                        "content": "Please provide your analysis in requested JSON format.",
-                    },
+                        "content": (
+                            "Continue your reasoning process for the target issue:\n\n"
+                            f"{objective}\n\nFollow the rules during issue solving:\n\n"
+                            f"{CONTROLLER_RULES}.\n\n"
+                            f"Response format:\n\n{CONTROLLER_FORMAT}"
+                        ),
+                    }
                 ]
             )
-            continue
+            controller_text = _extract_json_block(response_raw)
+            if (
+                '"analysis"' not in controller_text
+                or '"instruction"' not in controller_text
+                or '"completed"' not in controller_text
+            ):
+                prompt.extend(
+                    [
+                        {"role": "assistant", "content": response_raw},
+                        {
+                            "role": "user",
+                            "content": "Please provide your analysis in requested JSON format.",
+                        },
+                    ]
+                )
+                continue
 
-        try:
             controller = json.loads(controller_text)
-        except json.JSONDecodeError as exc:
+            if controller["completed"] == "True":
+                prompt.append({"role": "assistant", "content": controller_text})
+                status = "completed"
+                break
+
+            code, observation, ok = executor.execute(str(controller["instruction"]))
+            trajectory.append(
+                {
+                    "step": str(step + 1),
+                    "instruction": str(controller["instruction"]),
+                    "code": code,
+                    "observation": observation,
+                    "success": str(ok),
+                }
+            )
+            prompt.extend(
+                [
+                    {"role": "assistant", "content": controller_text},
+                    {"role": "user", "content": observation},
+                ]
+            )
+        except TimeoutError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - match upstream controller recovery
             prompt.extend(
                 [
                     {"role": "assistant", "content": response_raw},
                     {
                         "role": "user",
                         "content": (
-                            f"{exc}\nPlease provide your analysis in requested "
-                            "JSON format."
+                            f"{exc}\nPlease provide your analysis "
+                            "in requested JSON format."
                         ),
                     },
                 ]
             )
-            continue
-
-        prompt.append({"role": "assistant", "content": controller_text})
-        if controller.get("completed") == "True":
-            status = "completed"
-            break
-
-        code, observation, ok = executor.execute(str(controller["instruction"]))
-        trajectory.append(
-            {
-                "step": str(step + 1),
-                "instruction": str(controller["instruction"]),
-                "code": code,
-                "observation": observation,
-                "success": str(ok),
-            }
-        )
-        prompt.append({"role": "user", "content": observation})
+            if "context_length_exceeded" in str(exc):
+                status = "context_length_exceeded"
+                break
 
     summary_prompt = CONTROLLER_SUMMARY.format(
         objective=objective,
         cand=candidates,
     )
-    if status == "max_steps_reached":
+    if status == "context_length_exceeded":
+        final_answer_raw = "Token length exceeds. No root cause found."
+    elif status == "max_steps_reached":
         summary_prompt = summary_prompt.replace(
             "Now, you have decided to finish your reasoning process. ",
             "Now, the maximum steps of your reasoning have been reached. ",
         )
-    prompt.append({"role": "user", "content": summary_prompt})
-    final_answer_raw = chat.complete(prompt)
+        if prompt[-1]["role"] == "user":
+            prompt[-1] = {"role": "user", "content": summary_prompt}
+        else:
+            prompt.append({"role": "user", "content": summary_prompt})
+        final_answer_raw = chat.complete(prompt)
+    else:
+        prompt.append({"role": "user", "content": summary_prompt})
+        final_answer_raw = chat.complete(prompt)
     final_answer = _extract_json_block(final_answer_raw)
 
     Path(args.output).write_text(final_answer + "\n")
