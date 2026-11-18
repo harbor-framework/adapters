@@ -43,6 +43,9 @@ class OpenRCAParityAgent(BaseAgent):
         await environment.upload_dir(
             self._runner_path.parent / "upstream_prompts", "/upstream_prompts"
         )
+        await environment.upload_dir(
+            self._runner_path.parent / "upstream_runtime", "/upstream_runtime"
+        )
         await environment.exec(
             command="chmod +x /openrca_parity_runner.py", user="root"
         )
@@ -74,6 +77,7 @@ class OpenRCAParityAgent(BaseAgent):
         )
         result = await environment.exec(
             command=command,
+            cwd="/workspace",
             env=env,
             timeout_sec=None,
         )

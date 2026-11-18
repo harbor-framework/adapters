@@ -28,8 +28,6 @@ def test_selects_upstream_schema_and_candidates(system: str, upstream) -> None:
     background, candidates = runner._system_prompts(markdown)
     assert background == upstream.schema
     assert candidates == upstream.cand
-    assert upstream.schema in runner._build_controller_system("Diagnose.", background)
-    assert runner.CONTROLLER_RULES == agent_prompt.rules
 
 
 def test_vendored_prompt_files_match_pinned_revision() -> None:

@@ -20,8 +20,12 @@ def test_setup_uploads_runner_and_prompts(tmp_path: Path) -> None:
 
     asyncio.run(agent.setup(environment))
 
-    environment.upload_dir.assert_awaited_once_with(
+    assert environment.upload_dir.await_count == 2
+    environment.upload_dir.assert_any_await(
         agent._runner_path.parent / "upstream_prompts", "/upstream_prompts"
+    )
+    environment.upload_dir.assert_any_await(
+        agent._runner_path.parent / "upstream_runtime", "/upstream_runtime"
     )
 
 
@@ -62,6 +66,7 @@ def test_remote_summary_is_downloaded_before_context_is_recorded(
     context = AgentContext()
     asyncio.run(agent.run("instruction", environment, context))
 
+    assert environment.exec.await_args.kwargs["cwd"] == "/workspace"
     environment.download_file.assert_awaited_once()
     assert context.n_input_tokens == 31
     assert context.n_output_tokens == 9

@@ -398,10 +398,7 @@ def test_openrca_parity_agent_import_path_and_name() -> None:
     assert OpenRCAParityAgent.name() == "openrca-parity-agent"
 
 
-def test_openrca_parity_runner_extracts_json_blocks() -> None:
-    assert runner_module._extract_json_block('prefix ```json\n{"1": {}}\n```') == (
-        '{"1": {}}'
-    )
+def test_openrca_parity_runner_normalizes_model() -> None:
     assert runner_module._normalize_model("openai/gpt-5.1-codex-mini") == (
         "gpt-5.1-codex-mini"
     )
@@ -411,22 +408,6 @@ def test_openrca_parity_runner_extracts_json_blocks() -> None:
         )
         == "openai/gpt-5.1-codex-mini"
     )
-    assert runner_module._is_root_cause_answer(
-        '{"1": {"root cause component": "Mysql02"}}'
-    )
-    assert not runner_module._is_root_cause_answer(
-        '{"1": {"root cause component": "unknown"}}'
-    )
-
-
-def test_openrca_parity_runner_formats_syntax_errors() -> None:
-    shell = runner_module.InteractiveShell.instance()
-    result = shell.run_cell("def broken(:\n    pass")
-
-    assert not result.success
-    assert result.error_in_exec is None
-    assert result.error_before_exec is not None
-    assert "SyntaxError" in runner_module._format_execution_error(result)
 
 
 def test_adapter_generates_task_without_datetime_scoring_point(tmp_path: Path) -> None:

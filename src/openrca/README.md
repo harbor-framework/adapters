@@ -150,8 +150,8 @@ OpenRCA is a Scenario 3 adapter under the Harbor adapter guide. The upstream
 benchmark includes a custom `RCA_Agent` controller/executor loop that is not
 available in Harbor. This adapter therefore includes an adapter-local
 `openrca-parity-agent` custom agent at
-`openrca.openrca_agent:OpenRCAParityAgent`. It mirrors the upstream
-two-level workflow: a controller model issues analysis instructions, an
+`openrca.openrca_agent:OpenRCAParityAgent`. It uses the pinned upstream
+controller and executor: a controller model issues analysis instructions, an
 executor model writes Python against a stateful IPython kernel, and the final
 answer is written as OpenRCA JSON.
 
@@ -182,10 +182,11 @@ The original-side runner uses OpenRCA's Docker sandbox at commit
 telemetry at a time and scores the result on the host. It does not mount the
 task's reference files in the sandbox. Generate `datasets/openrca-parity` from
 the full source data first; older generated tasks may have cropped logs.
-The original executor runs in a separate sandbox with an 8 GB memory limit and
-a 60-second cell timeout. The Harbor agent runs its executor inside the task
-container with a 12 GB task limit. Its controller and executor also retain some
-behavioral differences from upstream. Agree on the experiment and these
+Both executors use the pinned upstream worker and a 60-second cell timeout.
+The original runs the worker in a separate Docker sandbox with an 8 GB memory
+limit. Harbor runs it as a subprocess inside the 12 GB task container; it does
+not reproduce the original sandbox's separate filesystem, network isolation,
+process freezing, or memory limit. Agree on the experiment and these
 differences with the Harbor team before running model evaluations.
 
 Original-side setup and invocation from the repository root:
@@ -224,7 +225,7 @@ uv run --no-project --python 3.11 \
     --dataset-dir datasets/openrca-parity \
     --output /tmp/openrca-original-parity-gpt51-codex-mini-run1/results.json \
     --api-config-path /tmp/openrca-upstream/config.json \
-    --timeout 1800 \
+    --timeout 3600 \
     --controller-max-step 25 \
     --controller-max-turn 5
 ```

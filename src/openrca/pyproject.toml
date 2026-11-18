@@ -28,4 +28,4 @@ build-backend = "uv_build"
 module-name = "openrca"
 
 [tool.ruff]
-extend-exclude = ["src/openrca/upstream_prompts"]
+extend-exclude = ["src/openrca/upstream_prompts", "src/openrca/upstream_runtime"]
