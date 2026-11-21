@@ -20,6 +20,9 @@ logger = logging.getLogger(__name__)
 
 TEMPLATE_DIR = Path(__file__).parent / "template"
 
+# Corrected "<project>.Cargo.lock" files for stale upstream locks (see README).
+CARGO_LOCK_OVERRIDES_DIR = Path(__file__).parent / "cargo_lock_overrides"
+
 
 class CRUSTBenchAdapter:
     """Adapter for CRUST-bench benchmark.
@@ -402,6 +405,13 @@ class CRUSTBenchAdapter:
                 rbench_dest,
                 ignore=shutil.ignore_patterns("target", ".git"),
             )
+
+            # Keep the upstream Cargo.lock unless it is stale.
+            lock_override = (
+                CARGO_LOCK_OVERRIDES_DIR / f"{rbench_project.name}.Cargo.lock"
+            )
+            if lock_override.exists():
+                shutil.copyfile(lock_override, rbench_dest / "Cargo.lock")
 
             # Fix lib.rs to correctly reference interfaces subdirectory
             lib_rs = rbench_dest / "src" / "lib.rs"

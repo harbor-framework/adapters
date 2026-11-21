@@ -35,6 +35,7 @@ CRUST-bench addresses the challenge of modernizing legacy C codebases by transpi
 - **Complete task generation**: The original bench has C source files and Rust target interfaces. The agent needs to implement Rust interfaces according to C code. Each task includes C source (*.h, *.c files), Rust interfaces, test suites, and Cargo projects
 - **Dockerized Rust environment**: The original bench environment should be ready before running the benchmark. The Dockerfile pins `rust:1.91-slim-bookworm` (Rust >= 1.85 is required because some RBench projects use `edition = "2024"`; projects keep their original edition). Ensures cargo is available even in login shells (e.g. Codex `bash -lc ...`), since `/etc/profile` may reset PATH and drop `/usr/local/cargo/bin` 
 - **Test-driven evaluation**: The testing process builds Rust files and then uses `cargo test` to validate transpilation correctness
+- **Offline, prebuilt dependencies**: Each project's upstream `Cargo.lock` is kept (a corrected lock is shipped in `cargo_lock_overrides/` for projects whose upstream lock is stale, currently only `clhash`). The Dockerfile runs `cargo fetch --locked` and prebuilds dependencies at image build time (a dependency build failure fails the image build, while a starting state that does not compile is tolerated). The verifier removes only the project crate's build artifacts (`cargo clean --release -p <crate>`) and then runs `cargo build --release --offline` / `cargo test --release --offline`, so the project is always rebuilt from source, dependencies are reused, and verification needs no network.
 - **100 diverse projects**: Spanning multiple domains and complexity levels, including low-level data structures (BTree, linked lists, hash tables), algorithms (sorting, searching, graph traversal), cryptographic implementations, networking utilities, and system-level programming tasks
 - **Difficulty tagging**: Automatic classification based on project size
 
@@ -281,7 +282,7 @@ uvx --from harbor==0.23.0 harbor jobs start \
 - **No oracle solutions**: CRUST-bench is an open-ended benchmark. The `solution/` directory contains only a placeholder script, to make parity test solid, we add 100 tasks solution one by one, and check each task can pass original rust tests.
 - **Large dataset**: Full dataset extraction is ~75MB. Individual tasks range from 1KB to 5MB.
 - **Compilation requirements**: Tasks need a Rust toolchain and cargo. The Docker container pins `rust:1.91-slim-bookworm`.
-- **Test timeout**: Some complex projects may require extended timeouts (default: 1800s+ per task).
+- **Test timeout**: The agent timeout is 1800s. The verifier timeout is 900s: with dependencies prebuilt in the image, verification normally takes 5-35s on 1 CPU, but an agent that wipes `target/` forces an offline dependency rebuild (about 480s for `c-blind-rsa-signatures`, which vendors OpenSSL).
 - **Network access**: Cloning the repository requires network access. For offline use, clone manually and use `--no-clone-crustbench`.
 - **Safe Rust focus**: The benchmark emphasizes avoiding `unsafe` blocks. Evaluation should penalize excessive use of `unsafe`.
 
