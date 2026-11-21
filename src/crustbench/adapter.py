@@ -226,7 +226,7 @@ class CRUSTBenchAdapter:
                 try:
                     content = c_file.read_text(encoding="utf-8", errors="replace")
                     # Use relative path to preserve directory structure (e.g., src/toolbox/general/matrix_math.c)
-                    rel_path = str(c_file.relative_to(project_dir))
+                    rel_path = c_file.relative_to(project_dir).as_posix()
                     c_sources.append({"filename": rel_path, "content": content})
                 except Exception as e:
                     logger.warning(f"Failed to read {c_file}: {e}")
@@ -237,7 +237,7 @@ class CRUSTBenchAdapter:
                 try:
                     content = h_file.read_text(encoding="utf-8", errors="replace")
                     # Use relative path to preserve directory structure (e.g., include/toolbox/general/matrix_math.h)
-                    rel_path = str(h_file.relative_to(project_dir))
+                    rel_path = h_file.relative_to(project_dir).as_posix()
                     h_sources.append({"filename": rel_path, "content": content})
                 except Exception as e:
                     logger.warning(f"Failed to read {h_file}: {e}")
@@ -314,7 +314,7 @@ class CRUSTBenchAdapter:
 
         # Restore solve.sh if it was backed up
         if solve_sh_backup:
-            solve_sh_path.write_text(solve_sh_backup, encoding="utf-8")
+            solve_sh_path.write_text(solve_sh_backup, encoding="utf-8", newline="\n")
             logger.info("Restored solve.sh from backup")
 
         # Ensure environment directory exists for rbench_reference
@@ -371,7 +371,7 @@ class CRUSTBenchAdapter:
             content = content.replace("{{H_SOURCES}}", h_sources_md)
             content = content.replace("{{RUST_INTERFACES}}", interfaces_md)
             content = content.replace("{{RUST_TESTS}}", tests_md)
-            instruction_path.write_text(content, encoding="utf-8")
+            instruction_path.write_text(content, encoding="utf-8", newline="\n")
 
         # Update task.toml difficulty
         config_path = output_dir / "task.toml"
@@ -391,7 +391,7 @@ class CRUSTBenchAdapter:
                 content,
                 count=1,
             )
-            config_path.write_text(content, encoding="utf-8")
+            config_path.write_text(content, encoding="utf-8", newline="\n")
 
         # Copy RBench test files to environment/ directory for Docker COPY
         rbench_project = record.get("rbench_project")
@@ -456,7 +456,7 @@ class CRUSTBenchAdapter:
                         if iface_file.stem != "mod":
                             new_content += f"pub use interfaces::{iface_file.stem};\n"
 
-                    lib_rs.write_text(new_content, encoding="utf-8")
+                    lib_rs.write_text(new_content, encoding="utf-8", newline="\n")
 
                 # Create interfaces/mod.rs if it doesn't exist
                 interfaces_dir = rbench_dest / "src" / "interfaces"
@@ -470,7 +470,9 @@ class CRUSTBenchAdapter:
                                 modules.append(f"pub mod {rs_file.stem};")
                         if modules:
                             mod_rs.write_text(
-                                "\n".join(modules) + "\n", encoding="utf-8"
+                                "\n".join(modules) + "\n",
+                                encoding="utf-8",
+                                newline="\n",
                             )
 
             logger.info(f"Copied RBench project to {rbench_dest}")
@@ -521,7 +523,7 @@ class CRUSTBenchAdapter:
             file_path = env_dir / filename
             try:
                 file_path.parent.mkdir(parents=True, exist_ok=True)
-                file_path.write_text(content, encoding="utf-8")
+                file_path.write_text(content, encoding="utf-8", newline="\n")
                 logger.info(f"Saved {filename} to {file_path}")
             except Exception as e:
                 logger.warning(f"Failed to save {filename}: {e}")
