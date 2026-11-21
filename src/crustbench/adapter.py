@@ -396,14 +396,12 @@ class CRUSTBenchAdapter:
             rbench_dest = output_dir / "environment" / "rbench_reference"
             if rbench_dest.exists():
                 shutil.rmtree(rbench_dest)
-            shutil.copytree(rbench_project, rbench_dest)
-
-            # Remove nested git metadata if present. These tasks are vendored snapshots;
-            # keeping a `.git/` inside causes `git add` in the main repo to fail / be treated
-            # as an embedded repo or broken submodule.
-            nested_git_dir = rbench_dest / ".git"
-            if nested_git_dir.exists():
-                shutil.rmtree(nested_git_dir, ignore_errors=True)
+            # Skip shipped build output and nested .git (breaks `git add`).
+            shutil.copytree(
+                rbench_project,
+                rbench_dest,
+                ignore=shutil.ignore_patterns("target", ".git"),
+            )
 
             # Normalize Cargo edition for compatibility with the default task image.
             # Some upstream RBench projects specify edition = "2024", which requires
