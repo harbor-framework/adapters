@@ -481,8 +481,8 @@ class CRUSTBenchAdapter:
         result = []
         for src in sources:
             filename = src.get("filename", "unknown")
-            # Reference files in rbench_reference
-            result.append(f"- `environment/rbench_reference/src/{subdir}/{filename}`")
+            # Path inside the container
+            result.append(f"- `/workspace/rbench_reference/src/{subdir}/{filename}`")
 
         return "\n".join(result)
 
@@ -517,6 +517,6 @@ class CRUSTBenchAdapter:
                 logger.warning(f"Failed to save {filename}: {e}")
 
             # Create markdown reference
-            result.append(f"See `environment/{filename}`")
+            result.append(f"See `/workspace/environment/{filename}`")
 
         return "\n\n".join(result)
