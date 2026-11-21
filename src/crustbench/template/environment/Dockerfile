@@ -1,4 +1,4 @@
-FROM rust:1.83-slim
+FROM rust:1.91-slim-bookworm
 
 WORKDIR /workspace
 

@@ -403,19 +403,6 @@ class CRUSTBenchAdapter:
                 ignore=shutil.ignore_patterns("target", ".git"),
             )
 
-            # Normalize Cargo edition for compatibility with the default task image.
-            # Some upstream RBench projects specify edition = "2024", which requires
-            # an unstable Cargo feature. Our template image is stable Rust, so we
-            # rewrite it to 2021.
-            cargo_toml = rbench_dest / "Cargo.toml"
-            if cargo_toml.exists():
-                cargo_content = cargo_toml.read_text(encoding="utf-8", errors="replace")
-                if 'edition = "2024"' in cargo_content:
-                    cargo_content = cargo_content.replace(
-                        'edition = "2024"', 'edition = "2021"'
-                    )
-                    cargo_toml.write_text(cargo_content, encoding="utf-8")
-
             # Fix lib.rs to correctly reference interfaces subdirectory
             lib_rs = rbench_dest / "src" / "lib.rs"
             if lib_rs.exists():
