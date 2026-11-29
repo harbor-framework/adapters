@@ -19,8 +19,8 @@
     ],
     "harbor_adapter": [
       {
-        "split": "v1-crm",
-        "adapted_benchmark_size": 3,
+        "split": "v1-l1-l2",
+        "adapted_benchmark_size": 14,
         "parity_benchmark_size": 0,
         "parity_sampling_rate": 0,
         "registry_benchmark_size": 0,
@@ -30,7 +30,7 @@
         "parity_matching_agents": [],
         "parity_unmatching_agents": [],
         "parity_costs": null,
-        "notes": "Three local CRM tasks with added executable reference solutions. Formal parity and publication of this subset are pending."
+        "notes": "All fourteen original tasks have executable reference solutions. Formal parity is pending."
       }
     ]
   }

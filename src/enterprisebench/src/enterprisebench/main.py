@@ -1,4 +1,4 @@
-"""Generate the CRM subset from the original v1 Harbor Hub export."""
+"""Generate the original 14 DevRev v1 tasks with executable reference solutions."""
 
 import argparse
 from pathlib import Path

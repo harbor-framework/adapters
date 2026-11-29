@@ -1,7 +1,7 @@
 [project]
 name = "harbor-enterprisebench-adapter"
 version = "0.1.0"
-description = "Executable CRM reference solutions for DevRev Enterprise-Bench v1"
+description = "Executable reference solutions for the DevRev Enterprise-Bench v1 L1–L2 release"
 readme = "README.md"
 authors = [
     { name = "Yifan Xu", email = "98633215+yxu1699@users.noreply.github.com" }
