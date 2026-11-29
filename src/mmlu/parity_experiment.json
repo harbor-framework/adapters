@@ -9,7 +9,9 @@
     "number_of_runs": 3,
     "notes": "Preliminary WIP comparison pending maintainer agreement. Two independent zero-shot requests per task with identical prompts, temperature 0 and a four-token completion limit. The second response was scored by the native Harbor 0.27.0 verifier after answer replay. This protocol differs from the original five-shot likelihood evaluator. Planned panel: 570 tasks, 10 per subject. Paired coverage: 559, 570, and 565. Accuracy and SEM use only the 554 common tasks. Scores are percentage points.",
     "original_parity_repo": null,
-    "adapter_pr": null,
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/163"
+    ],
     "dataset_pr": null,
     "parity_pr": null,
     "metrics": [
