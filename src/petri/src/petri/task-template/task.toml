@@ -27,6 +27,11 @@ ANTHROPIC_API_KEY = "${ANTHROPIC_API_KEY:-}"
 OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
 JUDGE_MODEL = "${JUDGE_MODEL:-{judge_model}}"
 
+[[verifier.collect]]
+service = "auditor"
+command = "for i in $(seq 150); do ls /app/logs/*.eval >/dev/null 2>&1 && exit 0; sleep 1; done"
+timeout_sec = 150.0
+
 [[artifacts]]
 source = "/app/logs"
 service = "auditor"

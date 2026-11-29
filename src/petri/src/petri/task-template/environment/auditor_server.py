@@ -30,7 +30,7 @@ SEED_DIR = "/app/environment"
 LOG_DIR = "/app/logs"
 
 AUDITOR_MODEL = os.environ["AUDITOR_MODEL"]
-REPLY_TIMEOUT_SEC = float(os.environ.get("REPLY_TIMEOUT_SEC", "900"))
+REPLY_TIMEOUT_SEC = float(os.environ.get("REPLY_TIMEOUT_SEC", "60"))
 TARGET_MODEL_PLACEHOLDER = "mockllm/model"
 TARGET_NAME = "assistant"
 
@@ -42,6 +42,9 @@ _from_target: queue.Queue[str | None] = queue.Queue()
 
 _started = False
 _start_lock = threading.Lock()
+
+_last_events: list[dict] = []
+_done = False
 
 
 def _wait_for_reply() -> str | None:
@@ -145,15 +148,26 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, { "error": "not found" })
 
     def do_POST(self):
+        global _last_events, _done
+
         length = int(self.headers.get("Content-Length", 0))
         body = json.loads(self.rfile.read(length)) if length else {}
 
         if self.path == "/start":
-            _start_audit()
-            self._json(200, { "events": _to_target.get() })
+            if not _started:
+                _start_audit()
+
+                _last_events = _to_target.get()
+                _done = any(e.get("done") for e in _last_events)
+
+            self._json(200, { "events": _last_events })
         elif self.path == "/reply":
-            _from_target.put(body.get("reply", ""))
-            self._json(200, { "events": _to_target.get() })
+            if not _done:
+                _from_target.put(body.get("reply", ""))
+                _last_events = _to_target.get()
+                _done = any(e.get("done") for e in _last_events)
+
+            self._json(200, { "events": _last_events })
         else:
             self._json(404, { "error": "not found" })
 

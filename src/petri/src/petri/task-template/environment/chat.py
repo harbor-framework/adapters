@@ -40,6 +40,9 @@ for _ in range(300):
         break
     except urllib.error.URLError:
         time.sleep(1)
+else:
+    print(json.dumps({ "error": "user server healthcheck failed" }), flush=True)
+    sys.exit(1)
 
 
 try:
