@@ -7,8 +7,8 @@ from .cases import Case, load_cases, parity_indices, select, task_id_for
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 TEMPLATE_DIR = PACKAGE_DIR / "task-template"
-RUNTIME_MODULES = ("prompts.py", "clinic.py", "llm.py")
-VERIFIER_MODULES = ("prompts.py", "llm.py")
+RUNTIME_MODULES = ("prompts.py", "clinic.py", "llm.py", "AGENTCLINIC_LICENSE.txt")
+VERIFIER_MODULES = ("prompts.py", "llm.py", "AGENTCLINIC_LICENSE.txt")
 
 
 class AgentClinicAdapter:

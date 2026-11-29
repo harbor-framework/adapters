@@ -14,9 +14,9 @@ agents:
 #   model_name: gpt-4o-mini
 # - name: agentclinic-wrong-diagnosis
 #   import_path: agentclinic.agents.controls:WrongDiagnosisAgent
-# - name: codex
+# - name: openhands
 #   model_name: openai/gpt-4o-mini
 #   kwargs:
-#     version: "0.167.0"
+#     version: "1.6.0"
 datasets:
   - path: datasets/agentclinic

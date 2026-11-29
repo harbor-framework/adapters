@@ -52,6 +52,9 @@ async def run_consultation(
             raise ApiConnectionError(f"doctor model call failed on turn {turn + 1}: {exc}") from exc
         history += last_reply + "\n\n" + utterance + "\n\n"
         status, reply = await say(utterance)
+        if status == "over":
+            transcript.append({"turn": turn + 1, "system": system, "prompt": user, "doctor": utterance, "reply": reply})
+            break
         if status not in DIALOGUE_STATUSES:
             raise RuntimeRequestError(f"clinic returned status {status} on turn {turn + 1}: {reply[:200]}")
         transcript.append({"turn": turn + 1, "system": system, "prompt": user, "doctor": utterance, "reply": reply})

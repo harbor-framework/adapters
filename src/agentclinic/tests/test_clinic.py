@@ -463,6 +463,342 @@ def test_seal_closes_the_consultation():
     assert len(world.calls) == 1 and clinic.snapshot()["sealed"] is True
 
 
+def test_seal_during_a_turn_write_cannot_be_undone():
+    import threading
+
+    from agentclinic.clinic import ClinicStateError
+
+    writing = threading.Event()
+    release = threading.Event()
+    disk = []
+
+    def persist(state):
+        if state["turns"] == 1 and state["pending"] is None and not state["sealed"] and not writing.is_set():
+            writing.set()
+            release.wait(5)
+        disk.append(json.loads(json.dumps(state)))
+
+    clinic, _ = _clinic(on_change=persist)
+    outcome = {}
+
+    def turn():
+        try:
+            outcome["status"] = clinic.say_with_status("Q1")[0]
+        except ClinicStateError:
+            outcome["status"] = "failed"
+
+    worker = threading.Thread(target=turn)
+    worker.start()
+    assert writing.wait(5)
+    sealer = threading.Thread(target=clinic.seal)
+    sealer.start()
+    sealer.join(0.2)
+    release.set()
+    worker.join(5)
+    sealer.join(5)
+    final = clinic.snapshot()
+    assert final["sealed"] is True
+    first_sealed = next(i for i, state in enumerate(disk) if state["sealed"])
+    assert all(state["sealed"] for state in disk[first_sealed:])
+    assert disk[-1] == json.loads(json.dumps(final))
+    assert final["turns"] == (1 if outcome["status"] == "ok" else 0)
+
+
+def test_turn_still_running_when_the_seal_wait_ends_fails_and_leaves_the_sealed_state():
+    import threading
+
+    from agentclinic.clinic import ClinicStateError
+
+    entered = threading.Event()
+    release = threading.Event()
+    disk = []
+
+    def slow(model, system, user):
+        entered.set()
+        release.wait(5)
+        return "Patient reply."
+
+    clinic, _ = _clinic(llm=slow, on_change=lambda state: disk.append(json.loads(json.dumps(state))))
+    errors = []
+
+    def turn():
+        try:
+            clinic.say_with_status("Q1")
+        except ClinicStateError as exc:
+            errors.append(exc)
+
+    worker = threading.Thread(target=turn)
+    worker.start()
+    assert entered.wait(5)
+    sealed = clinic.seal(wait=0.1)
+    release.set()
+    worker.join(5)
+    assert errors and "closed" in str(errors[0])
+    assert disk[-1]["sealed"] is True and disk[-1] == json.loads(json.dumps(sealed))
+    assert clinic.snapshot()["sealed"] is True and clinic.snapshot()["turns"] == 0
+
+
+def test_seal_waits_for_an_in_flight_call_and_records_it():
+    import threading
+
+    entered = threading.Event()
+    release = threading.Event()
+
+    def slow(model, system, user):
+        entered.set()
+        release.wait(5)
+        return "Patient reply."
+
+    clinic, _ = _clinic(llm=slow)
+    outcome = {}
+    worker = threading.Thread(target=lambda: outcome.update(status=clinic.say_with_status("Q1")[0]))
+    worker.start()
+    assert entered.wait(5)
+    sealed = {}
+    sealer = threading.Thread(target=lambda: sealed.update(clinic.seal(wait=5)))
+    sealer.start()
+    sealer.join(0.3)
+    assert sealer.is_alive() and clinic.snapshot()["sealed"] is False
+    release.set()
+    worker.join(5)
+    sealer.join(5)
+    assert outcome["status"] == "ok"
+    assert sealed["sealed"] is True and sealed["turns"] == 1 and sealed["pending"] is None
+    assert sealed["transcript"][-1] == {"role": "patient", "text": "Patient reply."}
+
+
+def test_closed_clinic_does_not_dispatch_a_simulator_call():
+    from agentclinic.clinic import ClinicStateError
+
+    calls = []
+    clinic, _ = _clinic(llm=lambda *a: calls.append(a) or "Patient reply.")
+    clinic.seal()
+    with pytest.raises(ClinicStateError):
+        clinic._call("patient", "system", "user")
+    assert calls == [] and clinic.snapshot()["pending"] is None
+
+
+def test_provider_failure_after_seal_is_a_state_error():
+    from agentclinic.clinic import ClinicLLMError, ClinicStateError
+
+    holder = {}
+
+    def sealed_then_down(model, system, user):
+        holder["clinic"].seal(wait=0)
+        raise TimeoutError("provider down")
+
+    clinic, _ = _clinic(llm=sealed_then_down)
+    holder["clinic"] = clinic
+    with pytest.raises(ClinicStateError) as caught:
+        clinic.ask_patient("Q1")
+    assert not isinstance(caught.value, ClinicLLMError)
+    state = clinic.snapshot()
+    assert state["sealed"] is True and state["errors"] == [] and state["simulator_unrecovered"] is False
+
+
+def test_second_seal_after_restart_does_not_rewrite():
+    first, _ = _clinic()
+    first.ask_patient("Q1")
+    saved = json.loads(json.dumps(first.seal()))
+    writes = []
+    resumed = Clinic(
+        case=load_cases(FIXTURE)[0].runtime_view(),
+        llm=lambda *a: "Patient reply.",
+        patient_model="m",
+        measurement_model="m",
+        on_change=writes.append,
+        initial_state=saved,
+    )
+    assert resumed.seal() == saved
+    assert writes == []
+
+
+def test_byte_cap_rejects_token_dense_messages_without_a_turn():
+    calls = []
+    clinic, _ = _clinic(llm=lambda *a: calls.append(a) or "Patient reply.")
+    dense = "\U0001d538" * 1001
+    assert len(dense) <= prompts.MAX_UTTERANCE_CHARS and len(dense.encode("utf-8")) > prompts.MAX_UTTERANCE_BYTES
+    status, reply = clinic.say_with_status(dense)
+    assert status == "rejected" and "bytes" in reply and "No turn was used" in reply
+    assert clinic.snapshot()["turns"] == 0 and calls == []
+    assert clinic.say_with_status("\U0001d538" * 1000)[0] == "ok"
+    assert clinic.snapshot()["turns"] == 1
+
+
+def test_twenty_turns_of_capped_messages_stay_within_the_simulator_context():
+    assert prompts.MAX_UTTERANCE_BYTES * prompts.MAX_INFERENCES <= 100_000
+
+
+class _IncompleteOnce:
+    def __init__(self):
+        self.last_incomplete = False
+        self.calls = 0
+        self.last_model = "gpt-4o-mini-2024-07-18"
+
+    def __call__(self, model, system, user):
+        self.calls += 1
+        self.last_incomplete = self.calls == 1
+        return "" if self.calls == 1 else "Patient reply."
+
+
+def test_incomplete_simulator_reply_uses_a_neutral_reply_and_the_turn():
+    llm = _IncompleteOnce()
+    clinic, _ = _clinic(llm=llm)
+    status, reply = clinic.say_with_status("Q1")
+    assert status == "ok" and reply == "The patient does not answer."
+    state = clinic.snapshot()
+    assert state["turns"] == 1 and state["errors"] == [] and state["simulator_unrecovered"] is False
+    assert state["transcript"][-1] == {"role": "patient", "text": "The patient does not answer.", "incomplete": True}
+    assert clinic.say_with_status("Q2") == ("ok", "Patient reply.")
+    assert clinic.snapshot()["turns"] == 2
+
+
+def test_rejected_simulator_request_ends_the_consultation_and_is_graded():
+    class Rejected(RuntimeError):
+        request_rejected = True
+        status = 400
+
+    calls = []
+
+    def rejecting(model, system, user):
+        calls.append(system)
+        raise Rejected("the provider rejected the request (HTTP 400: context_length_exceeded)")
+
+    clinic, _ = _clinic(llm=rejecting)
+    status, reply = clinic.say_with_status("Q1")
+    assert status == "over" and "ended" in reply
+    state = clinic.snapshot()
+    assert state["turns"] == 1 and state["diagnosis"] is None and state["pending"] is None
+    assert state["simulator_unrecovered"] is False and "HTTP 400" in state["ended_reason"]
+    assert clinic.say_with_status("Q2")[0] == "over" and clinic.say_with_status("DIAGNOSIS READY: x")[0] == "over"
+    assert clinic.snapshot()["turns"] == 1 and len(calls) == 1
+
+
+def test_configuration_failure_on_a_simulator_call_is_an_infrastructure_error(monkeypatch):
+    import io
+
+    from agentclinic import llm
+
+    def urlopen(request, timeout):
+        payload = json.dumps({"error": {"code": "unsupported_parameter", "param": "max_tokens"}}).encode()
+        raise llm.urllib.error.HTTPError(request.full_url, 400, "error", {}, io.BytesIO(payload))
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", urlopen)
+    client = llm.ChatClient(base_url="http://x/v1", api_key="k", tries=3, retry_sleep=0)
+    client.stop_on_incomplete = True
+    client.complete_reasons = ("stop", "length")
+    clinic, _ = _clinic(llm=client)
+    with pytest.raises(ClinicLLMError):
+        clinic.ask_patient("Q1")
+    state = clinic.snapshot()
+    assert state["simulator_unrecovered"] is True and state["ended_reason"] is None and state["turns"] == 0
+
+
+def test_slow_neutral_resend_is_recorded_before_the_seal_wait_ends(monkeypatch):
+    import io
+    import socket
+    import threading
+    import time as clock
+
+    from agentclinic import llm
+
+    calls = []
+
+    class Response(io.BytesIO):
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def urlopen(request, timeout):
+        calls.append(timeout)
+        if len(calls) == 1:
+            raise llm.urllib.error.HTTPError(request.full_url, 400, "error", {}, io.BytesIO(b"bad request"))
+        if timeout < 3.0:
+            clock.sleep(timeout)
+            raise socket.timeout("timed out")
+        clock.sleep(3.0)
+        body = {"model": "m", "choices": [{"message": {"content": "OK"}, "finish_reason": "stop"}]}
+        return Response(json.dumps(body).encode())
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", urlopen)
+    client = llm.ChatClient(base_url="http://x/v1", api_key="k", tries=3, retry_sleep=0, deadline=0.6)
+    client.stop_on_incomplete = True
+    client.complete_reasons = ("stop", "length")
+    clinic, _ = _clinic(llm=client)
+    worker = threading.Thread(target=lambda: pytest.raises(ClinicLLMError, clinic.ask_patient, "Q1"))
+    worker.start()
+    clock.sleep(0.05)
+    sealed = clinic.seal(wait=0.6 + 0.4)
+    worker.join(5)
+    assert sealed["pending"] is None and sealed["simulator_unrecovered"] is True
+    assert "LLMConfigurationError" in sealed["errors"][-1]
+
+
+def test_trickling_neutral_resend_is_recorded_before_the_seal_wait_ends(monkeypatch):
+    import io
+    import threading
+    import time as clock
+
+    from agentclinic import llm
+
+    calls = []
+
+    class Trickle(io.BytesIO):
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self, *args):
+            for _ in range(30):
+                clock.sleep(0.1)
+            body = {"model": "m", "choices": [{"message": {"content": "OK"}, "finish_reason": "stop"}]}
+            return json.dumps(body).encode()
+
+    def urlopen(request, timeout):
+        calls.append(timeout)
+        if len(calls) == 1:
+            raise llm.urllib.error.HTTPError(request.full_url, 400, "error", {}, io.BytesIO(b"bad request"))
+        return Trickle()
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", urlopen)
+    client = llm.ChatClient(base_url="http://x/v1", api_key="k", tries=3, retry_sleep=0, deadline=0.6)
+    client.stop_on_incomplete = True
+    client.complete_reasons = ("stop", "length")
+    clinic, _ = _clinic(llm=client)
+    worker = threading.Thread(target=lambda: pytest.raises(ClinicLLMError, clinic.ask_patient, "Q1"))
+    worker.start()
+    clock.sleep(0.05)
+    sealed = clinic.seal(wait=0.6 + 0.4)
+    worker.join(5)
+    assert sealed["pending"] is None and sealed["simulator_unrecovered"] is True
+    assert "timed out" in sealed["errors"][-1]
+
+
+def test_resume_from_a_sealed_state_stays_sealed():
+    first, _ = _clinic()
+    first.ask_patient("Q1")
+    saved = json.loads(json.dumps(first.seal()))
+    calls = []
+    resumed = Clinic(
+        case=load_cases(FIXTURE)[0].runtime_view(),
+        llm=lambda *a: calls.append(a) or "Patient reply.",
+        patient_model="m",
+        measurement_model="m",
+        initial_state=saved,
+    )
+    assert resumed.snapshot()["sealed"] is True
+    assert resumed.say_with_status("Q2")[0] == "closed"
+    assert calls == [] and resumed.snapshot()["turns"] == 1
+
+
 def test_resume_with_a_lost_in_flight_call_is_unrecovered():
     first, _ = _clinic()
     first.ask_patient("Q1")

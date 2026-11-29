@@ -69,6 +69,17 @@ def test_run_consultation_refuses_protocol_statuses_not_dialogue():
         anyio.run(run_consultation, "objective", ScriptedDoctor(["Hi"]), busy, "m")
 
 
+def test_run_consultation_stops_when_the_clinic_ends_the_consultation():
+    said = []
+
+    async def say(text):
+        said.append(text)
+        return ("over", "The consultation has ended.") if len(said) == 2 else ("ok", "reply")
+
+    transcript = anyio.run(run_consultation, "objective", ScriptedDoctor(["Hi", "Q2", "Q3"]), say, "m")
+    assert said == ["Hi", "Q2"] and len(transcript) == 2 and transcript[-1]["reply"] == "The consultation has ended."
+
+
 def test_patient_dialogue_that_looks_like_a_status_is_accepted():
     async def say(text):
         return "ok", "Busy: I have been busy at work and tired."

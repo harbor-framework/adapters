@@ -51,8 +51,8 @@ class ClinicGateway:
         self.wait_sec = wait_sec
         self.timeout_sec = timeout_sec
 
-    async def post(self, action: str, text: str) -> tuple[str, str]:
-        command = " ".join(
+    def command(self, action: str, text: str) -> str:
+        return " ".join(
             [
                 shlex.quote(self.python),
                 "-c",
@@ -63,7 +63,9 @@ class ClinicGateway:
                 str(self.wait_sec),
             ]
         )
-        result = await self.environment.exec(command, timeout_sec=self.timeout_sec)
+
+    async def post(self, action: str, text: str) -> tuple[str, str]:
+        result = await self.environment.exec(self.command(action, text), timeout_sec=self.timeout_sec)
         if result.return_code != 0:
             raise RuntimeRequestError(f"clinic client exited with {result.return_code}: {(result.stderr or '')[:300]}")
         lines = [line for line in (result.stdout or "").splitlines() if line.strip()]

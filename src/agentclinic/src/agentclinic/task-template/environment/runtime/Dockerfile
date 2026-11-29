@@ -7,7 +7,7 @@ ENV PYTHONUNBUFFERED=1
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY prompts.py clinic.py llm.py server.py seal.py case.json ./
+COPY prompts.py clinic.py llm.py server.py seal.py case.json AGENTCLINIC_LICENSE.txt ./
 
 EXPOSE 8000
 

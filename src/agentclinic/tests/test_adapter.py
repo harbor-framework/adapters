@@ -9,6 +9,7 @@ from agentclinic.adapter import AgentClinicAdapter
 from agentclinic.cases import load_cases
 
 FIXTURE = Path(__file__).parent / "fixtures" / "medqa_ext_sample.jsonl"
+PINNED_MODEL = "gpt-4o-mini-2024-07-18"
 REQUIRED = [
     "task.toml",
     "instruction.md",
@@ -51,6 +52,17 @@ def test_generate_three(generated):
                     assert token not in text, (path, token)
 
 
+def test_upstream_licence_travels_with_every_copy_of_the_prompts(generated):
+    _, paths = generated
+    package = Path(__file__).resolve().parents[1] / "src" / "agentclinic"
+    notice = (package / "AGENTCLINIC_LICENSE.txt").read_text()
+    assert "MIT License" in notice and "Copyright (c) 2024 Samuel Schmidgall" in notice
+    assert "Permission is hereby granted" in notice
+    for folder in ("environment/runtime", "tests"):
+        assert (paths[0] / folder / "AGENTCLINIC_LICENSE.txt").read_text() == notice
+        assert (paths[0] / folder / "prompts.py").exists()
+
+
 def test_task_toml(generated):
     _, paths = generated
     config = tomllib.loads((paths[1] / "task.toml").read_text())
@@ -59,12 +71,40 @@ def test_task_toml(generated):
     assert config["task"]["authors"][0] == {"name": "Samuel Schmidgall"}
     assert len(config["task"]["authors"]) == 6
     assert config["verifier"]["environment_mode"] == "separate"
-    assert config["verifier"]["env"]["AGENTCLINIC_MODERATOR_MODEL"] == "gpt-4o-mini"
+    assert config["verifier"]["env"]["AGENTCLINIC_MODERATOR_MODEL"] == PINNED_MODEL
     assert config["artifacts"] == [{"source": "/root/logs", "service": "clinic"}]
-    assert config["verifier"]["collect"] == [{"service": "clinic", "command": "python3 /app/seal.py"}]
+    assert config["verifier"]["collect"] == [
+        {"service": "clinic", "command": "python3 /app/seal.py", "timeout_sec": 300.0}
+    ]
     assert config["environment"]["mcp_servers"] == [
         {"name": "clinic", "transport": "streamable-http", "url": "http://clinic:8000/mcp"}
     ]
+
+
+def test_judge_and_simulators_request_the_dated_snapshot(generated):
+    _, paths = generated
+    task = paths[0]
+    config = tomllib.loads((task / "task.toml").read_text())
+    compose = (task / "environment" / "docker-compose.yaml").read_text()
+    assert config["verifier"]["env"]["AGENTCLINIC_MODERATOR_MODEL"] == PINNED_MODEL
+    for key in ("AGENTCLINIC_PATIENT_MODEL", "AGENTCLINIC_MEASUREMENT_MODEL"):
+        assert config["environment"]["env"][key] == f"${{{key}:-{PINNED_MODEL}}}"
+        assert f"{key}=${{{key}:-{PINNED_MODEL}}}" in compose
+    assert f'DEFAULT_MODERATOR_MODEL = "{PINNED_MODEL}"' in (task / "tests" / "judge.py").read_text()
+    assert f'DEFAULT_MODEL = "{PINNED_MODEL}"' in (task / "environment" / "runtime" / "server.py").read_text()
+
+
+def test_collect_hook_outlasts_the_seal_wait(generated):
+    _, paths = generated
+    config = tomllib.loads((paths[0] / "task.toml").read_text())
+    assert config["verifier"]["collect"][0]["timeout_sec"] >= 240 + 30
+
+
+def test_sidecar_image_carries_the_upstream_licence(generated):
+    _, paths = generated
+    dockerfile = (paths[0] / "environment" / "runtime" / "Dockerfile").read_text()
+    copy_line = next(line for line in dockerfile.splitlines() if line.startswith("COPY") and "prompts.py" in line)
+    assert "AGENTCLINIC_LICENSE.txt" in copy_line.split()
 
 
 def test_task_toml_loads_in_harbor(generated):
@@ -84,6 +124,15 @@ def test_instruction_starts_with_upstream_doctor_prompt_and_hides_benchmark(gene
         assert word not in text.lower()
     for tool in ("ask_patient", "request_test", "submit_diagnosis", "get_status"):
         assert tool in text
+
+
+def test_instruction_states_the_enforced_message_limit(generated):
+    _, paths = generated
+    text = (paths[0] / "instruction.md").read_text()
+    assert (
+        f"Messages longer than {prompts.MAX_UTTERANCE_CHARS:,} characters or {prompts.MAX_UTTERANCE_BYTES:,} bytes are rejected"
+        in text
+    )
 
 
 def test_diagnosis_only_in_solution_and_tests(generated):
@@ -185,4 +234,6 @@ def test_job_configs_load_in_harbor(name, dataset, agent):
 def test_run_config_lists_commented_alternatives():
     text = (Path(__file__).resolve().parents[1] / "run_agentclinic.yaml").read_text()
     assert "#   import_path: agentclinic.agents.doctor:AgentClinicDoctorAgent" in text
-    assert "# - name: codex" in text
+    assert "# - name: openhands" in text
+    assert '#     version: "1.6.0"' in text
+    assert "codex" not in text

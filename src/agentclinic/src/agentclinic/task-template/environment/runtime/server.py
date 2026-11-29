@@ -8,12 +8,14 @@ from pathlib import Path
 
 from clinic import Clinic, ClinicLLMError, ClinicStateError
 from fastmcp import FastMCP
-from llm import ChatClient
+from llm import DEFAULT_DEADLINE, ChatClient
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-DEFAULT_MODEL = "gpt-4o-mini"
+DEFAULT_MODEL = "gpt-4o-mini-2024-07-18"
+SEAL_WAIT_CAP = 240.0
+SEAL_WAIT_MARGIN = 10.0
 
 ASK_PATIENT = "Say one line of dialogue to the patient (a question, or an examination you perform) and get the patient's reply. Uses one of your turns."
 REQUEST_TEST = "Order a medical test or measurement by name, for example Chest_X-Ray, and get the result from the measurement reader. Uses one of your turns."
@@ -40,9 +42,15 @@ class LazyChat:
     def last_model(self) -> str | None:
         return getattr(self._client, "last_model", None)
 
+    @property
+    def last_incomplete(self) -> bool:
+        return bool(getattr(self._client, "last_incomplete", False))
+
     def __call__(self, model: str, system: str, user: str) -> str:
         if self._client is None:
             self._client = ChatClient.from_env()
+            self._client.stop_on_incomplete = True
+            self._client.complete_reasons = ("stop", "length")
         return self._client(model, system, user)
 
 
@@ -52,7 +60,9 @@ def status_of(clinic: Clinic) -> dict:
         "turns_used": state["turns"],
         "max_turns": state["max_turns"],
         "turns_remaining": max(state["max_turns"] - state["turns"], 0),
-        "consultation_over": state["diagnosis"] is not None or state["turns"] >= state["max_turns"],
+        "consultation_over": state["diagnosis"] is not None
+        or state["turns"] >= state["max_turns"]
+        or bool(state.get("ended_reason")),
         "call_in_progress": state["pending"] is not None,
         "last_reply": state["last_reply"],
     }
@@ -113,9 +123,16 @@ def state_path_from_env() -> Path:
     return Path(os.environ.get("AGENTCLINIC_STATE_PATH", "/root/logs/consultation_state.json"))
 
 
-def install_seal_handler(clinic: Clinic, state_path: Path) -> None:
+def seal_wait_from_env() -> float:
+    deadline = float(os.environ.get("AGENTCLINIC_LLM_DEADLINE") or DEFAULT_DEADLINE)
+    return min(deadline, SEAL_WAIT_CAP) + SEAL_WAIT_MARGIN
+
+
+def install_seal_handler(clinic: Clinic) -> None:
+    wait = seal_wait_from_env()
+
     def seal_in_background(signum, frame):
-        threading.Thread(target=lambda: write_state(state_path, clinic.seal()), daemon=True).start()
+        threading.Thread(target=clinic.seal, kwargs={"wait": wait}, daemon=True).start()
 
     signal.signal(signal.SIGUSR1, seal_in_background)
 
@@ -132,11 +149,13 @@ def build_from_env(llm: Callable[[str, str, str], str] | None = None) -> tuple[F
         on_change=lambda state: write_state(state_path, state),
         initial_state=saved,
     )
-    write_state(state_path, clinic.snapshot())
+    current = clinic.snapshot()
+    if not current["sealed"]:
+        write_state(state_path, current)
     return build_server(clinic), clinic
 
 
 if __name__ == "__main__":
     server, clinic = build_from_env()
-    install_seal_handler(clinic, state_path_from_env())
+    install_seal_handler(clinic)
     server.run(transport="streamable-http", host="0.0.0.0", port=8000)

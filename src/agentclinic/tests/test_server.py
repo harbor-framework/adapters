@@ -198,7 +198,7 @@ def test_sigusr1_seals_state_to_disk(runtime):
     _call(mcp, "ask_patient", {"question": "Hi"})
     previous = signal.getsignal(signal.SIGUSR1)
     try:
-        server.install_seal_handler(clinic, state_path)
+        server.install_seal_handler(clinic)
         os.kill(os.getpid(), signal.SIGUSR1)
         for _ in range(100):
             state = json.loads(state_path.read_text())
@@ -208,6 +208,110 @@ def test_sigusr1_seals_state_to_disk(runtime):
     finally:
         signal.signal(signal.SIGUSR1, previous)
     assert state["sealed"] is True and state["turns"] == 1
+
+
+def test_simulator_client_classifies_incomplete_replies(tmp_path, monkeypatch):
+    server = import_runtime(tmp_path / "runtime")
+    created = []
+
+    class FakeClient:
+        last_model = "gpt-4o-mini-2024-07-18"
+        last_incomplete = True
+        stop_on_incomplete = False
+        complete_reasons = ("stop",)
+
+        def __call__(self, model, system, user):
+            return ""
+
+    def from_env(cls):
+        client = FakeClient()
+        created.append(client)
+        return client
+
+    monkeypatch.setattr(server.ChatClient, "from_env", classmethod(from_env))
+    chat = server.LazyChat()
+    chat("m", "s", "u")
+    assert created[0].stop_on_incomplete is True and created[0].complete_reasons == ("stop", "length")
+    assert chat.last_incomplete is True
+
+
+def test_restart_after_seal_keeps_the_sealed_file(tmp_path, monkeypatch):
+    case = load_cases(FIXTURE)[0]
+    monkeypatch.setenv("AGENTCLINIC_CASE_PATH", str(write_case(tmp_path / "case.json", case)))
+    state_path = tmp_path / "logs" / "state.json"
+    monkeypatch.setenv("AGENTCLINIC_STATE_PATH", str(state_path))
+    server = import_runtime(tmp_path / "runtime")
+    _, clinic = server.build_from_env(llm=lambda *a: "reply")
+    clinic.ask_patient("Q1")
+    clinic.seal()
+    sealed_text = state_path.read_text()
+    assert json.loads(sealed_text)["sealed"] is True
+    _, restarted = server.build_from_env(llm=lambda *a: "reply")
+    assert restarted.say_with_status("Q2")[0] == "closed"
+    restarted.seal()
+    assert state_path.read_text() == sealed_text
+
+
+def _seal_script():
+    import importlib.util
+
+    script = Path(__file__).resolve().parents[1] / "src/agentclinic/task-template/environment/runtime/seal.py"
+    spec = importlib.util.spec_from_file_location("seal_script", script)
+    seal = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(seal)
+    return seal
+
+
+@pytest.mark.parametrize("deadline", ["5", "50", "240", "900", ""])
+def test_seal_waits_for_in_flight_calls_within_the_llm_deadline(tmp_path, monkeypatch, deadline):
+    server = import_runtime(tmp_path / "runtime")
+    monkeypatch.setenv("AGENTCLINIC_LLM_DEADLINE", deadline)
+    wait = server.seal_wait_from_env()
+    expected = min(float(deadline or 50), server.SEAL_WAIT_CAP)
+    assert expected < wait <= expected + 15
+    assert _seal_script().poll_timeout_from_env() >= wait + 10
+
+
+def test_sigusr1_seal_waits_for_the_in_flight_turn(tmp_path, monkeypatch):
+    import os
+    import signal
+    import threading
+    import time
+
+    case = load_cases(FIXTURE)[0]
+    monkeypatch.setenv("AGENTCLINIC_CASE_PATH", str(write_case(tmp_path / "case.json", case)))
+    state_path = tmp_path / "logs" / "state.json"
+    monkeypatch.setenv("AGENTCLINIC_STATE_PATH", str(state_path))
+    monkeypatch.setenv("AGENTCLINIC_LLM_DEADLINE", "5")
+    server = import_runtime(tmp_path / "runtime")
+    entered = threading.Event()
+    release = threading.Event()
+
+    def slow(model, system, user):
+        entered.set()
+        release.wait(5)
+        return "Patient reply."
+
+    _, clinic = server.build_from_env(llm=slow)
+    worker = threading.Thread(target=clinic.ask_patient, args=("Q1",))
+    worker.start()
+    assert entered.wait(5)
+    previous = signal.getsignal(signal.SIGUSR1)
+    try:
+        server.install_seal_handler(clinic)
+        os.kill(os.getpid(), signal.SIGUSR1)
+        time.sleep(0.3)
+        assert json.loads(state_path.read_text())["sealed"] is False
+        release.set()
+        worker.join(5)
+        for _ in range(100):
+            state = json.loads(state_path.read_text())
+            if state.get("sealed"):
+                break
+            time.sleep(0.02)
+    finally:
+        signal.signal(signal.SIGUSR1, previous)
+    assert state["sealed"] is True and state["turns"] == 1 and state["pending"] is None
 
 
 def test_seal_script_waits_for_sealed_state(tmp_path):
@@ -230,11 +334,14 @@ def test_served_model_is_recorded_through_the_default_client(tmp_path, monkeypat
     state_path = tmp_path / "logs" / "state.json"
     monkeypatch.setenv("AGENTCLINIC_STATE_PATH", str(state_path))
 
+    requested = []
+
     class FakeClient:
         last_model = None
 
         def __call__(self, model, system, user):
-            self.last_model = model + "-2024-07-18"
+            requested.append(model)
+            self.last_model = "gpt-4o-mini-2024-07-18"
             return "Patient reply."
 
     monkeypatch.setattr(server.ChatClient, "from_env", classmethod(lambda cls: FakeClient()))
@@ -243,3 +350,4 @@ def test_served_model_is_recorded_through_the_default_client(tmp_path, monkeypat
     clinic.request_test("CBC")
     served = json.loads(state_path.read_text())["served_models"]
     assert served == {"patient": "gpt-4o-mini-2024-07-18", "measurement": "gpt-4o-mini-2024-07-18"}
+    assert requested == ["gpt-4o-mini-2024-07-18", "gpt-4o-mini-2024-07-18"]

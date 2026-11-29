@@ -59,8 +59,9 @@ class FakeChat:
         self.last_model = "gpt-4o-mini-2024-07-18"
         self.last_finish_reason = "stop"
 
-    def __call__(self, model, system, user):
+    def __call__(self, model, system, user, **kwargs):
         self.calls.append((model, system, user))
+        self.kwargs = kwargs
         if self.fail:
             raise RuntimeError("moderator endpoint down")
         return self.reply
@@ -116,17 +117,144 @@ def test_recovered_errors_and_restarts_are_still_graded(judge):
     assert judge.grade(no_diagnosis, CASE, FakeChat(), "gpt-4o-mini")["reward"] == 0
 
 
-@pytest.mark.parametrize("reply", ["", " "])
-def test_empty_moderator_reply_is_a_verifier_error(judge, reply):
-    with pytest.raises(judge.VerifierError, match="moderator"):
-        judge.grade(_state(), CASE, FakeChat(reply), "gpt-4o-mini")
+@pytest.mark.parametrize("reply", ["", " ", " \n"])
+def test_empty_completed_moderator_reply_scores_zero_by_the_upstream_rule(judge, reply):
+    result = judge.grade(_state(), CASE, FakeChat(reply), "gpt-4o-mini-2024-07-18")
+    assert result["reward"] == 0 and result["correct"] is False and result["moderator_reply"] == reply
 
 
-def test_filtered_moderator_reply_is_a_verifier_error(judge):
+def test_explicit_null_finish_reason_is_incomplete(judge):
+    chat = FakeChat("Yes")
+    chat.last_finish_reason = None
+    chat.last_incomplete = True
+    result = judge.grade(_state(), CASE, chat, "gpt-4o-mini-2024-07-18")
+    assert result["reward"] == 0 and "did not complete" in result["reward_reason"]
+
+
+def test_rejected_moderator_request_scores_zero_with_the_reason(judge):
+    class Rejecting(FakeChat):
+        def __call__(self, model, system, user, **kwargs):
+            self.calls.append((model, system, user))
+            error = RuntimeError("HTTP 400: invalid_prompt")
+            error.request_rejected = True
+            error.status = 400
+            raise error
+
+    result = judge.grade(_state(), CASE, Rejecting(), "gpt-4o-mini-2024-07-18")
+    assert result["reward"] == 0 and "HTTP 400" in result["reward_reason"]
+
+
+@pytest.mark.parametrize("reply", ["", "Ye", "Yes"])
+def test_filtered_moderator_reply_scores_zero_with_the_reason(judge, reply):
+    chat = FakeChat(reply)
+    chat.last_finish_reason = "content_filter"
+    result = judge.grade(_state(), CASE, chat, "gpt-4o-mini-2024-07-18")
+    assert result["reward"] == 0 and result["correct"] is False
+    assert result["moderator_finish_reason"] == "content_filter" and "content_filter" in result["reward_reason"]
+
+
+def test_main_filtered_moderator_reply_writes_a_zero_reward(judge, tmp_path, monkeypatch):
     chat = FakeChat("Yes")
     chat.last_finish_reason = "content_filter"
-    with pytest.raises(judge.VerifierError, match="content_filter"):
-        judge.grade(_state(), CASE, chat, "gpt-4o-mini")
+    code, reward, result = _run_main(judge, tmp_path, _state(), chat, monkeypatch)
+    assert code == 0 and reward.read_text() == "0"
+    assert "content_filter" in json.loads(result.read_text())["reward_reason"]
+
+
+def test_reply_without_finish_reason_keeps_the_upstream_rule(judge):
+    chat = FakeChat("Yes")
+    chat.last_finish_reason = None
+    assert judge.grade(_state(), CASE, chat, "gpt-4o-mini-2024-07-18")["reward"] == 1
+
+
+@pytest.mark.parametrize("reply", ["Yes", "No", "", "Ye"])
+def test_truncated_moderator_reply_scores_zero_with_the_reason(judge, reply):
+    chat = FakeChat(reply)
+    chat.last_finish_reason = "length"
+    result = judge.grade(_state(), CASE, chat, "gpt-4o-mini-2024-07-18")
+    assert result["reward"] == 0 and result["correct"] is False
+    assert result["moderator_finish_reason"] == "length" and "length" in result["reward_reason"]
+    assert len(chat.calls) == 1
+
+
+def test_main_truncated_moderator_reply_writes_a_zero_reward(judge, tmp_path, monkeypatch):
+    chat = FakeChat("Yes")
+    chat.last_finish_reason = "length"
+    code, reward, result = _run_main(judge, tmp_path, _state(), chat, monkeypatch)
+    assert code == 0 and reward.read_text() == "0"
+    assert "length" in json.loads(result.read_text())["reward_reason"]
+
+
+def test_completed_moderator_reply_keeps_the_upstream_rule(judge):
+    result = judge.grade(_state(), CASE, FakeChat("Yes"), "gpt-4o-mini-2024-07-18")
+    assert result["reward"] == 1 and result["reward_reason"] is None
+
+
+def test_judge_client_stops_on_incomplete_replies(judge, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    chat = judge.make_chat()
+    assert chat.stop_on_incomplete is True and chat.complete_reasons == ("stop",)
+
+
+def test_moderator_configuration_failure_leaves_no_reward(judge, tmp_path, monkeypatch):
+    import importlib
+
+    llm = importlib.import_module("llm")
+
+    class Misconfigured(FakeChat):
+        def __call__(self, model, system, user, **kwargs):
+            self.calls.append((model, system, user))
+            raise llm.LLMConfigurationError(
+                "the provider rejected the request configuration (HTTP 400: unsupported_parameter)"
+            )
+
+    code, reward, result = _run_main(judge, tmp_path, _state(), Misconfigured(), monkeypatch)
+    assert code != 0 and not reward.exists() and "unsupported_parameter" in json.loads(result.read_text())["error"]
+
+
+def test_judge_resend_keeps_the_reference_and_replaces_only_the_diagnosis(judge):
+    chat = FakeChat("Yes")
+    judge.grade(_state(), CASE, chat, "gpt-4o-mini-2024-07-18")
+    assert chat.kwargs["probe_user"] == prompts.moderator_user_prompt(
+        CASE["correct_diagnosis"], prompts.NEUTRAL_DIAGNOSIS
+    )
+    assert chat.calls[0][2] == prompts.moderator_user_prompt(CASE["correct_diagnosis"], _state()["diagnosis"])
+
+
+def test_filter_on_the_reference_alone_is_a_configuration_failure(judge, monkeypatch):
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if CASE["correct_diagnosis"] in body["messages"][1]["content"]:
+                status, payload = 400, {"error": {"code": "content_filter", "param": "messages", "message": "filtered"}}
+            else:
+                status, payload = (
+                    200,
+                    {"model": "m", "choices": [{"message": {"content": "No"}, "finish_reason": "stop"}]},
+                )
+            data = json.dumps(payload).encode()
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setenv("OPENAI_BASE_URL", f"http://127.0.0.1:{server.server_port}/v1")
+    monkeypatch.setenv("AGENTCLINIC_LLM_DEADLINE", "5")
+    try:
+        with pytest.raises(Exception) as caught:
+            judge.grade(_state(), CASE, judge.make_chat(), "gpt-4o-mini-2024-07-18")
+    finally:
+        server.shutdown()
+    assert type(caught.value).__name__ == "LLMConfigurationError"
 
 
 def _run_main(judge, tmp_path, state, chat, monkeypatch):

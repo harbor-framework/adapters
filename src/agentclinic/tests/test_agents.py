@@ -73,9 +73,68 @@ def test_wrong_diagnosis_control_agent(clinic, tmp_path):
     assert state["turns"] == 1 and world.calls == []
 
 
+def test_in_flight_exit_control_leaves_a_call_running_and_scores_zero(tmp_path, monkeypatch):
+    import threading
+    import time
+
+    from agentclinic.agents.controls import InFlightExitAgent
+
+    server = import_runtime(tmp_path / "runtime")
+    monkeypatch.setenv("AGENTCLINIC_CASE_PATH", str(write_case(tmp_path / "case.json", load_cases(FIXTURE)[0])))
+    state_path = tmp_path / "logs" / "consultation_state.json"
+    monkeypatch.setenv("AGENTCLINIC_STATE_PATH", str(state_path))
+    entered = threading.Event()
+    release = threading.Event()
+
+    def slow(model, system, user):
+        entered.set()
+        release.wait(10)
+        return "I fainted after using the bathroom."
+
+    mcp, clinic = server.build_from_env(llm=slow)
+    with RunningClinic(mcp) as running:
+        agent = InFlightExitAgent(logs_dir=tmp_path / "agent-logs", clinic_url=running.url, python="python3")
+        assert InFlightExitAgent.name() == "agentclinic-in-flight-exit" and agent.version() == "1.0.0"
+        anyio.run(agent.run, "instruction", LocalEnvironment(), None)
+        assert entered.wait(5)
+        assert clinic.snapshot()["pending"] is not None and clinic.snapshot()["turns"] == 0
+        sealed = {}
+        sealer = threading.Thread(target=lambda: sealed.update(clinic.seal(wait=10)))
+        sealer.start()
+        time.sleep(0.2)
+        release.set()
+        sealer.join(10)
+    assert sealed["sealed"] is True and sealed["turns"] == 1 and sealed["pending"] is None
+    assert sealed["diagnosis"] is None
+
+
+def test_scripted_control_sends_each_message_and_records_statuses(clinic, tmp_path):
+    from agentclinic.agents.controls import ScriptedMessagesAgent
+
+    running, state_path, _ = clinic
+    agent = ScriptedMessagesAgent(
+        logs_dir=tmp_path / "agent-logs",
+        clinic_url=running.url,
+        python="python3",
+        messages='["Hello, what brings you in?"]',
+        flood_chars=1001,
+    )
+    assert ScriptedMessagesAgent.name() == "agentclinic-scripted-messages" and agent.version() == "1.0.0"
+    anyio.run(agent.run, "instruction", LocalEnvironment(), None)
+    log = json.loads((tmp_path / "agent-logs" / "control.json").read_text())
+    assert [entry["status"] for entry in log["sent"]] == ["rejected", "ok"]
+    assert log["sent"][0]["bytes"] == 4004 and log["sent"][0]["characters"] == 1001
+    assert json.loads(state_path.read_text())["turns"] == 1
+
+
 @pytest.mark.parametrize(
     "path",
-    ["agentclinic.agents.controls:WrongDiagnosisAgent", "agentclinic.agents.doctor:AgentClinicDoctorAgent"],
+    [
+        "agentclinic.agents.controls:WrongDiagnosisAgent",
+        "agentclinic.agents.controls:InFlightExitAgent",
+        "agentclinic.agents.controls:ScriptedMessagesAgent",
+        "agentclinic.agents.doctor:AgentClinicDoctorAgent",
+    ],
 )
 def test_agents_accept_tasks_with_mcp_servers(path):
     import importlib
