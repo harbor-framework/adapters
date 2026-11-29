@@ -1,0 +1,30 @@
+version = "1.0"
+artifacts = ["/app/output/answer.txt"]
+
+[task]
+name = "mmlu/{task_name}"
+authors = [{{name = "Dan Hendrycks"}}, {{name = "Collin Burns"}}, {{name = "Steven Basart"}}, {{name = "Andy Zou"}}, {{name = "Mantas Mazeika"}}, {{name = "Dawn Song"}}, {{name = "Jacob Steinhardt"}}]
+
+[environment]
+network_mode = "no-network"
+cpus = 1
+memory_mb = 1024
+storage_mb = 2048
+build_timeout_sec = 120
+
+[agent]
+user = 1001
+timeout_sec = 60
+network_mode = "no-network"
+
+[verifier]
+user = 0
+timeout_sec = 45
+network_mode = "no-network"
+environment_mode = "separate"
+
+[metadata]
+source_revision = "{revision}"
+subject = "{subject}"
+source_split = "test"
+source_row = {row}

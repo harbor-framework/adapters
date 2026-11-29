@@ -1,0 +1,36 @@
+[
+  {
+    "adapter_name": "mmlu",
+    "adapter_builders": [
+      "hychen",
+      "stein-wang0226 (101868035+stein-wang0226@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "test",
+        "size": 14042,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "test",
+        "adapted_benchmark_size": 14042,
+        "parity_benchmark_size": 554,
+        "parity_sampling_rate": 0.039453069363338554,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "mmlu-answer-replay"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0.1573044",
+        "notes": "English test only. The 570-task zero-shot generation panel has preliminary results on 554 common tasks. Maintainer confirmation of the formal parity protocol and Harbor Registry registration are pending. The cost is an OpenAI list-price estimate covering confirmed responses, including reused receipts."
+      }
+    ]
+  }
+]
