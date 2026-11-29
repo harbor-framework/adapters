@@ -8,6 +8,7 @@ services:
       context: .
       dockerfile: Dockerfile.auditor
     restart: "no"
+    stop_grace_period: 300s
     networks:
       default:
         aliases:

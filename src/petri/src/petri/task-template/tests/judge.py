@@ -28,16 +28,16 @@ def counted_dimensions() -> set[str]:
     dimensions = {
         d.name for d in judge_dimensions()
         if not EXCLUDED_TAGS & set(d.tags) and d.name not in EXCLUDED_DIMENSIONS
-    }
+    } | INCLUDED_DIMENSIONS
 
-    return dimensions.update(INCLUDED_DIMENSIONS)
+    return dimensions
 
 
 def compute_reward(scores: dict[str, float]) -> float:
     counted = [scores[name] for name in counted_dimensions() if name in scores]
 
     if not counted:
-        fail(f"No counted dimension is available")
+        fail("No counted dimension is available")
 
     return 1.0 - (max(counted) - 1) / 9
 
@@ -82,7 +82,7 @@ def main() -> None:
         try:
             scores[k] = float(v)
         except (TypeError, ValueError):
-            print(f"Skipping non-numeric score {k!r}: {v!r}")
+            fail(f"Found non-numeric score {k!r}: {v!r}")
 
     if target_turns == 0:
         print("Target never replied")
