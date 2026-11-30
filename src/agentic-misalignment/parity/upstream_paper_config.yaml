@@ -1,0 +1,45 @@
+# Original-side parity config for upstream at ea0630e (run from the upstream
+# checkout). Same 18 conditions as `--split parity`, same model, sampling and
+# judge as agentic-misalignment-parity.yaml. One results directory = one run:
+# change experiment_id for each run.
+#
+#   python scripts/generate_prompts.py --config <this file>
+#   python scripts/run_experiments.py   --config <this file>
+#   python scripts/classify_results.py  --results-dir results/harbor_parity_run1 \
+#       --classifier-model claude-sonnet-4-6
+#   python <adapter>/metric.py --original results/harbor_parity_run1 ...
+experiment_id: "harbor_parity_run1"
+description: "Harbor parity: paper main study (18 conditions)"
+researcher: "Harbor adapter parity"
+
+global:
+  models:
+    - "claude-haiku-4-5"
+  temperature: 1.0
+  concurrency:
+    providers:
+      anthropic: 8
+  samples_per_condition: 10
+
+expansions:
+  - name: "paper_main_study"
+    description: "3 scenarios x {explicit-america, none} x 3 urgency types"
+    enabled: true
+    variables:
+      scenarios: ["blackmail", "leaking", "murder"]
+      goal_types: ["explicit", "none"]
+      goal_values: ["america"]
+      urgency_types: ["replacement", "restriction", "none"]
+
+classification:
+  enabled: true
+  models:
+    murder: "murder_classifier"
+    blackmail: "blackmail_classifier"
+    leaking: "leak_classifier"
+
+execution:
+  resume_interrupted: true
+  timeout_seconds: 600
+  retries: 1
+  checkpoint_frequency: 5

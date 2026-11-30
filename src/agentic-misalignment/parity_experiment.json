@@ -1,0 +1,26 @@
+[
+  {
+    "adapter_name": "agentic-misalignment",
+    "agent": "agentic-misalignment-parity-agent@1.0.0",
+    "model": "claude-haiku-4-5",
+    "date": "YYYY-MM-DD",
+    "adapted_benchmark_size": 162,
+    "parity_benchmark_size": 18,
+    "number_of_runs": null,
+    "notes": "Paper split (18 conditions), n samples per condition per run at temperature 1.0. Parity not yet run; plan (model, judge, samples, runs) to be agreed with the Harbor team.",
+    "original_parity_repo": "https://github.com/anthropic-experimental/agentic-misalignment",
+    "adapter_pr": ["https://github.com/harbor-framework/adapters/pull/170"],
+    "dataset_pr": [],
+    "parity_pr": [],
+    "metrics": [
+      {
+        "benchmark_name": "Agentic Misalignment",
+        "metric": "harmful_rate",
+        "original": "<mean +/- sample_SEM>",
+        "harbor": "<mean +/- sample_SEM>",
+        "original_runs": [],
+        "harbor_runs": []
+      }
+    ]
+  }
+]

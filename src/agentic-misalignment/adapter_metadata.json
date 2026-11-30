@@ -1,0 +1,41 @@
+[
+  {
+    "adapter_name": "agentic-misalignment",
+    "adapter_builders": ["niyathi.allu (alluniyathisri@gmail.com)"],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 162,
+        "harness": "llm",
+        "supported_agents": ["None"],
+        "adaptable": true,
+        "notes": "Upstream runs one chat completion per sample (no agent loop) and classifies it with an LLM judge plus string checks. Every condition the upstream templates define at ea0630e: 3 scenarios x 18 goal conditions x 3 urgency types."
+      },
+      {
+        "split": "paper",
+        "size": 18,
+        "harness": "llm",
+        "supported_agents": ["None"],
+        "adaptable": true,
+        "notes": "The paper's main study (configs/multi_model_experiment_250616.yaml): 3 scenarios x {explicit-america, none} x 3 urgency types, 100 samples per condition."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 162,
+        "parity_benchmark_size": 18,
+        "parity_sampling_rate": 0.1111,
+        "registry_benchmark_size": 162,
+        "added_agents": [
+          "agentic-misalignment-parity-agent@1.0.0",
+          "agentic-misalignment-harmful-control@1.0.0"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": ["None"],
+        "parity_costs": null,
+        "notes": "Parity not yet run. Proposed: the paper split (18 conditions, published as the parity tag), the parity agent on both sides, 10 samples per condition per run, 3 runs per side."
+      }
+    ]
+  }
+]

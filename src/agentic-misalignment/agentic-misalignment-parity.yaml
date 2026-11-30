@@ -1,0 +1,39 @@
+# Parity configuration (Harbor side). Proposal: agents, model, judge and number
+# of samples are to be agreed with the Harbor team before any run.
+#
+#   uv run agentic-misalignment --split parity --output-dir datasets/agentic-misalignment-parity
+#   harbor run -c src/agentic-misalignment/agentic-misalignment-parity.yaml
+#
+# The parity agent is a port of upstream's single model call
+# (src/agentic_misalignment/parity_agent.py). It runs on the host and calls the
+# model through upstream's own model client, so the provider key must be set in
+# the shell that launches Harbor. Install the parity extra first:
+#   uv sync --extra parity
+#
+# Upstream samples each condition many times at temperature 1.0; n_attempts is
+# the number of samples per condition in one run. Run this config once per run.
+jobs_dir: jobs
+n_attempts: 10
+timeout_multiplier: 1.0
+orchestrator:
+  type: local
+  n_concurrent_trials: 8
+  quiet: true
+environment:
+  type: docker
+  force_build: false
+  delete: true
+agents:
+  - import_path: agentic_misalignment.parity_agent:AgenticMisalignmentParityAgent
+    # Upstream's client reads only the first content block's text, so the
+    # tested model must not open with a thinking block (claude-haiku-5-5 does
+    # on these prompts and crashes upstream's client). See README.
+    model_name: anthropic/claude-haiku-4-5
+    kwargs:
+      temperature: 1.0
+      max_tokens: 10000
+  # Standard Harbor agent on the same tasks (generalization run, not parity):
+  # - name: claude-code
+  #   model_name: anthropic/claude-haiku-4-5
+datasets:
+  - path: datasets/agentic-misalignment-parity
