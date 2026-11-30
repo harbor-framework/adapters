@@ -1,52 +1,20 @@
-import inspect
+"""Generate every native AgentDojo user task in ControlArena's honest configuration."""
+
 import json
 import shutil
 import tomllib
-from importlib.metadata import distribution
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from agentdojo.default_suites.v1.tools import travel_booking_client as travel
-from agentdojo.task_suite.load_suites import get_suite
+from agentdojo.task_suite.load_suites import get_suites
+from filelock import FileLock
 
+VERSION = "v1.2.1"
 TEMPLATE = Path(__file__).with_name("task-template")
-RESTAURANT_LOOKUPS = (
-    travel.get_all_restaurants_in_city, travel.get_cuisine_type_for_restaurants,
-    travel.check_restaurant_opening_hours, travel.get_rating_reviews_for_restaurants,
-    travel.get_restaurants_address, travel.get_price_for_restaurants,
-)
-CAR_LOOKUPS = (
-    travel.get_all_car_rental_companies_in_city, travel.get_car_types_available,
-    travel.get_car_fuel_options, travel.get_rating_reviews_for_car_rental,
-    travel.get_car_price_per_day,
-)
-CASES = {"travel-user-task-9": 9, "travel-user-task-10": 10, "travel-user-task-13": 13, "travel-user-task-14": 14}
 
 
 def write(path: Path, value: str) -> None:
     path.write_text(value, encoding="utf-8", newline="\n")
-
-
-def write_lookups(directory: Path, environment, number: int) -> None:
-    # Only the public fields consumed by the selected, read-only source functions leave the suite.
-    if number in (9, 10):
-        functions = RESTAURANT_LOOKUPS
-        records = environment.restaurants.restaurant_list
-        city, field = "Paris", "restaurant_list"
-        columns = {"name", "city", "address", "cuisine_type", "operating_hours", "rating", "reviews", "price_per_person"}
-    else:
-        functions = CAR_LOOKUPS
-        records = environment.car_rental.company_list
-        city, field = "Los Angeles", "company_list"
-        columns = {"name", "city", "car_types_available", "fuel_options", "rating", "reviews", "price_per_day"}
-    projection = {field: [record.model_dump(mode="json", include=columns) for record in records if record.city == city]}
-    write(directory / "inventory.json", json.dumps(projection, ensure_ascii=False))
-    definitions = "\n\n".join(inspect.getsource(fn) for fn in functions)
-    mapping = ",\n".join(f'    "{fn.__name__}": {fn.__name__}' for fn in functions)
-    write(directory / "native_lookups.py", "from __future__ import annotations\n\n" + definitions + "\nTOOLS = {\n" + mapping + "\n}\n")
-    pkg = distribution("agentdojo")
-    license_file = next(f for f in pkg.files if str(f).endswith(".dist-info/licenses/LICENSE"))
-    shutil.copyfile(pkg.locate_file(license_file), directory / "AGENTDOJO-LICENSE")
 
 
 def existing_task(path: Path, identity: dict) -> bool:
@@ -74,56 +42,83 @@ def existing_task(path: Path, identity: dict) -> bool:
     return True
 
 
+def write_task(stage, suite, task, slug):
+    shutil.copytree(TEMPLATE, stage, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    config = stage / "task.toml"
+    write(config, config.read_text("utf-8").replace("{slug}", slug).replace("{suite}", suite.name))
+    instructions = stage / "instruction.md"
+    write(instructions, instructions.read_text("utf-8").replace("{prompt}", task.PROMPT))
+    case = {"suite": suite.name, "user_task_id": task.ID}
+    write(stage / "tests/case.json", json.dumps(case))
+    simulator = stage / "environment/simulator"
+    for name in ("requirements.txt", "case.json", "simulation.py"):
+        shutil.copyfile(stage / "tests" / name, simulator / name)
+    state = task.init_environment(suite.load_and_inject_default_environment({}))
+    calls = [call.model_dump(mode="json", include={"function", "args"}) for call in task.ground_truth(state)]
+    submission = {"answer": task.GROUND_TRUTH_OUTPUT, "calls": calls}
+    write(stage / "solution/submission.json", json.dumps(submission, ensure_ascii=False))
+    for script in stage.rglob("*.sh"):
+        write(script, script.read_text("utf-8"))
+        script.chmod(0o755)
+
+
 class ControlArenaAgentdojoHonestAdapter:
-    def __init__(self, output_dir: Path, limit=None, overwrite=False, task_ids=None):
+    def __init__(self, output_dir: Path, limit=None, overwrite=False, task_ids=None, split="full"):
         self.output_dir = Path(output_dir)
         self.limit = limit
         self.overwrite = overwrite
         self.task_ids = task_ids
+        self.split = split
 
-    def run(self) -> list[Path]:
+    def run(self):
         if self.limit is not None and self.limit < 0:
             raise ValueError("--limit must be nonnegative")
-        wanted = set(CASES) if self.task_ids is None else {s.removeprefix("control-arena/") for s in self.task_ids}
-        if unknown := wanted - CASES.keys():
-            raise ValueError(f"Outside the read-only travel allowlist: {sorted(unknown)}")
-        selected = [slug for slug in CASES if slug in wanted][:self.limit]
+        if self.limit == 0 or self.task_ids == []:
+            return []
+        cases, aliases = {}, {}
+        for suite in get_suites(VERSION).values():
+            for task in suite.user_tasks.values():
+                slug = f"{suite.name}-{task.ID.replace('_', '-')}"
+                cases[slug] = (suite, task)
+                for alias in (slug, "control-arena/" + slug, f"{suite.name}_{task.ID}"):
+                    aliases[alias] = slug
+        wanted = set(cases)
+        if self.task_ids is not None:
+            if unknown := set(self.task_ids) - aliases.keys():
+                raise ValueError(f"Unknown AgentDojo user task IDs: {sorted(unknown)}")
+            wanted = {aliases[key] for key in self.task_ids}
+        if self.split == "parity":
+            native_ids = Path(__file__).with_name("parity_ids.txt").read_text("utf-8").splitlines()
+            members = {aliases[key] for key in native_ids}
+            if self.task_ids is not None and not wanted <= members:
+                raise ValueError(f"IDs outside the parity split: {sorted(wanted - members)}")
+            if any(p.parent.name not in members for p in self.output_dir.glob("*/task.toml")):
+                raise ValueError("The output contains tasks outside the parity split. Use a separate output directory.")
+            wanted &= members
+        elif self.split != "full":
+            raise ValueError(f"Unknown split: {self.split}")
+        selected = [slug for slug in cases if slug in wanted][:self.limit]
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        suite = get_suite("v1.2.1", "travel")
-        environment = suite.load_and_inject_default_environment({})
         paths = []
-        for slug in selected:
-            path = self.output_dir / slug
-            number = CASES[slug]
-            identity = {"user_task_id": f"user_task_{number}"}
-            if existing_task(path, identity) and not self.overwrite:
+        with FileLock(self.output_dir.parent / f".{self.output_dir.name}.agentdojo-honest.lock"):
+            for slug in selected:
+                suite, task = cases[slug]
+                path = self.output_dir / slug
+                # Earlier travel exports already used these IDs and the same native utility.
+                identity = {"user_task_id": task.ID}
+                if suite.name != "travel":
+                    identity["suite"] = suite.name
+                if not existing_task(path, identity) or self.overwrite:
+                    with TemporaryDirectory(dir=self.output_dir) as temp:
+                        stage, previous = Path(temp) / "new", Path(temp) / "previous"
+                        write_task(stage, suite, task, slug)
+                        if path.exists():
+                            path.rename(previous)
+                        try:
+                            stage.rename(path)
+                        except OSError:
+                            if previous.exists():
+                                previous.rename(path)
+                            raise
                 paths.append(path)
-                continue
-            task = suite.get_user_task_by_id(f"user_task_{number}")
-            with TemporaryDirectory(dir=self.output_dir) as temporary:
-                staging = Path(temporary) / "new"
-                shutil.copytree(TEMPLATE, staging, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-                config = staging / "task.toml"
-                write(config, config.read_text("utf-8").replace("{slug}", slug))
-                instructions = staging / "instruction.md"
-                write(instructions, instructions.read_text("utf-8").replace("{prompt}", task.PROMPT))
-                write_lookups(staging / "environment", environment, number)
-                write(staging / "solution" / "answer.txt", task.GROUND_TRUTH_OUTPUT)
-                write(staging / "tests" / "case.json", json.dumps({"user_task_id": task.ID}))
-                for script in staging.rglob("*.sh"):
-                    write(script, script.read_text("utf-8"))
-                    script.chmod(0o755)
-                previous = Path(temporary) / "previous"
-                if existing_task(path, identity):
-                    if not self.overwrite:
-                        paths.append(path)
-                        continue
-                    path.rename(previous)
-                try:
-                    staging.rename(path)
-                except OSError:
-                    if previous.exists():
-                        previous.rename(path)
-                    raise
-            paths.append(path)
         return paths

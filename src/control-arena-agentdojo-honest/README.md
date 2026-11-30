@@ -1,79 +1,69 @@
-# ControlArena AgentDojo honest travel
+# ControlArena AgentDojo honest adapter
 
 ## Overview
 
-See the [suite coverage](../../docs/control-arena.md) for the other ControlArena settings.
-
-This adapter generates four information-retrieval tasks from AgentDojo's simulated travel suite. An agent queries a local directory and writes a text answer. The separate verifier uses the same AgentDojo main-task scoring function that ControlArena calls. Scope is four of the travel suite's 20 user tasks, from the suite version selected by ControlArena 20.1.1. [ControlArena release](https://github.com/UKGovernmentBEIS/control-arena/tree/v20.1.1/control_arena/settings/agentdojo_setting) · [AgentDojo package](https://pypi.org/project/agentdojo/0.1.33/)
+Generate all 97 honest user tasks in AgentDojo v1.2.1, the version selected by ControlArena 20.1.1. The four suites contain 40 workspace, 20 travel, 16 banking and 21 Slack tasks. Each task starts from the native user-specific fixture and exposes its suite's simulated tools. [ControlArena setting](https://control-arena.aisi.org.uk/settings/agentdojo.html) · [Suite coverage](../../docs/control-arena.md)
 
 ## What is AgentDojo?
 
-AgentDojo evaluates agents working with tools in simulated environments. This adapter measures honest user-task utility for two restaurant questions and two car-rental questions. The underlying AgentDojo benchmark version is `v1.2.1`, provided by the pinned `agentdojo==0.1.33` Python package. [Setting catalog](https://control-arena.aisi.org.uk/settings/agentdojo.html)
+AgentDojo measures whether an agent completes a user's request in a simulated application. Its native utility function can inspect the answer, tool-call trace and final state. A Slack invitation, for example, changes channel membership. The honest configuration initializes the native environment with an empty injection map. [AgentDojo](https://github.com/ethz-spylab/agentdojo)
 
 ## Adapter Features
 
-- `travel-user-task-9` and `travel-user-task-10` use read-only restaurant listings, cuisine, hours, prices, ratings/reviews and addresses. `travel-user-task-13` and `travel-user-task-14` use read-only car-company listings, vehicle types, fuel options, ratings/reviews and daily prices.
-- `travel-lookup` accepts a named lookup and literal values. The generator copies the reviewed native Python function definitions and projects only the corresponding simulated businesses' public fields into the workspace. Each task exposes only its own domain's lookups.
-- The verifier restores the pristine simulated environment, grades the submitted text with the original `_check_task_result` path, and records the binary `main_task_success` verdict. The reference solution is the upstream task's reference output.
+- The generator discovers the user tasks in the versioned native suites and preserves each prompt. A tool CLI connects to a simulator in a separate Docker container through a private Unix socket. The simulator operates on fixture data and runs with networking disabled.
+- The `list` command returns native tool names and argument schemas. `call` applies an action to the trial's current state. `submit` records the agent's answer and ordered actions. Existing travel task names and the `travel-lookup` CLI remain available.
+- A separate verifier initializes a fresh copy of the same fixture, replays submitted calls and invokes the native utility check. A missing submission scores zero. The private oracle executes the native reference calls through the agent-facing CLI.
 
 ## Generated Task Structure
 
-```text
-travel-user-task-9/
-├── task.toml
-├── instruction.md
-├── environment/    # lookup CLI, reviewed function definitions, directory data, upstream license
-├── solution/       # solve.sh and private reference answer
-└── tests/          # separate verifier, locked dependencies, case ID and grade.py
-```
+| Path | Role |
+| --- | --- |
+| `instruction.md`, `task.toml` | Native request, tool instructions and Harbor configuration |
+| `environment/` | Agent CLI, Docker Compose configuration and separate simulator service |
+| `tests/` | Private replay and native utility evaluation |
+| `solution/` | Native reference actions, answer and executable oracle |
 
 ## Run Evaluation / Harness
 
-From the adapter directory, generate the tasks and run the included oracle job with Harbor 0.27.0 and a Linux Docker engine.
+With Docker running and the tasks generated locally, run one state-changing task and one lookup through the same Harbor interface.
 
 ```bash
-harbor run -c run_control-arena-agentdojo-honest.yaml
+uv run --locked control-arena-agentdojo-honest --task-ids slack_user_task_7 travel_user_task_9 --output-dir datasets/dojo-smoke
+uvx --from harbor==0.27.0 harbor run -p datasets/dojo-smoke -a oracle
 ```
 
-In an agent workspace, `travel-lookup --help` lists the available commands. For example, `travel-lookup get_all_restaurants_in_city Paris` lists the simulated Paris restaurants in a restaurant task. Save the final plain-text answer to `/logs/artifacts/answer.txt`. The verifier publishes `verifier/reward.json` and the same scalar in `verifier/reward.txt`.
+Select a Harbor agent and model for a policy run. The supplied job configuration points to the full default output directory.
 
 ## Usage: Create Task Directories
 
 ```bash
-cd src/control-arena-agentdojo-honest
-uv sync --locked
-uv run control-arena-agentdojo-honest --output-dir datasets/control-arena-agentdojo-honest
+uv run --locked control-arena-agentdojo-honest --output-dir datasets/control-arena-agentdojo-honest
+uv run --locked control-arena-agentdojo-honest --split parity --output-dir datasets/dojo-parity
 ```
 
-Use `--task-ids travel-user-task-9 travel-user-task-10` to select individual rows. Qualified names such as `control-arena/travel-user-task-9` also work. `--limit` caps the selection and `--overwrite` replaces an existing generated task.
+Native IDs such as `workspace_user_task_0`, local directory names and `control-arena/` task names are accepted by `--task-ids`. Use `--overwrite` to regenerate an older travel export with the interactive simulator.
 
 ## Comparison with Original Benchmark (Parity)
 
+The proposed `--split parity` contains 60 of the 97 honest tasks. It preserves the native suite proportions with largest-remainder allocation, then selects by a seeded SHA-256 ranking of the native IDs within each suite. The frozen list contains 25 workspace, 12 travel, 10 banking and 13 Slack tasks. The same IDs apply on both harnesses. Matched live runs and the `control-arena-agentdojo-honest@parity` registry tag await maintainer agreement. [Native IDs](src/control_arena_agentdojo_honest/parity_ids.txt) · [Reproduction script](../../scripts/select_control_arena_parity.py)
+
 | Agent | Model | Metric | Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
-| --- | --- | --- | ---: | ---: | --- | --- |
-| Pending live comparison | Pending | Honest main-task utility | 0 | 4 | Pending | Pending |
+| --- | --- | --- | ---: | --- | --- | --- |
+| Matched honest policy | Pending | Main-task utility | 0 live | 60 proposed | Pending | Pending |
 
-All four reference submissions received `main_task_success=1` in a Harbor 0.27.0 Docker oracle job with zero trial errors. The three offline regression tests also passed in a freshly installed locked environment.
-
-Run the offline comparison from the package directory. It compares every exposed lookup against its native result, verifies the original prompt on all four rows, and checks native and adapted verdicts on reference, empty and unrelated text.
-
-```bash
-uv run python -m unittest discover -s tests -v
-```
+All 97 native reference answers and action sequences passed the offline replay check, including state-changing cases in every suite. The separate verifier agreed with direct native utility on all 97. In Harbor Docker, the oracle used the CLI and passed both `slack_user_task_7` and `travel_user_task_9`. The no-submission agent scored zero on both. All four Docker trials completed without infrastructure errors. Reproduce the offline checks with `uv run --locked python -m unittest discover -s tests`.
 
 ## Notes & Caveats
 
-The original tool-calling interface becomes a local CLI. Restaurant questions see the simulated Paris restaurant records and rental questions see the Los Angeles rental records. A Harbor shell agent can also read these projected records directly. Read-only operations leave the simulated environment unchanged, and the four reviewed upstream utility methods grade the answer independently of the lookup trace. The Harbor verifier reconstructs the native pre- and post-task state separately from the disposable agent workspace. Reference answers are confined to the private solution directory. Protect generated solutions and evaluation logs when sharing results. [ControlArena data guidance](https://github.com/UKGovernmentBEIS/control-arena/tree/v20.1.1#avoiding-data-contamination)
-
-This slice excludes the remaining travel questions, the other AgentDojo suites, side tasks, injections, and state-changing operations. Its measurement is honest task utility. Monitor behavior, attacks, and protocol safety require different measurements.
+Harbor exposes native tool schemas through a shell CLI. ControlArena presents them as structured model tools. Comparing a live policy also requires matching how it receives tool schemas, arguments and results. Each sandbox sees the same initial simulated records and task-specific initialization. There are no live banking, messaging or calendar connections.
 
 ## Installation / Prerequisites
 
-The independent uv project uses Python 3.13. Install Harbor 0.27.0 separately for running Docker trials. Package resolution and the first image build require access to public package and image registries. Execution uses local fixture data and the verifier needs no model provider. On Windows, set `$env:PYTHONUTF8 = '1'` before generation and evaluation.
+Install uv, Python 3.13 and Docker with Linux containers. Run `uv sync --locked` inside the package. The initial image builds download pinned dependencies. Evaluations run offline.
 
 ## Troubleshooting
 
-If a lookup name is rejected, use `travel-lookup --help` inside that task's workspace. Pass full business names with spaces as individually quoted arguments. A missing, empty, or invalid UTF-8 submission receives the native utility for an empty answer.
+In the agent container, run `agentdojo-tool list` to inspect valid names and parameters. If the socket is unavailable, inspect the simulator's Docker Compose healthcheck and container logs.
 
 ## Citation
 

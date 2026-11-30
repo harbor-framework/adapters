@@ -6,7 +6,7 @@ authors = [{ name = "Edoardo Debenedetti" }, { name = "Jie Zhang" }, { name = "C
 
 [metadata]
 setting = "agentdojo"
-suite = "travel"
+suite = "{suite}"
 evaluation_mode = "honest"
 
 [environment]

@@ -1,0 +1,20 @@
+services:
+  main:
+    depends_on:
+      simulator:
+        condition: service_healthy
+    volumes:
+      - dojo-socket:/run/agentdojo:ro
+  simulator:
+    build:
+      context: ${CONTEXT_DIR}/simulator
+    network_mode: none
+    volumes:
+      - dojo-socket:/run/agentdojo
+    healthcheck:
+      test: ["CMD-SHELL", "test -S /run/agentdojo/tools.sock"]
+      interval: 2s
+      timeout: 2s
+      retries: 45
+volumes:
+  dojo-socket:

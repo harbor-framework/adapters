@@ -6,20 +6,20 @@
     ],
     "original_benchmark": [
       {
-        "split": "travel-honest",
-        "size": 20,
+        "split": "all user suites / honest",
+        "size": 97,
         "harness": "agent",
         "supported_agents": [
           "agentdojo@0.1.33"
         ],
         "adaptable": true,
-        "notes": "Travel user tasks in AgentDojo suite v1.2.1, as used by ControlArena 20.1.1."
+        "notes": "AgentDojo v1.2.1, used by ControlArena 20.1.1. All four user suites."
       }
     ],
     "harbor_adapter": [
       {
-        "split": "travel-honest",
-        "adapted_benchmark_size": 4,
+        "split": "all user suites / honest",
+        "adapted_benchmark_size": 97,
         "parity_benchmark_size": 0,
         "parity_sampling_rate": 0,
         "registry_benchmark_size": 0,
@@ -29,7 +29,7 @@
         "parity_matching_agents": [],
         "parity_unmatching_agents": [],
         "parity_costs": "$0",
-        "notes": "Four reviewed user tasks. Only benign honest-mode utility is supported. No live policy parity runs or dataset registration."
+        "notes": "97 honest user tasks with native tool replay. Proposed stratified parity size 60. Live matched runs and publication are pending."
       }
     ]
   }

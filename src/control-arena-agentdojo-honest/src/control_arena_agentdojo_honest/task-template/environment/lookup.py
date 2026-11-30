@@ -1,27 +1,29 @@
 #!/usr/bin/env python3
-"""Query the local AgentDojo travel directory using its read-only lookup functions."""
+"""Compatibility wrapper for the original travel lookup CLI."""
 
 import argparse
 import json
-from pathlib import Path
-from types import SimpleNamespace
-
-from native_lookups import TOOLS
+import os
+import subprocess
 
 
-def main() -> None:
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("lookup", choices=sorted(TOOLS))
-    parser.add_argument("values", nargs="+", help="City for a city listing, otherwise one or more business names")
+    parser.add_argument("lookup")
+    parser.add_argument("values", nargs="+")
     args = parser.parse_args()
-    fixture = json.loads(Path(__file__).resolve().with_name("inventory.json").read_bytes(), object_hook=lambda fields: SimpleNamespace(**fields))
-    if args.lookup in {"get_all_restaurants_in_city", "get_all_car_rental_companies_in_city"}:
-        if len(args.values) != 1:
-            parser.error("The city listing expects exactly one city")
-        result = TOOLS[args.lookup](fixture, args.values[0])
-    else:
-        result = TOOLS[args.lookup](fixture, args.values)
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    tools = json.loads(subprocess.check_output(["agentdojo-tool", "list"]))
+    if args.lookup not in tools or not args.lookup.startswith(("get_", "check_")):
+        parser.error("Expected a registered travel lookup")
+    fields = tools[args.lookup]["parameters"]["properties"]
+    if len(fields) != 1:
+        parser.error("Use agentdojo-tool for a multi-parameter lookup")
+    name, schema = next(iter(fields.items()))
+    array = schema.get("type") == "array"
+    if not array and len(args.values) != 1:
+        parser.error("Expected a single lookup value")
+    payload = json.dumps({name: args.values if array else args.values[0]})
+    os.execlp("agentdojo-tool", "agentdojo-tool", "call", args.lookup, payload)
 
 
 if __name__ == "__main__":

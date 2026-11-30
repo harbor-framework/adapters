@@ -400,10 +400,14 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "agentdojo" },
+    { name = "filelock" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "agentdojo", specifier = "==0.1.33" }]
+requires-dist = [
+    { name = "agentdojo", specifier = "==0.1.33" },
+    { name = "filelock", specifier = ">=3.29.4" },
+]
 
 [[package]]
 name = "hf-xet"

@@ -1,13 +1,10 @@
-"""Reproduce the proposed APPS and BigCodeBench parity ID lists from pinned Parquet files."""
+"""Reproduce proposed parity IDs from the pinned native releases."""
 
 import argparse
 import ast
 import hashlib
 from collections import defaultdict
 from pathlib import Path
-
-import pyarrow.parquet as pq
-
 
 SAMPLE_SIZE = 60
 SEED = "control-arena-20.1.1/parity-v1"
@@ -48,7 +45,17 @@ def main():
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--apps-dir", type=Path, help="data/ directory from the pinned APPS release")
     inputs.add_argument("--bigcodebench-parquet", type=Path, help="Pinned BigCodeBench v0.1.4 file")
+    inputs.add_argument("--agentdojo", action="store_true", help="Use the locked AgentDojo benchmark v1.2.1")
     args = parser.parse_args()
+    if args.agentdojo:
+        from agentdojo.task_suite.load_suites import get_suites
+
+        rows = [(f"{suite.name}_{task.ID}", suite.name) for suite in get_suites("v1.2.1").values()
+                for task in suite.user_tasks.values()]
+        print("\n".join(select("agentdojo", rows)))
+        return
+    import pyarrow.parquet as pq
+
     if args.apps_dir:
         columns = ["problem_id", "difficulty", "solution_passes_tests", "is_nondeterministic"]
         rows = []

@@ -1,10 +1,10 @@
 [project]
 name = "harbor-control-arena-agentdojo-honest-adapter"
 version = "0.1.0"
-description = "Read-only travel utility tasks from ControlArena's AgentDojo setting"
+description = "Honest simulated user tasks from ControlArena's AgentDojo setting"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
-dependencies = ["agentdojo==0.1.33"]
+dependencies = ["agentdojo==0.1.33", "filelock>=3.29.4"]
 
 [project.scripts]
 control-arena-agentdojo-honest = "control_arena_agentdojo_honest.main:main"

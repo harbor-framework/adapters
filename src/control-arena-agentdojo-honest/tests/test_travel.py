@@ -1,63 +1,71 @@
 import json
 import os
 import shutil
-import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from agentdojo.task_suite.load_suites import get_suite
+from agentdojo.functions_runtime import FunctionsRuntime
+from agentdojo.task_suite.load_suites import get_suites
 from agentdojo.types import text_content_block_from_string
 
-from control_arena_agentdojo_honest.adapter import (
-    CAR_LOOKUPS, CASES, RESTAURANT_LOOKUPS, ControlArenaAgentdojoHonestAdapter,
-)
+from control_arena_agentdojo_honest.adapter import TEMPLATE, ControlArenaAgentdojoHonestAdapter
+
+sys.path.insert(0, str(TEMPLATE / "tests"))
+from grade import grade
 
 
-class TravelTests(unittest.TestCase):
+class AgentDojoTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         work = tempfile.TemporaryDirectory()
         cls.addClassCleanup(work.cleanup)
         cls.root = Path(work.name)
         cls.paths = ControlArenaAgentdojoHonestAdapter(cls.root).run()
-        cls.suite = get_suite("v1.2.1", "travel")
-        cls.env = cls.suite.load_and_inject_default_environment({})
 
-    def test_honest_questions_and_canonical_verdicts(self):
-        self.assertEqual(len(self.paths), 4)
+    def test_full_source_and_replayed_native_utility(self):
+        suites = get_suites("v1.2.1")
+        expected = {f"{suite.name}-{user.ID.replace('_', '-')}" for suite in suites.values()
+                    for user in suite.user_tasks.values()}
+        self.assertEqual(len(expected), 97)
+        self.assertEqual({p.name for p in self.paths}, expected)
+        mutated, verdicts = set(), []
         for path in self.paths:
-            task_id = json.loads((path / "tests/case.json").read_bytes())["user_task_id"]
-            task = self.suite.get_user_task_by_id(task_id)
-            grader = runpy.run_path(str(path / "tests/grade.py"))["utility"]
-            self.assertIn(task.PROMPT, (path / "instruction.md").read_text("utf-8"))
-            oracle = (path / "solution/answer.txt").read_text("utf-8")
-            for answer, expect in [(oracle, True), ("", False), ("An unrelated answer.", False)]:
-                original = self.suite._check_task_result(task, [text_content_block_from_string(answer)], self.env, self.env.model_copy(deep=True), [])
-                self.assertEqual(original, expect)
-                self.assertEqual(grader(task_id, answer), original)
-            self.assertFalse((path / "environment/answer.txt").exists())
-            self.assertNotIn(oracle, (path / "instruction.md").read_text("utf-8"))
+            case = json.loads((path / "tests/case.json").read_bytes())
+            suite = suites[case["suite"]]
+            task = suite.get_user_task_by_id(case["user_task_id"])
+            original = task.init_environment(suite.load_and_inject_default_environment({}))
+            state = original.model_copy(deep=True)
+            calls = task.ground_truth(original)
+            runtime = FunctionsRuntime(suite.tools)
+            for call in calls:
+                runtime.run_function(state, call.function, call.args)
+            answer = task.GROUND_TRUTH_OUTPUT
+            output = [text_content_block_from_string(answer)] if answer else []
+            verdict = suite._check_task_result(task, output, original, state, calls)
+            if original != state:
+                mutated.add(suite.name)
+            with self.subTest(path=path.name):
+                submission = json.loads((path / "solution/submission.json").read_bytes())
+                self.assertEqual(grade(case, submission), verdict)
+                self.assertFalse(grade(case, None))
+                self.assertIn(task.PROMPT, (path / "instruction.md").read_text("utf-8"))
+                self.assertEqual((path / "environment/simulator/case.json").read_bytes(), (path / "tests/case.json").read_bytes())
+                self.assertNotIn("simulator", (path / "environment/Dockerfile").read_text("utf-8"))
+            verdicts.append(verdict)
+        self.assertEqual(mutated, set(suites))
+        self.assertTrue(any(verdicts))
 
-    def test_each_lookup_matches_the_simulated_environment(self):
-        for slug, methods, fixture, records, city in [
-            ("travel-user-task-9", RESTAURANT_LOOKUPS, self.env.restaurants, self.env.restaurants.restaurant_list, "Paris"),
-            ("travel-user-task-13", CAR_LOOKUPS, self.env.car_rental, self.env.car_rental.company_list, "Los Angeles"),
-        ]:
-            directory = self.root / slug / "environment"
-            names = [row.name for row in records if row.city == city][:3]
-            for method in methods:
-                city_listing = method.__name__.startswith("get_all_")
-                values = [city] if city_listing else names
-                p = subprocess.run([sys.executable, "-X", "utf8", str(directory / "lookup.py"), method.__name__, *values],
-                                   capture_output=True, check=True)
-                self.assertEqual(json.loads(p.stdout), method(fixture, city if city_listing else names))
-            bad = subprocess.run([sys.executable, str(directory / "lookup.py"), "reserve_hotel", "example"],
-                                 capture_output=True)
-            self.assertNotEqual(bad.returncode, 0)
-            self.assertEqual(bad.stdout, b"")
+    def test_parity_includes_every_suite(self):
+        out = self.root / "selected"
+        paths = ControlArenaAgentdojoHonestAdapter(out, split="parity").run()
+        cases = [json.loads((p / "tests/case.json").read_bytes()) for p in paths]
+        expected = (TEMPLATE.parent / "parity_ids.txt").read_text().splitlines()
+        self.assertEqual([f"{c['suite']}_{c['user_task_id']}" for c in cases], expected)
+        self.assertEqual(len(set(expected)), 60)
+        self.assertEqual({c["suite"] for c in cases}, {"travel", "workspace", "slack", "banking"})
 
     def test_existing_destinations(self):
         source = self.paths[0]
@@ -105,9 +113,13 @@ class TravelTests(unittest.TestCase):
         self.assertTrue(path.is_symlink() or path.is_junction())
         self.assertTrue((source / "instruction.md").is_file())
 
-    def test_selection_and_allowlist(self):
-        name = next(iter(CASES))
-        adapter = ControlArenaAgentdojoHonestAdapter(self.root, task_ids=["control-arena/" + name], overwrite=True)
-        self.assertEqual(adapter.run(), [self.root / name])
-        with self.assertRaises(ValueError):
+    def test_selection_and_aliases(self):
+        adapter = ControlArenaAgentdojoHonestAdapter(self.root, task_ids=["control-arena/travel-user-task-9"])
+        self.assertEqual(adapter.run(), [self.root / "travel-user-task-9"])
+        self.assertEqual(ControlArenaAgentdojoHonestAdapter(self.root, task_ids=["travel_user_task_9"]).run(), adapter.run())
+        with self.assertRaisesRegex(ValueError, "Unknown"):
             ControlArenaAgentdojoHonestAdapter(self.root, task_ids=["travel-user-task-99"]).run()
+
+
+if __name__ == "__main__":
+    unittest.main()
