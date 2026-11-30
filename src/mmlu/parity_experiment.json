@@ -1,0 +1,36 @@
+[
+  {
+    "adapter_name": "mmlu",
+    "agent": "single-turn-chat / Harbor answer replay",
+    "model": "gpt-4.1-mini-2025-04-14",
+    "date": "2026-11-27",
+    "adapted_benchmark_size": 14042,
+    "parity_benchmark_size": 554,
+    "number_of_runs": 3,
+    "notes": "Preliminary WIP comparison pending maintainer agreement. Two independent zero-shot requests per task with identical prompts, temperature 0 and a four-token completion limit. The second response was scored by the native Harbor 0.27.0 verifier after answer replay. This protocol differs from the original five-shot likelihood evaluator. Planned panel: 570 tasks, 10 per subject. Paired coverage: 559, 570, and 565. Accuracy and SEM use only the 554 common tasks. Scores are percentage points.",
+    "original_parity_repo": null,
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/163"
+    ],
+    "dataset_pr": null,
+    "parity_pr": null,
+    "metrics": [
+      {
+        "benchmark_name": "MMLU English (matched zero-shot generation)",
+        "metric": "accuracy_percent",
+        "original": "77.56 ± 0.32",
+        "original_runs": [
+          77.07581227436823,
+          77.43682310469315,
+          78.15884476534296
+        ],
+        "harbor": "78.28 ± 0.42",
+        "harbor_runs": [
+          77.43682310469315,
+          78.70036101083032,
+          78.70036101083032
+        ]
+      }
+    ]
+  }
+]
