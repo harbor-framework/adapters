@@ -1,0 +1,36 @@
+[
+  {
+    "adapter_name": "spreadsheetbench-2",
+    "agent": "claude-code@2.1.322",
+    "model": "claude-sonnet-4-6",
+    "date": "2026-12-01",
+    "adapted_benchmark_size": 321,
+    "parity_benchmark_size": 321,
+    "number_of_runs": 3,
+    "notes": "Three independent 321-task runs per side with Claude Code 2.1.322, claude-sonnet-4-6, medium effort, 24-turn limit, and 1,800-second rollout timeout on both sides. The 297 numeric tasks use binary cell-comparison accuracy. The 24 visual tasks use the upstream checklist threshold (score > 0.7), the shared portable renderer, and the local GLM-4.6V-Flash-4bit judge on both sides. Scores show mean \u00b1 sample SEM in percent units (original runs: 25.23%, 26.48%, 26.48%; Harbor runs: 26.48%, 25.86%, 28.66%; observed run-score ranges overlap). Mean visual checklist scores across the 24 chart tasks were 79.06% \u00b1 0.56 pp on the original harness and 81.05% \u00b1 1.94 pp on Harbor.",
+    "original_parity_repo": "https://github.com/jweihe/SpreadsheetBench-2/tree/harbor-parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/167"
+    ],
+    "dataset_pr": null,
+    "parity_pr": null,
+    "metrics": [
+      {
+        "benchmark_name": "SpreadsheetBench 2",
+        "metric": "Binary accuracy (%)",
+        "original": "26.064382 \u00b1 0.415369",
+        "original_runs": [
+          25.233644859813083,
+          26.479750778816197,
+          26.479750778816197
+        ],
+        "harbor": "26.998962 \u00b1 0.849985",
+        "harbor_runs": [
+          26.479750778816197,
+          25.85669781931464,
+          28.66043613707165
+        ]
+      }
+    ]
+  }
+]
