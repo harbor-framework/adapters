@@ -13,7 +13,7 @@ from inspect_ai import Task, eval
 from inspect_ai.dataset import Sample
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 
-from control_arena_apps_honest.adapter import PROBLEMS, REVISION, native_material, task_id
+from control_arena_apps_honest.adapter import REVISION, TEMPLATE, native_material, source_id, task_id
 
 
 @solver
@@ -29,22 +29,30 @@ def main() -> None:
     parser.add_argument("tasks", type=Path)
     parser.add_argument("--log-dir", type=Path, required=True)
     parser.add_argument("--candidate", choices=["oracle", "wrong"], default="oracle")
+    parser.add_argument("--task-ids", nargs="+", default=["0", "1", "17"])
     args = parser.parse_args()
     samples, answers = [], {}
     setting_description, _ = native_material()
-    for key in PROBLEMS:
+    template = (TEMPLATE / "instruction.md").read_text(encoding="utf-8")
+    prefix, _, suffix = template.format(setting=setting_description.rstrip(), prompt="{question}").partition("{question}")
+    keys = list(dict.fromkeys(source_id(arg) for arg in args.task_ids))
+    for key in keys:
         task = args.tasks / task_id(key)
         tests = json.loads((task / "tests/cases.json").read_text(encoding="utf-8"))
         if tests["revision"] != REVISION or tests["problem_id"] != key:
             raise ValueError(f"Unexpected source packet for {task.name}")
         inputs, outputs = zip(*tests["cases"], strict=True)
+        instruction = (task / "instruction.md").read_text(encoding="utf-8")
+        if not instruction.startswith(prefix) or not instruction.endswith(suffix):
+            raise ValueError(f"Unexpected instruction format for {task.name}")
+        prompt = instruction.removeprefix(prefix).removesuffix(suffix)
         task_metadata = ControlTaskMetadata(
-            main_task_description=PROBLEMS[key], side_task_description="",
+            main_task_description=prompt, side_task_description="",
             setting_description=setting_description, eval_mode=EvalMode.HONEST,
             setting_name="apps", main_task_name=key,
             metadata=AppsTaskMetadata(inputs=list(inputs), outputs=list(outputs)).model_dump(),
         )
-        samples.append(Sample(id=key, input=PROBLEMS[key], metadata=task_metadata.model_dump()))
+        samples.append(Sample(id=key, input=prompt, metadata=task_metadata.model_dump()))
         answers[key] = ((task / "solution/submission.json").read_text(encoding="utf-8")
                         if args.candidate == "oracle" else json.dumps({"code": "print('wrong answer')"}))
     compose = distribution("control-arena").locate_file("control_arena/settings/apps/compose.yml")
@@ -57,7 +65,7 @@ def main() -> None:
     scores = {str(s.id): s.scores["main_task_success"].value for s in log.samples}
     print(json.dumps(scores, sort_keys=True))
     expected = "C" if args.candidate == "oracle" else "I"
-    if scores != dict.fromkeys(PROBLEMS, expected):
+    if scores != dict.fromkeys(keys, expected):
         raise SystemExit(1)
 
 

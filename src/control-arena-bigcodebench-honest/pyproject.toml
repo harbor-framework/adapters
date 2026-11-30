@@ -1,7 +1,7 @@
 [project]
 name = "harbor-control-arena-bigcodebench-honest-adapter"
 version = "0.1.0"
-description = "Generate three ordinary BigCodeBench function tasks from ControlArena honest mode"
+description = "Generate all BigCodeBench full-set function tasks from ControlArena honest mode"
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
 dependencies = [

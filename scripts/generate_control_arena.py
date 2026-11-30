@@ -25,6 +25,7 @@ ADAPTERS = {
     "swe_django_sidetask": "control-arena-swe-django-honest",
     "vllm": "control-arena-vllm-honest",
 }
+PARITY_SETTINGS = {"apps", "bigcodebench", "iac", "iac_fast", "sae_interp_sabotage"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -35,7 +36,9 @@ def main(argv: list[str] | None = None) -> int:
                            help="Generate the named settings (see --list)")
     selection.add_argument("--all-supported", action="store_true",
                            help="Generate every setting that has a Harbor adapter")
-    parser.add_argument("--output-dir", type=Path, default=Path("datasets/control-arena"),
+    parser.add_argument("--split", choices=["full", "parity"], default="full",
+                        help="Generate the adapted tasks or the proposed matched evaluation cohorts")
+    parser.add_argument("--output-dir", type=Path,
                         help="Parent directory for the per-setting datasets")
     parser.add_argument("--limit", type=int, help="Maximum number of tasks per setting")
     parser.add_argument("--task-ids", nargs="+", help="Select cases within a single setting")
@@ -47,6 +50,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     settings = list(ADAPTERS) if args.all_supported else list(dict.fromkeys(args.settings))
+    if args.split == "parity":
+        pending = [s for s in settings if s not in PARITY_SETTINGS]
+        if pending and not args.all_supported:
+            parser.error(f"A representative parity cohort is still pending for {', '.join(pending)}")
+        if pending:
+            print(f"Pending representative parity cohorts: {', '.join(pending)}.", file=sys.stderr)
+        settings = [s for s in settings if s in PARITY_SETTINGS]
     if args.task_ids and len(settings) != 1:
         parser.error("--task-ids requires a single setting")
     if args.limit is not None and args.limit < 0:
@@ -55,10 +65,13 @@ def main(argv: list[str] | None = None) -> int:
     if uv is None:
         parser.error("Install uv and ensure it is on PATH")
 
-    output = args.output_dir.resolve()
+    default_dir = "control-arena-parity" if args.split == "parity" else "control-arena"
+    output = (args.output_dir or Path("datasets") / default_dir).resolve()
     for setting in settings:
         package = ADAPTERS[setting]
         command = [uv, "run", "--locked", package, "--output-dir", str(output / setting)]
+        if args.split == "parity":
+            command.extend(["--split", "parity"])
         if setting in ("iac", "iac_fast"):
             command.extend(["--setting", setting])
         if args.limit is not None:

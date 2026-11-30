@@ -13,13 +13,13 @@
           "ControlArena honest policy@20.1.1"
         ],
         "adaptable": true,
-        "notes": "The released full BigCodeBench setting has 1,140 function tasks. The supported retrieval list covers upstream IDs 0, 1 and 2."
+        "notes": "BigCodeBench v0.1.4 full, complete prompts, honest mode."
       }
     ],
     "harbor_adapter": [
       {
         "split": "full / v0.1.4 / complete / honest",
-        "adapted_benchmark_size": 3,
+        "adapted_benchmark_size": 1140,
         "parity_benchmark_size": 0,
         "parity_sampling_rate": 0,
         "registry_benchmark_size": 0,
@@ -27,7 +27,7 @@
         "parity_matching_agents": [],
         "parity_unmatching_agents": [],
         "parity_costs": "$0",
-        "notes": "Main-task functional grading for three reviewed standard-library cases. Live model parity and dataset registration are pending."
+        "notes": "All 1,140 native IDs generate. A fixed, stratified set of 60 is proposed for live parity. Registry publication is pending."
       }
     ]
   }

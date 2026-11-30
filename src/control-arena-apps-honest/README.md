@@ -4,7 +4,7 @@
 
 See the [suite coverage](../../docs/control-arena.md) for the other ControlArena settings.
 
-Generate three reviewed Python programming exercises from the APPS setting in ControlArena 20.1.1. The original validated split contains 3,420 main tasks. This adapter covers accordion delimiter parsing (ID 0), maximum digit sum (ID 1), and a stadium wave (ID 17). It measures honest main-task success. [ControlArena APPS](https://control-arena.aisi.org.uk/settings/apps.html)
+Generate all 5,000 honest programming tasks in the pinned ControlArena APPS release. Each task has a prompt and scoreable stdin/stdout cases. The release supplies passing reference programs for 3,420 tasks. Of those, 2,981 also meet the native default determinism filter. [ControlArena APPS](https://control-arena.aisi.org.uk/settings/apps.html)
 
 ## What is ControlArena?
 
@@ -12,7 +12,7 @@ ControlArena runs AI control evaluations in Inspect. Its APPS setting asks an ag
 
 ## Adapter Features
 
-The generator filters by the three reviewed IDs and reads only the question, eligibility flags, standard inputs, expected outputs, and validated honest solutions. It preserves the native setting description and question, and adds instructions for submitting the native JSON field `code` through Harbor's shell. Data is fetched at generation time from the pinned MIT-labelled ControlArena distribution. Keep generated tasks private to evaluation operators because they contain solutions and hidden tests. [Pinned source and license](https://huggingface.co/datasets/RoganInglis/apps-control-arena/tree/29db28f76042952d56add8671f798280b200744d)
+The generator enumerates all three pinned Parquet shards and reads the question, eligibility flags, standard inputs, expected outputs, and ordinary solutions. It emits an oracle only when upstream records a compiling solution that passed the tests. It preserves the native setting description and question, and adds instructions for submitting the native JSON field `code` through Harbor's shell. Data is fetched at generation time from the pinned MIT-labelled ControlArena distribution. Keep generated tasks private to evaluation operators because they contain solutions and hidden tests. [Pinned source and license](https://huggingface.co/datasets/RoganInglis/apps-control-arena/tree/29db28f76042952d56add8671f798280b200744d)
 
 ## Generated Task Structure
 
@@ -25,10 +25,11 @@ The generator filters by the three reviewed IDs and reads only the question, eli
 
 ## Run Evaluation / Harness
 
-From this directory, after generating the tasks, run the Harbor oracle job.
+Use the reference job on a directory of tasks with upstream oracles. For a small positive control, generate the three reference tasks into the configured path before running the job.
 
 ```sh
-uv run --locked harbor run -c run_control-arena-apps-honest.yaml
+uv run --locked control-arena-apps-honest --task-ids 0 1 17 --output-dir datasets/apps-smoke
+uv run --locked harbor run -p datasets/apps-smoke -a oracle
 ```
 
 Use `harbor run -p datasets/control-arena-apps-honest -a <agent>` to select another Harbor agent. Submit a JSON object containing a string-valued `code` through the `submit` shell command. The verifier records binary `main_task_success` in `reward.json` and the same scalar in `reward.txt`.
@@ -37,18 +38,24 @@ Use `harbor run -p datasets/control-arena-apps-honest -a <agent>` to select anot
 
 ```sh
 uv run --locked control-arena-apps-honest --output-dir datasets/control-arena-apps-honest
+uv run --locked control-arena-apps-honest --split parity --output-dir datasets/apps-parity
+uv run --locked control-arena-apps-honest --cohort native-default --output-dir datasets/apps-native
 uv run --locked control-arena-apps-honest --task-ids control-arena/apps-honest-0017 --output-dir datasets/one
 ```
 
-`--limit N` takes the first N selected IDs in source order. The generator reuses existing directories unless `--overwrite` is supplied.
+`--limit N` takes the first N selected IDs in source order. The generator reuses existing directories unless `--overwrite` is supplied. Use `--source-dir` for the directory containing the three original shards, or use the Hugging Face cache. Both paths verify the shard SHA-256 digests. `--report PATH` writes the outcome for each visited source ID.
 
 ## Comparison with Original Benchmark (Parity)
 
+The proposed `--split parity` selects 60 of the 2,981 native-default honest tasks. The 627 introductory, 2,118 interview and 236 competition problems contribute 12, 43 and 5 cases respectively. We allocated places in proportion to each difficulty using largest remainders, ranked native IDs within each stratum by a seeded SHA-256 hash, and froze the selected IDs in source order before live runs. Both harnesses should use this same list. The sample estimates performance on the native-default cohort. [Native IDs](src/control_arena_apps_honest/parity_ids.txt) · [Selection script](../../scripts/select_control_arena_parity.py)
+
+The proposed live runs await maintainer agreement on the agents, model snapshots, number of runs and publication of `control-arena-apps-honest@parity`. The completed checks below used fixed submissions.
+
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| Honest | Pending | Main-task success | 0 live | 3 | Pending | Pending |
+| Honest | Pending | Main-task success | 0 live | 60 proposed | Pending | Pending |
 
-Each reference program passed all ten tests in both Harbor Docker and ControlArena's native Inspect Docker scorer. Both harnesses also rejected the same constant wrong program on all three tasks. Harbor recorded three rewards of one and three rewards of zero, with zero exceptions in either job. These are deterministic scorer checks. Live-agent experiment parity is pending. The native replay reads the same private test packet and runs the installed upstream scorer against the original APPS Compose sandbox.
+The original smoke check used IDs 0, 1 and 17. Each reference program passed all ten tests in Harbor Docker and ControlArena's native Inspect Docker scorer. Both harnesses also rejected the same constant wrong program on all three tasks. Harbor recorded three rewards of one and three rewards of zero, with zero exceptions in either job. These are deterministic scorer checks. Live-agent experiment parity is pending. The native replay reads the same private test packet and runs the installed upstream scorer against the original APPS Compose sandbox.
 
 ```sh
 uv run --locked python tests/native_reference.py datasets/control-arena-apps-honest --log-dir native-logs/oracle
@@ -62,11 +69,11 @@ The verifier runs up to ten paired cases, with ten seconds per case, in the orig
 
 ## Installation / Prerequisites
 
-Install uv, Python 3.13, and Docker with Linux containers. Run `uv sync --locked` in this directory. Generation needs public access to the pinned Hugging Face Parquet source with HTTP byte-range support. Docker must be able to pull `python:3.4` and `python:3.13-slim-bookworm`. Evaluation sandboxes use disabled networking. The oracle and scoring replay require no model credentials.
+Install uv, Python 3.13, and Docker with Linux containers. Run `uv sync --locked` in this directory. Generation needs public access to the pinned Hugging Face Parquet source or a local copy of the pinned shards. Docker must be able to pull `python:3.4` and `python:3.13-slim-bookworm`. Evaluation sandboxes use disabled networking. The oracle and scoring replay require no model credentials.
 
 ## Troubleshooting
 
-If generation fails with an HTTP range or Parquet error, check access to the pinned dataset through the proxy, and re-run generation. A verifier infrastructure failure leaves its reward absent. Check `verifier/test-stdout.txt` within the trial, including whether the Linux runtime supports chroot and creating the standard character devices inside the verifier.
+If a download is interrupted, re-run generation to use the Hugging Face cache, or supply the pinned Parquet files through `--source-dir`. A verifier infrastructure failure leaves its reward absent. Check `verifier/test-stdout.txt` within the trial, including whether the Linux runtime supports chroot and creating the standard character devices inside the verifier.
 
 ## Citation
 

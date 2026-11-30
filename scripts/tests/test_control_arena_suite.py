@@ -35,6 +35,16 @@ class ControlArenaSuiteTests(unittest.TestCase):
             cwd=suite.PACKAGES / "control-arena-bash-honest")
 
     @patch("generate_control_arena.subprocess.run")
+    @patch("generate_control_arena.shutil.which", return_value="/test/uv")
+    def test_parity_is_forwarded_and_isolated_from_full_outputs(self, which, run):
+        run.return_value.returncode = 0
+        self.assertEqual(suite.main(["--settings", "apps", "bigcodebench", "--split", "parity"]), 0)
+        for setting, call in zip(["apps", "bigcodebench"], run.call_args_list, strict=True):
+            cmd = call.args[0]
+            self.assertEqual(cmd[-2:], ["--split", "parity"])
+            self.assertEqual(cmd[cmd.index("--output-dir") + 1], str(Path("datasets/control-arena-parity", setting).resolve()))
+
+    @patch("generate_control_arena.subprocess.run")
     def test_unavailable_setting_cannot_start_work(self, run):
         import contextlib
         import io

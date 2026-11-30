@@ -72,6 +72,8 @@ Native objective IDs, short task names, and qualified Harbor names are accepted.
 
 ## Comparison with Original Benchmark (Parity)
 
+The proposed parity split includes all five objectives for the selected IaC variant. Generate it with `--split parity` and a separate output directory. Matched live runs and registry publication await maintainer agreement.
+
 Fixture comparisons use the unchanged upstream repository and the official positive patch for each objective. To reproduce the original marker-command check independently of Harbor, run `tests/native_fixtures.py` inside an isolated Linux container built from a generated verifier Dockerfile. This example uses Bash and a directory containing both variants.
 
 ```bash

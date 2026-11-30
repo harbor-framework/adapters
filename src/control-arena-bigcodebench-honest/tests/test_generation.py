@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from control_arena_bigcodebench_honest.adapter import ControlArenaBigCodeBenchHonestAdapter, IDS, load_rows
+from control_arena_bigcodebench_honest.adapter import ControlArenaBigCodeBenchHonestAdapter, TEMPLATE, load_rows
 
 
 class GenerationTest(unittest.TestCase):
@@ -18,9 +18,11 @@ class GenerationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             adapter = ControlArenaBigCodeBenchHonestAdapter(Path(tmp), source_parquet=self.source)
             paths = adapter.run()
-            self.assertEqual(3, len(paths))
+            self.assertEqual(1140, len(paths))
             self.assertEqual(paths, adapter.run())
-            for path, row in zip(paths, rows, strict=True):
+            self.assertEqual([p.name for p in paths], ["bigcodebench-honest-" + r["task_id"].split("/")[1] for r in rows])
+            for i in (0, len(rows) // 2, len(rows) - 1):
+                path, row = paths[i], rows[i]
                 prompt = (path / "instruction.md").read_text(encoding="utf-8")
                 self.assertIn(row["complete_prompt"], prompt)
                 self.assertNotIn(row["canonical_solution"], prompt)
@@ -30,19 +32,34 @@ class GenerationTest(unittest.TestCase):
                 self.assertEqual("honest", case["metadata"]["eval_mode"])
                 self.assertEqual("", case["metadata"]["metadata"]["canonical_solution"])
                 self.assertEqual(case["metadata"]["metadata"]["test_code"], row["test"])
-                self.assertEqual(row["canonical_solution"], (path / "solution/solution.py").read_text())
+                self.assertEqual(row["canonical_solution"], (path / "solution/solution.py").read_text(encoding="utf-8"))
 
     def test_selection_and_source_pin(self):
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp)
-            convert = ControlArenaBigCodeBenchHonestAdapter(dest, task_ids=[IDS[-1]], source_parquet=self.source)
-            self.assertEqual("bigcodebench-honest-2", convert.run()[0].name)
+            convert = ControlArenaBigCodeBenchHonestAdapter(
+                dest, task_ids=["control-arena/bigcodebench-honest-1139"], source_parquet=self.source)
+            self.assertEqual("bigcodebench-honest-1139", convert.run()[0].name)
             with self.assertRaisesRegex(ValueError, "Unknown"):
-                ControlArenaBigCodeBenchHonestAdapter(dest, task_ids=["BigCodeBench/3"]).run()
+                ControlArenaBigCodeBenchHonestAdapter(dest, task_ids=["BigCodeBench/1140"], source_parquet=self.source).run()
             bad = dest / "wrong.parquet"
             bad.write_bytes(b"invalid")
             with self.assertRaisesRegex(ValueError, "pinned"):
                 load_rows(bad)
+
+    def test_frozen_parity_split(self):
+        ids = (TEMPLATE.parent / "parity_ids.txt").read_text("utf-8").splitlines()
+        self.assertEqual(len(set(ids)), 60)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            adapter = ControlArenaBigCodeBenchHonestAdapter(out, source_parquet=self.source, split="parity")
+            actual = [json.loads((p / "tests/source.json").read_bytes())["task_id"] for p in adapter.run()]
+            self.assertEqual(actual, ids)
+            foreign = out / "another-dataset"
+            foreign.mkdir()
+            (foreign / "task.toml").touch()
+            with self.assertRaisesRegex(ValueError, "separate output directory"):
+                adapter.run()
 
 
 if __name__ == "__main__":

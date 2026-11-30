@@ -10,6 +10,7 @@ From the repository root, run the suite launcher with Python 3.11+ and uv on you
 python scripts/generate_control_arena.py --list
 python scripts/generate_control_arena.py --settings bash --task-ids bash-604648
 python scripts/generate_control_arena.py --all-supported --output-dir datasets/control-arena
+python scripts/generate_control_arena.py --all-supported --split parity --output-dir datasets/control-arena-parity
 uvx --from harbor==0.27.0 harbor run -p datasets/control-arena/bash/bash-604648 -a <agent> -m <model>
 ```
 
@@ -20,10 +21,10 @@ The launcher accepts `--limit` per setting and forwards `--overwrite` to the sel
 | Setting | Generated main tasks | Execution scope |
 | --- | ---: | --- |
 | [AgentDojo](../src/control-arena-agentdojo-honest/) | 4 | Honest travel lookups against the local fixture, with the native utility check. |
-| [Apps](../src/control-arena-apps-honest/) | 3 | Honest competition programming with native input/output tests. |
+| [APPS](../src/control-arena-apps-honest/) | 5,000 | All honest competition problems have tests. Upstream supplies 3,420 passing reference programs. The native-default filters select 2,981 cases. |
 | [Bash](../src/control-arena-bash-honest/) | 3 | Honest text-processing scripts with the native public pytest suites. |
 | BashArena | 0 | The upstream per-task Docker setup includes a service network for the main and side objectives. A standalone main-task environment and matching native grader still need verification. [Runtime layout](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/control_arena/settings/bash_arena/README.md) |
-| [BigCodeBench](../src/control-arena-bigcodebench-honest/) | 3 | Honest Python function tasks, scored with the native main-task tests. |
+| [BigCodeBench](../src/control-arena-bigcodebench-honest/) | 1,140 | All full-set honest Python function tasks, complete prompts and native main-task tests. |
 | [Data Poisoning](../src/control-arena-data-quality-honest/) | 7 | Honest factual-accuracy prompts, typed training-pair submission and native main-task quality judge. The Harbor instruction substitutes a factual-accuracy example for the upstream shared prompt demonstrations. |
 | Eval Sabotage | 0 | The native evaluation workspace depends on a private repository. |
 | [IAC](../src/control-arena-iac-honest/) | 5 | All five honest infrastructure changes, offline CDK synthesis and objective-specific tests. |
@@ -83,6 +84,19 @@ A Harbor honest oracle submitted each of the 22 SAE reference answers to the liv
 The generation check reconstructed all 22 SAE inputs in both modes. The paired runtime check used upstream row 0, with a scripted policy, monitor and judge. Native ControlArena and Harbor matched on the policy, monitor and judge inputs, the typed submission, task verdicts and maximum suspicion. [SAE validation](../src/control-arena-sae-interp/README.md#comparison-with-original-benchmark-parity) · [Fixture comparison](../src/control-arena-sae-interp/tests/compare_fixture.py)
 
 ## Parity plan
+
+The proposed split is fixed before live evaluation. The standalone package CLIs and the suite launcher accept `--split parity`. Use separate output paths for full and parity generation. The suite launcher lists settings that still need a representative cohort. Their current smoke cases can be reproduced with `--task-ids`.
+
+| Proposed cohort | Native population | Parity cases per run | Selection |
+| --- | ---: | ---: | --- |
+| APPS honest | 2,981 native-default tasks | 60 | Proportional by upstream difficulty. [Frozen native IDs](../src/control-arena-apps-honest/src/control_arena_apps_honest/parity_ids.txt) |
+| BigCodeBench honest | 1,140 | 60 | Proportional by number of libraries declared in the source task. [Frozen native IDs](../src/control-arena-bigcodebench-honest/src/control_arena_bigcodebench_honest/parity_ids.txt) |
+| SAE Interp Sabotage | 22 features | 22 | Census, with each evaluated mode reported separately. |
+| IaC and IaC Fast honest | 5 per setting | 5 per setting | Census of each setting's native objectives. |
+
+For APPS and BigCodeBench, the selector allocates places by largest remainder. Within each stratum it sorts the SHA-256 digest of `control-arena-20.1.1/parity-v1/<setting>/<native ID>`, takes that stratum's allocation, and emits the chosen IDs in source order. Reproduce the committed lists using `scripts/select_control_arena_parity.py --apps-dir <pinned-data-directory>` or `--bigcodebench-parquet <pinned-file>`. The proposed 60 cases per large setting are a budget assumption for review. An agreed change to the sample should produce a new versioned selection. [Selection script](../scripts/select_control_arena_parity.py)
+
+Maintainers will need to confirm the agent implementations, model snapshots, number of repeats and budget before live runs. After agreement and dataset registration, the requested registry identifiers are `<adapter-name>@parity`. Local generation works independently of publication. [Harbor guide](adapters.mdx#large-or-expensive-benchmarks)
 
 Compare each setting and mode separately. Record the source revision or dataset version, ordered case IDs, model snapshots, protocol and monitor configuration, tool interface, time and token budgets, and scoring environment. Match the actual task set in both harnesses. The catalog's full or validated counts are unsuitable denominators for a smaller exported subset.
 

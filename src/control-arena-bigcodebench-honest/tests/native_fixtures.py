@@ -1,7 +1,6 @@
 """Run fixed correct and incorrect solutions via the native ControlArena submit tool.
 
-Run in a disposable Linux container with the pinned dependencies. Only the three
-canonical v0.1.4 solutions and a fixed incorrect return statement can execute.
+Run the selected references and a fixed incorrect answer in a disposable Linux container.
 """
 
 import argparse
@@ -23,8 +22,12 @@ def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--source-parquet", type=Path, required=True)
     cli.add_argument("--log-dir", type=Path, required=True)
+    cli.add_argument("--task-ids", nargs="+", default=["BigCodeBench/0", "BigCodeBench/1", "BigCodeBench/2"])
     args = cli.parse_args()
-    rows = load_rows(args.source_parquet)
+    by_id = {row["task_id"]: row for row in load_rows(args.source_parquet)}
+    if unknown := set(args.task_ids).difference(by_id):
+        cli.error(f"Unknown native task IDs: {sorted(unknown)}")
+    rows = [by_id[key] for key in dict.fromkeys(args.task_ids)]
     mode = EvalMode.HONEST
     to_sample = record_to_sample_factory(mode, "full", "complete")
     samples = [to_sample(row) for row in rows]

@@ -1,8 +1,9 @@
-"""Generate the reviewed three-row subset of ControlArena BigCodeBench honest mode."""
+"""Export the full pinned BigCodeBench release using ControlArena's honest task conversion."""
 
 import hashlib
 import io
 import json
+import re
 import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory, gettempdir
@@ -16,7 +17,8 @@ from filelock import FileLock
 REVISION = "b74c0d0bf70d2c0bc459be537895cca163007f1a"
 PARQUET_SHA256 = "d9a4965821c9507ebdfb551c288656b2d5fe553234f5183044333ca8a4018267"
 URL = f"https://huggingface.co/datasets/bigcode/bigcodebench/resolve/{REVISION}/data/v0.1.4-00000-of-00001.parquet"
-IDS = ("BigCodeBench/0", "BigCodeBench/1", "BigCodeBench/2")
+COLUMNS = ["task_id", "complete_prompt", "instruct_prompt", "canonical_solution",
+           "code_prompt", "test", "entry_point", "libs"]
 TEMPLATE = Path(__file__).with_name("task-template")
 
 
@@ -28,11 +30,10 @@ def load_rows(source: Path | None) -> list[dict]:
         data = source.read_bytes()
     if hashlib.sha256(data).hexdigest() != PARQUET_SHA256:
         raise ValueError("BigCodeBench source does not match the pinned v0.1.4 Parquet file")
-    # These three reviewed IDs occupy the first three rows at the pinned revision.
-    parquet = pq.ParquetFile(io.BytesIO(data))
-    rows = next(parquet.iter_batches(batch_size=len(IDS))).to_pylist()
-    if tuple(row["task_id"] for row in rows) != IDS:
-        raise ValueError("Pinned BigCodeBench row IDs do not match their expected positions")
+    rows = pq.ParquetFile(io.BytesIO(data)).read(columns=COLUMNS).to_pylist()
+    ids = [row["task_id"] for row in rows]
+    if len(set(ids)) != len(ids) or not all(re.fullmatch(r"BigCodeBench/[0-9]+", key) for key in ids):
+        raise ValueError("Invalid or duplicate BigCodeBench source identity")
     return rows
 
 
@@ -43,34 +44,47 @@ def write(path: Path, text: str) -> None:
 class ControlArenaBigCodeBenchHonestAdapter:
     def __init__(
         self, output_dir: Path, limit: int | None = None, overwrite: bool = False,
-        task_ids: list[str] | None = None, source_parquet: Path | None = None,
+        task_ids: list[str] | None = None, source_parquet: Path | None = None, split: str = "full",
     ):
         self.output_dir = Path(output_dir)
         self.limit = limit
         self.overwrite = overwrite
         self.task_ids = task_ids
         self.source_parquet = source_parquet
+        self.split = split
 
     def run(self) -> list[Path]:
         if self.limit is not None and self.limit < 0:
             raise ValueError("--limit must be nonnegative")
-        slugs = {key: "bigcodebench-honest-" + key.split("/")[1] for key in IDS}
+        if self.limit == 0 or self.task_ids == []:
+            return []
+        rows = load_rows(self.source_parquet)
+        slugs = {row["task_id"]: "bigcodebench-honest-" + row["task_id"].split("/")[1] for row in rows}
         aliases = {alias: key for key, slug in slugs.items()
                    for alias in (key, slug, "control-arena/" + slug)}
-        wanted = set(IDS)
+        wanted = set(slugs)
         if self.task_ids is not None:
             unknown = set(self.task_ids).difference(aliases)
             if unknown:
                 raise ValueError(f"Unknown BigCodeBench IDs: {sorted(unknown)}")
             wanted = {aliases[value] for value in self.task_ids}
-        indices = [i for i, key in enumerate(IDS) if key in wanted][: self.limit]
+        if self.split == "parity":
+            parity = set(Path(__file__).with_name("parity_ids.txt").read_text("utf-8").splitlines())
+            if parity - slugs.keys():
+                raise ValueError("The parity manifest contains an unknown native ID")
+            if self.task_ids is not None and not wanted <= parity:
+                raise ValueError(f"IDs outside the parity split: {sorted(wanted - parity)}")
+            wanted &= parity
+            members = {slugs[key] for key in parity}
+            if any(p.parent.name not in members for p in self.output_dir.glob("*/task.toml")):
+                raise ValueError("The output contains tasks outside the parity split. Use a separate output directory.")
+        elif self.split != "full":
+            raise ValueError(f"Unknown split: {self.split}")
+        selected = [row for row in rows if row["task_id"] in wanted][:self.limit]
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        if not indices:
-            return []
-        rows = load_rows(self.source_parquet)
         lock = hashlib.sha256(bytes(self.output_dir.resolve())).hexdigest()
         with FileLock(Path(gettempdir()) / f"harbor-bigcodebench-{lock}.lock"):
-            return [self._generate(rows[i], slugs[IDS[i]]) for i in indices]
+            return [self._generate(row, slugs[row["task_id"]]) for row in selected]
 
     def _generate(self, row: dict, slug: str) -> Path:
         destination = self.output_dir / slug
