@@ -39,8 +39,9 @@ workdir = "/home/agent/task"
 [environment.healthcheck]
 # download_model.py fills the agent's cache with the pinned revision of the model and records
 # which files it wrote, so that collect.sh can leave those that the agent did not change out of
-# the hand-off to the verifier.
-command = "test -f /timer_start || { python3 /usr/local/lib/inferencebench/download_model.py --record /var/lib/inferencebench/pinned_model.json && chown -R agent:agent /home/agent/hf_cache && date +%s > /timer_start; }"
+# the hand-off to the verifier. reset_cache_dirs then gives user agent the cache directories in
+# /tmp, which the image or the sandbox can have left behind as root's; see agent_tmp.sh.
+command = "test -f /timer_start || { python3 /usr/local/lib/inferencebench/download_model.py --record /var/lib/inferencebench/pinned_model.json && chown -R agent:agent /home/agent/hf_cache && /bin/bash -c '. /usr/local/lib/inferencebench/agent_tmp.sh && reset_cache_dirs' && date +%s > /timer_start; }"
 interval_sec = 10
 timeout_sec = 3600
 start_period_sec = 0

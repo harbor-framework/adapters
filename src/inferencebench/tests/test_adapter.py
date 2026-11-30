@@ -150,6 +150,9 @@ def test_task_config(tasks: Path) -> None:
     assert config["metadata"]["model_revision"] == revision
     assert config["metadata"]["upstream_commit"] == adapter_module.UPSTREAM_COMMIT
     assert healthcheck.endswith("&& date +%s > /timer_start; }")
+    # Before the agent's budget starts, the healthcheck gives user agent the cache directories in /tmp.
+    reset = "/bin/bash -c '. /usr/local/lib/inferencebench/agent_tmp.sh && reset_cache_dirs' && "
+    assert healthcheck.index(record) < healthcheck.index(reset) < healthcheck.index("date +%s > /timer_start")
 
 
 def test_harbor_runs_the_verifier_in_a_sandbox_of_its_own(tasks: Path) -> None:
@@ -194,7 +197,7 @@ def test_root_commands_do_not_resolve_through_the_agents_directory(tasks: Path) 
         assert "cd /\n" in script
         # Both stop the agent's processes with the helper that the image ships.
         assert "source /usr/local/lib/inferencebench/agent_processes.sh\n" in script
-    assert "COPY agent_processes.sh download_model.py handoff.py /usr/local/lib/inferencebench/\n" in dockerfile
+    assert "COPY agent_processes.sh agent_tmp.sh download_model.py handoff.py /usr/local/lib/inferencebench/\n" in dockerfile
     # Root runs the hand-off's Python in isolated mode, so the agent's files cannot be imported.
     assert 'python3 -I "${LIB}/handoff.py" pack' in (tasks / FIRST_TASK / "environment" / "collect.sh").read_text()
     assert 'python3 -I "${LIB}/handoff.py" verify' in (tasks / FIRST_TASK / "tests" / "test.sh").read_text()
@@ -448,6 +451,7 @@ def test_scripts_parse(tasks: Path) -> None:
     for name in (
         "environment/collect.sh",
         "environment/agent_processes.sh",
+        "environment/agent_tmp.sh",
         "tests/test.sh",
         "solution/solve.sh",
         "solution/pytorch_reference.sh",
@@ -809,6 +813,114 @@ def test_restore_tmp_puts_back_names_that_start_with_a_dot(tmp_path: Path) -> No
     assert result.returncode == 0
     assert sorted(path.name for path in dest.iterdir()) == [".venv", "engine"]
     assert [path.name for path in (dest / ".venv").iterdir()] == ["python"]
+
+
+CACHE_VARIABLES = (
+    "XDG_CACHE_HOME",
+    "VLLM_TORCH_COMPILE_CACHE_DIR",
+    "TORCHINDUCTOR_CACHE_DIR",
+    "TORCH_EXTENSIONS_DIR",
+    "TRITON_CACHE_DIR",
+    "CUDA_CACHE_PATH",
+    "PIP_CACHE_DIR",
+)
+
+
+def run_reset_cache_dirs(tmp: Path, variables: dict[str, str], stubs: str = "") -> tuple[list[str], list[str]]:
+    """Run agent_tmp.sh's reset_cache_dirs with tmp in place of /tmp; return its output and its chown calls."""
+    helper = (TEMPLATE / "environment" / "agent_tmp.sh").read_text()
+    assert helper.count("^/tmp/") == 1
+    helper = helper.replace("^/tmp/", f"^{tmp}/")
+    calls = tmp.parent / "chown_calls"
+    calls.write_text("")
+    result = bash(
+        f"""
+umask 077
+chown() {{ echo "$*" >> '{calls}'; }}
+{stubs}
+{helper}
+reset_cache_dirs
+echo "rc=$?"
+""",
+        env={"PATH": os.environ["PATH"], **variables},
+    )
+    return result.stdout.splitlines(), calls.read_text().splitlines()
+
+
+def test_the_cache_directories_in_tmp_start_empty_and_belong_to_user_agent(tmp_path: Path) -> None:
+    tmp, elsewhere = tmp_path / "tmp", tmp_path / "elsewhere"
+    # What an image build or a sandbox provider left as root: a directory with a tool's cache.
+    (tmp / "xdg_cache" / "uv").mkdir(parents=True)
+    (tmp / "xdg_cache" / "uv" / "wheel").write_text("root's")
+    (tmp / "xdg_cache").chmod(0o700)
+    # A link is removed, not followed.
+    elsewhere.mkdir()
+    (elsewhere / "keep").write_text("not a cache")
+    (tmp / "pip_cache").symlink_to(elsewhere)
+    # Paths that are not a name directly in /tmp stay as they are.
+    (tmp / "nested" / "cuda_cache").mkdir(parents=True)
+    (tmp / "nested" / "cuda_cache" / "keep").write_text("kept")
+    variables = {
+        "XDG_CACHE_HOME": f"{tmp}/xdg_cache",
+        "PIP_CACHE_DIR": f"{tmp}/pip_cache",
+        "TRITON_CACHE_DIR": f"{tmp}/triton_cache",  # not there yet
+        "CUDA_CACHE_PATH": f"{tmp}/nested/cuda_cache",
+        "TORCHINDUCTOR_CACHE_DIR": str(elsewhere),
+        "VLLM_TORCH_COMPILE_CACHE_DIR": f"{tmp}/",
+        "TORCH_EXTENSIONS_DIR": f"{tmp}/..",
+    }
+    output, chowned = run_reset_cache_dirs(tmp, variables)
+    assert output[-1] == "rc=0"
+    # It names what was in the way, and nothing else.
+    assert [line.split()[0] for line in output[:-1]] == ["replacing", "replacing"]
+    assert output[0].endswith(f"{tmp}/xdg_cache") and f"{tmp}/pip_cache" in output[1]
+    for name in ("xdg_cache", "pip_cache", "triton_cache"):
+        path = tmp / name
+        assert path.is_dir() and not path.is_symlink() and not list(path.iterdir())
+        # The mode does not depend on root's umask.
+        assert stat.S_IMODE(path.stat().st_mode) == 0o755
+    assert chowned == [f"-h agent:agent -- {tmp}/{name}" for name in ("xdg_cache", "triton_cache", "pip_cache")]
+    assert (elsewhere / "keep").read_text() == "not a cache"
+    assert (tmp / "nested" / "cuda_cache" / "keep").read_text() == "kept"
+    assert sorted(path.name for path in tmp.iterdir()) == ["nested", "pip_cache", "triton_cache", "xdg_cache"]
+
+
+def test_a_cache_path_that_cannot_be_replaced_is_never_handed_to_user_agent(tmp_path: Path) -> None:
+    tmp, elsewhere = tmp_path / "tmp", tmp_path / "elsewhere"
+    tmp.mkdir()
+    elsewhere.mkdir()
+    (tmp / "xdg_cache").symlink_to(elsewhere)
+    # The path survives the removal, as it would if something put it back in between.
+    output, chowned = run_reset_cache_dirs(tmp, {"XDG_CACHE_HOME": f"{tmp}/xdg_cache"}, stubs="rm() { :; }")
+    assert output[-1] == "rc=1"
+    assert chowned == []
+    assert (tmp / "xdg_cache").is_symlink()
+
+
+def test_both_sandboxes_reset_every_cache_directory_that_the_image_puts_in_tmp(tasks: Path) -> None:
+    task = tasks / FIRST_TASK
+    helper = (task / "environment" / "agent_tmp.sh").read_text()
+    listed = re.search(r"for name in (.*?); do\n", helper, re.DOTALL)[1].replace("\\\n", " ").split()
+    assert tuple(listed) == CACHE_VARIABLES
+    # Every variable of the image whose value is a directory in /tmp is on that list.
+    dockerfile = (task / "environment" / "Dockerfile").read_text()
+    in_tmp = re.findall(r'^\s*(?:ENV )?([A-Za-z_]+)="/tmp/[^"]+"', dockerfile, re.MULTILINE)
+    assert sorted(in_tmp) == sorted(CACHE_VARIABLES)
+    assert 'XDG_CACHE_HOME="/tmp/xdg_cache"' in dockerfile
+    # The verifier hands the server the same values that it resets.
+    script = (task / "tests" / "test.sh").read_text()
+    agent_env = shell_function(script, "agent_env")
+    for name in CACHE_VARIABLES:
+        assert f" {name}" in agent_env or re.match(r"(NVIDIA_|CUDA_|RAY_)", name), name
+    assert "source /usr/local/lib/inferencebench/agent_tmp.sh\n" in script
+    # Once for the judge, and once more for the evaluation server after the judge's files are gone.
+    main = script[script.index('echo "=== InferenceBench verifier') :]
+    reset = 'reset_cache_dirs >> "${EVAL_LOG}" 2>&1 || no_reward "could not prepare the cache directories in /tmp'
+    first, second = (match.start() for match in re.finditer(re.escape(reset), main))
+    assert main.index("\nreceive_handoff\n") < first < main.index("\nrun_judge\n")
+    assert main.index("\nrun_judge\n") < main.index("\npurge_tmp\n") < second < main.index("elif start_server; then")
+    # The functions that stop the agent's processes run before each reset.
+    assert "kill_agent_processes" in shell_function(script, "run_judge")
 
 
 HANDOFF = TEMPLATE / "environment" / "handoff.py"

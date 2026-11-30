@@ -15,6 +15,7 @@ export PYTHONPATH="/opt/filelock_workarounds/soft_file_locks"
 export PYTHONNOUSERSITE=1
 unset PYTHONUSERBASE PIP_USER
 source /usr/local/lib/inferencebench/agent_processes.sh
+source /usr/local/lib/inferencebench/agent_tmp.sh
 
 IB=/tests/ib
 LIB=/usr/local/lib/inferencebench
@@ -406,12 +407,17 @@ JUDGE_MODEL="${DEFAULT_JUDGE_MODEL}" JUDGE_ATTEMPTS="${JUDGE_ATTEMPTS}" JUDGE_TI
 
 agent_env
 link_eval_samples
+# The judge's CLI and the agent's server run as user agent with the image's cache variables,
+# so those directories in /tmp must be that user's, whatever left them in this sandbox. Both
+# start with them empty, as the server does in the original; eval.log names what was in the way.
+reset_cache_dirs >> "${EVAL_LOG}" 2>&1 || no_reward "could not prepare the cache directories in /tmp; see eval.log"
 log "judge start"
 run_judge
 log "judge done (${JUDGE_STATE}${JUDGE_NOTE:+: ${JUDGE_NOTE}})"
 
 unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_BASE_URL HF_TOKEN
 purge_tmp
+reset_cache_dirs >> "${EVAL_LOG}" 2>&1 || no_reward "could not prepare the cache directories in /tmp; see eval.log"
 for f in metrics_preview.json server.log final_runtime_env.sh final_runtime_manifest.txt; do
     [ ! -f "${TASK}/${f}" ] || [ -L "${TASK}/${f}" ] || head -c 67108864 "${TASK}/${f}" > "${LOGS}/${f}"
 done
