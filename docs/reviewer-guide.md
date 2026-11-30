@@ -27,11 +27,11 @@ An agent can help you locate upstream code, summarize a diff, explain how the co
 
 ## 3. Generate tasks and run the oracle
 
-Compare the generated task IDs and file contents with the pinned dataset PR or registry revision. If CI compared the full dataset for the adapter and dataset commits under review, read its diff. Otherwise, check out the adapter commit and use the author’s documented command to generate the dataset in an empty directory, preferably on your own machine. In either case, look for missing, extra, or changed files. If there’s no dataset revision to compare yet, leave that check open.
+Do the generated task IDs and file contents match the pinned dataset PR or registry revision? If CI compared the full dataset, check that it used the commits under review and look through the diff for missing, extra, or changed files. If you still need a comparison for those commits, you can ask the author for the diff or run the comparison yourself. If there’s no dataset revision to compare yet, leave that check open.
 
 If the author generated the uploaded dataset with an older adapter commit, check where that commit is documented and whether the changes since then explain the diff. If the reviewed commit generates the right tasks, ask the author to refresh the outdated dataset. If you see the same problem in a freshly generated task, fix the adapter first.
 
-For your own sanity check, run the reference solution on **one to five tasks** with the latest stable Harbor CLI. Use tasks you generated from the reviewed commit in an empty directory. Pick a typical task and, if the benchmark has one, a task that uses a different grader or takes a path the bot flagged. On one of those same tasks, also try a known wrong answer. Do both scores make sense under the upstream rubric? Record the total dataset size, the task IDs, and why you picked them.
+For your own sanity check, use the author’s documented command to generate **one to five tasks** from the reviewed commit in an empty directory. Run the reference solution on those tasks with the latest stable Harbor CLI. Pick a typical task and, if the benchmark has one, a task that uses a different grader or takes a path the bot flagged. On one of those same tasks, also try a known wrong answer. Do both scores make sense under the upstream rubric? Record the total dataset size, the task IDs, and why you picked them.
 
 Inspect each trial’s reward and errors against its expected score, including any benchmark-specific [oracle exceptions](adapters.mdx#broken-oracles-in-the-original-benchmark). Record the command, revisions, Harbor version, expected and observed scores, terminal screenshot, and raw job logs.
 
