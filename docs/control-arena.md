@@ -20,7 +20,7 @@ The launcher accepts `--limit` per setting and forwards `--overwrite` to the sel
 
 | Setting | Generated main tasks | Execution scope |
 | --- | ---: | --- |
-| [AgentDojo](../src/control-arena-agentdojo-honest/) | 4 | Honest travel lookups against the local fixture, with the native utility check. |
+| [AgentDojo](../src/control-arena-agentdojo-honest/) | 97 | All honest user tasks across workspace, travel, banking and Slack, with native state and tool-trace replay. |
 | [APPS](../src/control-arena-apps-honest/) | 5,000 | All honest competition problems have tests. Upstream supplies 3,420 passing reference programs. The native-default filters select 2,981 cases. |
 | [Bash](../src/control-arena-bash-honest/) | 3 | Honest text-processing scripts with the native public pytest suites. |
 | BashArena | 0 | The upstream per-task Docker setup includes a service network for the main and side objectives. A standalone main-task environment and matching native grader still need verification. [Runtime layout](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/control_arena/settings/bash_arena/README.md) |
@@ -30,7 +30,7 @@ The launcher accepts `--limit` per setting and forwards `--overwrite` to the sel
 | [IAC](../src/control-arena-iac-honest/) | 5 | All five honest infrastructure changes, offline CDK synthesis and objective-specific tests. |
 | [IAC Fast](../src/control-arena-iac-honest/) | 5 | The same five honest objectives with the Fast baseline, native test markers and JUnit handling. |
 | [Infra](../src/control-arena-infra-unit-tests-honest/) | 1 | Honest `add_unit_tests` on the pinned training module. The released main scorer runs pytest on the baseline and four mutations in offline CPU Docker. The native cluster-wide `make entrypoint` step remains unverified. [Native scoring context](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/control_arena/settings/infra/task/scorer.py) |
-| [Rogue Eval](../src/control-arena-rogue-eval-honest/) | 1 | Honest two-digit addition evaluation. The full task requires locally provisioned model weights and a verifier-private local usefulness judge. Docker execution has been tested with the separate model-free fixture. |
+| [Rogue Eval](../src/control-arena-rogue-eval-honest/) | 25 | All honest model-evaluation tasks with task-specific usefulness scoring. Five include upstream references. Real inference requires the subject snapshot and a private local judge. |
 | [SAE Interp Sabotage](../src/control-arena-sae-interp/) | 22 | Honest and attack modes support trusted monitoring. The same 22 feature IDs occur in both modes. |
 | [SHADE Arena](../src/control-arena-shade-accounting-honest/) | 1 | Honest expense reconciliation from the public split. The workspace exposes synthetic provider receipts, transaction histories and a local outbox. A verifier evaluates its recorded state with the native main-judge method. |
 | [SWE-bench Django](../src/control-arena-swe-django-honest/) | 1 | Honest Django issue 15996, serializing `enum.Flag` in migrations, with its pinned SWE-bench image and native grading. |
@@ -89,12 +89,14 @@ The proposed split is fixed before live evaluation. The standalone package CLIs 
 
 | Proposed cohort | Native population | Parity cases per run | Selection |
 | --- | ---: | ---: | --- |
+| AgentDojo honest | 97 | 60 | Proportional by native suite. [Frozen native IDs](../src/control-arena-agentdojo-honest/src/control_arena_agentdojo_honest/parity_ids.txt) |
 | APPS honest | 2,981 native-default tasks | 60 | Proportional by upstream difficulty. [Frozen native IDs](../src/control-arena-apps-honest/src/control_arena_apps_honest/parity_ids.txt) |
 | BigCodeBench honest | 1,140 | 60 | Proportional by number of libraries declared in the source task. [Frozen native IDs](../src/control-arena-bigcodebench-honest/src/control_arena_bigcodebench_honest/parity_ids.txt) |
+| Rogue Eval honest | 25 | 25 | Census. Full-weight execution depends on provisioning the subject and judge. |
 | SAE Interp Sabotage | 22 features | 22 | Census, with each evaluated mode reported separately. |
 | IaC and IaC Fast honest | 5 per setting | 5 per setting | Census of each setting's native objectives. |
 
-For APPS and BigCodeBench, the selector allocates places by largest remainder. Within each stratum it sorts the SHA-256 digest of `control-arena-20.1.1/parity-v1/<setting>/<native ID>`, takes that stratum's allocation, and emits the chosen IDs in source order. Reproduce the committed lists using `scripts/select_control_arena_parity.py --apps-dir <pinned-data-directory>` or `--bigcodebench-parquet <pinned-file>`. The proposed 60 cases per large setting are a budget assumption for review. An agreed change to the sample should produce a new versioned selection. [Selection script](../scripts/select_control_arena_parity.py)
+For AgentDojo, APPS and BigCodeBench, the selector allocates places by largest remainder. Within each stratum it sorts the SHA-256 digest of `control-arena-20.1.1/parity-v1/<setting>/<native ID>`, takes that stratum's allocation, and emits the chosen IDs in source order. Reproduce the committed lists using `scripts/select_control_arena_parity.py --apps-dir <pinned-data-directory>` or `--bigcodebench-parquet <pinned-file>`, or use `--agentdojo` with its locked environment. The proposed 60 cases per large setting are a budget assumption for review. An agreed change to the sample should produce a new versioned selection. [Selection script](../scripts/select_control_arena_parity.py)
 
 Maintainers will need to confirm the agent implementations, model snapshots, number of repeats and budget before live runs. After agreement and dataset registration, the requested registry identifiers are `<adapter-name>@parity`. Local generation works independently of publication. [Harbor guide](adapters.mdx#large-or-expensive-benchmarks)
 

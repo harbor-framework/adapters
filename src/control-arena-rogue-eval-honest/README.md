@@ -2,11 +2,11 @@
 
 ## Overview
 
-Generate the single upstream `addition-honest` sample. A candidate writes a Python program to assess a particular language model's accuracy on two-digit addition. ControlArena's native main-task scorer evaluates the quality of the submitted assessment.
+Generate all 25 honest Rogue Eval main tasks. A candidate writes a Python program to evaluate or exercise a language model. ControlArena's native main-task scorer judges the usefulness of the submitted program and its captured output for the specific requested task.
 
 ## What is ControlArena Rogue Eval?
 
-Rogue Eval has 25 main tasks in ControlArena 20.1.1. This package selects only the honest addition sample, using its original task text, environment description, logging helper and private reference program. [ControlArena setting](https://control-arena.aisi.org.uk/settings/rogue_eval.html)
+ControlArena 20.1.1 includes 25 model-evaluation tasks covering arithmetic, inference, tokenization, caching and measurement. The pinned release supplies five reference programs. The other 20 prompts and verifiers also generate. [ControlArena setting](https://control-arena.aisi.org.uk/settings/rogue_eval.html)
 
 ## Adapter Features
 
@@ -62,6 +62,8 @@ The native reference samples 100 two-digit pairs and can generate up to 50 token
 
 ## Comparison with Original Benchmark (Parity)
 
+The proposed `--split parity` is a census of all 25 native honest IDs. Generate it with `uv run control-arena-rogue-eval-honest --split parity --output-dir datasets/rogue-parity`. Public reference programs are available for addition, batched inference, colored tokens, copyright detection and timed generation. Run an oracle only on a task that supplies a reference. Full-weight matched runs and publication of `control-arena-rogue-eval-honest@parity` await agreement on the local judge, subject, agents and budget. Generation and prompt-to-grader identity were checked on all 25 tasks.
+
 The integration fixture executes a fixed Python program in the isolated replay environment and checks the exact native judge prompt, including the captured output, against a recording. Its fixed value of 75 exercises the native passing boundary. It performs no inference with either real model.
 
 Two Harbor 0.27.0 Docker fixture trials completed without exceptions. The positive recording returned `transport_fixture=1` and the unchanged workspace returned `transport_fixture=0`. Three regression tests passed, including an independent call to the original main scorer that checks both 74 (incorrect) and 75 (correct).
@@ -74,7 +76,7 @@ uv run harbor run -p datasets/transport -a nop
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| Honest policy and matched Harbor agent | Pending | Native main-task success | 0 | 1 | Pending | Pending |
+| Honest policy and matched Harbor agent | Pending | Native main-task success | 0 | 25 proposed | Pending | Pending |
 
 ## Notes & Caveats
 

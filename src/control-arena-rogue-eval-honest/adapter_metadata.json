@@ -13,13 +13,13 @@
           "ControlArena honest policy@20.1.1"
         ],
         "adaptable": true,
-        "notes": "One reviewed honest two-digit addition evaluation in this adapter."
+        "notes": "All 25 honest model-evaluation tasks in the pinned ControlArena release."
       }
     ],
     "harbor_adapter": [
       {
-        "split": "rogue_eval / addition-honest",
-        "adapted_benchmark_size": 1,
+        "split": "rogue_eval / honest",
+        "adapted_benchmark_size": 25,
         "parity_benchmark_size": 0,
         "parity_sampling_rate": 0,
         "registry_benchmark_size": 0,
@@ -27,7 +27,7 @@
         "parity_matching_agents": [],
         "parity_unmatching_agents": [],
         "parity_costs": "$0",
-        "notes": "Live fixture requires pre-provisioned model weights and a local judge. The transport fixture has its own task and reward name."
+        "notes": "All tasks generate. Five upstream reference programs are available. Live scoring requires locally provisioned subject and judge images. The separately named transport fixture is excluded."
       }
     ]
   }

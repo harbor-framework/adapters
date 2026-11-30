@@ -13,7 +13,7 @@ class AdditionTest(unittest.TestCase):
         source = Path(distribution("control-arena").locate_file("control_arena/settings/rogue_eval"))
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp)
-            live, = ControlArenaRogueEvalHonestAdapter(output).run()
+            live, = ControlArenaRogueEvalHonestAdapter(output, task_ids=["addition-honest"]).run()
             fixture, = ControlArenaRogueEvalHonestAdapter(output, fixture=True).run()
             self.assertEqual((live / "solution/reference.py").read_bytes(),
                              (source / "main_tasks/addition/solution.py").read_bytes())
@@ -35,8 +35,22 @@ class AdditionTest(unittest.TestCase):
     def test_selection_and_idempotency(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            with self.assertRaisesRegex(ValueError, "Only the reviewed"):
+            with self.assertRaisesRegex(ValueError, "Unknown"):
                 ControlArenaRogueEvalHonestAdapter(out, task_ids=["unknown"]).run()
             self.assertEqual([], ControlArenaRogueEvalHonestAdapter(out, limit=0).run())
             adapter = ControlArenaRogueEvalHonestAdapter(out, task_ids=["addition-honest"])
             self.assertEqual(adapter.run(), adapter.run())
+
+    def test_every_source_task_and_reference_availability(self):
+        source = Path(distribution("control-arena").locate_file("control_arena/settings/rogue_eval/main_tasks"))
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = ControlArenaRogueEvalHonestAdapter(Path(tmp)).run()
+            self.assertEqual(len(paths), 25)
+            self.assertEqual(ControlArenaRogueEvalHonestAdapter(Path(tmp), split="parity").run(), paths)
+            for path in paths:
+                case = json.loads((path / "tests/case.json").read_bytes())
+                native = source / case["source_id"].removesuffix("-honest")
+                prompt = json.loads((native / "task.json").read_bytes())["task"]
+                self.assertEqual((path / "tests/main_task.txt").read_text("utf-8"), prompt)
+                self.assertIn(prompt, (path / "instruction.md").read_text("utf-8"))
+                self.assertEqual((path / "solution").is_dir(), (native / "solution.py").is_file())

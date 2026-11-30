@@ -8,7 +8,7 @@ authors = [{ name = "ControlArena contributors" }]
 [metadata]
 setting = "rogue_eval"
 eval_mode = "honest"
-source_id = "addition-honest"
+source_id = "{source_id}"
 fixture = {fixture}
 
 [environment]
