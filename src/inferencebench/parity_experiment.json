@@ -10,8 +10,8 @@
     "notes": "Parity is pending. The agent, model, and number of runs have not been agreed yet.",
     "original_parity_repo": null,
     "adapter_pr": ["https://github.com/harbor-framework/adapters/pull/71"],
-    "dataset_pr": [],
-    "parity_pr": [],
+    "dataset_pr": null,
+    "parity_pr": null,
     "metrics": [
       {
         "benchmark_name": "InferenceBench",
