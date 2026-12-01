@@ -12,8 +12,13 @@
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/167"
     ],
-    "dataset_pr": null,
-    "parity_pr": null,
+    "dataset_pr": [
+      "https://huggingface.co/datasets/harborframework/harbor-datasets/discussions/73"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/334",
+      "https://huggingface.co/datasets/jwhe/spreadsheetbench-2-parity-experiments/tree/3393bd0f973c859362b4d2302ea95a3582f3ed01/adapters/spreadsheetbench-2"
+    ],
     "metrics": [
       {
         "benchmark_name": "SpreadsheetBench 2",
