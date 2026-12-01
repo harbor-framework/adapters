@@ -1,0 +1,11 @@
+schema_version = "1.0"
+
+[task]
+name = "openmoss/swe-bench-science-{task_id}"
+authors = [
+    { name = "Zhipeng Xu" },
+    { name = "Jiahao Lu" },
+    { name = "Yining Zheng" },
+    { name = "Yuxin Wang" },
+    { name = "Xipeng Qiu" },
+]

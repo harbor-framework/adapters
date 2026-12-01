@@ -1,0 +1,38 @@
+[
+  {
+    "adapter_name": "swe-bench-science",
+    "adapter_builders": [
+      "jys-sun (42954019+jys-sun@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "test",
+        "size": 119,
+        "harness": "agent",
+        "supported_agents": [
+          "codex@0.172.0"
+        ],
+        "adaptable": true,
+        "notes": "Pier 0.3.0 runs the upstream benchmark. Codex 0.172.0 was used for candidate generation. Upstream also documents Claude Code and mini-swe-agent."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "test",
+        "adapted_benchmark_size": 96,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$0",
+        "notes": "Generated from the upstream default selection. Full oracle validation and model parity are pending."
+      }
+    ]
+  }
+]
