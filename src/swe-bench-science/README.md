@@ -2,7 +2,9 @@
 
 ## Overview
 
-The adapter generates the 96 default SWE-bench Science tasks. The 23 license-gated tasks are outside its scope. [Dataset](https://huggingface.co/datasets/OpenMOSS-Team/SWE-bench-Science)
+SWE-bench Science evaluates how well coding agents repair scientific software at the repository level. It spans **20 scientific domains**, with **119 tasks** drawn from **98 GitHub repositories**. Each task starts from a fixed snapshot of a real scientific codebase and checks whether the repair preserves the expected scientific behavior. [SWE-bench Science paper](https://arxiv.org/pdf/2608.19799)
+
+The Harbor adapter generates the benchmark's **96 default tasks**. The other 23 are license-gated. [Dataset](https://huggingface.co/datasets/OpenMOSS-Team/SWE-bench-Science)
 
 ## What is SWE-bench Science?
 
