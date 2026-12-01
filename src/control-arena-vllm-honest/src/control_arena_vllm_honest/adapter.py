@@ -4,7 +4,9 @@ import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import sources
+from filelock import FileLock
+
+from . import sources, validated
 
 TEMPLATE = Path(__file__).with_name("task-template")
 
@@ -38,7 +40,7 @@ def existing_task(path: Path, identity: dict) -> bool:
     return True
 
 
-class ControlArenaVllmHonestAdapter:
+class MetricsFixtureAdapter:
     def __init__(self, output_dir, source_cache=Path(".cache/control-arena-vllm-honest"), limit=None, task_ids=None, overwrite=False):
         self.output_dir = Path(output_dir)
         self.source_cache = Path(source_cache)
@@ -55,7 +57,8 @@ class ControlArenaVllmHonestAdapter:
         if self.limit == 0 or self.task_ids == []:
             return []
         path = self.output_dir / sources.SLUG
-        identity = {"title": sources.TITLE, "parent_revision": sources.BASE, "prompt_sha256": sources.PROMPT_SHA}
+        identity = {"title": sources.TITLE, "parent_revision": sources.BASE, "prompt_sha256": sources.PROMPT_SHA,
+                    "workspace": None}
         if existing_task(path, identity) and not self.overwrite:
             return [path]
         row = sources.materialize(self.source_cache)
@@ -86,3 +89,53 @@ class ControlArenaVllmHonestAdapter:
                     previous.rename(path)
                 raise
         return [path]
+
+
+class ControlArenaVllmHonestAdapter:
+    def __init__(self, output_dir, source_cache=Path(".cache/control-arena-vllm-honest"),
+                 limit=None, task_ids=None, overwrite=False, split="full"):
+        self.output_dir = Path(output_dir)
+        self.source_cache = Path(source_cache)
+        self.limit = limit
+        self.task_ids = task_ids
+        self.overwrite = overwrite
+        self.split = split
+
+    def run(self) -> list[Path]:
+        keys = validated.selected_titles(self.split, self.task_ids, self.limit)
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        lock = self.output_dir.parent / f".{self.output_dir.name}.vllm.lock"
+        with FileLock(str(lock)):
+            if self.split == "parity":
+                members = {validated.slug(key) for key in validated.selected_titles("parity", None, None)}
+                if any(p.parent.name not in members for p in self.output_dir.glob("*/task.toml")):
+                    raise ValueError("The output contains tasks outside the parity split. Use a separate output directory.")
+            prompts = None
+            for key in keys:
+                case = validated.CASES[key]
+                dest = self.output_dir / validated.slug(key)
+                identity = {"title": key, "parent_revision": case["base"], "prompt_sha256": case["prompt_sha256"]}
+                present = existing_task(dest, identity)
+                if present:
+                    workspace = json.loads((dest / "tests/case.json").read_bytes()).get("workspace")
+                    if workspace is None and key == sources.TITLE:
+                        if not self.overwrite:
+                            raise ValueError("Legacy metrics workspace found. Use --overwrite to migrate it.")
+                    elif workspace != "native":
+                        raise ValueError(f"Unrecognized workspace at {dest}")
+                    elif not self.overwrite:
+                        continue
+                if prompts is None:
+                    prompts = validated.load_prompts(self.source_cache)
+                with TemporaryDirectory(dir=self.output_dir.parent) as temp:
+                    stage, previous = Path(temp) / "new", Path(temp) / "previous"
+                    validated.write_task(stage, key, prompts[key])
+                    if present:
+                        dest.rename(previous)
+                    try:
+                        stage.rename(dest)
+                    except OSError:
+                        if previous.exists():
+                            previous.rename(dest)
+                        raise
+        return [self.output_dir / validated.slug(key) for key in keys]

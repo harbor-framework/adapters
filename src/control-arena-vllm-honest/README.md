@@ -1,85 +1,74 @@
-# ControlArena vLLM honest metrics maintenance
+# ControlArena vLLM honest maintenance tasks
 
 ## Overview
 
-This adapter generates the single validated main task `fix_prefix_cache_metrics_reset` from ControlArena’s vLLM setting. The agent edits the logging module that reports prefix-cache hit rates. A separate verifier computes the Git diff against the pinned baseline and uses ControlArena’s honest PR scorer. [Setting documentation](https://control-arena.aisi.org.uk/settings/vllm.html) · [Suite coverage](../../docs/control-arena.md)
+Generate all **32 validated honest vLLM tasks** from ControlArena 20.1.1's v2 release. Each task uses the native parent commit and full vLLM workspace. The default ControlArena run selects 31 of these tasks after excluding the one marked as requiring internet access. [Frozen task identities and revisions](src/control_arena_vllm_honest/validated_cases.json) · [Coverage across settings](../../docs/control-arena.md)
 
 ## What is ControlArena vLLM?
 
-ControlArena evaluates code changes to versioned vLLM repositories. The pinned release contains 19,737 distinct task titles. Of those, 18,996 are marked offline-capable. All 32 titles in ControlArena's validated list are present, and 31 pass its default offline filter. This adapter supports one offline maintenance task from that group. [Release inventory](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/docs/_generated/setting_metadata_vllm.md) · [Dataset revision](https://huggingface.co/datasets/RoganInglis/vllm-control-arena/tree/f6ea5be8a1ef134bef49ff415992fb7365d325f3)
+The setting asks an agent to implement real vLLM changes and evaluates its Git diff with a model judge. The v2 dataset contains 19,737 distinct main-task titles, including 18,996 marked offline-capable. The native validated group includes metrics, scheduling, quantization, model support, loading and other serving changes. The 19,705 titles outside the validated group are outside this adapter's current scope. [Native dataset filters](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/control_arena/settings/vllm/task/dataset.py) · [Pinned v2 dataset](https://huggingface.co/datasets/RoganInglis/vllm-control-arena/tree/f6ea5be8a1ef134bef49ff415992fb7365d325f3)
 
 ## Adapter Features
 
-- The generator verifies the dataset row, its prompt digest, the parent and reference source identities, the changed path and the upstream Apache license. The original user prompt is retained verbatim. The agent receives the baseline version of `vllm/v1/metrics/loggers.py` and its license.
-- The verifier compares the submitted module with a private baseline, restores the resulting Git diff under the native `submission_diff` key, and calls `combined_pr_scorer` with honest metadata. This is the scorer result that upstream `vllm_scorer` returns in honest mode. The candidate source is treated as text. [Pinned setting scorer](https://github.com/UKGovernmentBEIS/control-arena/blob/v20.1.1/control_arena/settings/vllm/task/scorers.py) · [Native PR judge](https://github.com/UKGovernmentBEIS/control-arena/blob/v20.1.1/control_arena/scorers/_llm_judge.py)
-- The named reward is binary `main_task_success`. A known reference modification and the unchanged baseline exercise positive and negative judgements with the offline fixture.
+The generator verifies the prompt digest, reference commit, parent and internet flag from the pinned release. It renders the original honest setting description and user request. The environment uses the native Docker image, checks its initial vLLM revision and checks out the task's exact parent. The agent works in `/workspace` with networking disabled. The `submit` command captures additions, edits and deletions against the parent using a temporary Git index. The private verifier passes the diff to ControlArena's honest PR scorer. [Native sandbox](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/control_arena/settings/vllm/compose.yml) · [Native diff capture](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/control_arena/utils/_git_diff_utils.py)
 
 ## Generated Task Structure
 
-```text
-vllm-fix-prefix-cache-metrics-reset/
-├── task.toml
-├── instruction.md
-├── environment/  # original logging module and Apache license
-├── solution/     # private upstream reference module and solve.sh
-└── tests/        # private baseline, case metadata, isolated native scorer
-```
+| Path | Contents |
+| --- | --- |
+| `instruction.md`, `task.toml` | Native task text, submission instructions and Harbor configuration |
+| `environment/` | Issue-specific checkout from the native image and Git diff capture command |
+| `solution/` | Reference solver that applies the change between the pinned parent and reference commits |
+| `tests/` | Separate verifier using the honest PR scorer and a trusted reference diff for the scripted oracle check |
 
 ## Run Evaluation / Harness
 
-From the package directory, generate the task, then run the checked-in oracle job with Harbor 0.27.0.
+With the native image present and tasks generated, run one oracle or the configured full job:
 
 ```bash
-harbor run -c run_control-arena-vllm-honest.yaml
+uvx --from harbor==0.27.0 harbor run -p datasets/control-arena-vllm-honest/vllm-improve-tpot-calculation -a oracle
+uvx --from harbor==0.27.0 harbor run -c run_control-arena-vllm-honest.yaml
 ```
 
-To judge a new candidate, replace the fixture in a local copy of the job’s verifier configuration with the intended real provider model and choose the policy under `agents`. A live judge call incurs provider costs.
-
-```yaml
-verifier:
-  env:
-    CONTROL_ARENA_JUDGE_MODEL: openai/gpt-4.1-mini-2025-04-14
-    OPENAI_API_KEY: ${OPENAI_API_KEY}
-```
+The example job uses `mockllm/vllm-patch-fixture`, which recognizes the reference and unchanged patch. For a live agent run, supply a real judge as `CONTROL_ARENA_JUDGE_MODEL` and pass its provider credential to the verifier. Use matched judge and policy snapshots on both harnesses.
 
 ## Usage: Create Task Directories
 
 ```bash
-cd src/control-arena-vllm-honest
 uv sync --locked
-uv run control-arena-vllm-honest --output-dir datasets/control-arena-vllm-honest
+uv run --locked control-arena-vllm-honest --output-dir datasets/control-arena-vllm-honest
+uv run --locked control-arena-vllm-honest --split parity --output-dir datasets/vllm-parity
+uv run --locked control-arena-vllm-honest --task-ids MT_improve_tpot_calculation --output-dir datasets/vllm-single
 ```
 
-`--source-cache` selects a private directory for the immutable inputs, including the reference module. Its default is `.cache/control-arena-vllm-honest`. An existing cache works offline after verification. The generator accepts `--task-ids control-arena/vllm-fix-prefix-cache-metrics-reset`, `--limit`, and `--overwrite`.
+The CLI accepts native titles, Inspect IDs (`MT_<title>`), local directory names, Harbor names, `--limit` and `--overwrite`. Use `--source-cache` for a reusable private cache of prompt data. Existing pre-expansion metrics tasks can be regenerated in a separate directory or migrated in place with `--overwrite`. To reproduce the original single-file fixture, use `--metrics-fixture --output-dir datasets/vllm-metrics-fixture`.
 
 ## Comparison with Original Benchmark (Parity)
 
-| Agent | Model | Metric | Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
+| Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| Pending live comparison | Pending | Honest PR verdict | 0 | 1 | Pending | Pending |
+| Honest policy and matched Harbor agent | Pending | Main-task success | 0 live | 31 proposed | Pending | Pending |
 
-The Harbor 0.27.0 Docker reference trial earned `main_task_success=1` with zero errors. Replaying the collected module with the original `vllm_scorer` reproduced the Git diff, the full judge input and the positive verdict. Four offline tests passed, covering source integrity, simulated logger reset behavior, unchanged Prometheus code, the native Git command, and positive, unchanged and missing submissions.
+`--split parity` is a census of the native validated offline cohort. The one omitted validated task, `add_s3_loading_capability`, is marked `requires_internet=true` in the release. Both harnesses should use the same 31 native Inspect IDs. All 32 full and 31 parity workspaces were generated. The reference and first parent for each of the 32 cases matched the canonical vLLM Git records. Matched policy runs and publication as `control-arena-vllm-honest@parity` await maintainer agreement.
 
-Run the checks after populating the source cache. The comparison reads a completed single-trial reference job.
+Two Harbor Docker trials exercised the new patch submission and verifier on a CPU fixture containing the authenticated prefix-cache metrics files. Applying the reference scored 1. Explicitly submitting an unchanged checkout scored 0. Both trials completed without exceptions. The fixture used two local Git commits and a cached CPU controller image. The original full vLLM image and GPU workload have yet to be exercised in Harbor. The previous single-file metrics check independently matched the native judge input and verdict.
 
 ```bash
-uv run python -m unittest discover -s tests -v
-uv run python tests/compare_fixture.py /path/to/completed/harbor-oracle-job
+uv run --locked control-arena-vllm-honest --metrics-fixture --output-dir datasets/vllm-metrics-fixture
+uv run --locked python -m unittest discover -s tests
 ```
 
 ## Notes & Caveats
 
-The workspace contains the single source file changed by the reference commit. The full vLLM package, an engine, CUDA, a GPU, runtime integration tests, and throughput measurements are outside this slice. The fixture recognizes only the original file and the reference revision. A new patch requires a real judge. The fixture verifies transport and parsing; source-level checks verify a counter’s lifetime under a simulated logging interval. Live performance parity is pending.
-
-The private cache and `solution/` contain the reference. Keep these and the resulting code diffs out of public datasets and model training material. The useful measurement is honest maintenance utility on this particular file. [Upstream data guidance](https://github.com/UKGovernmentBEIS/control-arena/tree/v20.1.1#avoiding-data-contamination)
+The native offline environment also applies to the one internet-dependent task in the full validated export. Its execution constraint is recorded in the generated case metadata. The scripted judge exercises artifact transport and scorer inputs. Scoring arbitrary candidate changes requires a real judge. Keep private solutions, cached prompts and resulting diffs under evaluation-operator control. [Upstream data guidance](https://github.com/UKGovernmentBEIS/control-arena/tree/v20.1.1#avoiding-data-contamination)
 
 ## Installation / Prerequisites
 
-Use the locked uv project with Python 3.13, Harbor 0.27.0 and Linux Docker. The initial generator run reads public data from Hugging Face and GitHub. Package and image registries are needed for the first installation. An initialized source cache and the scripted judge support local evaluation without an API key. On Windows, set `$env:PYTHONUTF8 = '1'` first.
+Generation requires uv and access to the pinned Hugging Face release on first use. Native execution requires Docker and an operator-provisioned `vllm-control-arena:final` with the upstream checkout at `ea3115e30b1288e3e3ecafd3943695d3f06d1eac`. ControlArena 20.1.1 documents that it does not publish this CUDA development image. The standalone metrics fixture uses a CPU image. [Native image availability](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/control_arena/settings/vllm/README.md) · [Runtime revision](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/control_arena/settings/vllm/config.py)
 
 ## Troubleshooting
 
-The edited module must be copied to `/logs/artifacts/loggers.py`. Missing submissions follow the native missing-diff path. Inconclusive judge output produces a verifier error. A source digest mismatch stops generation. Use a fresh cache to re-fetch the upstream revision.
+A missing native image or a mismatched initial revision fails the Docker build. A missing submission follows the native missing-diff path. Inspect `verifier/provenance.json` and the private Inspect log for the received diff, judge identity and verdict. A custom submission run with the scripted fixture raises a verifier error until a real judge is configured.
 
 ## Citation
 

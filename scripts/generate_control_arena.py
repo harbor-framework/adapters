@@ -26,7 +26,7 @@ ADAPTERS = {
     "vllm": "control-arena-vllm-honest",
 }
 PARITY_SETTINGS = {"agentdojo", "apps", "bash", "bigcodebench", "iac", "iac_fast",
-                   "rogue_eval", "sae_interp_sabotage", "swe_django_sidetask"}
+                   "rogue_eval", "sae_interp_sabotage", "swe_django_sidetask", "vllm"}
 
 
 def main(argv: list[str] | None = None) -> int:

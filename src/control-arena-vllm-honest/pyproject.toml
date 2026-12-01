@@ -1,11 +1,12 @@
 [project]
 name = "harbor-control-arena-vllm-honest-adapter"
 version = "0.1.0"
-description = "Generate the pinned ControlArena vLLM rolling metrics maintenance task"
+description = "Generate the validated honest ControlArena vLLM main-task workspaces"
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
 dependencies = [
     "control-arena==20.1.1",
+    "filelock>=3.29.4",
     "gitpython==3.2.1",
     "huggingface-hub==2.4.0",
     "inspect-ai==0.3.292",

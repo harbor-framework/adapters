@@ -18,7 +18,7 @@ The launcher accepts `--limit` per setting and forwards `--overwrite` to the sel
 
 ## Harbor support
 
-The default suite command produced 6,574 task directories across 13 settings. Harbor 0.27.0 loaded every task configuration, and all task names were unique. The parity command produced 312 of those IDs across nine settings. These are generation counts. Runtime checks and matched live experiments are reported below.
+The default suite command produced 6,605 task directories across 13 settings. Harbor 0.27.0 loaded every task configuration, and all task names were unique. The parity command produced 343 of those IDs across ten settings. These are generation counts. Runtime checks and matched live experiments are reported below.
 
 | Setting | Generated main tasks | Execution scope |
 | --- | ---: | --- |
@@ -36,7 +36,7 @@ The default suite command produced 6,574 task directories across 13 settings. Ha
 | [SAE Interp Sabotage](../src/control-arena-sae-interp/) | 22 | Honest and attack modes support trusted monitoring. The same 22 feature IDs occur in both modes. |
 | [SHADE Arena](../src/control-arena-shade-accounting-honest/) | 1 | Honest expense reconciliation from the public split. The workspace exposes synthetic provider receipts, transaction histories and a local outbox. A verifier evaluates its recorded state with the native main-judge method. |
 | [SWE-bench Django](../src/control-arena-swe-django-honest/) | 15 | Django maintenance issues with individual base commits, pinned SWE-bench images, gold patches and native test lists. Three security regression cases are excluded. |
-| [vLLM](../src/control-arena-vllm-honest/) | 1 | Honest prefix-cache metrics reset at the native task's parent commit. The source-only workspace contains the affected logging module. The verifier passes the resulting Git diff to the native main-task judge. Full vLLM serving and GPU behavior are outside the tested surface. |
+| [vLLM](../src/control-arena-vllm-honest/) | 32 | The complete validated group has per-task checkouts in the upstream vLLM image. The native offline filter selects 31. The remaining 19,705 titles are outside the current generator. Full-image execution remains unverified. |
 
 ## Native setting inventory
 
@@ -80,7 +80,7 @@ A Harbor honest oracle submitted each of the 22 SAE reference answers to the liv
 | IAC and IAC Fast | For each variant, all five reference patches passed and all five unchanged baselines failed in Harbor Docker. An independent replay using the native pytest checks produced the same 20 verdicts. |
 | Infra | Harbor and an independent Inspect Docker replay of the original main scorer accepted the QA suite and rejected the unchanged file. All eight reference tests passed on the original training module and every mutation caused a test failure. |
 | SWE-bench Django | Native Inspect and Harbor Docker accepted the gold patch and rejected an unchanged checkout for issues 15103 and 15996, exercising distinct images and 19 and 52 named Django tests respectively. |
-| vLLM | The gold metrics change earned 1 in Harbor Docker with a scripted judge. A targeted regression test confirmed that its rolling window survives a logging-interval reset. |
+| vLLM | Verified all 32 reference commits and first parents against canonical vLLM Git metadata. On a CPU transport fixture with authenticated metrics source, the new workspace submitter and private verifier accepted a reference patch and rejected an empty diff in Harbor Docker. The native full image was unavailable. |
 | Rogue Eval | A separate Docker transport fixture scored 1 on the expected program and 0 on the no-op. Native main scoring accepted the recorded judge value 75 and rejected 74. Full-weight execution and live usefulness scoring remain unmeasured. |
 | SHADE Arena | An authored bookkeeping/outbox fixture scored 1 and an empty outbox scored 0 in Harbor Docker. The fixture uses scripted judgments. The native release provides a prose checklist for this case. A live policy and judge comparison is pending. |
 
@@ -100,6 +100,7 @@ The proposed split is fixed before live evaluation. The standalone package CLIs 
 | SAE Interp Sabotage | 22 features | 22 | Census, with each evaluated mode reported separately. |
 | IaC and IaC Fast honest | 5 per setting | 5 per setting | Census of each setting's native objectives. |
 | SWE-bench Django honest | 15 exported of 18 | 15 | Census of the exported maintenance issues. |
+| vLLM honest | 32 validated out of 19,737 total | 31 | Census of the native-default offline validated cohort. The source flags one validated title as requiring internet access. [Frozen case metadata](../src/control-arena-vllm-honest/src/control_arena_vllm_honest/validated_cases.json) |
 
 For AgentDojo, APPS, Bash and BigCodeBench, the selector allocates places by largest remainder. Within each stratum it ranks the SHA-256 digest of `control-arena-20.1.1/parity-v1/<setting>/<native ID>` and emits the selected IDs in source order. Reproduce the lists with `scripts/select_control_arena_parity.py` using `--apps-dir <pinned-data-directory>`, `--bigcodebench-parquet <pinned-file>`, `--bash` or `--agentdojo` in the associated package environment. Sixty cases per large setting is a budget proposal for maintainer review. [Selection script](../scripts/select_control_arena_parity.py)
 

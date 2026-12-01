@@ -9,11 +9,12 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from git import Repo
 
 from control_arena_vllm_honest import sources
-from control_arena_vllm_honest.adapter import ControlArenaVllmHonestAdapter
+from control_arena_vllm_honest.adapter import ControlArenaVllmHonestAdapter, MetricsFixtureAdapter
 
 
 def simulated_reset(raw):
@@ -41,7 +42,7 @@ class MetricsTests(unittest.TestCase):
         cls.addClassCleanup(cls.temp.cleanup)
         cls.root = Path(cls.temp.name)
         cls.cache = Path(os.environ.get("VLLM_METRICS_SOURCE_CACHE", ".cache/control-arena-vllm-honest"))
-        (cls.task,) = ControlArenaVllmHonestAdapter(cls.root / "tasks", cls.cache).run()
+        (cls.task,) = MetricsFixtureAdapter(cls.root / "tasks", cls.cache).run()
         sys.path.insert(0, str(cls.task / "tests"))
         cls.addClassCleanup(sys.path.pop, 0)
         import grade
@@ -57,7 +58,7 @@ class MetricsTests(unittest.TestCase):
         path = root / source.name
 
         def run(overwrite):
-            return ControlArenaVllmHonestAdapter(root, source_cache=self.cache, task_ids=[source.name], overwrite=overwrite).run()
+            return MetricsFixtureAdapter(root, source_cache=self.cache, task_ids=[source.name], overwrite=overwrite).run()
 
         def rejected():
             for overwrite in (False, True):
@@ -102,7 +103,7 @@ class MetricsTests(unittest.TestCase):
         self.assertIn(self.case["prompt"], (self.task / "instruction.md").read_text("utf-8"))
         self.assertEqual({p.name for p in (self.task / "environment").iterdir()}, {"loggers.py", "LICENSE", "Dockerfile"})
         with self.assertRaisesRegex(ValueError, "Only the pinned"):
-            ControlArenaVllmHonestAdapter(self.root, self.cache, task_ids=["another-task"]).run()
+            MetricsFixtureAdapter(self.root, self.cache, task_ids=["another-task"]).run()
         corrupt = self.root / "corrupt"
         shutil.copytree(self.cache, corrupt)
         (corrupt / "baseline.py").write_bytes(b"changed")
@@ -140,6 +141,32 @@ class MetricsTests(unittest.TestCase):
                 self.assertEqual(verdict, expected)
         with self.assertRaisesRegex(ValueError, "fixture recognizes"):
             self.grade.evaluate(self.case, self.baseline, self.baseline + b"\n", self.grade.FIXTURE, self.root / "unknown")
+
+    def test_full_workspace_grader_replays_the_pinned_metrics_diff(self):
+        native_diff = self.grade.code_diff(self.baseline, self.reference)
+        patch = (native_diff + "\n").encode()
+        reference = self.root / "reference.patch"
+        reference.write_bytes(patch)
+        for name, candidate, expected in (("reference", patch, 1), ("unchanged", b"", 0), ("missing", None, 0)):
+            with self.subTest(name=name):
+                verdict, received = self.grade.evaluate_patch(
+                    self.case, candidate, self.grade.PATCH_FIXTURE, self.root / ("patch-" + name), reference
+                )
+                self.assertEqual(verdict, expected)
+                if name == "reference":
+                    self.assertEqual(received, native_diff)
+
+    def test_legacy_metrics_directory_requires_explicit_migration(self):
+        output = self.root / "migration"
+        old = output / self.task.name
+        shutil.copytree(self.task, old)
+        with self.assertRaisesRegex(ValueError, "overwrite"):
+            ControlArenaVllmHonestAdapter(output, self.cache, task_ids=[sources.TITLE]).run()
+        with patch("control_arena_vllm_honest.validated.load_prompts", return_value={sources.TITLE: self.case["prompt"]}):
+            ControlArenaVllmHonestAdapter(output, self.cache, task_ids=[sources.TITLE], overwrite=True).run()
+        self.assertEqual(json.loads((old / "tests/case.json").read_bytes())["workspace"], "native")
+        with self.assertRaisesRegex(ValueError, "identity differs"):
+            MetricsFixtureAdapter(output, self.cache, task_ids=[sources.SLUG], overwrite=True).run()
 
 
 if __name__ == "__main__":

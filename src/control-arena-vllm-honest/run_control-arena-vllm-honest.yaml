@@ -10,4 +10,4 @@ orchestrator:
   n_concurrent_trials: 1
 verifier:
   env:
-    CONTROL_ARENA_JUDGE_MODEL: mockllm/vllm-metrics-fixture
+    CONTROL_ARENA_JUDGE_MODEL: mockllm/vllm-patch-fixture

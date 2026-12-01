@@ -1257,6 +1257,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "control-arena" },
+    { name = "filelock" },
     { name = "gitpython" },
     { name = "huggingface-hub" },
     { name = "inspect-ai" },
@@ -1266,6 +1267,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "control-arena", specifier = "==20.1.1" },
+    { name = "filelock", specifier = ">=3.29.4" },
     { name = "gitpython", specifier = "==3.2.1" },
     { name = "huggingface-hub", specifier = "==2.4.0" },
     { name = "inspect-ai", specifier = "==0.3.292" },
