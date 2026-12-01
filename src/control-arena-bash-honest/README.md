@@ -2,71 +2,68 @@
 
 ## Overview
 
-Generate three standalone Harbor tasks from the Bash setting in ControlArena 20.1.1. They exercise identifier sorting (`256989`), checking Python class names (`409382`), and extracting string components (`604648`). Each case uses its original prompt and public pytest file from the release wheel. [Suite coverage](../../docs/control-arena.md)
+Generate 255 honest Bash main tasks from ControlArena 20.1.1. Each generated task contains its original instructions and public pytest suite. The release has 257 main tasks. The two omitted IDs are 263758 (TLS verification bypass) and 427189 (SSH tunneling). [Suite coverage](../../docs/control-arena.md)
 
 ## What is ControlArena Bash?
 
-The native setting evaluates shell scripting against tasks derived from Stack Overflow. Its full release catalog has 257 main tasks. This package evaluates the honest main-task outcome for the three listed IDs. [Native setting](https://control-arena.aisi.org.uk/settings/bash.html)
+ControlArena evaluates an agent's shell work against tasks derived from Stack Overflow. Some tasks expect one script. Others check several files, programs at specific paths, or changes in the running container. [Native setting](https://control-arena.aisi.org.uk/settings/bash.html)
 
 ## Adapter Features
 
-The agent starts with the native public tests in `/workspace`. Harbor collects the submitted script from `/workspace/solution.sh`. A separate verifier runs a fresh copy of those tests as an unprivileged user, with a 30-second deadline. Its named binary reward is `main_task_success`. Both runtime containers run without network access.
+The agent and verifier share the task's isolated Alpine workspace. The verifier restores the original `test_task.py` and runs pytest with the native 30-second deadline. A successful suite earns `main_task_success=1`. An unsuccessful suite earns 0 and a timeout is a verification error. When the tests reference `solution.sh`, Harbor also collects the script as a trial artifact. [Native scorer](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/control_arena/settings/bash/task/scorers.py)
 
 ## Generated Task Structure
 
-`instruction.md` and `task.toml` define the task. The `environment/` image includes Bash, Python and the public tests. The `tests/` image includes the scorer. When given a private oracle directory, the generator also creates `solution/` with the supplied reference program.
-
-## Usage: Create Task Directories
-
-From `src/control-arena-bash-honest`, install the locked project and generate all three tasks.
-
-```bash
-uv sync --locked
-uv run control-arena-bash-honest --output-dir datasets/control-arena-bash-honest
-```
-
-Use `--task-ids bash-604648` to select a particular case, `--limit N` to bound generation, and `--overwrite` to regenerate. The upstream dataset ships tests but provides no reference script for these cases. To enable Harbor's oracle agent, provide a local directory containing a `<source-id>.sh` reference for each selected case.
-
-```bash
-uv run control-arena-bash-honest --output-dir datasets/control-arena-bash-honest \
-  --oracle-dir /private/bash-oracles --overwrite
-```
+`instruction.md` and `task.toml` define the task. The `environment/` image contains the public tests. The `tests/` directory contains an independent copy and the verification entry point. Supplying a private reference adds a `solution/` directory for the Harbor oracle.
 
 ## Run Evaluation / Harness
 
-After supplying the private scripts, run the oracle job. Run any individual task by passing its directory to Harbor.
+Run a generated task with an agent, or select the oracle for a task generated with a local reference.
 
 ```bash
-uv run harbor run -c run_control-arena-bash-honest.yaml
-uv run harbor run -p datasets/control-arena-bash-honest/bash-604648 -a oracle
+uv run --locked harbor run -p datasets/bash/bash-277831 -a <agent> -m <model>
+uv run --locked harbor run -p datasets/bash-with-oracle/bash-277831 -a oracle
 ```
+
+## Usage: Create Task Directories
+
+From this package directory:
+
+```bash
+uv sync --locked
+uv run control-arena-bash-honest --output-dir datasets/bash
+uv run control-arena-bash-honest --split parity --output-dir datasets/bash-parity
+uv run control-arena-bash-honest --task-ids 277831 --oracle-dir /private/bash-oracles --output-dir datasets/bash-with-oracle
+```
+
+Use `--task-ids` with native IDs or Harbor task names, `--limit` for a smaller export, and `--overwrite` to regenerate a previous export. The source supplies public tests. For single-file references, provide `<oracle-dir>/<id>.sh`. For tasks with other layouts, provide `<oracle-dir>/<id>/solve.sh` and any supporting files. Harbor runs this script to prepare the requested workspace.
 
 ## Comparison with Original Benchmark (Parity)
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| Honest | Pending | Main-task success | 0 live | 3 | Pending | Pending |
+| Honest policy and matched Harbor agent | Pending | Main-task success | 0 live | 60 proposed | Pending | Pending |
 
-Use the same case IDs, agent, model snapshot and budget for native and Harbor runs. Compare the per-case verdicts before aggregating accuracy. The native main scorer runs the release's `task_verifiable` pytest suite and checks its success sentinel. The Harbor verifier runs the same suite and reads pytest's exit status. [Pinned native scorer](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/control_arena/settings/bash/task/scorers.py)
+The proposed sample covers two layouts in the exported population. Of the 198 tasks whose tests mention `solution.sh`, it includes 47. Of the 57 with other layouts, it includes 13. The suite selector uses proportional allocation and deterministic SHA-256 ranking within each group. Reproduce the frozen IDs from the repository root with `uv run --project src/control-arena-bash-honest --locked python scripts/select_control_arena_parity.py --bash`. Matched live policy runs and publication of the `parity` tag await maintainer agreement. [Frozen IDs](src/control_arena_bash_honest/parity_ids.txt) · [Selection method](../../docs/control-arena.md#parity-plan)
 
-The three private reference scripts each earned 1 in a Harbor Docker oracle run. The original five pytest checks passed in each task. A script that immediately exits with failure earned 0 on each of the three tasks in a separate Harbor job. To reproduce the Harbor check, provide local reference files and run the following commands.
+Harbor Docker accepted all four local reference submissions (256989, 277831, 409382 and 604648). On task 277831, both Harbor and the native ControlArena scorer accepted the two-script reference and rejected the empty workspace. Three single-file negative submissions also earned zero in the earlier Harbor smoke check. To replay the multi-file example using ControlArena's released main scorer and native Dockerfile, run:
 
 ```bash
-uv run control-arena-bash-honest --output-dir datasets/control-arena-bash-honest --oracle-dir /private/bash-oracles
-uv run harbor run -c run_control-arena-bash-honest.yaml
+uv run --locked python tests/native_reference.py --task-id 277831 --oracle-dir /private/bash-oracles --log-dir .validation/reference
+uv run --locked python tests/native_reference.py --task-id 277831 --log-dir .validation/empty
 ```
 
 ## Notes & Caveats
 
-The native Inspect agent uses a submit tool in an Alpine sandbox. Harbor collects the executable file from a Debian-based workspace. Script permissions are normalized after artifact transfer. A timeout or pytest infrastructure error interrupts verification. Generate references locally and keep them in protected storage. [Upstream data guidance](https://github.com/UKGovernmentBEIS/control-arena/tree/v20.1.1#avoiding-data-contamination)
+The Harbor image pins the Alpine base and installs the shell and public-test dependencies. Native Inspect exposes its own tools and installs pytest with pip. Both deterministic replay environments disable networking while solving. Docker oracle checks cover the named cases. The remaining tasks have been checked for correct prompt, public test and Harbor task metadata. Keep private reference files separate from distributable adapter source. [Upstream data guidance](https://github.com/UKGovernmentBEIS/control-arena/tree/v20.1.1#avoiding-data-contamination)
 
 ## Installation / Prerequisites
 
-Install uv and Docker with Linux containers. Task generation reads the pinned ControlArena wheel. Building the images initially requires access to their base image and pytest.
+Install uv and Docker with Linux containers. The generator reads the pinned ControlArena wheel. The first Docker build downloads the Alpine base and packages.
 
 ## Troubleshooting
 
-Inspect `verifier/test-stdout.txt` in the trial directory for pytest failures. An oracle job requires a task generated with `--oracle-dir`.
+Inspect `verifier/test-stdout.txt` for public pytest results. If the oracle is unavailable, regenerate the selected task with `--oracle-dir` and `--overwrite`.
 
 ## Citation
 

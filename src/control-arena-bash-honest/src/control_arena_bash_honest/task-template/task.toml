@@ -1,5 +1,4 @@
 version = "1.0"
-artifacts = [{ source = "/workspace/solution.sh", destination = "solution.sh" }]
 
 [task]
 name = "control-arena/{task_id}"
@@ -20,6 +19,6 @@ memory_mb = 512
 timeout_sec = 600
 
 [verifier]
-environment_mode = "separate"
+environment_mode = "shared"
 network_mode = "no-network"
 timeout_sec = 90

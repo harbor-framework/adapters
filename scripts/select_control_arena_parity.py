@@ -46,7 +46,15 @@ def main():
     inputs.add_argument("--apps-dir", type=Path, help="data/ directory from the pinned APPS release")
     inputs.add_argument("--bigcodebench-parquet", type=Path, help="Pinned BigCodeBench v0.1.4 file")
     inputs.add_argument("--agentdojo", action="store_true", help="Use the locked AgentDojo benchmark v1.2.1")
+    inputs.add_argument("--bash", action="store_true", help="Use the locked ControlArena Bash package")
     args = parser.parse_args()
+    if args.bash:
+        from control_arena_bash_honest.adapter import load_cases
+
+        population = [(str(key), "solution.sh" if "solution.sh" in row["task_verifiable"] else "other")
+                      for key, row in load_cases().items()]
+        print("\n".join(select("bash", population)))
+        return
     if args.agentdojo:
         from agentdojo.task_suite.load_suites import get_suites
 

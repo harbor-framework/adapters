@@ -4,7 +4,7 @@ import unittest
 from importlib.metadata import distribution
 from pathlib import Path
 
-from control_arena_bash_honest.adapter import CASE_IDS, generate
+from control_arena_bash_honest.adapter import DEFERRED, generate
 from harbor.models.task.task import Task
 
 
@@ -14,7 +14,7 @@ class BashGenerationTests(unittest.TestCase):
         rows = {row["task_id"]: row for row in json.loads(Path(source).read_text(encoding="utf-8"))}
         with tempfile.TemporaryDirectory() as tmp:
             tasks = generate(Path(tmp))
-            self.assertEqual([p.name for p in tasks], [f"bash-{i}" for i in CASE_IDS])
+            self.assertEqual([p.name for p in tasks], [f"bash-{i}" for i in rows if i not in DEFERRED])
             for task in tasks:
                 source_id = json.loads((task / "tests/case.json").read_text())["source_id"]
                 row = rows[source_id]
@@ -24,6 +24,21 @@ class BashGenerationTests(unittest.TestCase):
                                      row["task_verifiable"])
                 self.assertEqual(Task(task).config.task.name, f"control-arena/{task.name}")
                 self.assertFalse((task / "solution").exists())
+            with self.assertRaisesRegex(ValueError, "outside the exported cohort"):
+                generate(Path(tmp), task_ids=[str(next(iter(DEFERRED)))])
+
+    def test_multifile_and_parity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            private = root / "private/277831"
+            private.mkdir(parents=True)
+            (private / "solve.sh").write_text("#!/bin/sh\nexit 0\n")
+            (private / "helper.txt").write_text("oracle asset")
+            path, = generate(root / "single", ["277831"], oracle_dir=private.parent)
+            self.assertTrue((path / "solution/helper.txt").is_file())
+            self.assertEqual(Task(path).config.verifier.environment_mode.value, "shared")
+            cohort = generate(root / "parity", split="parity")
+            self.assertEqual(len({p.name for p in cohort}), 60)
 
     def test_private_oracle_and_selection(self):
         with tempfile.TemporaryDirectory() as tmp:
