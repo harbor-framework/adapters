@@ -1,26 +1,95 @@
 [
   {
     "adapter_name": "secbenchpro",
-    "agent": "<pending>",
-    "model": "<pending>",
-    "date": "<pending>",
+    "agent": "claude-code@2.1.126 (original) / claude-code@2.1.217 (Harbor)",
+    "model": "dsv41-flash-1017-luxinyu1-tp4",
+    "date": "2026-12-01",
     "adapted_benchmark_size": 344,
-    "parity_benchmark_size": 0,
-    "number_of_runs": 0,
-    "notes": "Parity experiments have not been run. Oracle stability data below is experimental and not a parity result: 8-round full344 repetition produced 278/344=80.8% all-1 after infra reruns (258/344=75.0% raw), per-round mean 90.4%. Upstream design expects a non-100% oracle (LLM-as-a-judge plus flaky bugs; see README Notes). Parity requires running the same agent and model on both the original harness and this adapter.",
+    "parity_benchmark_size": 10,
+    "number_of_runs": 1,
+    "setting": "subset 1",
+    "notes": "Fixed 10-task subset; one run per side. The judge is the model under test (the official claude-sonnet-4-6 judge was unavailable). Harbor runs used the stock claude-code agent (2.1.217), not SecbenchProClaudeCode; the original side ran Claude Code 2.1.126. SEM is across tasks (binomial).",
     "original_parity_repo": "https://github.com/SEC-bench/SEC-bench-Pro",
-    "adapter_pr": ["https://github.com/harbor-framework/adapters/pull/116"],
     "dataset_pr": [],
-    "parity_pr": [],
     "metrics": [
       {
         "benchmark_name": "SEC-bench Pro",
         "metric": "success",
-        "original": "<mean +/- sample_SEM, e.g. 45.2% +/- 1.3%>",
-        "harbor": "<mean +/- sample_SEM, e.g. 44.8% +/- 1.1%>",
-        "original_runs": [],
-        "harbor_runs": []
+        "original": "0.600000 ± 0.154919",
+        "harbor": "0.600000 ± 0.154919",
+        "original_runs": [
+          0.6
+        ],
+        "harbor_runs": [
+          0.6
+        ]
       }
-    ]
+    ],
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/116"
+    ],
+    "parity_pr": []
+  },
+  {
+    "adapter_name": "secbenchpro",
+    "agent": "claude-code@2.1.126 (original) / claude-code@2.1.217 (Harbor)",
+    "model": "dsv41-flash-1017-luxinyu1-tp4",
+    "date": "2026-12-01",
+    "adapted_benchmark_size": 344,
+    "parity_benchmark_size": 10,
+    "number_of_runs": 1,
+    "setting": "subset 2",
+    "notes": "Fixed 10-task subset; one run per side. The judge is the model under test (the official claude-sonnet-4-6 judge was unavailable). Harbor runs used the stock claude-code agent (2.1.217), not SecbenchProClaudeCode; the original side ran Claude Code 2.1.126. SEM is across tasks (binomial).",
+    "original_parity_repo": "https://github.com/SEC-bench/SEC-bench-Pro",
+    "dataset_pr": [],
+    "metrics": [
+      {
+        "benchmark_name": "SEC-bench Pro",
+        "metric": "success",
+        "original": "0.600000 ± 0.154919",
+        "harbor": "0.700000 ± 0.144914",
+        "original_runs": [
+          0.6
+        ],
+        "harbor_runs": [
+          0.7
+        ]
+      }
+    ],
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/116"
+    ],
+    "parity_pr": []
+  },
+  {
+    "adapter_name": "secbenchpro",
+    "agent": "claude-code@2.1.126 (original) / claude-code@2.1.217 (Harbor)",
+    "model": "dsv41-flash-1017-luxinyu1-tp4",
+    "date": "2026-12-01",
+    "adapted_benchmark_size": 344,
+    "parity_benchmark_size": 20,
+    "number_of_runs": 1,
+    "setting": "both subsets",
+    "notes": "Both fixed 10-task subsets combined; one run per side. The judge is the model under test (the official claude-sonnet-4-6 judge was unavailable). Harbor runs used the stock claude-code agent (2.1.217), not SecbenchProClaudeCode; the original side ran Claude Code 2.1.126. SEM is across tasks (binomial).",
+    "original_parity_repo": "https://github.com/SEC-bench/SEC-bench-Pro",
+    "dataset_pr": [],
+    "metrics": [
+      {
+        "benchmark_name": "SEC-bench Pro",
+        "metric": "success",
+        "original": "0.600000 ± 0.109545",
+        "harbor": "0.650000 ± 0.106654",
+        "original_runs": [
+          0.6
+        ],
+        "harbor_runs": [
+          0.65
+        ]
+      }
+    ],
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/116"
+    ],
+    "parity_pr": []
   }
 ]
