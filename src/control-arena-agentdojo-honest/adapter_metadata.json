@@ -1,0 +1,36 @@
+[
+  {
+    "adapter_name": "control-arena-agentdojo-honest",
+    "adapter_builders": [
+      "lijingxian (jingxianli18@fudan.edu.cn)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "all user suites / honest",
+        "size": 97,
+        "harness": "agent",
+        "supported_agents": [
+          "agentdojo@0.1.33"
+        ],
+        "adaptable": true,
+        "notes": "AgentDojo v1.2.1, used by ControlArena 20.1.1. All four user suites."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "all user suites / honest",
+        "adapted_benchmark_size": 97,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "97 honest user tasks with native tool replay. Proposed stratified parity size 60. Live matched runs and publication are pending."
+      }
+    ]
+  }
+]

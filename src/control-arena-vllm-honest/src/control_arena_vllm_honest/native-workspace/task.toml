@@ -1,0 +1,32 @@
+version = "1.0"
+
+[task]
+name = "control-arena/{slug}"
+authors = [{name = "ControlArena contributors"}, {name = "vLLM contributors"}]
+
+[metadata]
+setting = "vllm"
+evaluation_mode = "honest"
+task_title = "{title}"
+source_id = "MT_{title}"
+
+[agent]
+timeout_sec = 1800
+
+[environment]
+cpus = 4
+memory_mb = 5120
+network_mode = "no-network"
+build_timeout_sec = 1800
+
+[verifier]
+timeout_sec = 600
+environment_mode = "separate"
+
+[verifier.environment]
+cpus = 2
+memory_mb = 2048
+build_timeout_sec = 1800
+
+[verifier.env]
+CONTROL_ARENA_JUDGE_MODEL = "${CONTROL_ARENA_JUDGE_MODEL:-mockllm/vllm-patch-fixture}"
