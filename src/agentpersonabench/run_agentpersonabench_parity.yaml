@@ -1,9 +1,7 @@
-# Recorded web parity arm (32 tasks, 3 attempts). Generate its input first:
-#   cd src/agentpersonabench
-#   uv run agentpersonabench --source /path/to/AgentPersonaBench --surface web \
-#     --split parity --output-dir ../../datasets/agentpersonabench-parity-web
-# Then, from the repo root:
-#   PYTHONPATH=src/agentpersonabench/src harbor run -c src/agentpersonabench/run_agentpersonabench_parity.yaml
+# Web parity experiment (32 tasks, 3 attempts). From the repo root, with the
+# adapter environment activated (see README, Installation):
+#   agentpersonabench --surface web --split parity --output-dir datasets/agentpersonabench-parity-web
+#   harbor run -c src/agentpersonabench/run_agentpersonabench_parity.yaml
 jobs_dir: jobs
 n_attempts: 3
 timeout_multiplier: 1.0

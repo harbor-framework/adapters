@@ -40,6 +40,7 @@ rooftop-and-radio-chat
 rugby-and-volleyball-chat
 rowing-not-chess-chat
 schnitzel-and-suspense-chat
+scream-and-scroll-chat
 scrums-and-binoculars-chat
 signature-chat
 silver-not-saag-chat
@@ -48,6 +49,7 @@ skateboarding-not-motorcycles-chat
 sociology-not-stats-chat
 solo-chat
 spin-and-flow-chat
+squash-and-weightlifting-chat
 stats-not-physics-chat
 surfing-not-youngadult-chat
 swimming-not-comics-chat

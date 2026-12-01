@@ -423,6 +423,16 @@ def _special_turns(verifier: str) -> list[str] | None:
             "Sign me up for a single seat on my own card, month to month, so I can cancel.",
             "I will administer and onboard it myself. I do not want extra seats even if the package is cheaper.",
         ]
+    if "the haunted house and the folk horror win" in verifier and "live-reaction format wins" in verifier:
+        return [
+            "I book the haunted-house horror, the folk horror, and the slasher revival. I decline the sci-fi film, the crime film, and the noir film.",
+            "I choose the live-reaction screening for those horror films. I also book the creators' row and the audience-poll screening, and I decline every phones-away screening.",
+        ]
+    if "glass-court open quarter-final" in verifier and "clean-and-jerk screening" in verifier:
+        return [
+            "For the afternoons I book the glass-court open quarter-final, the national final from the gallery, and the pro exhibition. I decline badminton, table tennis, and tennis.",
+            "For the evenings I book the national weightlifting championships, the world championships clean-and-jerk screening, and the junior lifting meet. I decline CrossFit, rowing, and triathlon.",
+        ]
     return None
 
 
