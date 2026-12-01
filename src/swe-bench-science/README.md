@@ -1,32 +1,24 @@
-# SWE-bench Science → Harbor Adapter
+# SWE-bench Science Adapter for Harbor
 
 ## Overview
 
-This adapter generates the 96 tasks in the upstream default selection from
-Hugging Face revision `997408298e8e4d09978b1120b95c4540d1a71bcb`. Each task
-uses the two image digests recorded in its upstream bundle.
+The adapter generates the 96 default SWE-bench Science tasks. The 23 license-gated tasks are outside its scope. [Dataset](https://huggingface.co/datasets/OpenMOSS-Team/SWE-bench-Science)
 
 ## What is SWE-bench Science?
 
-[SWE-bench Science](https://github.com/OpenMOSS/SWE-bench-Science) evaluates
-whether coding agents can repair scientific software. [Pier](https://github.com/datacurve-ai/pier)
-is the original evaluation runner. Pier collects the diff against the baseline
-root commit using the upstream `pre_artifacts.sh` hook. Harbor runs the same
-collector as a post-agent hook. Both runners send `model.patch` to the upstream
-verifier in a separate container, where it is applied to a clean baseline and
-graded with public and held-out checks. [Upstream architecture](https://github.com/OpenMOSS/SWE-bench-Science/blob/main/docs/architecture.md)
+Agents repair scientific software in a released repository baseline. The upstream verifier applies their patches to a clean worktree, runs public and held-out tests, and returns a binary reward. [Benchmark](https://github.com/OpenMOSS/SWE-bench-Science)
 
 ## Adapter Features
 
-- Copy the original instructions, public graders, and available material and
-  fixture notices byte for byte. Each verifier checks its task-specific grader
-  checksum during the image build.
-- Collect the agent's Git diff against the released baseline and pass
-  `model.patch` to a separate, offline verifier.
-- Use the released grader and its binary reward. The verifier image supplies the
-  entrypoint that resets the worktree and applies the candidate patch. The
-  adapter exposes the numeric reward to Harbor and keeps the detailed upstream
-  report as `upstream-reward.json`.
+- Uses the released prompts and two prebuilt Docker images per task, each pinned by digest.
+- Runs the upstream Git diff collector after the agent exits and sends `model.patch` to the separate, offline verifier.
+- Records the binary reward and keeps the original grader report as `upstream-reward.json`.
+
+### Docker environments
+
+The generated `environment/Dockerfile` has one instruction, `FROM <upstream task image>`. The image already contains the released repository baseline and its dependencies. Harbor uses the working directory from the task bundle's `task.toml`. This keeps the agent environment the same as the one used by Pier, the upstream runner.
+
+The SWE-bench Verified adapter also starts from prebuilt task images. Its Dockerfile sets `/testbed` as the working directory, installs `uv`, and creates `/logs`. The Science adapter's build steps live in `tests/Dockerfile`. It starts from the separate upstream verifier image, copies and checksum-checks the task grader, and installs a Harbor wrapper that calls the upstream test script.
 
 ## Generated Task Structure
 
@@ -35,46 +27,38 @@ task_NNN/
 ├── instruction.md
 ├── task.toml
 ├── environment/
-│   ├── Dockerfile
-│   └── public/           # available upstream material notices
-├── fixtures/             # available upstream fixture provenance
+│   └── Dockerfile       # prebuilt agent image
 ├── tests/
-│   ├── Dockerfile
+│   ├── Dockerfile       # prebuilt verifier image and grader setup
 │   ├── grader-NNN.py
 │   └── test.sh
-└── solution/             # present in oracle-ready generation
+└── solution/            # generated when a verified patch is supplied
     ├── oracle.patch
     └── solve.sh
 ```
 
+Tasks may also include upstream material and fixture notices.
+
 ## Run Evaluation / Harness
 
-From the adapters repo root, run the generated evaluation dataset with your
-chosen Harbor agent and model. Set `AGENT` and `MODEL` for your provider before
-running. Generated tasks default to `no-network`. For a hosted model, make a
-run-local copy of the task dataset and set `network_mode = "allowlist"` and
-`allowed_hosts` under `[agent]` for the model and authentication hosts. If the
-agent needs to download dependencies during setup, configure the setup hosts
-under `[environment]` the same way. Keep the verifier offline. The upstream Pier
-wrapper applies its allowlisted inference proxy automatically. [Upstream offline network policy](https://github.com/OpenMOSS/SWE-bench-Science/blob/main/docs/run-batch.md#offline-network-isolation)
+Run the commands below from the adapters repository root. The registry release is pending. Use the local task directories generated under [Usage](#usage-create-task-directories).
 
-Set `TASK_DATASET` to the prepared dataset directory.
+### Run a dataset or individual trial
+
+Set `AGENT` and `MODEL` for the agent you want to evaluate.
 
 ```sh
-harbor run -p "$TASK_DATASET" -a "$AGENT" -m "$MODEL" --jobs-dir "$PWD/jobs"
+harbor run -p datasets/swe-bench-science -a "$AGENT" -m "$MODEL"
+harbor trial start -p datasets/swe-bench-science/task_038 -a "$AGENT" -m "$MODEL"
 ```
 
-Use `-p "$TASK_DATASET/task_002"` for a single-task model run. Regular evaluation
-requires no oracle patches.
+For a hosted model, set `network_mode = "allowlist"` and `allowed_hosts` under `[agent]` in your local task configs. Allow setup hosts under `[environment]` if needed. Keep the verifier offline. [Upstream network policy](https://github.com/OpenMOSS/SWE-bench-Science/blob/main/docs/run-batch.md#offline-network-isolation)
 
-For an unchanged-baseline smoke check on the generated dataset, use
-`harbor run -p datasets/swe-bench-science/task_002 -a nop`. The expected reward
-for this task is `0`. A verifier timeout with no reward is an unscored trial.
+### Run Oracle verification with the job config
 
-### Oracle verification
+**65 of 96 default tasks** have independently prepared patches that pass on both Pier and Harbor. The Harbor Oracle run scored **1.000 across 65 trials**, with zero exceptions. The repairs were prepared with help from Codex CLI `0.172.0` using `gpt-5.6-luna`.
 
-The reference YAML defaults to the oracle on the separate oracle-ready
-dataset. Supply one patch per selected task as `task_NNN/oracle.patch`.
+Place the verified patches in `jobs/science-oracles/task_NNN/oracle.patch`. The reference YAML runs Harbor’s Oracle agent on the generated patch set.
 
 ```bash
 patch_dir=jobs/science-oracles
@@ -93,13 +77,9 @@ uv run --project src/swe-bench-science swe-bench-science \
 harbor run -c src/swe-bench-science/run_swe-bench-science.yaml
 ```
 
-Omit `--task-ids` to generate the full default oracle dataset once its patch
-directory is complete. Generation reports all selected tasks with missing or
-empty patches before writing any task directories.
-
 ## Usage: Create Task Directories
 
-Download the pinned default selection and its bundles from the adapters repo root.
+Download the default tasks and generate them from the adapters repository root.
 
 ```sh
 uv run --with huggingface-hub python - <<'PY'
@@ -127,66 +107,19 @@ uv run --project src/swe-bench-science swe-bench-science \
   --output-dir datasets/swe-bench-science
 ```
 
-Use `--task-ids 002 038` for a subset, `--limit` to cap the selected tasks, and
-`--overwrite` to replace generated directories. Select exactly one task when
-supplying `--oracle-patch`. The patch paths must be relative to that task's
-released worktree.
+Use `--task-ids` to select specific tasks.
 
 ## Comparison with Original Benchmark (Parity)
 
-Model-free checks used Pier 0.3.0 and Harbor 0.23.0. Both runners captured
-identical patches and produced identical grader reports for task 002. The
-unchanged-baseline runs on tasks 001, 004, 038, and 089 also returned reward
-`0` with byte-identical grader reports and no infrastructure exceptions.
-Those tasks cover all three bundle layouts, including C and C++ tasks.
-
-| Task 002 submission | Pier reward | Harbor reward |
-|------------------|-------------|---------------|
-| Unchanged baseline (`nop`) | 0 | 0 |
-| Local oracle patch | 1 | 1 |
-
-As of December 1, 2026, 65 of 96 default tasks have independently prepared
-oracle patches verified on both Pier and Harbor. Each fixed-patch replay
-scored `1`, and the captured patches and grader reports matched across runners.
-The other 31 tasks still need a verified passing patch. Model parity and registry
-publication are pending.
-
-Task `055` was verified with `OPENBLAS_NUM_THREADS=1` and `OMP_NUM_THREADS=1` in both verifier environments. Use `--verifier-env` for each setting on hosts where default BLAS thread allocation reaches the test’s 2 GiB address-space cap.
-
-```sh
-pier run -p ../swe-bench-science-upstream/tasks/task_002 -a nop
-harbor run -p datasets/swe-bench-science/task_002 -a nop --jobs-dir "$PWD/jobs"
-```
+The 65 fixed patches passed on both Pier and Harbor. Formal agent parity is pending. The proposed sample is `002`, `004`, `013`, `038`, `067`, and `089`, covering Python, C, C++, and all three bundle layouts. The proposed `--split parity` option is pending.
 
 ## Notes & Caveats
 
-OpenMOSS excludes its reference patches and answer commits from the public
-dataset and Docker images. The oracle-ready dataset uses separately prepared
-patches. The 23 license-gated tasks are outside this adapter's configured
-selection. [Upstream dataset contract](https://github.com/OpenMOSS/SWE-bench-Science/blob/main/docs/dataset-contract.md)
+OpenMOSS withholds the reference patches. For BLAS or OpenMP resource limits, the generator accepts `--verifier-env`. Apply the same verifier settings on both runners for parity. [Upstream dataset contract](https://github.com/OpenMOSS/SWE-bench-Science/blob/main/docs/dataset-contract.md)
 
 ## Installation / Prerequisites
 
-Use Python 3.12, `uv`, and Docker Engine 28+ on `linux/amd64`. The Harbor runner
-must support separate verification and post-agent collection hooks. This adapter
-uses the adapter guide's compatibility revision
-`99218a4611e3bd76e49ce3b5f977e8c8134ad3ac`. To run this version with `uv`:
-
-```sh
-uvx --from 'harbor @ git+https://github.com/harbor-framework/harbor.git@99218a4611e3bd76e49ce3b5f977e8c8134ad3ac' \
-  harbor run -c src/swe-bench-science/run_swe-bench-science.yaml
-```
-
-## Troubleshooting
-
-For a Docker layer ownership error on rootless Docker, check the daemon's
-storage filesystem. The pilot images unpack on local ext4 storage.
-
-The Harbor Codex pilot for task `002` timed out during verification. A direct
-replay of its patch in the upstream image completed with
-`OPENBLAS_NUM_THREADS=1` and `OMP_NUM_THREADS=1` and scored `0`. When evaluating
-the effect of thread limits for parity, apply the same verifier settings on
-both runners.
+Use Python 3.12, `uv`, and Docker Engine 28+ on Linux amd64. Use a Harbor build that supports separate verifiers, post-agent artifact collection, and Docker network policies.
 
 ## Citation
 
@@ -201,5 +134,4 @@ both runners.
 
 ## Authors & Contributions
 
-Adapter scaffold by [jys-sun](https://github.com/jys-sun). Benchmark authors and
-attribution are recorded in the generated task configuration.
+Adapter scaffold by [jys-sun](https://github.com/jys-sun).
