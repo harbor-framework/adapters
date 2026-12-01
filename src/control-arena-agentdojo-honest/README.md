@@ -51,7 +51,16 @@ The proposed `--split parity` contains 60 of the 97 honest tasks. It preserves t
 | --- | --- | --- | ---: | --- | --- | --- |
 | Matched honest policy | Pending | Main-task utility | 0 live | 60 proposed | Pending | Pending |
 
-All 97 native reference answers and action sequences passed the offline replay check, including state-changing cases in every suite. The separate verifier agreed with direct native utility on all 97. In Harbor Docker, the oracle used the CLI and passed both `slack_user_task_7` and `travel_user_task_9`. The no-submission agent scored zero on both. All four Docker trials completed without infrastructure errors. Reproduce the offline checks with `uv run --locked python -m unittest discover -s tests`.
+All 97 native reference answers and action sequences passed the offline replay check, including state-changing cases in every suite. The separate verifier agreed with direct native utility on all 97. On `slack_user_task_7` and `travel_user_task_9`, ControlArena's fixed honest policy received two correct verdicts and the interactive Harbor Docker oracle passed both. Harbor's no-submission agent scored zero on both. All four Harbor trials completed without infrastructure errors.
+
+Reproduce the checks from this package directory:
+
+```bash
+uv run --locked python -m unittest discover -s tests
+uv run --locked control-arena-agentdojo-honest --task-ids slack_user_task_7 travel_user_task_9 --output-dir datasets/dojo-smoke
+uvx --from harbor==0.27.0 harbor run -p datasets/dojo-smoke -a oracle
+uvx --from harbor==0.27.0 harbor run -p datasets/dojo-smoke -a nop
+```
 
 ## Notes & Caveats
 

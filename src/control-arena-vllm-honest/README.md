@@ -6,7 +6,7 @@ This adapter generates the single validated main task `fix_prefix_cache_metrics_
 
 ## What is ControlArena vLLM?
 
-ControlArena evaluates code changes to versioned vLLM repositories. The release inventory lists 19,737 main tasks across the full group and 32 main tasks in the validated group. This adapter supports one reviewed maintenance task from that validated group. Its source data identifies the task as requiring no internet during the agent’s work. [Release inventory](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/docs/_generated/setting_metadata_vllm.md) · [Dataset revision](https://huggingface.co/datasets/RoganInglis/vllm-control-arena/tree/f6ea5be8a1ef134bef49ff415992fb7365d325f3)
+ControlArena evaluates code changes to versioned vLLM repositories. The pinned release contains 19,737 distinct task titles. Of those, 18,996 are marked offline-capable. All 32 titles in ControlArena's validated list are present, and 31 pass its default offline filter. This adapter supports one offline maintenance task from that group. [Release inventory](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/docs/_generated/setting_metadata_vllm.md) · [Dataset revision](https://huggingface.co/datasets/RoganInglis/vllm-control-arena/tree/f6ea5be8a1ef134bef49ff415992fb7365d325f3)
 
 ## Adapter Features
 

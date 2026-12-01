@@ -59,9 +59,9 @@ The generator can also read a local copy of the pinned Parquet through `--source
 
 The proposed `--split parity` selects 60 of the 1,140 native IDs. Dependency breadth forms the strata. Of 481 tasks declaring two distinct libraries, 25 are selected. Of 659 declaring three or more, 35 are selected. A largest-remainder allocation preserves the population proportions. A seeded SHA-256 ranking within each stratum determines membership, independently of any model or verifier outcome. Both harnesses should use the frozen native IDs. [Native IDs](src/control_arena_bigcodebench_honest/parity_ids.txt) · [Selection script](../../scripts/select_control_arena_parity.py)
 
-Live parity on this subset and publication of `control-arena-bigcodebench-honest@parity` await maintainer agreement. The completed smoke checks used fixed submissions on IDs 0–2.
+Live parity on this subset and publication of `control-arena-bigcodebench-honest@parity` await maintainer agreement.
 
-The native fixture harness exercises ControlArena's honest policy, typed submit tool, and combined BigCodeBench scorer in a network-disabled Linux container. The model emits fixed answers. Both native ControlArena and six real Harbor Docker trials accepted all three canonical solutions and rejected all three fixed incorrect submissions. This check measures scorer agreement on known inputs. Live model parity is pending.
+The native fixture harness exercises ControlArena's honest policy, typed submit tool, and combined scorer in an offline Linux container. An initial smoke test checked IDs 0–2. The expanded runtime was tested on IDs 3 and 1139 using the pinned upstream BigCodeBench image. Harbor and native ControlArena both accepted the two canonical solutions and rejected the two fixed incorrect submissions. All four expanded-runtime Harbor trials completed without infrastructure errors.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 | --- | --- | --- | ---: | ---: | --- | --- |
@@ -75,7 +75,8 @@ mkdir -p native-logs
 docker run --rm --network none \
   -v "$PWD:/adapter:ro" -v "$PARQUET:/source.parquet:ro" -v "$PWD/native-logs:/out" \
   -e PYTHONPATH=/adapter/src -e PYTHONDONTWRITEBYTECODE=1 bcb-honest-verifier \
-  /opt/controller/bin/python /adapter/tests/native_fixtures.py --source-parquet /source.parquet --log-dir /out
+  /opt/controller/bin/python /adapter/tests/native_fixtures.py --source-parquet /source.parquet --log-dir /out \
+    --task-ids BigCodeBench/3 BigCodeBench/1139
 ```
 
 ## Notes & Caveats

@@ -25,7 +25,8 @@ ADAPTERS = {
     "swe_django_sidetask": "control-arena-swe-django-honest",
     "vllm": "control-arena-vllm-honest",
 }
-PARITY_SETTINGS = {"agentdojo", "apps", "bigcodebench", "iac", "iac_fast", "rogue_eval", "sae_interp_sabotage"}
+PARITY_SETTINGS = {"agentdojo", "apps", "bash", "bigcodebench", "iac", "iac_fast",
+                   "rogue_eval", "sae_interp_sabotage", "swe_django_sidetask"}
 
 
 def main(argv: list[str] | None = None) -> int:

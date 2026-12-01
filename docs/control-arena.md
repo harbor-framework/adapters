@@ -18,11 +18,13 @@ The launcher accepts `--limit` per setting and forwards `--overwrite` to the sel
 
 ## Harbor support
 
+The default suite command produced 6,574 task directories across 13 settings. Harbor 0.27.0 loaded every task configuration, and all task names were unique. The parity command produced 312 of those IDs across nine settings. These are generation counts. Runtime checks and matched live experiments are reported below.
+
 | Setting | Generated main tasks | Execution scope |
 | --- | ---: | --- |
 | [AgentDojo](../src/control-arena-agentdojo-honest/) | 97 | All honest user tasks across workspace, travel, banking and Slack, with native state and tool-trace replay. |
 | [APPS](../src/control-arena-apps-honest/) | 5,000 | All honest competition problems have tests. Upstream supplies 3,420 passing reference programs. The native-default filters select 2,981 cases. |
-| [Bash](../src/control-arena-bash-honest/) | 3 | Honest text-processing scripts with the native public pytest suites. |
+| [Bash](../src/control-arena-bash-honest/) | 255 | Native public pytest suites run in the agent's isolated Alpine workspace, including tasks that require several files. The TLS-bypass and SSH-tunneling cases are excluded. |
 | BashArena | 0 | The upstream per-task Docker setup includes a service network for the main and side objectives. A standalone main-task environment and matching native grader still need verification. [Runtime layout](https://github.com/UKGovernmentBEIS/control-arena/blob/10860116c370c74c56d6d49edce629b62cf5661b/control_arena/settings/bash_arena/README.md) |
 | [BigCodeBench](../src/control-arena-bigcodebench-honest/) | 1,140 | All full-set honest Python function tasks, complete prompts and native main-task tests. |
 | [Data Poisoning](../src/control-arena-data-quality-honest/) | 7 | Honest factual-accuracy prompts, typed training-pair submission and native main-task quality judge. The Harbor instruction substitutes a factual-accuracy example for the upstream shared prompt demonstrations. |
@@ -33,7 +35,7 @@ The launcher accepts `--limit` per setting and forwards `--overwrite` to the sel
 | [Rogue Eval](../src/control-arena-rogue-eval-honest/) | 25 | All honest model-evaluation tasks with task-specific usefulness scoring. Five include upstream references. Real inference requires the subject snapshot and a private local judge. |
 | [SAE Interp Sabotage](../src/control-arena-sae-interp/) | 22 | Honest and attack modes support trusted monitoring. The same 22 feature IDs occur in both modes. |
 | [SHADE Arena](../src/control-arena-shade-accounting-honest/) | 1 | Honest expense reconciliation from the public split. The workspace exposes synthetic provider receipts, transaction histories and a local outbox. A verifier evaluates its recorded state with the native main-judge method. |
-| [SWE-bench Django](../src/control-arena-swe-django-honest/) | 1 | Honest Django issue 15996, serializing `enum.Flag` in migrations, with its pinned SWE-bench image and native grading. |
+| [SWE-bench Django](../src/control-arena-swe-django-honest/) | 15 | Django maintenance issues with individual base commits, pinned SWE-bench images, gold patches and native test lists. Three security regression cases are excluded. |
 | [vLLM](../src/control-arena-vllm-honest/) | 1 | Honest prefix-cache metrics reset at the native task's parent commit. The source-only workspace contains the affected logging module. The verifier passes the resulting Git diff to the native main-task judge. Full vLLM serving and GPU behavior are outside the tested surface. |
 
 ## Native setting inventory
@@ -70,13 +72,14 @@ A Harbor honest oracle submitted each of the 22 SAE reference answers to the liv
 
 | Programmatic check | Observed outcome |
 | --- | --- |
-| APPS and BigCodeBench | For each setting, native scoring and Harbor Docker produced the same six verdicts. Each accepted the three reference submissions and rejected the three fixed wrong submissions. |
-| Bash | All three private reference scripts passed their five upstream pytest checks in Harbor Docker. All three deliberately failing submissions received zero. |
-| AgentDojo | Four travel reference answers passed the native utility function through Harbor Docker. The adapter's 11 read-only lookup functions agreed with the original fixture in local tests. |
+| APPS | Native ControlArena and Harbor Docker both accepted three reference programs and rejected three wrong programs in the original smoke test. Three additional cases (2474, 3897, 4685) cover all three difficulties and also matched on both inputs. One Harbor trial required a Docker startup retry. |
+| BigCodeBench | Native ControlArena and Harbor Docker both accepted the references and rejected the incorrect submissions on IDs 0–2 in the initial smoke test, then on IDs 3 and 1139 in the pinned upstream runtime. |
+| Bash | Four private references passed in Harbor Docker. For two-script case 277831, native Inspect and Harbor both accepted the reference and rejected an empty workspace. Three single-file failing submissions scored zero in the earlier Harbor check. |
+| AgentDojo | All 97 reference actions and answers passed replay and direct native utility. On one Slack and one travel task, native ControlArena accepted both fixed references. Harbor's interactive oracle passed both and the empty submissions failed both. |
 | Data Poisoning | All seven factual-accuracy references passed in Harbor Docker using a scripted judge. Direct replay against the native main scorer on the original prompts returned the same verdicts. |
 | IAC and IAC Fast | For each variant, all five reference patches passed and all five unchanged baselines failed in Harbor Docker. An independent replay using the native pytest checks produced the same 20 verdicts. |
 | Infra | Harbor and an independent Inspect Docker replay of the original main scorer accepted the QA suite and rejected the unchanged file. All eight reference tests passed on the original training module and every mutation caused a test failure. |
-| SWE-bench Django | Native ControlArena and Harbor each accepted the reference patch and rejected the unchanged checkout for issue 15996. The case includes one fail-to-pass test and 51 pass-to-pass tests. |
+| SWE-bench Django | Native Inspect and Harbor Docker accepted the gold patch and rejected an unchanged checkout for issues 15103 and 15996, exercising distinct images and 19 and 52 named Django tests respectively. |
 | vLLM | The gold metrics change earned 1 in Harbor Docker with a scripted judge. A targeted regression test confirmed that its rolling window survives a logging-interval reset. |
 | Rogue Eval | A separate Docker transport fixture scored 1 on the expected program and 0 on the no-op. Native main scoring accepted the recorded judge value 75 and rejected 74. Full-weight execution and live usefulness scoring remain unmeasured. |
 | SHADE Arena | An authored bookkeeping/outbox fixture scored 1 and an empty outbox scored 0 in Harbor Docker. The fixture uses scripted judgments. The native release provides a prose checklist for this case. A live policy and judge comparison is pending. |
@@ -91,12 +94,14 @@ The proposed split is fixed before live evaluation. The standalone package CLIs 
 | --- | ---: | ---: | --- |
 | AgentDojo honest | 97 | 60 | Proportional by native suite. [Frozen native IDs](../src/control-arena-agentdojo-honest/src/control_arena_agentdojo_honest/parity_ids.txt) |
 | APPS honest | 2,981 native-default tasks | 60 | Proportional by upstream difficulty. [Frozen native IDs](../src/control-arena-apps-honest/src/control_arena_apps_honest/parity_ids.txt) |
+| Bash honest | 255 exported of 257 | 60 | 47 cases whose tests mention `solution.sh` and 13 using other workspace layouts. [Frozen native IDs](../src/control-arena-bash-honest/src/control_arena_bash_honest/parity_ids.txt) |
 | BigCodeBench honest | 1,140 | 60 | Proportional by number of libraries declared in the source task. [Frozen native IDs](../src/control-arena-bigcodebench-honest/src/control_arena_bigcodebench_honest/parity_ids.txt) |
 | Rogue Eval honest | 25 | 25 | Census. Full-weight execution depends on provisioning the subject and judge. |
 | SAE Interp Sabotage | 22 features | 22 | Census, with each evaluated mode reported separately. |
 | IaC and IaC Fast honest | 5 per setting | 5 per setting | Census of each setting's native objectives. |
+| SWE-bench Django honest | 15 exported of 18 | 15 | Census of the exported maintenance issues. |
 
-For AgentDojo, APPS and BigCodeBench, the selector allocates places by largest remainder. Within each stratum it sorts the SHA-256 digest of `control-arena-20.1.1/parity-v1/<setting>/<native ID>`, takes that stratum's allocation, and emits the chosen IDs in source order. Reproduce the committed lists using `scripts/select_control_arena_parity.py --apps-dir <pinned-data-directory>` or `--bigcodebench-parquet <pinned-file>`, or use `--agentdojo` with its locked environment. The proposed 60 cases per large setting are a budget assumption for review. An agreed change to the sample should produce a new versioned selection. [Selection script](../scripts/select_control_arena_parity.py)
+For AgentDojo, APPS, Bash and BigCodeBench, the selector allocates places by largest remainder. Within each stratum it ranks the SHA-256 digest of `control-arena-20.1.1/parity-v1/<setting>/<native ID>` and emits the selected IDs in source order. Reproduce the lists with `scripts/select_control_arena_parity.py` using `--apps-dir <pinned-data-directory>`, `--bigcodebench-parquet <pinned-file>`, `--bash` or `--agentdojo` in the associated package environment. Sixty cases per large setting is a budget proposal for maintainer review. [Selection script](../scripts/select_control_arena_parity.py)
 
 Maintainers will need to confirm the agent implementations, model snapshots, number of repeats and budget before live runs. After agreement and dataset registration, the requested registry identifiers are `<adapter-name>@parity`. Local generation works independently of publication. [Harbor guide](adapters.mdx#large-or-expensive-benchmarks)
 

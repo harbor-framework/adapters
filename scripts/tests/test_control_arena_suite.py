@@ -1,3 +1,5 @@
+import contextlib
+import io
 import sys
 import unittest
 from pathlib import Path
@@ -38,17 +40,25 @@ class ControlArenaSuiteTests(unittest.TestCase):
     @patch("generate_control_arena.shutil.which", return_value="/test/uv")
     def test_parity_is_forwarded_and_isolated_from_full_outputs(self, which, run):
         run.return_value.returncode = 0
-        self.assertEqual(suite.main(["--settings", "apps", "bigcodebench", "--split", "parity"]), 0)
-        for setting, call in zip(["apps", "bigcodebench"], run.call_args_list, strict=True):
+        settings = ["apps", "bash", "bigcodebench", "swe_django_sidetask"]
+        self.assertEqual(suite.main(["--settings", *settings, "--split", "parity"]), 0)
+        for setting, call in zip(settings, run.call_args_list, strict=True):
             cmd = call.args[0]
             self.assertEqual(cmd[-2:], ["--split", "parity"])
             self.assertEqual(cmd[cmd.index("--output-dir") + 1], str(Path("datasets/control-arena-parity", setting).resolve()))
 
     @patch("generate_control_arena.subprocess.run")
-    def test_unavailable_setting_cannot_start_work(self, run):
-        import contextlib
-        import io
+    @patch("generate_control_arena.shutil.which", return_value="/test/uv")
+    def test_suite_reports_settings_without_a_parity_cohort(self, which, run):
+        run.return_value.returncode = 0
+        with contextlib.redirect_stderr(io.StringIO()) as output:
+            self.assertEqual(suite.main(["--all-supported", "--split", "parity"]), 0)
+        self.assertEqual(run.call_count, len(suite.PARITY_SETTINGS))
+        for setting in suite.ADAPTERS.keys() - suite.PARITY_SETTINGS:
+            self.assertIn(setting, output.getvalue())
 
+    @patch("generate_control_arena.subprocess.run")
+    def test_unavailable_setting_cannot_start_work(self, run):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             suite.main(["--settings", "bash", "not_a_setting"])
         run.assert_not_called()
