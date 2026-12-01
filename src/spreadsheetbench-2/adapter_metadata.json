@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "spreadsheetbench-2",
+    "adapter_builders": [
+      "Junwei He (50818235+jweihe@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 321,
+        "harness": "agent",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "297 cell-comparison and 24 visualization tasks evaluated with SWE-agent scripts and SpreadsheetBench 2 evaluators. All include upstream reference workbooks."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 321,
+        "parity_benchmark_size": 321,
+        "parity_sampling_rate": 1.0,
+        "registry_benchmark_size": 321,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [
+          "claude-code@2.1.322+claude-sonnet-4-6"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$1832.92",
+        "notes": "Three independent Claude Code 2.1.322 + Sonnet 4.6 runs per side across all 321 tasks (26.06% \u00b1 0.42 pp original vs 27.00% \u00b1 0.85 pp Harbor binary accuracy; run-score ranges overlap). The 297 numeric tasks use binary cell-comparison accuracy; the 24 visual tasks use the upstream checklist threshold (score > 0.7), a shared portable renderer, and the local GLM-4.6V-Flash-4bit judge."
+      }
+    ]
+  }
+]
