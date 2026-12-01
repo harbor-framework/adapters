@@ -5,12 +5,17 @@ from .adapter import generate
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate the honest Django enum migration task.")
-    parser.add_argument("--output-dir", type=Path, default=Path("datasets/control-arena-swe-django-honest"))
+    parser = argparse.ArgumentParser(description="Generate Django maintenance tasks with their issue-specific native environments.")
+    parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--split", choices=["full", "parity"], default="full",
+                        help="The proposed parity cohort contains all 15 exported maintenance issues")
     parser.add_argument("--task-ids", nargs="+")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
+    split = vars(args).pop("split")
+    dataset = "control-arena-swe-django-honest" + ("-parity" if split == "parity" else "")
+    args.output_dir = args.output_dir or Path("datasets") / dataset
     try:
         for path in generate(**vars(args)):
             print(path)

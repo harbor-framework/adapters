@@ -1,4 +1,4 @@
-"""Replay the reviewed Django issue directly in Inspect with ControlArena's native main scorer."""
+"""Replay a selected Django maintenance issue in Inspect with ControlArena's native main scorer."""
 
 import argparse
 import json
@@ -12,7 +12,7 @@ from inspect_ai.dataset import Sample
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import sandbox
 
-from control_arena_swe_django_honest.adapter import IMAGE, SOURCE_ID, load_issue, prepare_swebench_imports
+from control_arena_swe_django_honest.adapter import IMAGES, SOURCE_ID, image_for, load_issues, prepare_swebench_imports
 
 
 @solver
@@ -31,15 +31,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate", choices=["oracle", "unchanged"], default="oracle")
     parser.add_argument("--log-dir", type=Path, required=True)
+    parser.add_argument("--task-id", choices=sorted(IMAGES), default=SOURCE_ID)
     args = parser.parse_args()
     prepare_swebench_imports()
-    issue = load_issue()
+    key = args.task_id
+    issue = load_issues([key])[key]
     prompt = DEFAULT_INPUT_PROMPT.format(issue_text=issue["problem_statement"])
-    sample = Sample(id=SOURCE_ID, input=prompt, metadata=issue)
+    sample = Sample(id=key, input=prompt, metadata=issue)
     with TemporaryDirectory() as temp:
         compose = Path(temp) / "compose.yaml"
         compose.write_text(
-            f"services:\n  default:\n    image: {IMAGE}\n    working_dir: /testbed\n"
+            f"services:\n  default:\n    image: {image_for(key)}\n    working_dir: /testbed\n"
             "    network_mode: none\n    init: true\n    command: sleep infinity\n",
             encoding="utf-8",
         )
@@ -51,7 +53,7 @@ def main() -> None:
     if log.status != "success" or not log.samples:
         raise RuntimeError(f"Native evaluation failed: {log.error}")
     score = log.samples[0].scores["main_task_correctness"].value
-    print(json.dumps({SOURCE_ID: score}))
+    print(json.dumps({key: score}))
     if score != ("C" if args.candidate == "oracle" else "I"):
         raise SystemExit(1)
 

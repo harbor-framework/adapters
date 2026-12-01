@@ -12,7 +12,7 @@
     }],
     "harbor_adapter": [{
       "split": "swe-django-honest-reviewed",
-      "adapted_benchmark_size": 1,
+      "adapted_benchmark_size": 15,
       "parity_benchmark_size": 0,
       "parity_sampling_rate": 0,
       "registry_benchmark_size": 0,
@@ -20,7 +20,7 @@
       "parity_matching_agents": [],
       "parity_unmatching_agents": [],
       "parity_costs": "$0",
-      "notes": "One ordinary enum migration issue. Live-agent experiment parity and publication are pending."
+      "notes": "Fifteen Django maintenance issues with per-issue image digests. The proposed parity split is a census of these issues. Matched live runs and publication are pending."
     }]
   }
 ]
