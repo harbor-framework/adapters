@@ -657,6 +657,7 @@ def _task_toml(
         verifier_env = """
 [verifier.env]
 ANTHROPIC_API_KEY = "${ANTHROPIC_API_KEY}"
+ANTHROPIC_BASE_URL = "${ANTHROPIC_BASE_URL:-https://api.anthropic.com}"
 ADHERENCE_JUDGE_MODEL = "claude-opus-4-8"
 LLM_REASONING_EFFORT = "medium"
 """
