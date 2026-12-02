@@ -1,0 +1,38 @@
+[
+  {
+    "adapter_name": "mcp-atlas",
+    "adapter_builders": [
+      "jys-sun (42954019+jys-sun@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "train",
+        "size": 500,
+        "harness": "agent",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "The upstream benchmark ships a custom TypeScript harness."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "train",
+        "adapted_benchmark_size": 500,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$0",
+        "notes": "Generates the 500 public tasks. Live tool coverage and native harness parity are pending."
+      }
+    ]
+  }
+]
