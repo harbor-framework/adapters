@@ -248,8 +248,9 @@ uv run harbor run -p datasets/secbenchpro \
   -m "us.anthropic.claude-opus-4-6-v1"
 ```
 
-Running a stock `claude-code` agent instead does **not** apply this Bash sandbox
-policy, so those results are not directly comparable with the official harness.
+Running a stock `claude-code` agent without an equivalent harness-installed
+profile does **not** apply this Bash sandbox policy, so those results are not
+directly comparable with the official harness.
 
 ## Comparison with Original Benchmark (Parity)
 
@@ -326,7 +327,7 @@ The published reference is snapshot **260617** (V8 103 + SpiderMonkey 104 + Linu
 - **Linux requires KVM**: Linux kernel tasks boot QEMU VMs and need a Docker host with readable/writable `/dev/kvm`; their `docker-compose.yaml` therefore runs the `main` service as a privileged container (matching the official harness).
 - **The verifier needs nested Docker (DinD)**: `tests/test.sh` launches the vulnerable, fixed and latest images itself, so the verifier environment must be able to reach a Docker daemon — a DinD-capable provider (for example Daytona) or a Docker host that gives the verifier nested container execution. Harbor's documented separate-verifier mode does not inject a daemon, and the agent container never receives the Docker socket. On a runtime without nested Docker the verifier exits non-zero (infrastructure error, never a silent zero). Other Harbor adapters that perform nested builds during verification make the same assumption (see ABC-Bench).
 - **JS verifier container**: PoCs run with `--network none`, `--cap-drop ALL` plus `SETUID`/`SETGID`/`KILL`/`DAC_READ_SEARCH`, `no-new-privileges`, and the official 8 GB / 4 CPU / 512 PID limits. The root filesystem stays writable and the PoC is staged with `docker cp`, so the official `--read-only` root and immutable-snapshot hash check are not applied.
-- **Claude Code sandbox**: use `SecbenchProClaudeCode` (see [Agents](#agents)) to reproduce the official Bash sandbox policy. The Harbor parity runs above used the stock `claude-code` agent and therefore did not apply it. A stock `claude-code` agent is not sandbox-equivalent.
+- **Claude Code sandbox**: use `SecbenchProClaudeCode` (see [Agents](#agents)) to reproduce the official Bash sandbox policy inside Harbor. The Harbor parity runs above used the stock `claude-code` agent, but the evaluation harness installed the `claude-2.1.217-dind-v1` profile (`bwrap`/`socat` wrapper plus the same sandbox settings), so the policy was enforced while the shipped adapter class itself was not exercised. A stock `claude-code` agent without such a profile is not sandbox-equivalent.
 - **Large images**: each task pulls three prebuilt images; the full dataset needs substantial disk and bandwidth on first run.
 - **Oracle stability baseline (diagnostic, not a parity score)**: 8-round full-344 repetition produced 278/344 = 80.8% all-1 after infrastructure reruns (258/344 = 75.0% raw), per-round mean 90.4%; 56 tasks show judge-side verdict variance; 10 tasks consistently score 0 and are under review. See the Oracle Validation section.
 
