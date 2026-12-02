@@ -7,7 +7,7 @@ import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import tomli_w
+import toml
 
 TEMPLATE = Path(__file__).with_name("task-template")
 DEFAULT_SELECTION = Path("selections/default-96.json")
@@ -157,7 +157,7 @@ class SWEBenchScienceAdapter:
         ]
 
         shutil.copytree(TEMPLATE, task_dir, ignore=shutil.ignore_patterns("solution"))
-        (task_dir / "task.toml").write_text(tomli_w.dumps(config), encoding="utf-8")
+        (task_dir / "task.toml").write_text(toml.dumps(config), encoding="utf-8")
         shutil.copyfile(bundle / "instruction.md", task_dir / "instruction.md")
         grader_name = f"grader-{task_id}.py"
         grader = (bundle / "tests/grader.py").read_bytes()

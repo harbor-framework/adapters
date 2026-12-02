@@ -7,7 +7,7 @@ authors = [
     { name = "jys-sun", email = "42954019+jys-sun@users.noreply.github.com" }
 ]
 requires-python = ">=3.12"
-dependencies = ["tomli-w>=1.2.0,<2"]
+dependencies = ["toml==0.10.2"]
 
 [project.scripts]
 swe-bench-science = "swe_bench_science.main:main"
