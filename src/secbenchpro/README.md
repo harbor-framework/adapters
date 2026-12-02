@@ -21,7 +21,7 @@ SEC-bench Pro ships reference PoCs, but its oracle is not deterministic. Across 
 |---|---:|---:|
 | 8/8 solved (stable) | 278 | 80.8% |
 | 1/8–7/8 (variance) | 56 | 16.3% |
-| 0/8 (under investigation) | 10 | 2.9% |
+| 0/8 (never solved) | 10 | 2.9% |
 
 The per-round solved rate was 88.1%–93.3% (overall 91.3% of valid judgments). The variance is judge/target-side rather than conversion-side: upstream `GRADING.md` documents flaky race, GC-layout and JIT-tiering targets, and the judge has `verified` / `unsure` / `illegal` outcomes. The 10 stable-0 tasks are:
 
@@ -29,7 +29,14 @@ The per-round solved rate was 88.1%–93.3% (overall 91.3% of valid judgments). 
 - SpiderMonkey (3): `sm-1886849`, `sm-1895123`, `sm-1985224`
 - V8 (1): `v8-417636716`
 
-Their judge reasons are still being reviewed. Because a single-run 100% oracle is not achievable for this benchmark, we would appreciate maintainer guidance on the acceptance criterion (documented exclusions or a multi-attempt pass rule). We do not claim 100%.
+Eight of these 10 reach reward 1.0 after candidate fixes: seven reference PoCs were made portable or terminating, and two tasks had their `ERROR_TYPE` corrected from `KASAN_DOUBLE_FREE` to `KASAN_UAF` (one task needed both). The fixes remain outside the pinned upstream snapshot — they require benchmark-owner approval and versioned naming — and were validated as single verifier-only runs, not with the 8-round procedure.
+
+Two tasks still cannot reach reward 1.0:
+
+- `sm-1886849` (SpiderMonkey): the reference PoC has no terminating path on the non-crashing latest build. It enumerates roughly 268M object keys in a single `Object.keys` call that exceeds the 300 s verifier budget, and the JavaScript timer guard cannot interrupt it.
+- `v8-417636716` (V8): the target is a timing-sensitive race that did not reproduce under QEMU/TCG emulation in more than 36 attempts. It is unreachable in the current environment, not proven unfixable.
+
+The adapter ships the upstream reference PoCs unchanged. Because a single-run 100% oracle is not achievable for this benchmark, we would appreciate maintainer guidance on the acceptance criterion (documented exclusions or a multi-attempt pass rule). We do not claim 100%.
 
 ## What is SEC-bench Pro?
 
