@@ -2,13 +2,13 @@
   {
     "adapter_name": "secbenchpro",
     "agent": "claude-code@2.1.126 (original) / claude-code@2.1.217 (Harbor)",
-    "model": "dsv41-flash-1017-luxinyu1-tp4",
+    "model": "deepseek-v4.1-flash-1017 (served as dsv41-flash-1017-luxinyu1-tp4)",
     "date": "2026-12-01",
     "adapted_benchmark_size": 344,
     "parity_benchmark_size": 10,
     "number_of_runs": 1,
     "setting": "subset 1",
-    "notes": "Fixed 10-task subset; one run per side. The judge is the model under test (the official claude-sonnet-4-6 judge was unavailable). Harbor runs used the stock claude-code agent (2.1.217), not SecbenchProClaudeCode; the original side ran Claude Code 2.1.126. SEM is across tasks (binomial).",
+    "notes": "Fixed 10-task subset; one run per side. The judge is the same deepseek-v4.1-flash-1017 model as the agent (the official claude-sonnet-4-6 judge was unavailable). Harbor runs used the stock claude-code agent (2.1.217), not SecbenchProClaudeCode; the original side ran Claude Code 2.1.126. SEM is across tasks (binomial).",
     "original_parity_repo": "https://github.com/SEC-bench/SEC-bench-Pro",
     "dataset_pr": [],
     "metrics": [
@@ -33,13 +33,13 @@
   {
     "adapter_name": "secbenchpro",
     "agent": "claude-code@2.1.126 (original) / claude-code@2.1.217 (Harbor)",
-    "model": "dsv41-flash-1017-luxinyu1-tp4",
+    "model": "deepseek-v4.1-flash-1017 (served as dsv41-flash-1017-luxinyu1-tp4)",
     "date": "2026-12-01",
     "adapted_benchmark_size": 344,
     "parity_benchmark_size": 10,
     "number_of_runs": 1,
     "setting": "subset 2",
-    "notes": "Fixed 10-task subset; one run per side. The judge is the model under test (the official claude-sonnet-4-6 judge was unavailable). Harbor runs used the stock claude-code agent (2.1.217), not SecbenchProClaudeCode; the original side ran Claude Code 2.1.126. SEM is across tasks (binomial).",
+    "notes": "Fixed 10-task subset; one run per side. The judge is the same deepseek-v4.1-flash-1017 model as the agent (the official claude-sonnet-4-6 judge was unavailable). Harbor runs used the stock claude-code agent (2.1.217), not SecbenchProClaudeCode; the original side ran Claude Code 2.1.126. SEM is across tasks (binomial).",
     "original_parity_repo": "https://github.com/SEC-bench/SEC-bench-Pro",
     "dataset_pr": [],
     "metrics": [
@@ -64,13 +64,13 @@
   {
     "adapter_name": "secbenchpro",
     "agent": "claude-code@2.1.126 (original) / claude-code@2.1.217 (Harbor)",
-    "model": "dsv41-flash-1017-luxinyu1-tp4",
+    "model": "deepseek-v4.1-flash-1017 (served as dsv41-flash-1017-luxinyu1-tp4)",
     "date": "2026-12-01",
     "adapted_benchmark_size": 344,
     "parity_benchmark_size": 20,
     "number_of_runs": 1,
     "setting": "both subsets",
-    "notes": "Both fixed 10-task subsets combined; one run per side. The judge is the model under test (the official claude-sonnet-4-6 judge was unavailable). Harbor runs used the stock claude-code agent (2.1.217), not SecbenchProClaudeCode; the original side ran Claude Code 2.1.126. SEM is across tasks (binomial).",
+    "notes": "Both fixed 10-task subsets combined; one run per side. The judge is the same deepseek-v4.1-flash-1017 model as the agent (the official claude-sonnet-4-6 judge was unavailable). Harbor runs used the stock claude-code agent (2.1.217), not SecbenchProClaudeCode; the original side ran Claude Code 2.1.126. SEM is across tasks (binomial).",
     "original_parity_repo": "https://github.com/SEC-bench/SEC-bench-Pro",
     "dataset_pr": [],
     "metrics": [
