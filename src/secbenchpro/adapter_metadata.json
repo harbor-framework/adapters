@@ -2,7 +2,7 @@
   {
     "adapter_name": "secbenchpro",
     "adapter_builders": [
-      "Pengbo Wang, Institute of Software, Chinese Academy of Sciences (wangpengbo2025@iscas.ac.cn)"
+      "Pengbo Wang (wangpengbo2025@iscas.ac.cn)"
     ],
     "original_benchmark": [
       {

@@ -268,18 +268,18 @@ CVE-2021-47383 CVE-2021-47620  CVE-2022-23222
 ```
 
 Results recorded on 2026-12-01 use `deepseek-v4.1-flash-1017` as both the
-evaluated agent and the LLM judge, served through an internal
-Anthropic-compatible endpoint as `dsv41-flash-1017-luxinyu1-tp4`. Each side ran
-each subset once. The original side ran Claude Code 2.1.126 through the upstream
+evaluated agent and the LLM judge. This is a single-run preliminary check
+(`number_of_runs = 1`), not the multi-run parity protocol: each side ran each
+subset once. The original side ran Claude Code 2.1.126 through the upstream
 `eval_claude.py` and `grade.py` harness; the Harbor side ran Claude Code 2.1.217
-with the stock `claude-code` agent. Scores report mean `success` reward ± SEM,
-with SEM across tasks.
+with the stock `claude-code` agent. The table reports the single-run `success`
+reward on a 0–1 scale.
 
 | Agent | Model | Metric | Setting | Number of Runs | Dataset Size | Original Performance | Harbor Performance |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Claude Code 2.1.126 / 2.1.217 | deepseek-v4.1-flash-1017 | success | subset 1 | 1 | 10 | 0.600000 ± 0.154919 | 0.600000 ± 0.154919 |
-| Claude Code 2.1.126 / 2.1.217 | deepseek-v4.1-flash-1017 | success | subset 2 | 1 | 10 | 0.600000 ± 0.154919 | 0.700000 ± 0.144914 |
-| Claude Code 2.1.126 / 2.1.217 | deepseek-v4.1-flash-1017 | success | both subsets | 1 | 20 | 0.600000 ± 0.109545 | 0.650000 ± 0.106654 |
+| Claude Code 2.1.126 / 2.1.217 | deepseek-v4.1-flash-1017 | success | subset 1 | 1 | 10 | 0.600000 | 0.600000 |
+| Claude Code 2.1.126 / 2.1.217 | deepseek-v4.1-flash-1017 | success | subset 2 | 1 | 10 | 0.600000 | 0.700000 |
+| Claude Code 2.1.126 / 2.1.217 | deepseek-v4.1-flash-1017 | success | both subsets | 1 | 20 | 0.600000 | 0.650000 |
 
 All three disagreements are per-task timeouts at the 5400 s bound; there were no
 infrastructure or judge failures.
