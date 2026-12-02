@@ -1,0 +1,21 @@
+# Harbor job config for the LongBench v2 parity runs (PR #77 agreement:
+# claude-code + claude-haiku-5-5, 50-task parity split, 3 runs per side).
+# From the adapters repo root, with ANTHROPIC_API_KEY / ANTHROPIC_BASE_URL exported:
+#   uv run --project src/longbench-v2 longbench-v2 --output-dir datasets/longbench-v2-parity --split parity
+#   for i in 1 2 3; do uv run --project src/longbench-v2 harbor run -c src/longbench-v2/run_longbench-v2-parity.yaml --jobs-dir <durable-dir>; done
+jobs_dir: jobs
+n_attempts: 1
+timeout_multiplier: 1.0
+orchestrator:
+  type: local
+  n_concurrent_trials: 4
+  quiet: false
+environment:
+  type: docker
+  force_build: false
+  delete: true
+agents:
+  - name: claude-code
+    model_name: anthropic/claude-haiku-5-5
+datasets:
+  - path: datasets/longbench-v2-parity

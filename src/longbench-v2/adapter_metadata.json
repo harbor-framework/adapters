@@ -1,0 +1,34 @@
+[
+  {
+    "adapter_name": "longbench-v2",
+    "adapter_builders": [
+      "Jialin Zhang (jiz297@berkeley.edu)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 503,
+        "harness": "llm",
+        "supported_agents": null,
+        "adaptable": true,
+        "notes": "LongBench v2 (THUDM/LongBench, arXiv:2412.15204): 503 long-context multiple-choice questions (8k-2M words) in six categories. Original harness is a direct zero-shot LLM call (pred.py) scored by accuracy (result.py)."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 503,
+        "parity_benchmark_size": 50,
+        "parity_sampling_rate": 0.099,
+        "registry_benchmark_size": 503,
+        "added_agents": [],
+        "parity_matching_agents": [
+          "claude-code"
+        ],
+        "parity_unmatching_agents": null,
+        "parity_costs": "$2",
+        "notes": "All 503 questions adapted; context shipped as /app/context.txt, answer written to /app/answer.txt, deterministic verifier that is a verbatim port of the official extract_answer (no bare-letter leniency). Verifier runs in a separate container (Harbor >= 0.27: [verifier] environment_mode = \"separate\", image from tests/Dockerfile with grade.py and expected.json baked in); /app/answer.txt is the only artifact passed from the agent container. Dataset pinned to zai-org/LongBench-v2@2b48e494f2c7a2f0af81aae178e05c7e1dde0fe9 (data.json sha256 15d61c22d92c96900b3c4948b6aeea218d3214b676a65df48e7b8555604c7fe2, verified at generation time); prompt/scorer pinned to THUDM/LongBench@2e00731f8d0bff23dc4325161044d0ed8af94c1e. Parity subset: 50 tasks (~10%), length-proportional 18 short / 21 medium / 11 long, evenly spaced in pinned dataset order (--split parity; ids listed in README). Parity (2026-11-30): claude-code 2.1.333 + claude-haiku-5-5, 3 runs per side on the 50-task split, file-reading agent protocol on both sides (Scenario 2 fork JLzhang0426/LongBench@harbor-parity adds pred_agent.py mirroring the Harbor claude-code invocation): original 54.00 +/- 3.06 (50/60/52), Harbor 54.00 +/- 0.00 (54/54/54). Upstream single-call pred.py not run as a reference (needs a model tokenizer unavailable for Claude)."
+      }
+    ]
+  }
+]
