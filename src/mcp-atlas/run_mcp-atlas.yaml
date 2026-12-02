@@ -1,0 +1,15 @@
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 4
+verifier_timeout_multiplier: 2.0
+environment:
+  type: docker
+  force_build: true
+  delete: true
+verifier:
+  env:
+    EVAL_LLM_CONCURRENCY: "1"
+agents:
+  - name: oracle
+datasets:
+  - path: datasets/mcp-atlas-oracle
