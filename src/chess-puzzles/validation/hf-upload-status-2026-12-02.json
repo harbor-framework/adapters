@@ -1,0 +1,17 @@
+{
+  "status": "blocked",
+  "repository": "harborframework/parity-experiments",
+  "pr_url": "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/343",
+  "remote_commit_unchanged": "9e2aebde419579e58d7183136184b0071faac3a3",
+  "files_committed": 0,
+  "api_error": {
+    "method": "Official Hugging Face upload_file API fallback",
+    "path": "adapters/chess-puzzles/README.md",
+    "status": "failed",
+    "error_type": "HfHubHTTPError",
+    "http_status": 422,
+    "server_message": "This upload would add 1 files to a repository that already contains 1347979 files, over the limit of 1000000 files."
+  },
+  "comment_id": "6b110e76532f31c37d8595a0",
+  "next_step": "Maintainer raises file-count quota or approves another destination; keep parity_pr empty until evidence is uploaded."
+}

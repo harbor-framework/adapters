@@ -1,0 +1,15 @@
+{
+  "repo": "tyxalan/chess-puzzles-parity",
+  "revision": "291865768d7e6535cd86127e2fc2f5df0f2726c1",
+  "public": true,
+  "file_count": 2568,
+  "payload_file_count": 2566,
+  "source_manifest_sha256": "598de1ce419834bb2b1c63c0007d4741f309e38a684843204fb66eeb6d9c9dc8",
+  "url": "https://huggingface.co/datasets/tyxalan/chess-puzzles-parity/tree/291865768d7e6535cd86127e2fc2f5df0f2726c1/adapters/chess-puzzles",
+  "remote_verification": {
+    "method": "fresh public git clone, all payload SHA-256 checked",
+    "files_matched": 2565,
+    "manifest_sha256": "598de1ce419834bb2b1c63c0007d4741f309e38a684843204fb66eeb6d9c9dc8",
+    "passed": true
+  }
+}
