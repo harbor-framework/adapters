@@ -1,0 +1,9 @@
+{
+  "provider": "openai",
+  "model_env": "VISSEARCH_JUDGE_MODEL",
+  "api_key_env": "OPENAI_API_KEY",
+  "base_url_env": "OPENAI_BASE_URL",
+  "max_tokens": 16384,
+  "temperature": 0,
+  "timeout": 180
+}
