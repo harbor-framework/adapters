@@ -321,7 +321,7 @@ class InferenceBenchAdapter:
             base.read_text(encoding="utf-8") + "\n" + tail, encoding="utf-8"
         )
         place(self.upstream / "containers" / "locks" / "inference.txt", env_dir / "constraints.txt")
-        for name in ("collect.sh", "agent_processes.sh", "agent_tmp.sh", "download_model.py", "handoff.py"):
+        for name in ("collect.sh", "agent_processes.sh", "agent_tmp.sh", "download_model.py", "handoff.py", "linker_cache.sh"):
             place(TEMPLATE_DIR / "environment" / name, env_dir / name)
         for name in EVAL_FILES + SERVER_FILES:
             place(self.inference_dir / name, env_dir / "inference_eval" / name)

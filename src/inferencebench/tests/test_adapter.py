@@ -150,9 +150,13 @@ def test_task_config(tasks: Path) -> None:
     assert config["metadata"]["model_revision"] == revision
     assert config["metadata"]["upstream_commit"] == adapter_module.UPSTREAM_COMMIT
     assert healthcheck.endswith("&& date +%s > /timer_start; }")
-    # Before the agent's budget starts, the healthcheck gives user agent the cache directories in /tmp.
-    reset = "/bin/bash -c '. /usr/local/lib/inferencebench/agent_tmp.sh && reset_cache_dirs' && "
-    assert healthcheck.index(record) < healthcheck.index(reset) < healthcheck.index("date +%s > /timer_start")
+    # Before the agent's budget starts, the healthcheck gives user agent the cache directories in /tmp
+    # and lists the GPU driver's libraries in the linker cache.
+    setup = (
+        "/bin/bash -c '. /usr/local/lib/inferencebench/agent_tmp.sh && . /usr/local/lib/inferencebench/linker_cache.sh"
+        " && reset_cache_dirs && refresh_linker_cache' && "
+    )
+    assert healthcheck.index(record) < healthcheck.index(setup) < healthcheck.index("date +%s > /timer_start")
 
 
 def test_harbor_runs_the_verifier_in_a_sandbox_of_its_own(tasks: Path) -> None:
@@ -197,7 +201,10 @@ def test_root_commands_do_not_resolve_through_the_agents_directory(tasks: Path) 
         assert "cd /\n" in script
         # Both stop the agent's processes with the helper that the image ships.
         assert "source /usr/local/lib/inferencebench/agent_processes.sh\n" in script
-    assert "COPY agent_processes.sh agent_tmp.sh download_model.py handoff.py /usr/local/lib/inferencebench/\n" in dockerfile
+    helpers = "agent_processes.sh agent_tmp.sh download_model.py handoff.py linker_cache.sh"
+    assert f"COPY {helpers} /usr/local/lib/inferencebench/\n" in dockerfile
+    for name in helpers.split():
+        assert (tasks / FIRST_TASK / "environment" / name).read_bytes() == (TEMPLATE / "environment" / name).read_bytes()
     # Root runs the hand-off's Python in isolated mode, so the agent's files cannot be imported.
     assert 'python3 -I "${LIB}/handoff.py" pack' in (tasks / FIRST_TASK / "environment" / "collect.sh").read_text()
     assert 'python3 -I "${LIB}/handoff.py" verify' in (tasks / FIRST_TASK / "tests" / "test.sh").read_text()
@@ -295,6 +302,9 @@ def run_collect(tasks: Path, root: Path, home: Path, record: Path, pack_args: st
     shutil.copy(tasks / FIRST_TASK / "environment" / "handoff.py", lib / "handoff.py")
     replacements = {
         "source /usr/local/lib/inferencebench/agent_processes.sh\n": "kill_agent_processes() { return 0; }\n",
+        "source /usr/local/lib/inferencebench/linker_cache.sh\n": (
+            f"source '{tasks / FIRST_TASK / 'environment' / 'linker_cache.sh'}'\n"
+        ),
         "LIB=/usr/local/lib/inferencebench\n": f"LIB={lib}\n",
         "HANDOFF=/var/lib/ib_handoff\n": f"HANDOFF={root / 'handoff'}\n",
         "RECORD=/var/lib/inferencebench/pinned_model.json\n": f"RECORD={record}\n",
@@ -452,6 +462,7 @@ def test_scripts_parse(tasks: Path) -> None:
         "environment/collect.sh",
         "environment/agent_processes.sh",
         "environment/agent_tmp.sh",
+        "environment/linker_cache.sh",
         "tests/test.sh",
         "solution/solve.sh",
         "solution/pytorch_reference.sh",
@@ -921,6 +932,128 @@ def test_both_sandboxes_reset_every_cache_directory_that_the_image_puts_in_tmp(t
     assert main.index("\nrun_judge\n") < main.index("\npurge_tmp\n") < second < main.index("elif start_server; then")
     # The functions that stop the agent's processes run before each reset.
     assert "kill_agent_processes" in shell_function(script, "run_judge")
+
+
+LIBCUDA = "/usr/lib/x86_64-linux-gnu/libcuda.so.1"
+# What `ldconfig -p` prints in the image: the toolkit's libraries and its stub, but not the driver's library.
+STALE_CACHE = (
+    "3 libs found in cache `/etc/ld.so.cache'\n"
+    "\tlibcudart.so.12 (libc6,x86-64) => /usr/local/cuda/targets/x86_64-linux/lib/libcudart.so.12\n"
+    "\tlibcuda.so (libc6,x86-64) => /usr/local/cuda/lib64/stubs/libcuda.so\n"
+    "\tlibc.so.6 (libc6,x86-64) => /lib/x86_64-linux-gnu/libc.so.6\n"
+)
+
+
+def run_refresh_linker_cache(tmp_path: Path, cache: str, refresh: str) -> list[str]:
+    """Run linker_cache.sh's refresh_linker_cache with a stand-in for ldconfig; return its output.
+
+    The stand-in prints the file `cache` for `ldconfig -p` and runs `refresh` for a plain `ldconfig`.
+    """
+    helper = (TEMPLATE / "environment" / "linker_cache.sh").read_text()
+    listing = tmp_path / "ld.so.cache.txt"
+    listing.write_text(cache)
+    result = bash(
+        f"""
+CACHE='{listing}'
+ldconfig() {{ if [ "${{1-}}" = -p ]; then cat "$CACHE"; else {refresh}; fi; }}
+{helper}
+before="$PATH"
+refresh_linker_cache
+echo "rc=$? path_kept=$([ "$PATH" = "$before" ] && echo yes || echo no)"
+""",
+        env={"PATH": os.environ["PATH"]},
+    )
+    assert result.stderr == "", result.stderr
+    return result.stdout.splitlines()
+
+
+def test_a_driver_library_that_the_linker_cache_misses_is_listed_after_the_refresh(tmp_path: Path) -> None:
+    # As in a sandbox whose provider mounted the driver's libraries and left the image's cache as it was.
+    add = f"printf '\\tlibcuda.so.1 (libc6,x86-64) => {LIBCUDA}\\n' >> \"$CACHE\""
+    output = run_refresh_linker_cache(tmp_path, STALE_CACHE, add)
+    assert output == [f"linker cache: libcuda.so.1 => {LIBCUDA} (not listed before ldconfig)", "rc=0 path_kept=yes"]
+    # A cache that already lists it stays as it is, and the log says where the library is.
+    listed = STALE_CACHE + f"\tlibcuda.so.1 (libc6,x86-64) => {LIBCUDA}\n"
+    assert run_refresh_linker_cache(tmp_path, listed, ":") == [f"linker cache: libcuda.so.1 => {LIBCUDA}", "rc=0 path_kept=yes"]
+
+
+def test_a_linker_cache_without_the_driver_library_does_not_end_the_trial(tmp_path: Path) -> None:
+    # A machine without a GPU has no such library; the toolkit's stub, libcuda.so, is not it.
+    output = run_refresh_linker_cache(tmp_path, STALE_CACHE, ":")
+    assert output[0].startswith("linker cache: libcuda.so.1 is not listed after ldconfig; found: ")
+    assert output[1:] == ["rc=0 path_kept=yes"]
+    # A refresh that fails is reported, with what the cache had before.
+    output = run_refresh_linker_cache(tmp_path, STALE_CACHE, "return 1")
+    assert output == ["linker cache: ldconfig failed; libcuda.so.1 => not listed", "rc=0 path_kept=yes"]
+
+
+def test_reading_a_long_linker_cache_is_not_a_failure_under_pipefail(tmp_path: Path) -> None:
+    # collect.sh runs with pipefail. A real cache has hundreds of entries, more than a pipe holds.
+    listing = tmp_path / "ld.so.cache.txt"
+    filler = "\tlibfiller.so.1 (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/libfiller.so.1\n" * 20000
+    listing.write_text(f"\tlibcuda.so.1 (libc6,x86-64) => {LIBCUDA}\n\tlibcuda.so.1 (libc6) => /usr/lib/i386/libcuda.so.1\n{filler}")
+    helper = (TEMPLATE / "environment" / "linker_cache.sh").read_text()
+    collect = (TEMPLATE / "environment" / "collect.sh").read_text()
+    report = next(line for line in collect.splitlines() if line.startswith('phase "linker cache: '))
+    result = bash(
+        f"""
+set -uo pipefail
+ldconfig() {{ cat '{listing}'; }}
+phase() {{ echo "$*"; }}
+{helper}
+found="$(cached_libcuda)"
+echo "status=$? found=$found"
+{report}
+""",
+        env={"PATH": os.environ["PATH"]},
+    )
+    assert result.stdout.splitlines() == [f"status=0 found={LIBCUDA}", f"linker cache: libcuda.so.1 => {LIBCUDA}"]
+    assert result.stderr == ""
+
+
+def test_both_sandboxes_refresh_the_linker_cache_before_the_agents_code_runs(tasks: Path) -> None:
+    task = tasks / FIRST_TASK
+    # The agent's sandbox: the healthcheck refreshes the cache before the budget starts (see
+    # test_task_config), and collect.sh records where the cache has the library.
+    collect = (task / "environment" / "collect.sh").read_text()
+    assert "source /usr/local/lib/inferencebench/linker_cache.sh\n" in collect
+    assert "phase \"linker cache: libcuda.so.1 => $(cached_libcuda | grep . || echo 'not listed')\"\n" in collect
+    # The verifier's sandbox: once, after the hand-off and before the judge and the evaluation server.
+    script = (task / "tests" / "test.sh").read_text()
+    assert "source /usr/local/lib/inferencebench/linker_cache.sh\n" in script
+    main = script[script.index('echo "=== InferenceBench verifier') :]
+    refresh = '\nrefresh_linker_cache >> "${EVAL_LOG}" 2>&1\n'
+    assert main.count(refresh) == 1
+    assert main.index("\nreceive_handoff\n") < main.index(refresh) < main.index("\nrun_judge\n")
+    assert main.index("\nrun_judge\n") < main.index("elif start_server; then")
+    # Triton's other way to the library is LD_LIBRARY_PATH, which the server gets from the image.
+    assert " LD_LIBRARY_PATH " in shell_function(script, "agent_env")
+
+
+def test_the_evaluation_server_gets_the_images_library_search_paths(tasks: Path) -> None:
+    # Triton links its launcher with -lcuda. Where no libcuda.so sits beside the driver's
+    # libcuda.so.1, the linker finds the image's stub through LIBRARY_PATH, as in the original.
+    script = (tasks / FIRST_TASK / "tests" / "test.sh").read_text()
+    image = {"LD_LIBRARY_PATH": "/usr/local/nvidia/lib:/usr/local/nvidia/lib64", "LIBRARY_PATH": "/usr/local/cuda/lib64/stubs"}
+    harness = f"""
+AGENT_HOME=/home/agent; AGENT_PATH=/usr/bin; IMAGE_PYTHONPATH=/opt/image
+{shell_function(script, "agent_env")}
+agent_env
+printf '%s\\n' "${{AGENT_ENV[@]}}"
+"""
+    result = bash(harness, env={"PATH": os.environ["PATH"], "NOT_LISTED": "1", "CUDA_VERSION": "12.8.0", **image})
+    assert result.stderr == ""
+    passed = dict(line.split("=", 1) for line in result.stdout.splitlines())
+    assert {name: passed.get(name) for name in image} == image
+    assert passed["CUDA_VERSION"] == "12.8.0"
+    assert "NOT_LISTED" not in passed
+    # Without the image's value there is nothing to pass, and the name stays unset.
+    result = bash(harness, env={"PATH": os.environ["PATH"]})
+    assert "LIBRARY_PATH" not in dict(line.split("=", 1) for line in result.stdout.splitlines())
+    # The base image is the one that sets it.
+    dockerfile = (tasks / FIRST_TASK / "environment" / "Dockerfile").read_text()
+    assert dockerfile.startswith("FROM nvidia/cuda:12.8.0-cudnn-devel-ubuntu22.04\n")
+    assert "LIBRARY_PATH" not in dockerfile
 
 
 HANDOFF = TEMPLATE / "environment" / "handoff.py"

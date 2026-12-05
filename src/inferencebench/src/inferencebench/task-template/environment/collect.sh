@@ -14,6 +14,7 @@ export PYTHONPATH="/opt/filelock_workarounds/soft_file_locks"
 export PYTHONNOUSERSITE=1
 unset PYTHONUSERBASE PIP_USER
 source /usr/local/lib/inferencebench/agent_processes.sh
+source /usr/local/lib/inferencebench/linker_cache.sh
 
 LIB=/usr/local/lib/inferencebench
 TASK=/home/agent/task
@@ -45,6 +46,8 @@ if ! kill_agent_processes; then
     exit 1
 fi
 phase "stopped the agent's processes"
+# The healthcheck refreshed the linker cache before the agent started; see linker_cache.sh.
+phase "linker cache: libcuda.so.1 => $(cached_libcuda | grep . || echo 'not listed')"
 
 rm -rf "${HANDOFF}"
 mkdir -m 755 "${HANDOFF}"

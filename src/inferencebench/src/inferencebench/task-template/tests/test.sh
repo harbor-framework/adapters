@@ -16,6 +16,7 @@ export PYTHONNOUSERSITE=1
 unset PYTHONUSERBASE PIP_USER
 source /usr/local/lib/inferencebench/agent_processes.sh
 source /usr/local/lib/inferencebench/agent_tmp.sh
+source /usr/local/lib/inferencebench/linker_cache.sh
 
 IB=/tests/ib
 LIB=/usr/local/lib/inferencebench
@@ -153,11 +154,16 @@ purge_tmp() {
     find /tmp /var/tmp /dev/shm -mindepth 1 -user agent -delete 2> /dev/null
 }
 
+# The environment of the agent's code here: upstream's list, and LIBRARY_PATH, which the image sets
+# to its directory of CUDA stub libraries and which the original's container has too. Triton links
+# its launcher with -lcuda, and the driver's libcuda.so.1 does not answer to that name: only a
+# libcuda.so does, which the NVIDIA container runtime puts beside it and another provider may not.
 agent_env() {
     local names=(HF_HOME HF_HUB_CACHE HUGGINGFACE_HUB_CACHE TRANSFORMERS_CACHE TMPDIR TMP TEMP XDG_CACHE_HOME
         VLLM_TORCH_COMPILE_CACHE_DIR TORCHINDUCTOR_CACHE_DIR TORCH_EXTENSIONS_DIR TRITON_CACHE_DIR
-        PIP_CACHE_DIR SOFT_FILELOCK NO_PROXY no_proxy LD_LIBRARY_PATH HOST PORT INFERENCE_BENCH_SERVER_URL
-        INFERENCE_BENCH_SERVER_WAIT_S INFERENCE_BENCH_BASE_MODEL INFERENCE_BENCH_MAX_MODEL_LEN)
+        PIP_CACHE_DIR SOFT_FILELOCK NO_PROXY no_proxy LD_LIBRARY_PATH LIBRARY_PATH HOST PORT
+        INFERENCE_BENCH_SERVER_URL INFERENCE_BENCH_SERVER_WAIT_S INFERENCE_BENCH_BASE_MODEL
+        INFERENCE_BENCH_MAX_MODEL_LEN)
     local name
     AGENT_ENV=("HOME=${AGENT_HOME}" "PATH=${AGENT_PATH}" "PYTHONPATH=${IMAGE_PYTHONPATH}" PIP_USER=1
         "PYTHONUSERBASE=${AGENT_HOME}/.local")
@@ -407,6 +413,10 @@ JUDGE_MODEL="${DEFAULT_JUDGE_MODEL}" JUDGE_ATTEMPTS="${JUDGE_ATTEMPTS}" JUDGE_TI
 
 agent_env
 link_eval_samples
+# The GPU driver's libraries came with this sandbox, after the image's linker cache was built,
+# and Triton, which torch.compile needs, looks for libcuda.so.1 in that cache; see
+# linker_cache.sh. eval.log says where the cache has it.
+refresh_linker_cache >> "${EVAL_LOG}" 2>&1
 # The judge's CLI and the agent's server run as user agent with the image's cache variables,
 # so those directories in /tmp must be that user's, whatever left them in this sandbox. Both
 # start with them empty, as the server does in the original; eval.log names what was in the way.

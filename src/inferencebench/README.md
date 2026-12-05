@@ -75,6 +75,7 @@ inferencebench-a-mistral-7b-21-1337/
 │   ├── handoff.py        # packs, checks, and unpacks the hand-off between the two sandboxes
 │   ├── agent_processes.sh  # stops user agent's processes and checks the result
 │   ├── agent_tmp.sh        # gives user agent empty cache directories in /tmp
+│   ├── linker_cache.sh     # lists the GPU driver's libraries in the linker cache
 │   ├── download_model.py   # caches the pinned model revision (healthcheck and verifier)
 │   ├── inference_eval/   # evaluator available to the agent
 │   └── home/task/        # the agent's working directory
@@ -136,8 +137,8 @@ uv run inferencebench --output-dir ../../datasets/inferencebench
 cd ../..
 
 # Oracle on Daytona, one task
-uv run --project src/inferencebench --with 'harbor[daytona]==0.26.0' harbor run -c src/inferencebench/inferencebench_daytona.yaml \
-    -p datasets/inferencebench -i inferencebench-a-mistral-7b-21-1337
+uv run --project src/inferencebench --with 'harbor[daytona]==0.26.0' --with 'daytona<2' harbor run \
+    -c src/inferencebench/inferencebench_daytona.yaml -p datasets/inferencebench -i inferencebench-a-mistral-7b-21-1337
 
 # The same on Modal, or on a Docker host with GPUs
 uv run --project src/inferencebench --with 'harbor[modal]==0.26.0' harbor run -c src/inferencebench/inferencebench_modal.yaml \
@@ -146,7 +147,7 @@ uv run --project src/inferencebench --with harbor==0.26.0 harbor run -c src/infe
     -p datasets/inferencebench -i inferencebench-a-mistral-7b-21-1337
 ```
 
-Without `-p` and `-i`, a configuration runs all 12 tasks.
+Without `-p` and `-i`, a configuration runs all 12 tasks. Harbor 0.26.0 does not limit the version of the Daytona SDK and cannot use its 2.x releases, hence `--with 'daytona<2'`; Harbor 0.27.0 and later install a release that they can use. `harbor run` lists the host variables that the tasks read and asks whether to proceed; add `-y` where no terminal is attached.
 
 ### Oracle pilot
 
@@ -154,7 +155,7 @@ Run the oracle in three stages, each only after the one before it has passed:
 
 ```bash
 ib_run() {
-    uv run --project src/inferencebench --with 'harbor[daytona]==0.26.0' harbor run \
+    uv run --project src/inferencebench --with 'harbor[daytona]==0.26.0' --with 'daytona<2' harbor run \
         -c src/inferencebench/inferencebench_daytona.yaml -p datasets/inferencebench "$@"
 }
 ib_run -i inferencebench-a-mistral-7b-21-1337            # scenario A, seed pair 21:1337
@@ -237,6 +238,8 @@ Oracle reference values from the paper's "vLLM default" row. They are a sanity c
 |---|---|---|---|---|---|
 | Speedup | 1.25× ± 0.04 | 2.25× ± 0.10 | 48.69× ± 1.74 | 1.96× ± 0.06 | 4.05× ± 0.07 |
 
+These values belong to the paper's cluster. The reward divides by the paper's PyTorch baseline (its Table 12), which was measured there, so on other hardware it is a speedup over that cluster's PyTorch server. On a Daytona H100, the oracle's scenario A had a median TTFT of 213 ms in one trial, which the judge's credential left ungraded: 3.94× that baseline, where the paper has 1.25× for the same configuration and workload. A comparison of speedups with the paper therefore needs a PyTorch baseline from the same hardware.
+
 Links: [original benchmark](https://github.com/aisa-group/InferenceBench), [adapter PR](https://github.com/harbor-framework/adapters/pull/71). The fork, dataset PR, and parity PR are pending.
 
 Reproduction scripts for both sides will be added with the parity results.
@@ -266,6 +269,7 @@ The PyTorch server itself cannot be the oracle. Upstream measures its baseline a
 - The agent's code still runs in the verifier's sandbox, as user `agent`: the evaluation server and whatever the judge's CLI starts. So the verifier keeps its own files from that user. It makes `/tests` and `/logs/verifier` owned by root before it uses them, so only root can write a reward. It builds the evaluator's requests with a tokenizer cache under `/opt/ib_eval_hf` that only root can write. Its scripts use a clean `PATH` and `PYTHONPATH`, and the image lists the agent-writable bin directory last, so root does not run a program that the agent planted. It starts the evaluation server and the judge with `no_new_privs`, and it stops every process of user `agent` after the judge, when the evaluation server's supervisor exits, and before it writes the reward.
 - On Daytona and Modal, Harbor's uploads keep the uid of the user who runs Harbor. The image therefore gives user `agent` a uid that host users do not have (upstream's image uses 1000).
 - Upstream's image points the caches of the agent's tools at `/tmp`: `XDG_CACHE_HOME=/tmp/xdg_cache` and six more variables. The original benchmark mounts a directory of the job's own user at `/tmp` and empties it before the final evaluation, so the agent and its server can always create those directories. A sandbox's `/tmp` comes with the image, and whatever ran as root with the image's environment, in the image's build or while the sandbox was set up, can leave one of them behind as root's. User `agent` cannot write to it then, and vLLM stops with `Permission denied` at `/tmp/xdg_cache/vllm`. So `reset_cache_dirs` (`agent_tmp.sh`) makes each of them an empty directory of user `agent`: in the healthcheck before the agent starts, and in `test.sh` before the judge and again before the evaluation server. The verifier's `eval.log` names what it replaced there.
+- A sandbox gets the GPU driver's libraries from its provider when it starts, after the image's linker cache was built. On a Docker host the NVIDIA container runtime then refreshes the cache, and the original's container gets the libraries' directory in `LD_LIBRARY_PATH` (`apptainer --nv`). A Daytona sandbox has the driver's `libcuda.so.1` in `/lib/x86_64-linux-gnu` and not in the cache. CUDA still loads there, but Triton, which `torch.compile` needs, looks for the library in the cache and in `LD_LIBRARY_PATH` only, and vLLM's server stops at startup with `libcuda.so cannot found!`. So `refresh_linker_cache` (`linker_cache.sh`) runs `ldconfig`: in the healthcheck before the agent starts, and in `test.sh` before the judge and the evaluation server. `collect.log` and the verifier's `eval.log` say where the cache has the library. Triton then links its launcher with `-lcuda`, which only a `libcuda.so` satisfies: the NVIDIA container runtime puts one beside the driver's library, and the image has a stub in its `LIBRARY_PATH`. The evaluation server therefore gets the image's `LIBRARY_PATH` as well, which the list of variables in upstream's adapter leaves out.
 
 The hand-off has costs. The verifier downloads the pinned revision again, 29 GB in both of the repository's weight formats, before it starts. Everything else in the agent's home passes through the machine that runs Harbor twice, down from the agent's sandbox and up to the verifier's; for the oracle, that is mostly the vLLM packages that it installs. While Harbor uploads the parts, it stages a copy of each, so that machine needs free disk for about twice the hand-off. The trial directory keeps the parts as they are. Each part starts with a header that holds a NUL byte, so Harbor's secret scrubbing, which rewrites text files at the end of a trial, never changes a part and `harbor jobs regrade` finds them intact; it also means that the parts are not scrubbed. The stream is not compressed, so a search of it finds a credential's value: `python3 handoff.py stream <the hand-off's directory> | grep -a -F <value>`.
 
@@ -284,6 +288,7 @@ One limit remains. Harbor runs the collect hook in the task directory, which bel
 | `nvidia-smi` wrapper, `check_cuda.py` | present | omitted |
 | Starting points | `default`, `vllm_running`, `bare` | `default` only |
 | `/data` bind mount | binds the host's `/data` read-only if it exists | none |
+| GPU driver libraries | `apptainer --nv` adds their directory to `LD_LIBRARY_PATH` | the provider places them; the healthcheck and the verifier refresh the linker cache, and the evaluation server gets the image's `LIBRARY_PATH` |
 | Isolation | the agent and the final server each run in a container with its own PID namespace | each runs in a sandbox of its own; in the verifier's, the judge and the server run as user `agent`, and the verifier stops that user's processes between them |
 | Hand-off | the final server's container mounts the agent's home and model cache | `collect.sh` packs `/home/agent` without the model files that the agent left unchanged and without the credential files that it knows of, and Harbor carries it to the verifier, which downloads the same revision for those files |
 | Judge failure | the job exits with the judge's status and can be judged again (`run_rejudge.sh`) | the judge gets three attempts; then the trial is ungraded and has to be run again |
@@ -306,7 +311,7 @@ One limit remains. Harbor runs the collect hook in the task directory, which bel
   - Daytona: `uv tool install 'harbor[daytona]'`, then set `DAYTONA_API_KEY`
   - Modal: `uv tool install 'harbor[modal]'`, then `modal setup`
   - A host with Docker, the NVIDIA container runtime, and H100 GPUs
-- `HF_TOKEN`: a read-only Hugging Face token; the task configuration requires the variable. If `mistralai/Mistral-7B-Instruct-v0.3` is gated for your account, accept its terms first.
+- `HF_TOKEN`: a read-only Hugging Face token; the task configuration requires the variable. If `mistralai/Mistral-7B-Instruct-v0.3` is gated for your account, accept its terms first. While the repository is public, an empty value downloads it anonymously.
 - `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` for the judge, for every run including the oracle, and `ANTHROPIC_BASE_URL` if the API key belongs to a proxy. The judge uses `claude-sonnet-4-6`. Without a credential, no trial is evaluated or graded.
 - The API key of your agent
 
@@ -316,6 +321,7 @@ One limit remains. Harbor runs the collect hook in the task directory, which bel
 - **`inferencebench-score` exits with status 1:** a cell of the grid has no graded trial or more than one. The message names the cell, and the lines after it name the ungraded trials, the errors, and the reference runs.
 - **`valid` is 0 and `quality_pass` is 0:** read `verifier/metrics.json`. A quantized server can fall below the 95% threshold; this is a real benchmark outcome.
 - **`eval_valid` is 0:** read `verifier/eval.log` and `verifier/server.log`.
+- **`verifier/judge.log` says `Failed to authenticate`:** the API refused the judge credential, for example a proxy whose quota is used up (`403 Insufficient user quota`). The evaluation still runs and `verifier/ungraded.json` has its measurement, but the trial has no reward and has to be run again.
 - **The image build fails at `sha256sum`:** the Hugging Face dataset changed. The samples no longer match the published benchmark.
 - **The healthcheck fails, or the verifier cannot download the model:** check that `HF_TOKEN` can read the model repository and that the pinned commit still exists.
 - **`collect.log` says that the hand-off is larger than 40 parts:** the agent's home, without the unchanged model files, is larger than 80 GiB. The trial cannot be graded.

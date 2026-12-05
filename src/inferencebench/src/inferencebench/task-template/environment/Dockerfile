@@ -32,7 +32,7 @@ ENV PATH="/usr/local/nvidia/bin:/usr/local/cuda/bin:/usr/local/sbin:/usr/local/b
 RUN usermod -u 64321 agent && groupmod -g 64321 agent
 
 COPY collect.sh /usr/local/bin/
-COPY agent_processes.sh agent_tmp.sh download_model.py handoff.py /usr/local/lib/inferencebench/
+COPY agent_processes.sh agent_tmp.sh download_model.py handoff.py linker_cache.sh /usr/local/lib/inferencebench/
 COPY home /home/agent
 RUN if [ "{agent_seed}" != "{quality_seed}" ]; then \
         mkdir -p /opt/inference_eval/baselines/samples/longbench_v2/{agent_seed}_{longbench_n} && \
