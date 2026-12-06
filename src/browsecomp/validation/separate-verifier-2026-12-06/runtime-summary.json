@@ -1,0 +1,86 @@
+{
+  "task_name": "browsecomp/browsecomp_001",
+  "harbor_version": "0.28.0",
+  "harbor_release_commit": "5e117052dfa4a6262c93fc5d5655473b0ce38969",
+  "environment": "local Docker",
+  "verifier_mode": "separate",
+  "grading_mode": "unchanged exact-match-first / strict fallback; credentials deliberately absent",
+  "agent_model_calls": 0,
+  "judge_model_calls": 0,
+  "scope": "one real task, reference and deliberately wrong utility submissions; not parity",
+  "expected_scores": {
+    "gold": 1.0,
+    "wrong": 0.0
+  },
+  "observations": {
+    "gold": {
+      "cli_exit_code": 0,
+      "result_exists": true,
+      "rewards": {
+        "reward": 1.0
+      },
+      "exception_type": null,
+      "manifest_exists": true,
+      "answer_manifest_status": [
+        "ok"
+      ],
+      "answer_artifact_exists": true,
+      "answer_matches_reference": true,
+      "answer_matches_intended_submission": true,
+      "exact_match_logged": true,
+      "strict_fallback_logged": false,
+      "llm_retry_error_logged": false
+    },
+    "wrong": {
+      "cli_exit_code": 0,
+      "result_exists": true,
+      "rewards": {
+        "reward": 0.0
+      },
+      "exception_type": null,
+      "manifest_exists": true,
+      "answer_manifest_status": [
+        "ok"
+      ],
+      "answer_artifact_exists": true,
+      "answer_matches_reference": false,
+      "answer_matches_intended_submission": true,
+      "exact_match_logged": false,
+      "strict_fallback_logged": true,
+      "llm_retry_error_logged": false
+    }
+  },
+  "started_at": "2026-12-06T13:32:00.120538+00:00",
+  "host_workaround": "Runtime-only network_mode=bridge Compose overlays for both sandboxes; Docker address-pool exhaustion; production templates unchanged",
+  "finished_at": "2026-12-06T13:32:29.072751+00:00",
+  "docker_compose_projects_observed": [
+    "browsecomp-001-gold-20261206__env",
+    "browsecomp-001-gold-20261206__verifier__trial",
+    "browsecomp-001-wrong-20261206__env",
+    "browsecomp-001-wrong-20261206__verifier__trial"
+  ],
+  "checks_passed": true,
+  "distinct_agent_and_verifier_containers_confirmed": true,
+  "agent_container_destroyed_before_verifier_started": {
+    "gold": true,
+    "wrong": true
+  },
+  "earlier_setup_attempts": [
+    {
+      "attempt": "initial",
+      "outcome": "No grading; legacy Compose mount variables unresolved; fixed in production template by removing obsolete Compose wrapper"
+    },
+    {
+      "attempt": "without host overlay",
+      "outcome": "No grading; Docker default address pools exhausted; no unrelated networks pruned"
+    }
+  ],
+  "limitations": [
+    "Real separate-verifier and artifact-wiring smoke check only; not full-dataset oracle or agent parity.",
+    "Credentials explicitly absent: gold exact-match and wrong strict fallback exercised; LLM judge branch not exercised.",
+    "Runtime-only bridge Compose overlays were added to private agent/verifier fixture copies to bypass host address-pool exhaustion; production templates were not altered for this workaround.",
+    "Full task questions, expected answers, submissions, raw grader logs and build contexts remain private."
+  ],
+  "source_base_commit": "24598a73d454d12ae44c4f55f0d281e14cd4de29",
+  "source_state": "Uncommitted verifier follow-up during validation; source code checksums supplied separately for final commit correlation."
+}

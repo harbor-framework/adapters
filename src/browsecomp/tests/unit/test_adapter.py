@@ -1,103 +1,254 @@
-"""Offline migration checks using invented rows, without executing a grader or oracle."""
+"""Offline scaffold and private-staging checks using invented records only."""
 
 import ast
 import base64
-import csv
-import hashlib
-import io
-import re
+import builtins
+import json
 import socket
-import sys
+import subprocess
 import tomllib
 import urllib.request
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pytest
+import requests
 
 import browsecomp.main as cli
-from browsecomp.adapter import TEMPLATE_DIR, BrowseCompAdapter
-
-
-def _encrypt_fixture(value: str, password: str) -> str:
-    """Encode synthetic inputs using the upstream CSV's SHA-256/XOR specification."""
-    key = hashlib.sha256(password.encode("utf-8")).digest()
-    ciphertext = bytes(
-        byte ^ key[index % len(key)] for index, byte in enumerate(value.encode("utf-8"))
-    )
-    return base64.b64encode(ciphertext).decode("ascii")
+from browsecomp import official
+from browsecomp.adapter import (
+    SCAFFOLD_NOTICE,
+    TEMPLATE_DIR,
+    BrowseCompAdapter,
+    read_scaffold_index,
+    task_directory_name,
+)
+from browsecomp.official import OfficialRow
 
 
 @pytest.fixture(autouse=True)
-def forbid_network(monkeypatch: pytest.MonkeyPatch) -> None:
+def forbid_external_execution(monkeypatch: pytest.MonkeyPatch) -> None:
     def forbidden(*args: object, **kwargs: object) -> None:
-        pytest.fail("Offline migration checks must not access the network")
+        pytest.fail("Scaffold tests must not access a network, model, or subprocess")
 
     monkeypatch.setattr(urllib.request, "urlretrieve", forbidden)
     monkeypatch.setattr(urllib.request, "urlopen", forbidden)
+    monkeypatch.setattr(official, "urlopen", forbidden)
     monkeypatch.setattr(socket, "create_connection", forbidden)
+    monkeypatch.setattr(requests, "post", forbidden)
+    monkeypatch.setattr(subprocess, "run", forbidden)
 
 
 @pytest.fixture
-def synthetic_csv(tmp_path: Path) -> tuple[Path, list[tuple[str, str]]]:
-    rows = [
-        (
-            (
-                'Invented question: "quotes", backslash \\, newline\nnext line; '
-                'tab\tand Unicode 中文 🧪; {braces}; """; "); raise RuntimeError("x")'
-            ),
-            'Synthetic answer: "雪" \\ $HOME `command`\nsecond line',
+def invented_record() -> OfficialRow:
+    return OfficialRow(
+        index=0,
+        question=(
+            'Invented question: "quotes", backslash \\, newline\nnext line; '
+            'tab\tand Unicode 中文 🧪; {braces}; """; "); raise RuntimeError("x")'
         ),
-        ("Invented second question?", "Synthetic second answer"),
-        ("Invented third question?", "Synthetic third answer"),
-    ]
-    buffer = io.StringIO(newline="")
-    writer = csv.DictWriter(buffer, fieldnames=["problem", "answer", "canary"])
-    writer.writeheader()
-    for index, (question, answer) in enumerate(rows):
-        password = f"synthetic-offline-password-{index}"
-        writer.writerow(
-            {
-                "problem": _encrypt_fixture(question, password),
-                "answer": _encrypt_fixture(answer, password),
-                "canary": password,
-            }
-        )
-    csv_path = tmp_path / "synthetic.csv"
-    csv_path.write_text(buffer.getvalue(), encoding="utf-8")
-    return csv_path, rows
+        answer='Invented exact answer: "雪" \\ $HOME `command`\nsecond line',
+    )
 
 
-def _generate(
-    csv_path: Path,
-    output_dir: Path,
+def _export(
+    output: Path,
     *,
-    limit: int | None = None,
     task_ids: set[int] | None = None,
+    limit: int | None = None,
     overwrite: bool = False,
 ) -> Path:
-    BrowseCompAdapter(
-        task_dir=output_dir,
-        csv_path=csv_path,
-        limit=limit,
-        task_ids=task_ids,
-        overwrite=overwrite,
-    ).run()
-    return output_dir / "browsecomp_001"
+    BrowseCompAdapter(output, task_ids=task_ids, limit=limit, overwrite=overwrite).run()
+    return output / "browsecomp_001"
 
 
-def test_question_and_judge_literals_round_trip_without_execution(
-    synthetic_csv: tuple[Path, list[tuple[str, str]]], tmp_path: Path
+def _snapshot(directory: Path) -> dict[str, bytes]:
+    return {
+        str(path.relative_to(directory)): path.read_bytes()
+        for path in directory.rglob("*")
+        if path.is_file()
+    }
+
+
+def test_default_export_is_offline_and_covers_all_stable_ids(tmp_path: Path) -> None:
+    output = tmp_path / "public"
+    _export(output)
+    names = {path.name for path in output.iterdir()}
+    assert names == {f"browsecomp_{index:03d}" for index in range(1, 1267)}
+    for index in (1, 30, 1266):
+        task = output / task_directory_name(index)
+        assert read_scaffold_index(task) == index
+        manifest = json.loads((task / "scaffold.json").read_text())
+        assert manifest["row"] == index
+        assert manifest["task_name"] == f"browsecomp/browsecomp_{index:03d}"
+        assert manifest["dataset_sha256"] == official.OFFICIAL_DATASET_SHA256
+    assert not list(output.rglob("*.csv"))
+
+
+def test_export_contains_no_resolved_question_answer_or_canary(
+    tmp_path: Path, invented_record: OfficialRow
 ) -> None:
-    csv_path, rows = synthetic_csv
-    question, answer = rows[0]
-    task_dir = _generate(csv_path, tmp_path / "tasks", limit=1)
+    task = _export(tmp_path / "public", limit=1)
+    files = _snapshot(task)
+    exported = b"\n".join(files.values())
+    assert invented_record.question.encode() not in exported
+    assert invented_record.answer.encode() not in exported
+    assert base64.b64encode(invented_record.answer.encode()) not in exported
+    assert b"synthetic-private-canary" not in exported
+    assert (task / "instruction.md").read_text() == SCAFFOLD_NOTICE
+    assert not (task / "solution/reference_answer.txt").exists()
+    assert not (task / "environment/tests").exists()
+    assert b"__QUESTION_LITERAL__" in files["tests/test_outputs.py"]
+    assert b"__ANSWER_B64__" in files["tests/test_outputs.py"]
 
-    instruction = (task_dir / "instruction.md").read_text(encoding="utf-8")
-    assert instruction.startswith(question + "\n\n")
-    assert answer not in instruction
 
-    # Inspect Python literals without importing the generated verifier or calling its judge.
-    tree = ast.parse((task_dir / "tests/test_outputs.py").read_text(encoding="utf-8"))
+def test_export_does_not_accept_a_csv_input(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="offline"):
+        BrowseCompAdapter(tmp_path / "public", csv_path=tmp_path / "missing.csv")
+    assert not (tmp_path / "public").exists()
+
+
+def test_subset_and_limit_preserve_one_based_source_identity(tmp_path: Path) -> None:
+    output = tmp_path / "subset"
+    _export(output, task_ids={1, 3, 1266}, limit=2)
+    assert sorted(path.name for path in output.iterdir()) == [
+        "browsecomp_001",
+        "browsecomp_003",
+    ]
+    for index in (1, 3):
+        task = output / task_directory_name(index)
+        assert read_scaffold_index(task) == index
+        config = tomllib.loads((task / "task.toml").read_text())
+        assert config["task"]["name"] == f"browsecomp/browsecomp_{index:03d}"
+        assert config["metadata"]["browsecomp_row"] == index
+
+
+def test_public_config_uses_separate_verifier_and_answer_artifact(
+    tmp_path: Path,
+) -> None:
+    task = _export(tmp_path / "public", limit=1)
+    config = tomllib.loads((task / "task.toml").read_text())
+    assert config.get("schema_version", config.get("version")) == "1.0"
+    assert config["verifier"]["environment_mode"] == "separate"
+    assert config["artifacts"] == ["/app/answer.txt"]
+    assert config["verifier"]["environment"]["memory_mb"] > 0
+    assert config["environment"]["env"] == {
+        "BROWSECOMP_RUNTIME": "${BROWSECOMP_USE_LAUNCHER}"
+    }
+    assert all(author["name"] for author in config["task"]["authors"])
+    assert (
+        "COPY test.sh test_outputs.py /tests/"
+        in (task / "tests/Dockerfile").read_text()
+    )
+    assert "COPY" not in (task / "environment/Dockerfile").read_text()
+    assert not (task / "environment/tests").exists()
+    for name in (
+        "task.toml",
+        "instruction.md",
+        "environment/Dockerfile",
+        "solution/solve.sh",
+        "tests/test.sh",
+        "tests/Dockerfile",
+    ):
+        assert (TEMPLATE_DIR / name).is_file()
+        assert (task / name).is_file()
+
+
+def test_overwrite_is_explicit_and_removes_stale_public_files(tmp_path: Path) -> None:
+    output = tmp_path / "public"
+    task = _export(output, limit=1)
+    stale = task / "stale-public-note.txt"
+    stale.write_text("old note")
+    _export(output, limit=1)
+    assert stale.exists()
+    _export(output, limit=1, overwrite=True)
+    assert not stale.exists()
+    assert read_scaffold_index(task) == 1
+
+
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_export_refuses_legacy_plaintext_even_with_overwrite(
+    tmp_path: Path, overwrite: bool
+) -> None:
+    output = tmp_path / "legacy"
+    task = output / "browsecomp_001"
+    task.mkdir(parents=True)
+    (task / "instruction.md").write_text("Invented old private question")
+    (task / "reference.txt").write_text("Invented old private answer")
+    before = _snapshot(output)
+    with pytest.raises((OSError, ValueError, KeyError)):
+        _export(output, limit=1, overwrite=overwrite)
+    assert _snapshot(output) == before
+
+
+def test_subset_export_rejects_unselected_legacy_before_any_write(
+    tmp_path: Path,
+) -> None:
+    output = tmp_path / "public"
+    _export(output, task_ids={2})
+    legacy = output / "browsecomp_999"
+    legacy.mkdir()
+    (legacy / "instruction.md").write_text("Invented private question")
+    (legacy / "gold.txt").write_text("Invented private answer")
+    before = _snapshot(output)
+    with pytest.raises((OSError, ValueError, KeyError)):
+        _export(output, task_ids={1}, overwrite=True)
+    assert _snapshot(output) == before
+    assert not (output / "browsecomp_001").exists()
+
+
+def test_export_rejects_root_files_before_any_write(tmp_path: Path) -> None:
+    output = tmp_path / "public"
+    _export(output, task_ids={2})
+    (output / "old-private.csv").write_text("Invented cached private material")
+    before = _snapshot(output)
+    with pytest.raises(ValueError, match="fresh output directory"):
+        _export(output, task_ids={1})
+    assert _snapshot(output) == before
+    assert not (output / "browsecomp_001").exists()
+
+
+def test_export_rejects_symlink_output_root(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    _export(outside, task_ids={2})
+    output = tmp_path / "public-link"
+    output.symlink_to(outside, target_is_directory=True)
+    before = _snapshot(outside)
+    with pytest.raises(ValueError, match="output must not be a symlink"):
+        _export(output, task_ids={1}, overwrite=True)
+    assert output.is_symlink()
+    assert _snapshot(outside) == before
+    assert not (outside / "browsecomp_001").exists()
+
+
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_export_refuses_task_directory_symlinks(
+    tmp_path: Path, overwrite: bool
+) -> None:
+    outside = tmp_path / "outside"
+    outside_task = _export(outside, limit=1)
+    output = tmp_path / "public"
+    output.mkdir()
+    (output / "browsecomp_001").symlink_to(outside_task, target_is_directory=True)
+    before = _snapshot(outside)
+    with pytest.raises(ValueError, match="symlink"):
+        _export(output, limit=1, overwrite=overwrite)
+    assert _snapshot(outside) == before
+
+
+def test_private_staging_round_trips_question_and_answer_literals(
+    tmp_path: Path, invented_record: OfficialRow
+) -> None:
+    from browsecomp.runtime import prepare_task
+
+    public = _export(tmp_path / "public", limit=1)
+    before = _snapshot(public)
+    private = prepare_task(public, tmp_path / "private", invented_record)
+    instruction = (private / "instruction.md").read_text()
+    assert instruction.startswith(invented_record.question + "\n\n")
+    assert invented_record.answer not in instruction
+    assert "/app/answer.txt" in instruction
+    tree = ast.parse((private / "tests/test_outputs.py").read_text())
     literals = {
         target.id: ast.literal_eval(statement.value)
         for statement in tree.body
@@ -106,112 +257,72 @@ def test_question_and_judge_literals_round_trip_without_execution(
         if isinstance(target, ast.Name)
         and target.id in {"QUESTION", "EXPECTED_ANSWER_B64"}
     }
-    assert literals["QUESTION"] == question
-    assert base64.b64decode(literals["EXPECTED_ANSWER_B64"]).decode("utf-8") == answer
-
-
-def test_subset_and_limit_preserve_source_task_identity(
-    synthetic_csv: tuple[Path, list[tuple[str, str]]], tmp_path: Path
-) -> None:
-    csv_path, _ = synthetic_csv
-    full_dir = tmp_path / "full"
-    _generate(csv_path, full_dir)
-    assert sorted(path.name for path in full_dir.iterdir()) == [
-        "browsecomp_001",
-        "browsecomp_002",
-        "browsecomp_003",
-    ]
-
-    subset_dir = tmp_path / "subset"
-    _generate(csv_path, subset_dir, task_ids={1, 3})
-    assert sorted(path.name for path in subset_dir.iterdir()) == [
-        "browsecomp_001",
-        "browsecomp_003",
-    ]
-    for name in ("browsecomp_001", "browsecomp_003"):
-        original = tomllib.loads((full_dir / name / "task.toml").read_text())
-        selected = tomllib.loads((subset_dir / name / "task.toml").read_text())
-        assert selected["task"]["name"] == original["task"]["name"]
-        assert selected["task"]["name"] == f"browsecomp/{name}"
-
-    limited_dir = tmp_path / "limited"
-    _generate(csv_path, limited_dir, task_ids={1, 3}, limit=1)
-    assert [path.name for path in limited_dir.iterdir()] == ["browsecomp_001"]
-
-
-def test_overwrite_is_explicit_and_replaces_stale_task_files(
-    synthetic_csv: tuple[Path, list[tuple[str, str]]], tmp_path: Path
-) -> None:
-    csv_path, _ = synthetic_csv
-    output_dir = tmp_path / "tasks"
-    task_dir = _generate(csv_path, output_dir, limit=1)
-    instruction_path = task_dir / "instruction.md"
-    original = instruction_path.read_bytes()
-    instruction_path.write_text("local edit", encoding="utf-8")
-    stale_path = task_dir / "stale.txt"
-    stale_path.write_text("old generated material", encoding="utf-8")
-
-    _generate(csv_path, output_dir, limit=1)
-    assert instruction_path.read_text() == "local edit"
-    assert stale_path.exists()
-
-    _generate(csv_path, output_dir, limit=1, overwrite=True)
-    assert instruction_path.read_bytes() == original
-    assert not stale_path.exists()
-
-
-def test_required_templates_generate_complete_named_tasks(
-    synthetic_csv: tuple[Path, list[tuple[str, str]]], tmp_path: Path
-) -> None:
-    csv_path, _ = synthetic_csv
-    adapter = BrowseCompAdapter(task_dir=tmp_path / "tasks", csv_path=csv_path, limit=1)
-    adapter.run()
-    required_files = (
-        "task.toml",
-        "instruction.md",
-        "environment/Dockerfile",
-        "solution/solve.sh",
-        "tests/test.sh",
+    assert literals["QUESTION"] == invented_record.question
+    assert (
+        base64.b64decode(literals["EXPECTED_ANSWER_B64"]).decode()
+        == invented_record.answer
     )
-    for relative_path in required_files:
-        assert (TEMPLATE_DIR / relative_path).is_file(), relative_path
-        assert (adapter.output_dir / "browsecomp_001" / relative_path).is_file(), (
-            relative_path
-        )
-
-    config = tomllib.loads(
-        (adapter.output_dir / "browsecomp_001/task.toml").read_text()
-    )
-    assert config.get("schema_version", config.get("version")) == "1.0"
-    assert config["task"]["name"] == "browsecomp/browsecomp_001"
-    assert all(author["name"] for author in config["task"]["authors"])
+    private_config = tomllib.loads((private / "task.toml").read_text())
+    assert "BROWSECOMP_RUNTIME" not in private_config["environment"]["env"]
+    assert private_config["verifier"]["environment_mode"] == "separate"
+    assert not (private / "solution/reference_answer.txt").exists()
+    agent_files = b"\n".join(_snapshot(private / "environment").values())
+    assert invented_record.question.encode() not in agent_files
+    assert invented_record.answer.encode() not in agent_files
+    assert base64.b64encode(invented_record.answer.encode()) not in agent_files
+    assert not (private / "environment/tests").exists()
+    assert _snapshot(public) == before
 
 
-def test_oracle_encodes_exact_answer_without_executing_shell(
-    synthetic_csv: tuple[Path, list[tuple[str, str]]], tmp_path: Path
+def test_only_oracle_staging_receives_reference_answer(
+    tmp_path: Path, invented_record: OfficialRow
 ) -> None:
-    csv_path, rows = synthetic_csv
-    task_dir = _generate(csv_path, tmp_path / "tasks", limit=1)
-    script = (task_dir / "solution/solve.sh").read_text(encoding="utf-8")
-    match = re.search(
-        r"cat << 'EOF' \| base64 -d > /app/answer\.txt\n(.*?)\nEOF(?:\n|$)",
-        script,
-        flags=re.DOTALL,
+    from browsecomp.runtime import prepare_task
+
+    public = _export(tmp_path / "public", limit=1)
+    private = prepare_task(public, tmp_path / "oracle", invented_record, oracle=True)
+    assert (
+        private / "solution/reference_answer.txt"
+    ).read_bytes() == invented_record.answer.encode()
+    assert not (public / "solution/reference_answer.txt").exists()
+    assert invented_record.answer.encode() not in b"\n".join(
+        _snapshot(private / "environment").values()
     )
-    assert match is not None
-    assert base64.b64decode(match.group(1), validate=True).decode("utf-8") == rows[0][1]
-    assert rows[0][1] not in script
 
 
-def test_cli_parses_required_flags_and_both_task_id_forms(tmp_path: Path) -> None:
+def test_private_staging_rejects_mismatched_row_before_writing(
+    tmp_path: Path, invented_record: OfficialRow
+) -> None:
+    from browsecomp.runtime import prepare_task
+
+    public = _export(tmp_path / "public", limit=1)
+    wrong_row = OfficialRow(1, invented_record.question, invented_record.answer)
+    with pytest.raises(ValueError, match="selector"):
+        prepare_task(public, tmp_path / "private", wrong_row)
+    assert not (tmp_path / "private").exists()
+
+
+def test_private_staging_rejects_symlinks_inside_scaffold(
+    tmp_path: Path, invented_record: OfficialRow
+) -> None:
+    from browsecomp.runtime import prepare_task
+
+    public = _export(tmp_path / "public", limit=1)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("do not follow")
+    (public / "environment/link.txt").symlink_to(outside)
+    with pytest.raises(ValueError, match="symlink"):
+        prepare_task(public, tmp_path / "private", invented_record)
+    assert not (tmp_path / "private").exists()
+
+
+def test_cli_parses_required_flags_and_stable_task_id_forms(tmp_path: Path) -> None:
     args = cli.build_parser().parse_args(
         [
             "--output-dir",
-            str(tmp_path / "tasks"),
-            "--csv-path",
-            str(tmp_path / "synthetic.csv"),
+            str(tmp_path / "public"),
             "--task-ids",
-            "browsecomp_003,1",
+            "browsecomp/browsecomp_003,1",
             "2",
             "--split",
             "parity",
@@ -220,70 +331,91 @@ def test_cli_parses_required_flags_and_both_task_id_forms(tmp_path: Path) -> Non
             "--overwrite",
         ]
     )
-    assert args.output_dir == tmp_path / "tasks"
-    assert args.csv_path == tmp_path / "synthetic.csv"
-    assert args.limit == 2
-    assert args.split == "parity"
-    assert args.overwrite is True
+    assert args.output_dir == tmp_path / "public"
+    assert args.limit == 2 and args.split == "parity" and args.overwrite is True
     assert cli.parse_task_ids(args.task_ids) == {1, 2, 3}
 
 
-def test_help_exits_before_download(
+def test_parity_cli_selects_historical_prefix_and_intersects_ids(
+    tmp_path: Path,
+) -> None:
+    output = tmp_path / "parity"
+    assert cli.main(["--output-dir", str(output), "--split", "parity"]) == 0
+    assert {path.name for path in output.iterdir()} == {
+        task_directory_name(index) for index in range(1, 31)
+    }
+    selected = tmp_path / "selected"
+    assert (
+        cli.main(
+            [
+                "--output-dir",
+                str(selected),
+                "--split",
+                "parity",
+                "--task-ids",
+                "3,31,1",
+                "--limit",
+                "1",
+            ]
+        )
+        == 0
+    )
+    assert [path.name for path in selected.iterdir()] == ["browsecomp_001"]
+    disjoint = tmp_path / "disjoint"
+    assert (
+        cli.main(
+            ["--output-dir", str(disjoint), "--split", "parity", "--task-ids", "31"]
+        )
+        == 1
+    )
+    assert not disjoint.exists()
+
+
+@pytest.mark.parametrize("flag", [["--task-ids", "0"], ["--limit", "-1"]])
+def test_invalid_cli_selection_creates_no_tasks(
+    tmp_path: Path, flag: list[str]
+) -> None:
+    output = tmp_path / "invalid"
+    assert cli.main(["--output-dir", str(output), *flag]) == 1
+    assert not output.exists()
+
+
+def test_export_help_does_not_import_runtime(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def forbidden_download(*args: object, **kwargs: object) -> None:
-        pytest.fail("--help must not fetch the dataset")
+    original_import = builtins.__import__
 
-    monkeypatch.setattr(cli, "download_csv", forbidden_download)
-    monkeypatch.setattr(sys, "argv", ["browsecomp", "--help"])
+    def guarded_import(
+        name: str,
+        globals: Mapping[str, object] | None = None,
+        locals: Mapping[str, object] | None = None,
+        fromlist: Sequence[str] | None = (),
+        level: int = 0,
+    ) -> object:
+        if name in {"runtime", "browsecomp.runtime", "harbor"}:
+            pytest.fail("Export help must not load the runtime")
+        return original_import(name, globals, locals, fromlist, level)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
     with pytest.raises(SystemExit) as result:
-        cli.main()
+        cli.main(["--help"])
     assert result.value.code == 0
     help_text = capsys.readouterr().out
-    for flag in ("--output-dir", "--limit", "--overwrite", "--task-ids"):
+    for flag in ("--output-dir", "--limit", "--overwrite", "--task-ids", "--split"):
         assert flag in help_text
 
 
-def test_parity_cli_uses_local_rows_and_rejects_disjoint_ids(
-    synthetic_csv: tuple[Path, list[tuple[str, str]]],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+def test_runtime_help_needs_no_harbor_install_or_download(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    csv_path, _ = synthetic_csv
-    output_dir = tmp_path / "parity"
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "browsecomp",
-            "--csv-path",
-            str(csv_path),
-            "--output-dir",
-            str(output_dir),
-            "--split",
-            "parity",
-            "--task-ids",
-            "browsecomp_003",
-        ],
-    )
-    assert cli.main() == 0
-    assert [path.name for path in output_dir.iterdir()] == ["browsecomp_003"]
+    from browsecomp import runtime
 
-    disjoint_dir = tmp_path / "disjoint"
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "browsecomp",
-            "--csv-path",
-            str(csv_path),
-            "--output-dir",
-            str(disjoint_dir),
-            "--split",
-            "parity",
-            "--task-ids",
-            "31",
-        ],
-    )
-    assert cli.main() == 1
-    assert not disjoint_dir.exists() or not list(disjoint_dir.iterdir())
+    def forbidden_runtime(*args: object, **kwargs: object) -> None:
+        pytest.fail("Runtime --help must not require Harbor or load the dataset")
+
+    monkeypatch.setattr(runtime, "_require_runtime", forbidden_runtime)
+    monkeypatch.setattr(runtime, "load_official_rows", forbidden_runtime)
+    with pytest.raises(SystemExit) as result:
+        cli.main(["run", "--help"])
+    assert result.value.code == 0
+    assert "--csv-path" in capsys.readouterr().out

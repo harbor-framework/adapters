@@ -1,34 +1,67 @@
-import base64
-import csv
-import hashlib
+"""Export content-free BrowseComp scaffolds; resolve questions only on the runner."""
+
+from __future__ import annotations
+
 import json
-import re
 import shutil
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from .official import OFFICIAL_DATASET_SHA256, OFFICIAL_TASK_COUNT
+
 TEMPLATE_DIR = Path(__file__).resolve().parent / "task-template"
+SCAFFOLD_NOTICE = (
+    "This task is a registry scaffold. Use `browsecomp run -c <job.yaml>` "
+    "to load the current question privately before starting Harbor.\n"
+)
 
 
-def _derive_key(password: str, length: int) -> bytes:
-    hasher = hashlib.sha256()
-    hasher.update(password.encode())
-    key = hasher.digest()
-    return key * (length // len(key)) + key[: length % len(key)]
-
-
-def decrypt(ciphertext_b64: str, password: str) -> str:
-    encrypted = base64.b64decode(ciphertext_b64)
-    key = _derive_key(password, len(encrypted))
-    decrypted = bytes(a ^ b for a, b in zip(encrypted, key))
-    return decrypted.decode()
-
-
-@dataclass
+@dataclass(frozen=True, repr=False)
 class BrowseCompTask:
+    """Private runtime record preserving the contribution's one-based IDs."""
+
     index: int
     problem: str
     answer: str
+
+
+def task_directory_name(index: int) -> str:
+    if type(index) is not int or not 1 <= index <= OFFICIAL_TASK_COUNT:
+        raise ValueError("BrowseComp task index is outside the official dataset")
+    return f"browsecomp_{index:03d}"
+
+
+def read_scaffold_index(scaffold: Path) -> int:
+    """Validate the public row/checksum selector without loading dataset content."""
+    if scaffold.is_symlink() or any(path.is_symlink() for path in scaffold.rglob("*")):
+        raise ValueError("Scaffolds must contain regular files, not symlinks")
+    manifest = json.loads((scaffold / "scaffold.json").read_text(encoding="utf-8"))
+    if manifest.get("schema_version") != 1:
+        raise ValueError("Unsupported BrowseComp scaffold schema")
+    index = manifest.get("row")
+    name = task_directory_name(index)
+    if manifest.get("dataset_sha256") != OFFICIAL_DATASET_SHA256:
+        raise ValueError("Scaffold dataset checksum differs from the official pin")
+    if manifest.get("task_name") != f"browsecomp/{name}":
+        raise ValueError("Scaffold row and stable task name disagree")
+    config = tomllib.loads((scaffold / "task.toml").read_text(encoding="utf-8"))
+    metadata = config.get("metadata", {})
+    if (
+        config.get("task", {}).get("name") != manifest["task_name"]
+        or metadata.get("browsecomp_row") != index
+        or metadata.get("dataset_sha256") != OFFICIAL_DATASET_SHA256
+        or config.get("environment", {}).get("env", {}).get("BROWSECOMP_RUNTIME")
+        != "${BROWSECOMP_USE_LAUNCHER}"
+        or config.get("verifier", {}).get("environment_mode") != "separate"
+        or "/app/answer.txt" not in config.get("artifacts", [])
+    ):
+        raise ValueError(
+            "Scaffold manifest, task definition and isolation contract disagree"
+        )
+    if (scaffold / "instruction.md").read_text(encoding="utf-8") != SCAFFOLD_NOTICE:
+        raise ValueError("Expected a public scaffold, not a resolved or legacy task")
+    return index
 
 
 class BrowseCompAdapter:
@@ -37,170 +70,65 @@ class BrowseCompAdapter:
     def __init__(
         self,
         task_dir: Path,
-        csv_path: Path,
+        csv_path: Path | None = None,
         *,
         limit: int | None = None,
         task_ids: set[int] | None = None,
         overwrite: bool = False,
-    ):
-        self.output_dir = task_dir
-        self.task_dir = self.output_dir
-        self.csv_path = csv_path
-        self.limit = limit
-        self.task_ids = task_ids
-        self.overwrite = overwrite
-        self.tasks = self._select_tasks(self._load_tasks())
-
-    def _load_tasks(self) -> list[BrowseCompTask]:
-        tasks: list[BrowseCompTask] = []
-        try:
-            with self.csv_path.open("r", encoding="utf-8", newline="") as f:
-                reader = csv.DictReader(f)
-                for idx, row in enumerate(reader, start=1):
-                    problem = decrypt(row.get("problem", ""), row.get("canary", ""))
-                    answer = decrypt(row.get("answer", ""), row.get("canary", ""))
-                    tasks.append(
-                        BrowseCompTask(
-                            index=idx,
-                            problem=problem,
-                            answer=answer,
-                        )
-                    )
-        except Exception as exc:
-            raise RuntimeError(
-                f"Failed to load BrowseComp tasks from {self.csv_path}: {exc}"
-            ) from exc
-        return tasks
-
-    def _select_tasks(self, tasks: list[BrowseCompTask]) -> list[BrowseCompTask]:
-        selected = tasks
-        if self.task_ids:
-            selected = [task for task in selected if task.index in self.task_ids]
-        if self.limit is not None:
-            selected = selected[: self.limit]
-        return selected
-
-    @staticmethod
-    def _ensure_task_toml_compliance(path: Path, task_name: str) -> None:
-        content = path.read_text(encoding="utf-8")
-        full_task_name = f"browsecomp/{task_name}"
-
-        # Normalize schema header to the current Harbor format.
-        if re.search(
-            r'^\s*version\s*=\s*"1\.0"\s*$', content, flags=re.MULTILINE
-        ) and not re.search(
-            r'^\s*schema_version\s*=\s*"1\.0"\s*$', content, flags=re.MULTILINE
-        ):
-            content = re.sub(
-                r'^\s*version\s*=\s*"1\.0"\s*$',
-                'schema_version = "1.0"',
-                content,
-                count=1,
-                flags=re.MULTILINE,
-            )
-        elif not re.search(
-            r'^\s*schema_version\s*=\s*"1\.0"\s*$', content, flags=re.MULTILINE
-        ):
-            content = f'schema_version = "1.0"\n\n{content.lstrip()}'
-
-        if "[task]" not in content:
-            content += f'\n\n[task]\nname = "{full_task_name}"\n'
-        elif not re.search(r'^\s*name\s*=\s*".*"\s*$', content, flags=re.MULTILINE):
-            content = content.replace("[task]", f'[task]\nname = "{full_task_name}"', 1)
-        else:
-            # First resolve template placeholder, then enforce canonical name.
-            content = content.replace("{task_name}", task_name)
-            content = re.sub(
-                r'(^\s*name\s*=\s*").*("\s*$)',
-                rf"\1{full_task_name}\2",
-                content,
-                count=1,
-                flags=re.MULTILINE,
-            )
-
-        path.write_text(content, encoding="utf-8")
-
-    def _prepare_task(
-        self, task: BrowseCompTask, output_dir: Path, task_name: str
     ) -> None:
-        output_dir.mkdir(parents=True, exist_ok=True)
+        if csv_path is not None:
+            raise ValueError(
+                "Scaffold export is offline; pass --csv-path to browsecomp run"
+            )
+        if limit is not None and limit < 0:
+            raise ValueError("limit must be nonnegative")
+        self.output_dir = Path(task_dir)
+        self.task_dir = self.output_dir
+        self.overwrite = overwrite
+        selected = list(range(1, OFFICIAL_TASK_COUNT + 1))
+        if task_ids is not None:
+            for index in task_ids:
+                task_directory_name(index)
+            selected = [index for index in selected if index in task_ids]
+        self.indices = selected if limit is None else selected[:limit]
 
-        instruction_path = output_dir / "instruction.md"
-        instruction_content = (TEMPLATE_DIR / "instruction.md").read_text(
-            encoding="utf-8"
-        )
-        instruction_content = instruction_content.replace("__QUESTION__", task.problem)
-        instruction_path.write_text(instruction_content, encoding="utf-8")
-
-        env_src_dir = TEMPLATE_DIR / "environment"
-        env_dst_dir = output_dir / "environment"
-
-        if env_dst_dir.exists():
-            shutil.rmtree(env_dst_dir)
-
-        if env_src_dir.exists():
-            shutil.copytree(env_src_dir, env_dst_dir)
-        else:
-            env_dst_dir.mkdir(exist_ok=True)
-
-        tests_dir = output_dir / "tests"
-        tests_dir.mkdir(exist_ok=True)
-        test_sh_src = TEMPLATE_DIR / "tests" / "test.sh"
-        test_sh_dst = tests_dir / "test.sh"
-        if test_sh_src.exists():
-            shutil.copy2(test_sh_src, test_sh_dst)
-
-        test_template = TEMPLATE_DIR / "tests" / "test_outputs.py"
-        if test_template.exists():
-            content = test_template.read_text(encoding="utf-8")
-
-            # Base64 encode the answer to avoid plaintext storage
-            answer_b64 = base64.b64encode(task.answer.encode("utf-8")).decode("utf-8")
-
-            content = content.replace("__ANSWER_B64__", answer_b64)
-            question_literal = json.dumps(task.problem, ensure_ascii=False)[1:-1]
-            content = content.replace("__QUESTION_LITERAL__", question_literal)
-            (tests_dir / "test_outputs.py").write_text(content, encoding="utf-8")
-
-        # Copy tests to environment for Docker build context
-        env_tests_dir = env_dst_dir / "tests"
-        if env_tests_dir.exists():
-            shutil.rmtree(env_tests_dir)
-        shutil.copytree(tests_dir, env_tests_dir)
-
-        task_toml_src = TEMPLATE_DIR / "task.toml"
-        task_toml_dst = output_dir / "task.toml"
-        if task_toml_src.exists():
-            shutil.copy2(task_toml_src, task_toml_dst)
-            self._ensure_task_toml_compliance(task_toml_dst, task_name)
-
-        solution_dir = output_dir / "solution"
-        solution_dir.mkdir(exist_ok=True)
-        solution_template = TEMPLATE_DIR / "solution" / "solve.sh"
-        solve_sh_path = solution_dir / "solve.sh"
-        if solution_template.exists():
-            content = solution_template.read_text(encoding="utf-8")
-
-            # Base64 encode the answer to avoid plaintext storage
-            answer_b64 = base64.b64encode(task.answer.encode("utf-8")).decode("utf-8")
-
-            content = content.replace("{answer_b64}", answer_b64)
-            solve_sh_path.write_text(content, encoding="utf-8")
-
-    def generate_task(self, task: BrowseCompTask) -> None:
-        folder_name = f"browsecomp_{task.index:03d}"
-        output_dir = self.task_dir / folder_name
-        task_name = folder_name
-        if output_dir.exists():
-            if self.overwrite:
-                shutil.rmtree(output_dir)
-            else:
+    def generate_task(self, index: int) -> None:
+        name = task_directory_name(index)
+        output = self.output_dir / name
+        if output.exists() or output.is_symlink():
+            read_scaffold_index(output)
+            if not self.overwrite:
                 return
-        self._prepare_task(task, output_dir, task_name)
+            shutil.rmtree(output)
+        shutil.copytree(TEMPLATE_DIR, output)
+        (output / "instruction.md").write_text(SCAFFOLD_NOTICE, encoding="utf-8")
+        config = (output / "task.toml").read_text(encoding="utf-8")
+        config = config.replace("__TASK_NAME__", name)
+        config = config.replace("__ROW__", str(index))
+        config = config.replace("__DATASET_SHA256__", OFFICIAL_DATASET_SHA256)
+        (output / "task.toml").write_text(config, encoding="utf-8")
+        manifest = {
+            "schema_version": 1,
+            "task_name": f"browsecomp/{name}",
+            "row": index,
+            "dataset_sha256": OFFICIAL_DATASET_SHA256,
+        }
+        (output / "scaffold.json").write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+        )
 
     def generate_all_tasks(self) -> None:
-        for task in self.tasks:
-            self.generate_task(task)
+        for index in self.indices:
+            self.generate_task(index)
 
     def run(self) -> None:
+        if self.output_dir.is_symlink():
+            raise ValueError("Scaffold output must not be a symlink")
+        if self.output_dir.exists():
+            for existing in self.output_dir.iterdir():
+                if not existing.is_dir():
+                    raise ValueError(
+                        "Use a fresh output directory containing only public scaffolds"
+                    )
+                read_scaffold_index(existing)
         self.generate_all_tasks()

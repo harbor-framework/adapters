@@ -1,128 +1,83 @@
+"""Export public scaffolds or launch private BrowseComp runtime tasks."""
+
+from __future__ import annotations
+
 import argparse
+import json
 import logging
 import sys
-import urllib.request
 from pathlib import Path
 
-if __package__ in (None, ""):
-    sys.path.append(str(Path(__file__).resolve().parent))
-    from adapter import BrowseCompAdapter  # ty: ignore[unresolved-import]
-else:
-    from .adapter import BrowseCompAdapter
+from .adapter import BrowseCompAdapter
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
-
-CSV_URL = (
-    "https://openaipublic.blob.core.windows.net/simple-evals/browse_comp_test_set.csv"
-)
 ADAPTER_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_OUTPUT_DIR = ADAPTER_ROOT.parent.parent / "datasets" / "browsecomp"
-DEFAULT_CSV_PATH = (
-    ADAPTER_ROOT.parent.parent / "datasets" / "browsecomp" / "browse_comp_test_set.csv"
-)
+DEFAULT_OUTPUT_DIR = ADAPTER_ROOT.parent.parent / "datasets" / "browsecomp-scaffolds"
 
 
 def parse_task_ids(raw_task_ids: list[str] | None) -> set[int] | None:
     if not raw_task_ids:
         return None
-
-    parsed: set[int] = set()
+    parsed = set()
     for item in raw_task_ids:
         for token in item.split(","):
-            token = token.strip()
-            if not token:
-                continue
-            if token.startswith("browsecomp_"):
-                token = token.split("_")[-1]
-            parsed.add(int(token))
+            token = (
+                token.strip().removeprefix("browsecomp/").removeprefix("browsecomp_")
+            )
+            if token:
+                parsed.add(int(token))
     return parsed or None
-
-
-def download_csv(url: str, output_path: Path) -> None:
-    logger.info("Downloading CSV from %s to %s", url, output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    urllib.request.urlretrieve(url, output_path)
-    logger.info("Download completed.")
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Generate BrowseComp tasks for Harbor."
+        description="Export content-free BrowseComp scaffolds."
     )
-    parser.add_argument(
-        "--output-dir",
-        type=Path,
-        default=DEFAULT_OUTPUT_DIR,
-        help="Directory where tasks will be generated.",
-    )
-    parser.add_argument(
-        "--csv-path",
-        type=Path,
-        default=None,
-        help="Path to browse_comp_test_set.csv. If omitted, download or reuse local cache.",
-    )
-    parser.add_argument(
-        "--split",
-        choices=("test", "parity"),
-        default="test",
-        help="Generate the full test split or the historical parity subset (IDs 1-30).",
-    )
-    parser.add_argument(
-        "--limit",
-        type=int,
-        default=None,
-        help="Generate only the first N selected tasks.",
-    )
-    parser.add_argument(
-        "--overwrite",
-        action="store_true",
-        help="Overwrite existing task directories.",
-    )
-    parser.add_argument(
-        "--task-ids",
-        nargs="*",
-        default=None,
-        help="Task IDs to generate (e.g. 1 2 3 or browsecomp_001,browsecomp_010).",
-    )
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument("--split", choices=("test", "parity"), default="test")
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--task-ids", nargs="*")
     return parser
 
 
-def main() -> int:
-    args = build_parser().parse_args()
+def main(argv: list[str] | None = None) -> int:
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments[:1] == ["run"]:
+        from .runtime import main as run
 
-    csv_path = args.csv_path or DEFAULT_CSV_PATH
-    if not csv_path.exists():
-        download_csv(CSV_URL, csv_path)
-    else:
-        logger.info("CSV already exists at %s", csv_path)
+        return run(arguments[1:])
+    if arguments[:1] == ["audit"]:
+        from .answer_sources import audit_path
 
-    logger.info("Generating tasks into %s", args.output_dir)
-
+        parser = argparse.ArgumentParser(prog="browsecomp audit")
+        parser.add_argument("path", type=Path)
+        parser.add_argument("--output", type=Path)
+        args = parser.parse_args(arguments[1:])
+        result = audit_path(args.path)
+        report = json.dumps(result, indent=2) + "\n"
+        if args.output:
+            args.output.write_text(report, encoding="utf-8")
+        else:
+            print(report, end="")
+        return {"no-indicators-found": 0, "indicators-found": 1, "inconclusive": 2}.get(
+            str(result["status"]), 2
+        )
+    args = build_parser().parse_args(arguments)
     try:
         task_ids = parse_task_ids(args.task_ids)
         if args.split == "parity":
-            parity_ids = set(range(1, 31))
-            task_ids = parity_ids if task_ids is None else task_ids & parity_ids
+            prefix = set(range(1, 31))
+            task_ids = prefix if task_ids is None else task_ids & prefix
             if not task_ids:
-                raise ValueError(
-                    "No requested task IDs belong to the parity subset (1-30)."
-                )
-        adapter = BrowseCompAdapter(
-            task_dir=args.output_dir,
-            csv_path=csv_path,
+                raise ValueError("No requested task IDs belong to parity rows 1-30")
+        BrowseCompAdapter(
+            args.output_dir,
             limit=args.limit,
             task_ids=task_ids,
             overwrite=args.overwrite,
-        )
-        adapter.run()
-        logger.info("Successfully generated tasks in %s", args.output_dir)
-    except Exception as exc:  # noqa: BLE001 - preserve the CLI's error-to-exit-code contract
-        logger.error("Failed to generate tasks: %s", exc)
+        ).run()
+    except (OSError, ValueError, KeyError) as exc:
+        logger.error("Scaffold export failed: %s", exc)
         return 1
-
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

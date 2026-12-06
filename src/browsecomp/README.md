@@ -2,77 +2,75 @@
 
 ## Overview
 
-This adapter converts OpenAI **BrowseComp** into Harbor tasks: 1,266 questions requiring web search, source retrieval, and a short factual answer. It migrates the contribution from [Harbor PR #1521](https://github.com/harbor-framework/harbor/pull/1521) into the standalone [Harbor Adapters repository](https://github.com/harbor-framework/adapters) in [migration PR #62](https://github.com/harbor-framework/adapters/pull/62).
+This adapter converts OpenAI **BrowseComp** into Harbor tasks, preserving Zhenheng Tang's contribution from [Harbor PR #1521](https://github.com/harbor-framework/harbor/pull/1521) in [Adapters PR #62](https://github.com/harbor-framework/adapters/pull/62).
 
-The migration preserves the historical three-run comparison on 30 tasks and a separate full-dataset oracle check. It adds no new model, cloud, or benchmark runs. Dataset publication and acceptance of the historical parity methodology remain pending.
+Version 0.2 exports **content-free scaffolds for all 1,266 tasks** and resolves selected records only in a private runtime launcher. Each agent receives its current question; the expected answer and grader run in Harbor's separate verifier. The historical three-run 30-task comparison and separate full-dataset oracle record remain unchanged and do not describe this new runtime. Dataset publication and acceptance of the historical parity methodology remain pending.
 
 ## What is BrowseComp?
 
-[BrowseComp](https://openai.com/index/browsecomp/) is OpenAI's benchmark for difficult browsing questions whose answers are short and verifiable. Its reference implementation is in [OpenAI simple-evals](https://github.com/openai/simple-evals/blob/main/browsecomp_eval.py). The adapter downloads the encrypted `browse_comp_test_set.csv` from the official simple-evals data endpoint and decrypts each question and answer using its canary field.
+[BrowseComp](https://openai.com/index/browsecomp/) is OpenAI's benchmark for difficult browsing questions whose answers are short and verifiable. Its reference implementation is [OpenAI simple-evals](https://github.com/openai/simple-evals/blob/652c89d0ca9df547706735883097e9537d40dc47/browsecomp_eval.py).
 
-The adapted split contains all 1,266 BrowseComp test questions. **BrowseComp-Plus is outside this adapter's scope.** Refer to the original code license and dataset terms before redistributing benchmark material.
+The trusted launcher reads the official encrypted `browse_comp_test_set.csv`, verifies SHA-256 `7b24471cd5b3eb2a46830a14802b5c029ea62f488ff75a0f88af7923d1454abf` and the 1,266-row count, then decrypts only selected rows. A local CSV receives the same mandatory checks; scaffold export requires no dataset download. BrowseComp-Plus is outside this adapter's scope. Refer to the upstream code license and dataset terms before redistributing benchmark material.
 
 ## Adapter Features
 
-- Generates stable task IDs `browsecomp_001` through `browsecomp_1266`.
-- Supports `--output-dir`, `--limit`, `--overwrite`, `--task-ids`, `--csv-path`, and `--split {test,parity}`. The parity split selects the historical first 30 questions.
-- Uses Harbor's installed Claude Code agent for the recorded model comparison. No custom agent implementation is included in this package.
-- Requires the agent to write its answer to `/app/answer.txt`; the verifier writes binary reward to `/logs/verifier/reward.txt`.
-- Grades by normalized exact match first, then an LLM judge when credentials are available. Without usable judge credentials, a nonmatching answer receives zero. This grading flow is not fully deterministic.
-- Provides a reference solution that writes the known answer, for structural and verifier checks.
+- Exports stable public selectors `browsecomp_001` through `browsecomp_1266`, with no real question, answer, encrypted row payload, or resolved verifier secret in the scaffolds.
+- Supports offline `--output-dir`, `--limit`, `--overwrite`, `--task-ids`, and `--split {test,parity}`. The parity split retains this contribution's historical first 30 rows.
+- Uses `browsecomp run` with **Harbor 0.28.0** to resolve selected local/registry scaffolds, prepare private temporary tasks, and launch Harbor from the same environment.
+- Transfers `/app/answer.txt` as the grading artifact to a **separate verifier**. Expected answers and judge credentials are excluded from the agent build context; an oracle-only reference file is staged privately for reference-solution jobs.
+- Retains this contribution's historical verifier: normalized exact match first, then an optional LLM judge. Missing judge credentials produce strict-only grading; this differs from the official evaluator and remains a parity caveat.
+- Appends a generic instruction permitting ordinary factual research while forbidding benchmark-specific answer lookup. A versioned known-source list and retained-log audit support review; **they do not enforce network blocking**.
 
-Package files live under `src/browsecomp/`, with Python code and task templates under `src/browsecomp/src/browsecomp/`. Harbor is installed separately.
+Python code lives under `src/browsecomp/src/browsecomp/`. Checksum/selector loading and private staging follow Zhengyang Guo (Brian, @JoyboyBrian)'s [related #44 implementation at eab4f470](https://github.com/harbor-framework/adapters/tree/eab4f47041f7977126683d632f6fdcfd86f8765f/src/browsecomp), retaining attribution and OpenAI's MIT notice. This contribution keeps its own IDs, instructions, historical grader and evidence; #44's candidate implementation, one-shot protocol and results are not attributed to it.
 
 ## Generated Task Structure
 
 ```text
-datasets/browsecomp/
+datasets/browsecomp-scaffolds/
 └── browsecomp_001/
-    ├── task.toml
-    ├── instruction.md
+    ├── scaffold.json             # row selector, checksum and scaffold schema
+    ├── task.toml                 # separate verifier, answer artifact, launcher guard
+    ├── instruction.md            # generic launcher notice; no question
     ├── environment/
-    │   ├── Dockerfile
-    │   ├── docker-compose.yaml
-    │   └── tests/
-    │       ├── test.sh
-    │       └── test_outputs.py
+    │   └── Dockerfile
     ├── solution/
-    │   └── solve.sh
+    │   └── solve.sh              # guarded; no public reference answer
     └── tests/
+        ├── Dockerfile            # isolated verifier build context
         ├── test.sh
-        └── test_outputs.py
+        └── test_outputs.py       # unresolved placeholders in public export
 ```
 
-The question and output instructions are agent-facing. Expected answers are stored in verifier and oracle material. Base64 encoding of reference answers is an encoding convention, not a security boundary.
+`browsecomp run` creates private temporary copies of selected scaffolds. It writes the current question into the staged instruction and gold into `tests/`, outside `environment/`. For oracle jobs it also supplies a private reference file under `solution/`; ordinary solver jobs receive no such reference. Harbor transfers the saved answer artifact to the separate verifier. The launcher removes its temporary staging directory after Harbor exits.
+
+Public scaffolds are guarded against plain `harbor run`: use the launcher rather than setting its guard variable manually. Keep decrypted runtime tasks, run artifacts, submissions and verifier logs private.
 
 ## Run Evaluation / Harness
 
 ### Dataset registry
 
-[Dataset PR #226](https://github.com/harbor-framework/harbor-datasets/pull/226) remains open as of October 28, 2026. No registry dataset ID is claimed by this migration. After the Harbor team publishes the dataset, use the actual published ID:
+[Historical dataset PR #226](https://github.com/harbor-framework/harbor-datasets/pull/226) remains pending; this adapter does not claim registry publication. The scaffold proposal in [related dataset PR #340](https://github.com/harbor-framework/harbor-datasets/pull/340) belongs to #44 and is not this contribution's dataset publication. After maintainers publish an approved scaffold dataset, put its actual ID in a Harbor job configuration and pass that configuration to `browsecomp run`.
+
+### Local scaffolds and configurations
+
+Run these commands from the adapters repository root. Install the locked runtime group and generate scaffolds before launching:
 
 ```bash
-harbor run --dataset <published-org>/<published-dataset> \
-  --agent <agent-name> --model <model-id>
+uv sync --project src/browsecomp --group runtime --locked
+uv run --project src/browsecomp browsecomp \
+  --output-dir datasets/browsecomp-scaffolds
+
+# One representative oracle task, with strict-only verifier and no model key
+uv run --project src/browsecomp --group runtime browsecomp run \
+  -c src/browsecomp/run_browsecomp.yaml \
+  --csv-path /path/to/private/browse_comp_test_set.csv
 ```
 
-### Local tasks and configurations
+`--dataset-path` aliases runtime `--csv-path`. If neither is supplied, the trusted host downloads the official encrypted CSV and performs the same checksum validation. Use `--env-file /path/to/private.env` when credentials are required by an explicitly authorized model/judge job.
 
-These are reference commands for users running an evaluation; they were not executed as benchmark experiments for this migration. Run from the adapters repository root after generating tasks:
+The reference configs are relative to the repository root. `run_browsecomp.yaml` selects `browsecomp_001` with the oracle; `run_browsecomp_parity.yaml` selects the historical first 30 rows with Claude Code. The latter is a configuration for future jobs, not evidence of a fresh parity result. The original October configs are preserved under `historical/`.
 
-```bash
-# Default configuration: oracle with local Docker
-harbor run --config src/browsecomp/run_browsecomp.yaml
-
-# Agent evaluation against locally generated tasks
-harbor run --path datasets/browsecomp \
-  --agent <agent-name> --model <model-id>
-
-# Individual structural check
-harbor trial start --path datasets/browsecomp/browsecomp_001 --agent oracle
-```
-
-Job outputs default to `jobs/`; individual trial outputs default to `trials/`. The separate 30-task configuration is described in the parity section.
+Job outputs and artifacts remain under the configured `jobs_dir`; the launcher records the answer-source policy version and digest there. A recorded policy is not evidence that network blocking was applied. Plain `harbor run` on a public scaffold is deliberately unsupported.
 
 ## Usage: Create Task Directories
 
@@ -82,18 +80,18 @@ From the adapters repository root:
 cd src/browsecomp
 uv sync
 
-# Full test split
-uv run browsecomp --output-dir ../../datasets/browsecomp
+# Export all 1,266 content-free scaffolds, without downloading the CSV
+uv run browsecomp --output-dir ../../datasets/browsecomp-scaffolds
 
-# Fixed historical parity subset, in a separate directory
-uv run browsecomp --split parity --output-dir ../../datasets/browsecomp-parity
+# Historical fixed-prefix parity selectors only
+uv run browsecomp --split parity --output-dir ../../datasets/browsecomp-parity-scaffolds
 
-# Selected stable IDs using an existing CSV
-uv run browsecomp --csv-path /path/to/browse_comp_test_set.csv \
-  --task-ids browsecomp_001,browsecomp_010 --output-dir /path/to/tasks
+# Selected stable IDs
+uv run browsecomp --task-ids browsecomp_001,browsecomp_010 \
+  --output-dir /path/to/scaffolds
 ```
 
-The default split is `test` and the default output/cache location is `datasets/browsecomp/` at the adapters repository root. `--limit` restricts selected tasks; `--task-ids` intersects with the chosen split. `--overwrite` replaces existing selected task directories. Without `--csv-path`, the adapter downloads the official CSV if no cached copy exists.
+The default split is `test` and the default output is `datasets/browsecomp-scaffolds/` at the repository root. `--limit` restricts the selected IDs, `--task-ids` intersects with the chosen split, and `--overwrite` explicitly replaces generated scaffolds. Supply an official CSV to the **runtime** `run` subcommand, not to scaffold export. Export rejects directories containing legacy or resolved tasks, including unselected tasks, so use a fresh directory before adding registry documentation or manifests.
 
 ## Comparison with Original Benchmark (Parity)
 
@@ -127,8 +125,8 @@ The archived April 6, 2026 oracle job records **1,266 trials, zero errors, mean 
 - [Historical original-side fork](https://github.com/wizard1203/browsecomp-adapter/tree/ee3b0318d8d1d9d72755a4120879be65f7c07e9e): custom runner missing, as described below.
 - [Historical Harbor adapter PR #1521](https://github.com/harbor-framework/harbor/pull/1521).
 - [Standalone migration PR #62](https://github.com/harbor-framework/adapters/pull/62).
-- [Dataset PR #226](https://github.com/harbor-framework/harbor-datasets/pull/226): open, publication pending as of October 28, 2026.
-- [HF parity PR #244](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/244): public **draft**, unmerged as of October 28, 2026. It retains result summaries, Harbor artifacts, a separate oracle archive, and incomplete original-side artifacts. Treat raw archived configurations as sensitive; do not reuse credentials from historical logs.
+- [Dataset PR #226](https://github.com/harbor-framework/harbor-datasets/pull/226): open, publication pending as checked December 6, 2026.
+- [HF parity PR #244](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/244): public **draft**, unmerged as checked December 6, 2026. It retains result summaries, Harbor artifacts, a separate oracle archive, and incomplete original-side artifacts. Treat raw archived configurations as sensitive; do not reuse credentials from historical logs.
 - Related contributions: [Adapters PR #44](https://github.com/harbor-framework/adapters/pull/44) and its [historical Harbor PR #2355](https://github.com/harbor-framework/harbor/pull/2355). This submission independently migrates #1521; these cross-links preserve overlapping review context without claiming the other contribution's implementation or evidence.
 
 ### Historical original-side invocation: source unavailable
@@ -148,53 +146,94 @@ docker run --rm -v "$(pwd):/workspace" -w /workspace \
 
 The draft archive retains three sets of arguments, per-index grading results, and experiment summaries, plus run-three `samples.before_dedup.jsonl` containing 53 records for 30 distinct indices. Canonical `samples.jsonl` and per-task original traces are absent from its current tree. Missing source, canonical samples, and duplicate-selection provenance remain reproducibility gaps.
 
-### Harbor-side reference commands
+### Harbor-side historical configuration and new runtime
 
-The migrated configuration retains the historical subset and agent settings while spelling out the dated model identifier and using the new source layout. It is a reference configuration, not a byte-identical copy of every archived run configuration.
+The October migration configurations are archived unchanged in [historical/run_browsecomp.yaml](historical/run_browsecomp.yaml) and [historical/run_browsecomp_parity.yaml](historical/run_browsecomp_parity.yaml). They preserve the pre-separate-verifier submission context and are not current launcher configurations.
+
+The new configuration uses separate verification, artifact transfer, private scaffold resolution, scoped credentials and the anti-answer-lookup notice. These are protocol changes relative to the old reports. They do not retroactively upgrade the historical results or resolve unmatched judges, missing source, failures or retry selection.
 
 ```bash
-cd src/browsecomp
-uv run browsecomp --output-dir ../../datasets/browsecomp
-cd ../..
-
-# Reference only; this migration does not launch a new parity run.
-harbor run --config src/browsecomp/run_browsecomp_parity.yaml \
-  --job-name browsecomp-parity-reference
+# Reference for an explicitly authorized new job; no new solver result is claimed.
+# Run from the adapters repository root after generating full scaffolds.
+uv run --project src/browsecomp --group runtime --group daytona browsecomp run \
+  -c src/browsecomp/run_browsecomp_parity.yaml \
+  --csv-path /path/to/private/browse_comp_test_set.csv \
+  --env-file /path/to/private.env
 ```
 
-This migration carries forward existing evidence for maintainer review. It schedules no additional experiments and makes no claim that unresolved methodology has been accepted.
+`parity_experiment.json` keeps the April date, solver labels, three-run arrays and metric summaries unchanged. Any separate-verifier smoke check or verifier-only regrade must be labeled separately from those model results.
 
 ## Notes & Caveats
 
-- **Scope and coordination:** all 1,266 original BrowseComp tasks are convertible; no Plus corpus or retrieval environment is included. Maintainers can compare this migrated #1521 contribution with #44/#2355 using the linked history. Migration does not settle which overlapping implementation should be accepted.
-- **Prompts and grading:** the adapter adds answer-file and web-tool instructions. Symmetric prompts/tools cannot be verified without the original runner. The verifier uses exact-match-first grading and its own concise yes/no judge prompt; these differences from the original evaluator remain relevant to parity review.
-- **Judge configuration:** `JUDGE_MODEL` selects the judge. The verifier prefers `OPENAI_API_KEY` plus `OPENAI_BASE_URL` when both exist, otherwise Anthropic credentials plus `ANTHROPIC_BASE_URL`. Effective backend selection thus depends on the environment as well as the model label. Missing credentials cause strict matching; exhausted API retries or an unparsable response produce zero reward.
-- **Historical provenance:** archived Harbor jobs used `datasets/browsecomp/BrowseComp`; the current generator uses `datasets/browsecomp`. The cached official CSV inspected during migration has SHA-256 `7b24471cd5b3eb2a46830a14802b5c029ea62f488ff75a0f88af7923d1454abf`; historic experiment files do not record a CSV digest or a complete source/runtime manifest.
-- **Artifact handling:** this repository imports adapter source and structured summaries. It does not copy raw logs, sessions, benchmark answers, or credential-bearing configurations. Historical artifacts require sanitization before reuse or redistribution; public draft availability does not establish that raw artifacts are safe to republish.
-- **Cost and validation:** historical API/cloud costs are unknown. No new paid inference, cloud job, or benchmark experiment is part of this migration. Offline package checks do not replace runtime validation or matched-model parity review.
-- **Offline migration checks:** eight focused unit tests passed, along with Ruff and type checks. Three synthetic tasks produced 27 files byte-identical to the previous generator; all six inherited template assets remained unchanged. The built wheel includes the packaged instruction template, and its installed CLI generated a complete synthetic task without model or cloud access. These checks establish packaging and transformation behavior, not benchmark performance.
-- **Upstream maintenance:** simple-evals announced in July 2025 that it would stop updating model results; its BrowseComp reference remains useful, but source/runtime pins matter for reproducibility.
+### Runtime validation status
+
+On December 6, 2026, `browsecomp/browsecomp_001` (official CSV row 0) was staged privately and checked twice using Harbor **0.28.0**, local Docker and the new separate verifier:
+
+| Utility submission | Observed reward | Trial exception | Grading branch |
+| --- | --- | --- | --- |
+| Reference answer | **1.0** | None | Existing normalized exact match |
+| Deliberately wrong answer | **0.0** | None | Existing strict fallback, no judge credentials |
+
+Both `/app/answer.txt` artifacts were collected successfully and their bytes matched the intended submissions. Docker events show that each agent container was destroyed before its distinct verifier container started. The [sanitized results](validation/separate-verifier-2026-12-06/runtime-summary.json), [lifecycle events](validation/separate-verifier-2026-12-06/runtime-lifecycle.json), [source checksums](validation/separate-verifier-2026-12-06/runtime-source-code-checksums.json) and [validation notes](validation/separate-verifier-2026-12-06/runtime-provenance.md) retain the evidence without publishing the question or answer.
+
+The first setup exposed an obsolete Compose log-mount configuration, which was removed from the source. The next setup hit the host Docker daemon's exhausted address pools. The successful check used `network_mode: bridge` overlays only in private fixture copies of both sandboxes, reusing the existing bridge without changing daemon settings or pruning unrelated networks. Production task templates do not include this host workaround. Both setup failures are retained privately.
+
+No solver or LLM judge call was made. This checks representative artifact transfer, runtime isolation and existing strict-only grading; the LLM branch and full 1,266-task oracle were not rerun. The current offline suite has 91 passing tests, including real Harbor selection/staging with execution replaced. The October migration's earlier byte comparisons describe that historical head; version 0.2 intentionally changes staging, oracle delivery, answer-source guidance and verifier isolation. Historical model metrics remain separate and unchanged.
+
+### Answer-source policy and enforcement gap
+
+The appended instruction permits ordinary factual research and forbids looking up benchmark questions, answer keys or task-specific published solutions. It follows Brian's #44 guidance and deliberately avoids giving the agent benchmark/source search keys.
+
+`answer_sources.py` records policy version `2026-12-06.v1`, canonical SHA-256 metadata, source attribution, URL normalization/matching and local audit helpers. It covers the official CSV; this contribution's HF draft archive; known plaintext Harbor dataset copies/PR #226 via GitHub, raw/API/archive routes and HF; and the Tevatron, OpenResearcher and rl-rag mirror families identified in #44. The list is not exhaustive. Ordinary research sites are not blanket-blocked. For any new matched comparison, use the same instruction notice and byte-identical policy manifest on both sides, record its version/digest with each run, and verify those identifiers agree before comparing scores. This does not retroactively apply the policy to historical runs.
+
+**No hard network denylist is enforced by this implementation.** An instruction and a saved policy manifest do not block traffic. Sandbox egress rules also cannot control provider-hosted Claude WebSearch/WebFetch, remote browsers or MCP services that fetch outside the sandbox. Enforceable URL denial would require a trusted gateway/provider control covering every active retrieval path, with its configuration and coverage recorded. That requirement remains a maintainer coordination item; this follow-up does not claim strict blocking is fulfilled.
+
+For an explicitly authorized agent job, retain complete private tool/search logs and inspect the audit JSON:
+
+```bash
+uv run --project src/browsecomp browsecomp audit /path/to/private/agent-logs \
+  --output /path/to/private/answer-source-audit.json
+```
+
+Point the audit at candidate logs, not the policy/source files that intentionally list indicators. Findings are review flags, not proof of copying; skipped or absent files make a scan inconclusive. A negative scan cannot rule out unseen mirrors, search snippets, omitted traces, encoded transfers, memorized answers or provider-side retrieval. Do not describe a policy digest or negative audit as proof of network enforcement.
+
+The CLI exits `0` for no indicators found, `1` for indicators found, and `2` for an inconclusive scan. Inspect the JSON's coverage and limitations as well as its exit status.
+
+### Historical submissions and regrading limits
+
+The selected 3×30 archives contain no standalone `answer.txt` files. There are 85 verifier logs/rewards/trajectories: 64 logs record a nonempty observed answer, 21 explicitly report a missing answer file, and five infrastructure cases lack verifier/trajectory evidence. Exact extraction fidelity has not been validated, so 64 is a candidate reconstruction count, not a claim of recovered canonical files or completed regrading. Run two also contains extra attempts outside its selected 30; do not silently substitute them. Regrading an observed submission can test verifier behavior without a solver rerun, but cannot repair the historical solver/judge/prompt/retry asymmetries.
+
+### Other limitations
+
+- **Scope and coordination:** retain review continuity across #1521/#62 and Brian's #2355/#44. Sharing checksum and private-staging helpers does not settle package consolidation or attribute the related contribution's results to this one. Dataset registration remains a separate maintainer decision.
+- **Grader semantics:** normalized exact match precedes this contribution's concise yes/no LLM judge. Missing credentials cause strict matching; exhausted API retries or an unparsable result produce zero. These semantics are preserved rather than represented as the official simple-evals protocol.
+- **Credentials:** default oracle configuration has no judge key and exercises strict-only wiring. For judge-enabled jobs, `verifier.env` contains judge credentials/model; `agents[].env` contains solver credentials. The historical verifier prefers an OpenAI key/base-URL pair when present, otherwise an Anthropic pair. Keep the judge pair explicit and use independent secret variables when appropriate.
+- **Sensitive artifacts:** new runs retain answer artifacts for possible verifier-only replay. Keep them, decrypted instructions, grader inputs, sessions and logs private. Existing public draft configurations require sanitization; do not reuse their credentials or copy raw archives into this repository.
+- **Historical provenance and cost:** old jobs used `datasets/browsecomp/BrowseComp` and do not identify a complete source/runtime manifest. Historical API/cloud costs remain unknown. The current pinned dataset checksum is not retroactive evidence of an old run's exact inputs.
+
 
 ## Installation / Prerequisites
 
-Use Python 3.12+ and `uv`. Install Harbor as an external CLI and this adapter independently:
+Use Python 3.12+ and `uv`. Each adapter is an independent package. Runtime execution uses the exactly pinned Harbor 0.28.0 from the `runtime` dependency group:
 
 ```bash
-uv tool install harbor
 cd src/browsecomp
-uv sync
+uv sync --group runtime --locked
 uv run browsecomp --help
+uv run --group runtime browsecomp run --help
 ```
 
-Task generation requires the official CSV or a local copy. Evaluations require Docker or the configured environment provider and internet access. Model and non-exact judge calls additionally require independently obtained API credentials. Record the actual Harbor revision/version for any evaluation.
+Exporting public scaffolds requires no CSV or network call. Runtime resolution requires the pinned official CSV, either private/offline or downloaded by the trusted host. A Harbor run requires Docker or the configured environment provider. Solver calls and non-exact judge calls require their separately scoped credentials. The default exact-answer oracle check needs no model key.
 
 ## Troubleshooting
 
-- **Tasks not found:** generate tasks first and launch reference YAMLs from the adapters repository root. Historical archives use an older nested dataset path.
-- **Strict matching fallback:** check which credential/base-URL pair is visible to the verifier. OpenAI-compatible judge URLs should point at the API prefix, typically ending in `/v1`; Anthropic handling accepts the host or its `/v1` prefix.
-- **Invalid Claude model or missing credentials:** check the dated solver model and runtime agent environment. Historical gateway aliases may resolve differently today.
-- **Daytona errors or timeouts:** retain infrastructure status separately from rewards. A changed denominator would describe a different result from the historical scores.
-- **Original reproduction command fails:** the linked fork lacks the custom runner/Dockerfile. The recorded invocation is provenance, not a working installation procedure.
+- **Launcher guard or unresolved placeholders:** use `browsecomp run -c ...` with the runtime group. Do not execute public scaffolds directly through plain Harbor or override the guard manually.
+- **CSV rejected:** both local and downloaded inputs must match the official checksum, required columns and 1,266-row count. There is no unverified-input mode.
+- **Task path mismatch:** generate fresh `datasets/browsecomp-scaffolds` from the repository root; historical nested/decrypted datasets are not valid public scaffold input.
+- **Harbor version error:** install the locked `runtime` group; a different global Harbor executable does not satisfy the launcher's 0.28.0 check.
+- **Non-exact answer scored zero:** without a usable judge credential/base-URL pair, the preserved grader intentionally falls back to strict matching. This is suitable for the default correct/known-wrong plumbing check, not equivalent to an LLM-graded model evaluation.
+- **Audit findings or incomplete scan:** inspect the report and retained private logs. Exit success or a negative scan alone is not evidence that answer-source traffic was blocked.
+- **Original reproduction command fails:** the historical fork snapshot lacks the custom runner/Dockerfile; its recorded command is provenance rather than a working installation procedure.
 
 ## Citation
 
@@ -212,6 +251,8 @@ Task generation requires the official CSV or a local copy. Evaluations require D
 Adapter contribution: [Zhenheng Tang](mailto:coolzhtang@gmail.com), preserved from [Harbor PR #1521](https://github.com/harbor-framework/harbor/pull/1521).
 
 Original BrowseComp authors: Jason Wei, Zhiqing Sun, Spencer Papay, Scott McKinney, Jeffrey Han, Isa Fulford, Hyung Won Chung, Alex Tachard Passos, William Fedus, and Mia Glaese.
+
+The checksum-first selected-record loader, private scaffold/runtime staging approach and generic anti-answer-lookup notice follow [Zhengyang Guo (Brian, @JoyboyBrian)'s #44](https://github.com/harbor-framework/adapters/pull/44), pinned at `eab4f47041f7977126683d632f6fdcfd86f8765f`. OpenAI simple-evals key derivation/decryption code retains its MIT notice. This acknowledgment covers those helpers and guidance, not the related submission's full implementation or results.
 
 Submit adapter issues and pull requests to [harbor-framework/adapters](https://github.com/harbor-framework/adapters). Cross-link related work when coordinating review.
 

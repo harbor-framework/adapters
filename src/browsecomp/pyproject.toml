@@ -1,6 +1,6 @@
 [project]
 name = "harbor-browsecomp-adapter"
-version = "0.1.0"
+version = "0.2.0"
 description = "Harbor adapter for OpenAI BrowseComp benchmark"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -33,6 +33,8 @@ extend-exclude = ["src/browsecomp/task-template"]
 exclude = ["src/browsecomp/task-template"]
 
 [dependency-groups]
+runtime = ["harbor==0.28.0"]
+daytona = ["harbor[daytona]==0.28.0"]
 dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.3",

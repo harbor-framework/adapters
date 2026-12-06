@@ -1,0 +1,15 @@
+{
+  "src/browsecomp/src/browsecomp/__init__.py": "a9a087313f189b2271d126dc72f11d740940b4ea1472795d3be412da386780eb",
+  "src/browsecomp/src/browsecomp/adapter.py": "478160cde52ee7b74978fcbdd1f6c12efcacb655095256cd7d3ab5b60aeaeb65",
+  "src/browsecomp/src/browsecomp/answer_sources.py": "c68d56c9bfd3ee63bfed5fa35a0cb3c5d9aa9053f15668f07fe95a11720365a8",
+  "src/browsecomp/src/browsecomp/main.py": "849c8764131facf4dd1dc986bce03119d60c95bbf7ea33087572b075755560b8",
+  "src/browsecomp/src/browsecomp/official.py": "a2e3f9a41ace41491d6dd63191fcf70d596412542b1a9df520e6f3eb3c835eee",
+  "src/browsecomp/src/browsecomp/runtime.py": "93ce6cf0eb9e58a0fc3fd488eee4abb2afca06a392aa8bd0635aef1b9caee979",
+  "src/browsecomp/src/browsecomp/task-template/environment/Dockerfile": "e9609a3771049e1918719c2b1e1304b8ba8f2a36c6e17e4164c8abd24a5c7921",
+  "src/browsecomp/src/browsecomp/task-template/instruction.md": "1b80e18fe3644c0108d6deed9d45c1c6b0916ce491b6d3ccaaacee940e447e5b",
+  "src/browsecomp/src/browsecomp/task-template/solution/solve.sh": "9a5848631aee3e48fa775294b37e09244cf3b5b1020ad1ae4cb41f8379dcf123",
+  "src/browsecomp/src/browsecomp/task-template/task.toml": "281f38ee93eb5ac9f6aa69209f1af11c7a4bda4a8d038bf77dc95f61a96fed0f",
+  "src/browsecomp/src/browsecomp/task-template/tests/Dockerfile": "af904660ddb737a687cb4455b3fb6b1a2e6d79d813648a906af666dd4daaf271",
+  "src/browsecomp/src/browsecomp/task-template/tests/test.sh": "3d147ad4c5d984d1aa155d1388d34f0aff447e2ac84d5450392df5768833ade9",
+  "src/browsecomp/src/browsecomp/task-template/tests/test_outputs.py": "11ca9d7edfdb0ab15e7d3d61929b872b42802cf6f025651edebb6fa0de671629"
+}
