@@ -172,13 +172,15 @@ The guide's Harbor source compatibility reference is `99218a4611e3bd76e49ce3b5f9
 
 ### Separate-verifier controls (2026-12-06)
 
-The maintainer follow-up is [adapters#61, November 20](https://github.com/harbor-framework/adapters/pull/61#issuecomment-7036507771). The [dated validation report](migration/SEPARATE_VERIFIER_VALIDATION_20261206.md) records native oracle reward **1.0** and a no-key negative diagnostic **0.0**; the latter is not accepted as live semantic validation and remains pending usable judge credentials. Use the real-task harness after installing `uv sync --extra agent --group dev`:
+Task `texttron/browsecomp-plus-1` scored **1.0** with the reference solution and **0.0** with a fixed wrong answer graded by `deepseek-flash`. The wrong-answer control used one judge request with thinking disabled. See the [dated validation report](migration/SEPARATE_VERIFIER_VALIDATION_20261206.md).
+
+Install with `uv sync --extra agent --group dev`, then run the harness on task 1.
 
 ```bash
 # Export a working judge configuration separately from solver credentials.
 export BROWSECOMP_JUDGE_API_KEY="..."
-export BROWSECOMP_JUDGE_BASE_URL="https://api.openai.com/v1"
-export BROWSECOMP_JUDGE_MODEL="gpt-4.1-mini-2025-04-14"
+export BROWSECOMP_JUDGE_BASE_URL="https://api.deepseek.com"
+export BROWSECOMP_JUDGE_MODEL="deepseek-flash"
 uv run --extra agent python scripts/validate_separate_verifier.py --task-id 1
 ```
 

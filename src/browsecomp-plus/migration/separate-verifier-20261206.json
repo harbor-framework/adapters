@@ -15,7 +15,7 @@
     "tests/test.sh": "8f8e91219031d8825f6b591a7c31aa1a29f605121f046c67fd6f2ac4f7c8e2a8",
     "tests/test_outputs.py": "0dc471ff72e27fa5dd1d55e026424aecbb1b27de4e5ef288793f2b32eb0a2160"
   },
-  "validation_status": "partial_live_negative_pending_judge_configuration",
+  "validation_status": "single_task_oracle_and_live_negative_passed",
   "oracle_control": {
     "control": "oracle",
     "trial_id": "c38af7a1-108f-47d8-a868-2cb12ffdc6ed",
@@ -60,8 +60,52 @@
     "result_sha256": "50e255db61ab20d7ac5306343e966e807f843ca9dd4fd5c2272e986101e781e8"
   },
   "model_solver_calls": 0,
-  "successful_live_judgments": 0,
-  "semantic_negative_verified": false,
+  "successful_live_judgments": 1,
+  "semantic_negative_verified": true,
   "historical_parity_modified": false,
-  "scope": "Native Harbor Docker artifact transfer and separate-verifier oracle; negative zero is inherited no-key fallback, NOT accepted semantic validation."
+  "scope": "Native Harbor Docker oracle and live wrong-submission controls on one task.",
+  "live_negative_validated_at_utc": "2026-12-06T13:20:14.896085+00:00",
+  "live_negative_task_checksum_files": {
+    "task.toml": "83178188728ac6b8d9edad73b8b89803df37505ec6b45ae221dbb30632aabd79",
+    "environment/Dockerfile": "79181444d3001edd8a0bd2bc590d8bd3781ae52391a58d8c17714611173c046c",
+    "environment/docker-compose.yaml": "33b50d3409e9baee5e151b5b86af1138397e694e0d53631e7f73d788798da098",
+    "tests/Dockerfile": "f212638bda6b90b5f8268f12a8ff8820b2870e036d0c10990bad8e184a576bea",
+    "tests/docker-compose.yaml": "8a96bcc5fe99e978ea0e1571e3120aed8fbf6b435cc94897d6beff1db918ba2c",
+    "tests/test.sh": "8f8e91219031d8825f6b591a7c31aa1a29f605121f046c67fd6f2ac4f7c8e2a8",
+    "tests/test_outputs.py": "2e83f2e2c43c44d91699858ec572407fd06b225424dcf6e92a8cf8ebaad94ac3"
+  },
+  "live_negative_control": {
+    "control": "wrong",
+    "trial_id": "3a1e571e-9bf9-45d7-884a-1132da370355",
+    "trial_name": "browsecomp-plus-1-wrong-verifier-controls-20261206-negative-deepseek",
+    "reward": 0.0,
+    "reward_valid": true,
+    "verifier_environment_mode": "separate",
+    "exception": null,
+    "agent_boundary_before_submission": {
+      "grader_visible": false,
+      "grader_code_visible": false,
+      "oracle_answer_visible": false,
+      "verifier_log_files_visible": false,
+      "judge_key_visible": false,
+      "judge_model_visible": false
+    },
+    "prediction_sha256": "d31e1383c0f1a2a7adfd5df106c2887619a218ee5a68330f9024913af76e565b",
+    "result_sha256": "beea09486675c656af2ff6dc57596248aae847fe775f8117bde255a22ca317be",
+    "live_judge_used": true,
+    "judge_request_budget": 1,
+    "judge_token_usage": {
+      "input": 464,
+      "output": 81
+    },
+    "parsed_correct": false
+  },
+  "live_judge": {
+    "endpoint_host": "api.deepseek.com",
+    "requested_model": "deepseek-flash",
+    "thinking": "disabled",
+    "max_output_tokens": 256,
+    "request_attempts": 1,
+    "request_attempts_basis": "One successful completion with a one-attempt outer loop and SDK retries disabled."
+  }
 }

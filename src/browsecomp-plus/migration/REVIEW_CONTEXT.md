@@ -172,4 +172,4 @@ parity result is claimed.
 
 ## December 6 separate-verifier follow-up
 
-The November 20 maintainer request is addressed by the separate-verifier code, Harbor 0.28.0 pin, and native single-task controls documented in [SEPARATE_VERIFIER_VALIDATION_20261206.md](SEPARATE_VERIFIER_VALIDATION_20261206.md). Oracle scores 1.0; a wrong submission scores 0.0 only through the no-key fallback, so the live semantic negative check remains pending a working judge configuration. The historical parity and full oracle evidence above are unchanged.
+The November 20 follow-up is covered by the independent verifier and native single-task controls. On Harbor 0.28.0, task 1 scored 1.0 with the oracle and 0.0 on a fixed wrong submission after a live `deepseek-flash` verdict. The run used one judge request. See [the dated validation report](SEPARATE_VERIFIER_VALIDATION_20261206.md).

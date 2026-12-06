@@ -170,9 +170,14 @@ def run_judge(question, response, correct_answer):
             )
         if api_key:
             import time
+            from urllib.parse import urlsplit
+
             from openai import OpenAI
 
-            client = OpenAI(api_key=api_key, base_url=base_url)
+            # The validation harness budgets one inference request per control.
+            single_request = os.environ.get("JUDGE_SINGLE_REQUEST") == "1"
+            client_options = {"max_retries": 0, "timeout": 45.0} if single_request else {}
+            client = OpenAI(api_key=api_key, base_url=base_url, **client_options)
             prompt = GRADER_TEMPLATE.format(
                 question=question, response=response, correct_answer=correct_answer
             )
@@ -186,22 +191,30 @@ def run_judge(question, response, correct_answer):
             }
             if not judge_model.lower().startswith("o"):
                 request_kwargs["temperature"] = 0.0
+            if base_url and urlsplit(base_url).hostname == "api.deepseek.com":
+                # Leave the 256-token allowance for the verdict, not reasoning.
+                request_kwargs["extra_body"] = {"thinking": {"type": "disabled"}}
 
             completion = None
-            max_retries = 5
-            for attempt in range(max_retries):
+            max_attempts = 1 if single_request else 5
+            for attempt in range(max_attempts):
                 try:
                     completion = client.chat.completions.create(**request_kwargs)
                     break
                 except Exception as e:
                     print(
-                        f"Judge API call failed (Attempt {attempt + 1}/{max_retries}): {e}"
+                        f"Judge API call failed (Attempt {attempt + 1}/{max_attempts}): {e}"
                     )
-                    if attempt == max_retries - 1:
+                    if attempt == max_attempts - 1:
                         raise
                     time.sleep(2**attempt)
 
             judge_output = completion.choices[0].message.content
+            if single_request and completion.usage is not None:
+                print(
+                    f"Judge token usage: {completion.usage.prompt_tokens} input, "
+                    f"{completion.usage.completion_tokens} output"
+                )
             print(f"Judge Output:\n{judge_output}")
             return parse_judge_response(judge_output)
     except Exception as e:

@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import shlex
 from datetime import datetime, timezone
 from importlib.metadata import version
@@ -81,6 +82,9 @@ async def run_control(task_dir: Path, output: Path, name: str) -> dict:
                 "delete": True,
                 "override_memory_mb": 2048,
             },
+            "verifier": {"env": {"JUDGE_SINGLE_REQUEST": "1"}}
+            if name == "wrong"
+            else {},
         }
     )
     trial = await Trial.create(config)
@@ -150,6 +154,9 @@ async def run_control(task_dir: Path, output: Path, name: str) -> dict:
         or "No LLM judge used." in logs
     ):
         raise RuntimeError("Negative control did not complete a live semantic judgment")
+    usage = re.search(
+        r"^Judge token usage: (\d+) input, (\d+) output$", logs, re.MULTILINE
+    )
     return {
         "control": name,
         "trial_id": str(result.id),
@@ -162,6 +169,10 @@ async def run_control(task_dir: Path, output: Path, name: str) -> dict:
         "prediction_sha256": sha256(artifact),
         "result_sha256": sha256(trial.paths.result_path),
         "live_judge_used": live_judge_used,
+        "judge_request_budget": 1 if name == "wrong" else 0,
+        "judge_token_usage": (
+            {"input": int(usage[1]), "output": int(usage[2])} if usage else None
+        ),
     }
 
 

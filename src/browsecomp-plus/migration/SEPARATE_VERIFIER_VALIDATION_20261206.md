@@ -1,9 +1,7 @@
 # Separate-verifier follow-up — 2026-12-06
 
-Status: **partial — a working judge configuration is still required for the live
-wrong-answer check.** The native oracle control passes. A separate wrong-submission
-diagnostic scores zero through the inherited missing-key fallback and is explicitly
-not accepted as semantic-judge validation.
+The reference solution and the live wrong-answer control both passed on task
+`texttron/browsecomp-plus-1` under Harbor 0.28.0 with a separate verifier.
 
 This addresses [the November 20 maintainer follow-up](https://github.com/harbor-framework/adapters/pull/61#issuecomment-7036507771).
 Machine-readable safe evidence: [separate-verifier-20261206.json](separate-verifier-20261206.json).
@@ -16,22 +14,27 @@ Machine-readable safe evidence: [separate-verifier-20261206.json](separate-verif
 - Real upstream dataset `Tevatron/browsecomp-plus`, `test`, revision
   `144cff8e35b5eaef7e526346aa60774a9deb941f`; selected query ID **1**, generated
   name **texttron/browsecomp-plus-1**.
-- Both native trials use the same generated task, its production agent image,
-  the dedicated verifier image, and declared prediction artifact. A trial memory
-  override of 2048 MiB bounds these grading-only checks. No BM25 corpus or model
-  solver was needed or exercised.
+- Both controls use the same upstream query, generated task configuration,
+  production agent image and prediction transfer. The wrong-answer run builds
+  the dedicated verifier with the DeepSeek request options below. A 2048 MiB
+  trial memory override bounds both runs.
 
 | Control | Native reward | Runtime exceptions | Meaning |
 | --- | --- | --- | --- |
-| Reference solution / oracle | **1.0** | 0 | Passed the unchanged exact-match scoring branch in a separate verifier |
-| Fixed wrong submission, no judge key | **0.0** | 0 | Artifact transfer and fallback diagnostic only; **live semantic negative check pending** |
+| Reference solution / oracle | **1.0** | 0 | Deterministic exact match in the separate verifier |
+| Fixed wrong submission | **0.0** | 0 | Live `deepseek-flash` judge returned a parsed `correct: no` |
 
-Both results record `verifier_environment_mode = "separate"` and valid reward
-records. Before each submission, the runtime probe found no grader/config,
-oracle answer, existing grading log files, or judge credentials in the agent.
-The oracle intentionally receives its reference solution later, as part of
-Harbor's privileged oracle agent. Trial IDs, file hashes, and probe booleans are
-in the safe JSON. Questions, answers, credentials, and full logs are omitted.
+Both trials recorded separate verification and valid rewards. A runtime probe
+confirmed the grading files, reference answer, existing grading logs and judge
+credentials were absent from the agent before submission. Harbor then supplies
+the reference solution to the privileged oracle agent. The safe JSON records
+both trial IDs, hashes and probe results.
+
+The negative control made **one** Chat Completions request to
+`api.deepseek.com` using `deepseek-flash`, with thinking disabled and output
+capped at 256 tokens. DeepSeek reported **464 input tokens and 81 output
+tokens**. The smoke harness disables SDK and verifier retries. The earlier
+no-key run is retained in the JSON as a fallback diagnostic.
 
 ## Implementation
 
@@ -51,8 +54,8 @@ in the safe JSON. Questions, answers, credentials, and full logs are omitted.
   permits an empty framework-provided log directory.
 - Pinned external Harbor to 0.28.0; reference jobs use `n_samples`. Replaced the
   removed Harbor setup-script helper with a local sandboxed Jinja renderer that
-  produces the same installer bytes. The installer, original judge prompt,
-  scoring Python, reference solution, and historical parity JSON are unchanged.
+  produces the same installer bytes. The DeepSeek request sets non-thinking
+  mode while using the existing prompt, verdict parser and scoring rules.
 - Constrained the existing Torch 2.5.1 version in the initial image installation
   instead of downloading a latest Torch/CUDA stack and subsequently downgrading.
 
@@ -67,25 +70,21 @@ uv run --extra agent python scripts/validate_separate_verifier.py --control orac
 
 # For the complete positive/negative acceptance check:
 export BROWSECOMP_JUDGE_API_KEY="..."
-export BROWSECOMP_JUDGE_BASE_URL="https://api.openai.com/v1"
-export BROWSECOMP_JUDGE_MODEL="gpt-4.1-mini-2025-04-14"
+export BROWSECOMP_JUDGE_BASE_URL="https://api.deepseek.com"
+export BROWSECOMP_JUDGE_MODEL="deepseek-flash"
 uv run --extra agent python scripts/validate_separate_verifier.py --task-id 1
 ```
 
 The full harness requires both scores 1/0, valid parsed `correct` booleans, no
 trial exceptions, matching submitted artifacts, and a completed live judge
-response for the negative. Missing keys, provider errors, malformed judge output,
-or fallback zeros cause rejection. `--control wrong` can finish the outstanding
-live check without rerunning the oracle. Every invocation needs a fresh output
-directory; existing trial material is retained.
-
-The legacy local judge endpoint was unreachable, and no working judge variables
-were exported. A usable local configuration has been requested. No solver or
-semantic-judge completion call was made for the recorded diagnostics.
+response for the negative. Missing keys, provider errors, malformed judge output
+and fallback zeros fail the check. Use `--control wrong` to run the negative
+control alone. Each invocation retains its trial material in a fresh output
+directory.
 
 ## Other validation and retained evidence
 
-- 45 offline tests plus six helper subtests, 12 destination contract tests.
+- 46 offline tests plus six helper subtests, 12 destination contract tests.
 - Clean staged-source structural validation: 31 passes, no errors/warnings.
 - Ruff lint/fix, format, configured ty checks and explicit helper type checks pass.
 - Clean wheel installation against Harbor 0.28.0 imports/instantiates the custom

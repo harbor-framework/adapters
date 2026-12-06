@@ -1,10 +1,13 @@
 """Offline checks for the separate grader boundary and submission contract."""
 
 import os
+import runpy
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 import yaml
@@ -12,6 +15,38 @@ import yaml
 from browsecomp_plus.adapter import BrowseCompPlusAdapter
 
 TEMPLATE = BrowseCompPlusAdapter.TEMPLATE_DIR
+
+
+def test_deepseek_control_disables_thinking_and_retries(monkeypatch, capsys):
+    openai = pytest.importorskip("openai")
+    request = Mock(
+        return_value=SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content="correct: no"))],
+            usage=SimpleNamespace(prompt_tokens=123, completion_tokens=17),
+        )
+    )
+    client = Mock(
+        return_value=SimpleNamespace(
+            chat=SimpleNamespace(completions=SimpleNamespace(create=request))
+        )
+    )
+    monkeypatch.setattr(openai, "OpenAI", client)
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-judge-key")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://api.deepseek.com")
+    monkeypatch.setenv("JUDGE_MODEL", "deepseek-flash")
+    monkeypatch.setenv("JUDGE_SINGLE_REQUEST", "1")
+    grade = runpy.run_path(str(TEMPLATE / "tests/test_outputs.py"))["run_judge"]
+
+    assert grade("Synthetic question", "wrong", "right")["correct"] is False
+    assert client.call_args.kwargs["max_retries"] == 0
+    assert request.call_args.kwargs["max_tokens"] == 256
+    assert request.call_args.kwargs["extra_body"] == {"thinking": {"type": "disabled"}}
+    assert "Judge token usage: 123 input, 17 output" in capsys.readouterr().out
+
+    request.reset_mock(side_effect=True)
+    request.side_effect = RuntimeError("synthetic network error")
+    assert grade("Synthetic question", "wrong", "right")["correct"] is False
+    assert request.call_count == 1
 
 
 def test_verifier_environment_has_its_own_build_and_only_submission_artifact():
