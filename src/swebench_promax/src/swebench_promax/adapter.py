@@ -69,7 +69,8 @@ def pinned_image(image_name: str, instance_id: str) -> str:
     """`repo:<id>` -> `repo:<id>-harbor-adapted@sha256:...` when the digest is known."""
     digest = IMAGE_DIGESTS.get(instance_id)
     if digest is None:
-        return image_name
+        raise KeyError(f"no pinned digest for {instance_id} in image_digests.json; refusing to fall back "
+                       f"to the mutable tag {image_name}")
     repo = image_name.rsplit(":", 1)[0]
     return f"{repo}:{instance_id}-harbor-adapted@{digest}"
 

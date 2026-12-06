@@ -45,8 +45,8 @@ Paper: https://openreview.net/forum?id=12gyjCxLXM
   container reaches grading.
 - Verifier runs with `network_mode = "no-network"`, matching the original offline grading.
 - During `agent.run()` the agent can reach only `api.openai.com` and `api.anthropic.com`
-  (`[agent] network_mode = "allowlist"`), so it cannot download the upstream fix; installing the agent
-  still has network.
+  (`[agent] network_mode = "allowlist"`), so it cannot reach code hosting or package registries and
+  cannot download the upstream fix; installing the agent still has network.
 - Oracle (`solution/solve.sh`) applies the reference patch with the same commands as the original
   harness (`git apply -v`, fallback `patch -p1`).
 - `--languages`, `--task-ids`, `--limit`, `--split parity` selection.
@@ -139,6 +139,7 @@ Reproduction (any OpenAI-compatible endpoint serving the model):
 
 ```bash
 export OPENAI_API_KEY=... OPENAI_BASE_URL=https://<endpoint>/v1
+export MSWEA_MODEL_RETRY_STOP_AFTER_ATTEMPT=40   # both sides, so rate-limit storms retry instead of aborting
 
 # Original side (SWE-Bench-ProMax repo, git checkout 70b684dc131a; copy src/swebench_promax/parity_task_ids.txt from this adapter)
 python src/inference/run_mini_swe_agent.py --model openai/deepseek-v4.1-flash \
@@ -149,7 +150,7 @@ python src/evaluation/test_run.py --pred runs/parity_run1/preds.json \
 # Harbor side
 uv run swebench_promax --split parity --output-dir datasets/swebench_promax_parity
 harbor run -p datasets/swebench_promax_parity -a mini-swe-agent -m openai/deepseek-v4.1-flash \
-    --ak version=2.4.6 --allow-agent-host <endpoint host> -n 4
+    --ak version=2.4.6 --allow-agent-host <endpoint host> --agent-setup-timeout-multiplier 3 -n 4
 ```
 
 ## Notes & Caveats
@@ -175,7 +176,9 @@ harbor run -p datasets/swebench_promax_parity -a mini-swe-agent -m openai/deepse
   (`/testbed`) and asking not to edit existing tests. The original side's runner uses the same wording.
 - **Agent network:** ProMax issues are recent and their fixes are public upstream, so the agent phase is
   restricted to LLM API hosts (same approach as the ProgramBench adapter). Add your endpoint with
-  `--allow-agent-host`.
+  `--allow-agent-host`. In the parity runs the allowlist was `api.openai.com`, `api.anthropic.com` and
+  `172.17.0.1`, the Docker bridge host serving the model endpoint; prefer the endpoint's own host. No
+  code-hosting or package host was allowed on either side.
 - **Oracle validation (2026-11-23):** `harbor run` (Harbor 0.26.0, local Docker) on all **170** tasks with the
   published, digest-pinned images, one job per agent with `-n 4`, separate verifier with no network: the
   `oracle` agent gives reward 1.0 on 170/170 and the `nop` agent gives 0.0 on 170/170, 0 exceptions.
