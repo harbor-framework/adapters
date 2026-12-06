@@ -50,9 +50,9 @@
       "llm_retry_error_logged": false
     }
   },
-  "started_at": "2026-12-06T13:32:00.120538+00:00",
+  "started_at": "2026-12-06T13:44:46.362551+00:00",
   "host_workaround": "Runtime-only network_mode=bridge Compose overlays for both sandboxes; Docker address-pool exhaustion; production templates unchanged",
-  "finished_at": "2026-12-06T13:32:29.072751+00:00",
+  "finished_at": "2026-12-06T13:45:14.471610+00:00",
   "docker_compose_projects_observed": [
     "browsecomp-001-gold-20261206__env",
     "browsecomp-001-gold-20261206__verifier__trial",
@@ -60,27 +60,18 @@
     "browsecomp-001-wrong-20261206__verifier__trial"
   ],
   "checks_passed": true,
-  "distinct_agent_and_verifier_containers_confirmed": true,
+  "source_commit": "fe5e0b1d3e37437cee89999acf56485aac6066dd",
+  "source_code_checksums_match_commit": true,
+  "official_dataset_zero_based_row": 0,
   "agent_container_destroyed_before_verifier_started": {
     "gold": true,
     "wrong": true
   },
-  "earlier_setup_attempts": [
-    {
-      "attempt": "initial",
-      "outcome": "No grading; legacy Compose mount variables unresolved; fixed in production template by removing obsolete Compose wrapper"
-    },
-    {
-      "attempt": "without host overlay",
-      "outcome": "No grading; Docker default address pools exhausted; no unrelated networks pruned"
-    }
-  ],
   "limitations": [
-    "Real separate-verifier and artifact-wiring smoke check only; not full-dataset oracle or agent parity.",
-    "Credentials explicitly absent: gold exact-match and wrong strict fallback exercised; LLM judge branch not exercised.",
-    "Runtime-only bridge Compose overlays were added to private agent/verifier fixture copies to bypass host address-pool exhaustion; production templates were not altered for this workaround.",
-    "Full task questions, expected answers, submissions, raw grader logs and build contexts remain private."
-  ],
-  "source_base_commit": "24598a73d454d12ae44c4f55f0d281e14cd4de29",
-  "source_state": "Uncommitted verifier follow-up during validation; source code checksums supplied separately for final commit correlation."
+    "One real-task separate-verifier/artifact-wiring check; not full-dataset oracle or solver parity.",
+    "No judge credentials; reference uses existing exact match, wrong uses existing strict fallback. LLM judge branch not tested.",
+    "Runtime-only Compose network_mode=bridge overlays in both private environment copies bypass local Docker address-pool exhaustion. Production templates remain unchanged by this host workaround.",
+    "Known-wrong fixture changes only its utility oracle solution; prompts and grading code remain unchanged.",
+    "Protected benchmark content, submissions and raw grader logs are retained privately, outside this public evidence."
+  ]
 }

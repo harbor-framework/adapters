@@ -1,6 +1,6 @@
 {
   "src/browsecomp/src/browsecomp/__init__.py": "a9a087313f189b2271d126dc72f11d740940b4ea1472795d3be412da386780eb",
-  "src/browsecomp/src/browsecomp/adapter.py": "478160cde52ee7b74978fcbdd1f6c12efcacb655095256cd7d3ab5b60aeaeb65",
+  "src/browsecomp/src/browsecomp/adapter.py": "651a00a0e5ef849a82fe808fed7615c33c91e878b2a6787f33c94a9c4fc30ba6",
   "src/browsecomp/src/browsecomp/answer_sources.py": "c68d56c9bfd3ee63bfed5fa35a0cb3c5d9aa9053f15668f07fe95a11720365a8",
   "src/browsecomp/src/browsecomp/main.py": "849c8764131facf4dd1dc986bce03119d60c95bbf7ea33087572b075755560b8",
   "src/browsecomp/src/browsecomp/official.py": "a2e3f9a41ace41491d6dd63191fcf70d596412542b1a9df520e6f3eb3c835eee",

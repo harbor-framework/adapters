@@ -1,84 +1,72 @@
 [
   {
-    "time_unix_seconds": 1796563923,
-    "time_unix_nanoseconds": 1796563923837227209,
+    "time_unix_nanoseconds": 1796564693101402301,
     "action": "start",
     "project": "browsecomp-001-gold-20261206__env",
     "container": "browsecomp-001-gold-20261206__env-main-1"
   },
   {
-    "time_unix_seconds": 1796563926,
-    "time_unix_nanoseconds": 1796563926449998752,
+    "time_unix_nanoseconds": 1796564695765527094,
     "action": "die",
     "project": "browsecomp-001-gold-20261206__env",
     "container": "browsecomp-001-gold-20261206__env-main-1"
   },
   {
-    "time_unix_seconds": 1796563926,
-    "time_unix_nanoseconds": 1796563926471870335,
+    "time_unix_nanoseconds": 1796564695800691177,
     "action": "destroy",
     "project": "browsecomp-001-gold-20261206__env",
     "container": "browsecomp-001-gold-20261206__env-main-1"
   },
   {
-    "time_unix_seconds": 1796563935,
-    "time_unix_nanoseconds": 1796563935306312548,
+    "time_unix_nanoseconds": 1796564699154278929,
     "action": "start",
     "project": "browsecomp-001-gold-20261206__verifier__trial",
     "container": "browsecomp-001-gold-20261206__verifier__trial-main-1"
   },
   {
-    "time_unix_seconds": 1796563937,
-    "time_unix_nanoseconds": 1796563937989383799,
+    "time_unix_nanoseconds": 1796564701917325514,
     "action": "die",
     "project": "browsecomp-001-gold-20261206__verifier__trial",
     "container": "browsecomp-001-gold-20261206__verifier__trial-main-1"
   },
   {
-    "time_unix_seconds": 1796563938,
-    "time_unix_nanoseconds": 1796563938015164715,
+    "time_unix_nanoseconds": 1796564701950140597,
     "action": "destroy",
     "project": "browsecomp-001-gold-20261206__verifier__trial",
     "container": "browsecomp-001-gold-20261206__verifier__trial-main-1"
   },
   {
-    "time_unix_seconds": 1796563941,
-    "time_unix_nanoseconds": 1796563941119401259,
+    "time_unix_nanoseconds": 1796564705670297418,
     "action": "start",
     "project": "browsecomp-001-wrong-20261206__env",
     "container": "browsecomp-001-wrong-20261206__env-main-1"
   },
   {
-    "time_unix_seconds": 1796563943,
-    "time_unix_nanoseconds": 1796563943674822760,
+    "time_unix_nanoseconds": 1796564708324615419,
     "action": "die",
     "project": "browsecomp-001-wrong-20261206__env",
     "container": "browsecomp-001-wrong-20261206__env-main-1"
   },
   {
-    "time_unix_seconds": 1796563943,
-    "time_unix_nanoseconds": 1796563943702151968,
+    "time_unix_nanoseconds": 1796564708352139336,
     "action": "destroy",
     "project": "browsecomp-001-wrong-20261206__env",
     "container": "browsecomp-001-wrong-20261206__env-main-1"
   },
   {
-    "time_unix_seconds": 1796563945,
-    "time_unix_nanoseconds": 1796563945930165803,
+    "time_unix_nanoseconds": 1796564711170530462,
     "action": "start",
     "project": "browsecomp-001-wrong-20261206__verifier__trial",
     "container": "browsecomp-001-wrong-20261206__verifier__trial-main-1"
   },
   {
-    "time_unix_seconds": 1796563948,
-    "time_unix_nanoseconds": 1796563948598606304,
+    "time_unix_nanoseconds": 1796564713910393922,
     "action": "die",
     "project": "browsecomp-001-wrong-20261206__verifier__trial",
     "container": "browsecomp-001-wrong-20261206__verifier__trial-main-1"
   },
   {
-    "time_unix_seconds": 1796563948,
-    "time_unix_nanoseconds": 1796563948625756971,
+    "time_unix_nanoseconds": 1796564713947447713,
     "action": "destroy",
     "project": "browsecomp-001-wrong-20261206__verifier__trial",
     "container": "browsecomp-001-wrong-20261206__verifier__trial-main-1"
