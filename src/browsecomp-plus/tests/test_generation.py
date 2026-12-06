@@ -73,6 +73,20 @@ def test_generation_keeps_answer_out_of_environment_assets(
     assert "../solution" not in volume_sources
     task_config = tomllib.loads((task_dir / "task.toml").read_text())
     assert task_config["task"]["name"] == "texttron/browsecomp-plus-synthetic-id"
+    assert task_config["artifacts"] == [
+        {"source": "/app/prediction.txt", "destination": "prediction.txt"}
+    ]
+    assert task_config["verifier"]["environment_mode"] == "separate"
+    assert task_config["verifier"]["environment"]["network_mode"] == "public"
+    assert (task_dir / "tests/Dockerfile").is_file()
+    assert (
+        "COPY test.sh test_outputs.py config.json /tests/"
+        in (task_dir / "tests/Dockerfile").read_text()
+    )
+    assert (
+        "HOST_VERIFIER_LOGS_PATH"
+        not in (task_dir / "environment/docker-compose.yaml").read_text()
+    )
     assert "__TASK_NAME__" not in (task_dir / "task.toml").read_text()
     for script in [task_dir / "solution/solve.sh", task_dir / "tests/test.sh"]:
         assert script.stat().st_mode & 0o111

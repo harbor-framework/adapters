@@ -1,6 +1,6 @@
 # Run from src/browsecomp-plus after generating datasets/browsecomp-plus.
 jobs_dir: jobs
-n_attempts: 1
+n_samples: 1
 agents:
   - name: oracle
 # Custom agent alternative (requires --extra agent and API credentials):
@@ -11,7 +11,7 @@ agents:
 #       max_turns: 30
 #       max_tokens: 10000
 #     env:
-#       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+#       OPENAI_API_KEY: ${OPENAI_API_KEY}
 #       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
 environment:
   type: docker
@@ -19,9 +19,9 @@ environment:
   delete: true
 verifier:
   env:
-    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-    OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
-    JUDGE_MODEL: gpt-5-mini
+    OPENAI_API_KEY: ${BROWSECOMP_JUDGE_API_KEY:-}
+    OPENAI_BASE_URL: ${BROWSECOMP_JUDGE_BASE_URL:-https://api.openai.com/v1}
+    JUDGE_MODEL: ${BROWSECOMP_JUDGE_MODEL:-gpt-5-mini}
 n_concurrent_trials: 2
 datasets:
   - path: datasets/browsecomp-plus

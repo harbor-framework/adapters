@@ -168,3 +168,8 @@ variant from `texttron/BrowseComp-Plus`. Their task counts, retrieval settings,
 reference agents, and parity artifacts must not be conflated. Cross-link the
 contributions for review coordination; no shared implementation or combined
 parity result is claimed.
+
+
+## December 6 separate-verifier follow-up
+
+The November 20 maintainer request is addressed by the separate-verifier code, Harbor 0.28.0 pin, and native single-task controls documented in [SEPARATE_VERIFIER_VALIDATION_20261206.md](SEPARATE_VERIFIER_VALIDATION_20261206.md). Oracle scores 1.0; a wrong submission scores 0.0 only through the no-key fallback, so the live semantic negative check remains pending a working judge configuration. The historical parity and full oracle evidence above are unchanged.

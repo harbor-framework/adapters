@@ -41,8 +41,10 @@ jobs:
         run: >-
           uv run --locked --extra agent python -c
           "from pathlib import Path;
+          from importlib.metadata import version;
           from browsecomp_plus.deep_research_agent import DeepResearchAgent;
           import browsecomp_plus.deep_research_agent as agent;
-          assert DeepResearchAgent.version(None) == '1.0.11';
+          print('Harbor compatibility baseline:', version('harbor'));
+          assert DeepResearchAgent(logs_dir=Path('.')).version() == '1.0.11';
           assert (Path(agent.__file__).parent / 'install-deep-research-agent.sh.j2').is_file()"
         working-directory: src/browsecomp-plus

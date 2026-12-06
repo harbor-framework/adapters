@@ -291,6 +291,12 @@ class BrowseCompPlusAdapter(BaseAdapter):
             "tests/test_outputs.py", task_paths.tests_dir / "test_outputs.py"
         )
         self._copy_template_file(
+            "tests/Dockerfile", task_paths.tests_dir / "Dockerfile"
+        )
+        self._copy_template_file(
+            "tests/docker-compose.yaml", task_paths.tests_dir / "docker-compose.yaml"
+        )
+        self._copy_template_file(
             "environment/Dockerfile", task_paths.environment_dir / "Dockerfile"
         )
 

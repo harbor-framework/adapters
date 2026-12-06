@@ -8,13 +8,14 @@ RUN set -eux; \
     echo 'ALL ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers
 
 # pandas, numpy, requests: from user example (pinned versions)
-# openai: for LLM judge support in test_outputs.py
+# openai: for the custom solver; grader dependencies live in tests/Dockerfile
 # openpyxl: for Excel support (pandas dependency)
 # transformers: for tokenizer support
 # pyserini/faiss/torch: retrieval dependencies baked into the task image so the
 # same Dockerfile works for both local Docker and remote providers like Daytona.
-RUN pip install --no-cache-dir pandas==2.0.3 numpy==1.24.3 requests==2.31.0 openai openpyxl transformers pyserini faiss-cpu
-RUN pip install --no-cache-dir torch==2.5.1
+# Constrain Torch during the initial resolve; installing it afterwards first
+# downloads an unrelated latest Torch/CUDA stack only to downgrade it again.
+RUN pip install --no-cache-dir pandas==2.0.3 numpy==1.24.3 requests==2.31.0 openai openpyxl transformers pyserini faiss-cpu torch==2.5.1
 
 ENV HF_HOME=/app/hf_home
 

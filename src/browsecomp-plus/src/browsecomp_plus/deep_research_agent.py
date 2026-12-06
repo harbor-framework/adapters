@@ -17,7 +17,8 @@ from pathlib import Path
 from harbor.agents.installed.base import BaseInstalledAgent, with_prompt_template
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
-from harbor.utils.templating import render_setup_script
+from jinja2 import FileSystemLoader, StrictUndefined
+from jinja2.sandbox import SandboxedEnvironment
 
 
 class DeepResearchAgent(BaseInstalledAgent):
@@ -50,7 +51,16 @@ class DeepResearchAgent(BaseInstalledAgent):
         return Path(__file__).parent / "install-deep-research-agent.sh.j2"
 
     async def install(self, environment: BaseEnvironment) -> None:
-        rendered_script = render_setup_script(self._install_agent_template_path, {})
+        # Harbor 0.28 no longer exposes render_setup_script. Retain the legacy
+        # whitespace settings so this migration preserves the embedded runner.
+        template_path = self._install_agent_template_path
+        template_environment = SandboxedEnvironment(
+            loader=FileSystemLoader(template_path.parent),
+            undefined=StrictUndefined,
+            trim_blocks=True,
+            lstrip_blocks=True,
+        )
+        rendered_script = template_environment.get_template(template_path.name).render()
         local_copy = self.logs_dir / "install_deep_research_agent.sh"
         local_copy.write_text(rendered_script)
         await environment.upload_file(
