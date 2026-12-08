@@ -12,8 +12,8 @@ def write_dataset_toml(output_dir: Path, task_dirs: list[Path]) -> None:
         "",
         "[dataset]",
         'name = "tracelite-ai/twinenv-bench"',
-        'version = "1.0.0"',
-        'description = "TwinEnv-Bench: 117 counterfactual OS environment adaptation tasks (234 paired base/target cells)"',
+        'version = "1.1.0"',
+        'description = "TwinEnv-Bench: 93 Balanced-3 counterfactual OS environment adaptation tasks (186 paired base/target cells)"',
         'authors = [{ name = "TraceLite AI", email = "contact@tracelite.ai" }]',
         "",
     ]

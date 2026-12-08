@@ -7,7 +7,7 @@
     "original_benchmark": [
       {
         "split": "full",
-        "size": 234,
+        "size": 186,
         "harness": "agent",
         "supported_agents": [
           "claude-code",
@@ -16,16 +16,16 @@
           "openhands"
         ],
         "adaptable": true,
-        "notes": "117 counterfactual OS environment adaptation tasks x 2 paired cells (base and target) = 234 Harbor tasks."
+        "notes": "93 Balanced-3 counterfactual OS environment adaptation tasks (31 mechanisms x 3 tasks) x 2 paired cells (base and target) = 186 Harbor tasks."
       }
     ],
     "harbor_adapter": [
       {
         "split": "full",
-        "adapted_benchmark_size": 234,
-        "parity_benchmark_size": 234,
+        "adapted_benchmark_size": 186,
+        "parity_benchmark_size": 186,
         "parity_sampling_rate": 1.0,
-        "registry_benchmark_size": 234
+        "registry_benchmark_size": 186
       }
     ]
   }

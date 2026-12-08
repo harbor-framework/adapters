@@ -1,25 +1,26 @@
-# TwinEnv-Bench Harbor Adapter
+# TwinEnv-Bench Harbor Adapter (v1.1)
 
-Harbor adapter for [**TraceLite-AI/TwinEnv-Bench**](https://huggingface.co/datasets/TraceLite-AI/TwinEnv-Bench) (117 counterfactual OS environment adaptation tasks × 2 paired cells `base` / `target` = **234 Harbor tasks**).
+Harbor adapter for [**TraceLite-AI/TwinEnv-Bench**](https://github.com/TraceLite-AI/TwinEnv-Bench) (**93 Balanced-3 counterfactual OS environment adaptation tasks** × 2 paired `base` / `target` cells = **186 Harbor tasks**, strictly balanced at 3 tasks per mechanism across 31 verified single-variable OS shift mechanisms).
 
 ## Quick Start
 
 ```bash
-# 1. Build the 6 base sandbox images (+ optional tlsbx-mitm:1 for E4.2 read-only MITM tasks)
-bash build_images.sh
+# 1. Build the base sandbox images (+ optional tlsbx-mitm:1 for E4.2 read-only HTTP tasks)
+git clone --branch v1.1 https://github.com/TraceLite-AI/TwinEnv-Bench.git
+cd TwinEnv-Bench && bash build_images.sh
 
-# 2. Generate all 234 Harbor tasks and dataset.toml
+# 2. Generate all 186 Harbor tasks and dataset.toml
 PYTHONPATH=src python3 -m twinenv_bench.main \
   --source-dir /path/to/TwinEnv-Bench \
   --output-dir ./harbor-twinenv-bench
 
-# 3. Lint and verify with Harbor
-harbor lint harbor-twinenv-bench/e*-*
-harbor run -p harbor-twinenv-bench -a nop -n 8
-harbor run -p harbor-twinenv-bench -a oracle -n 8
+# 3. Verify with Harbor
+harbor run -p harbor-twinenv-bench -a oracle -n 10
 ```
 
 ## Verification Summary (Harbor v0.26.0)
-- **Lint**: **234 / 234** tasks pass `harbor lint` with 0 schema errors.
-- **4-Profile Smoke Test (`nop` / `oracle`)**: **8 / 8** `nop` = `0.0`, **8 / 8** `oracle` = `1.0`.
-- **Full 234-Cell Oracle Verification**: **234 / 234 (100.0%, 0 exceptions)** pass across all 5 OS layers (`E1–E5`), 4 runtime profiles (`base_container`, `variant_sandbox`, `host_scheduled`, `host_isolated`), and Docker Compose sidecars (`tlsbx-proxy`, `tlsbx-mitm`, `iptables`, `read_only` volumes, `cap_drop: ALL`, `prlimit`, `fs-casefold`).
+- **Generated Tasks**: **186 / 186** paired Harbor tasks (`93 base + 93 target`) + `dataset.toml`
+- **`harbor lint`**: **0 schema errors** across all 186 tasks (only expected `shared-verifier` and 6 `compose-privileged` / 1 `NET_ADMIN` advisories inherent to in-container `/workspace` grading, ext4 `casefold`/mounts, and `iptables`).
+- **4-Profile `nop` Smoke Test**: **8 / 8** (`Mean = 0.000`, `0` exceptions) across `base_container`, `variant_sandbox`, `host_scheduled`, and `host_isolated`.
+- **Full 186-Cell `oracle` Verification**: **186 / 186 (`Mean = 1.000`, 0 exceptions, 6m 37s)** across all 5 OS layers (`E1–E5`), all 4 runtime profiles, Docker Compose sidecars (`tlsbx-proxy`, `tlsbx-mitm`), `init: true` zombie reaping (`NV52`), runtime `--tmpfs` initialization (`NV47`), `read_only` volumes, `cap_drop: ALL`, `prlimit`, and `fs-casefold`.
+- **Production Coding Agent Validation (`Codex CLI 0.172.0` via Harbor `0.26.0`)**: Executed across 37 twin-cell `base_container` tasks (`74` trials) on `gpt-6.1-sol`: saturates `base` at **100.0% (34/34)** on clean non-`libfaketime` pairs yet drops to **38.2% (13/34)** Target (**32.0%**, `8/25` Deployment-Latent).

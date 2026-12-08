@@ -1,4 +1,4 @@
-"""Harbor adapter for TraceLite-AI/TwinEnv-Bench (117 counterfactual tasks, 234 twin cells)."""
+"""Harbor adapter for TraceLite-AI/TwinEnv-Bench (93 Balanced-3 counterfactual tasks, 186 twin cells)."""
 from __future__ import annotations
 
 import json
@@ -77,7 +77,7 @@ def _parse_docker_flags(flags: list[str]) -> dict[str, Any]:
 
 def _yaml_dump_compose(svc: dict[str, Any], sidecar: str | None = None) -> str:
     """Emit a clean minimal docker-compose.yaml for Harbor without external PyYAML dependency."""
-    lines = ["services:", "  main:", "    build:", "      context: .", "      dockerfile: Dockerfile"]
+    lines = ["services:", "  main:", "    build:", "      context: .", "      dockerfile: Dockerfile", "    init: true"]
     if svc.get("privileged"):
         lines.append("    privileged: true")
     if svc.get("read_only"):
@@ -284,7 +284,7 @@ class TwinEnvBenchAdapter:
         variant_setup = spec["variant_setup"] or ""
         setup_files_src = task_dir / "setup_files"
 
-        task_setup_runtime = _needs_runtime_setup(setup_text)
+        task_setup_runtime = _needs_runtime_setup(setup_text) or any(f == "--tmpfs" for f in spec["docker_flags"])
         variant_setup_runtime = _needs_runtime_setup(variant_setup)
         sidecar = None
         if spec["sandbox_id"] == "net-proxy":
