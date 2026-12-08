@@ -8,19 +8,23 @@ from .adapter import TwinEnvBenchAdapter
 
 def write_dataset_toml(output_dir: Path, task_dirs: list[Path]) -> None:
     lines = [
-        'schema_version = "1.0"',
+        "# Harbor v0.26 dataset manifest for tracelite-ai/twinenv-bench",
+        "# After publishing tasks (harbor publish --tasks-only), run `harbor sync --upgrade` to populate SHA-256 digests.",
         "",
         "[dataset]",
         'name = "tracelite-ai/twinenv-bench"',
-        'version = "1.1.0"',
-        'description = "TwinEnv-Bench: 93 Balanced-3 counterfactual OS environment adaptation tasks (186 paired base/target cells)"',
-        'authors = [{ name = "TraceLite AI", email = "contact@tracelite.ai" }]',
+        'description = "TwinEnv-Bench v1.1 (Balanced-3): 93 counterfactual OS environment adaptation tasks (31 mechanisms x 3 tasks) across 2 paired base/target cells = 186 Harbor tasks."',
+        'keywords = ["twinenv-bench", "environment-adaptation", "coding-agents", "counterfactual", "os-sandbox"]',
+        "[[dataset.authors]]",
+        'name = "TraceLite AI"',
+        'email = "contact@tracelite.ai"',
         "",
     ]
     for td in sorted(task_dirs):
         lines.extend([
             "[[tasks]]",
-            f'path = "{td.name}"',
+            f'name = "tracelite-ai/twinenv-bench__{td.name}"',
+            'digest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"',
             "",
         ])
     (output_dir / "dataset.toml").write_text("\n".join(lines), encoding="utf-8")

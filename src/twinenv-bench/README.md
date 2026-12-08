@@ -14,9 +14,17 @@ PYTHONPATH=src python3 -m twinenv_bench.main \
   --source-dir /path/to/TwinEnv-Bench \
   --output-dir ./harbor-twinenv-bench
 
-# 3. Verify with Harbor
+# 3. Verify with Harbor (local path or published Harbor Hub dataset)
 harbor run -p harbor-twinenv-bench -a oracle -n 10
+# Or run directly from Harbor Hub (after building the base images above):
+harbor run -d tracelite-ai/twinenv-bench@v1.1 -a oracle -n 10
 ```
+
+## Links
+- **Harbor Hub Dataset (`v1.1` / `latest`, Public)**: https://hub.harborframework.com/datasets/tracelite-ai/twinenv-bench
+- **Source Repository (`v1.1`)**: https://github.com/TraceLite-AI/TwinEnv-Bench (`200ffc50399cad720df0bfbe19847e222fd6907c`)
+- **Hugging Face Dataset & 9,423 Sanitized Trajectories**: https://huggingface.co/datasets/TraceLite-AI/TwinEnv-Bench
+- **Interactive Leaderboard Space**: https://huggingface.co/spaces/TraceLite-AI/TwinEnv-Bench
 
 ## Verification Summary (Harbor v0.26.0)
 - **Generated Tasks**: **186 / 186** paired Harbor tasks (`93 base + 93 target`) + `dataset.toml`
