@@ -12,6 +12,7 @@ This adapter converts [4DCodeBench](https://github.com/4DCodeBench/4DCodeBench) 
 - Splits: 100 **synthetic** cases, which have published reference 4D worlds, and 100 **real-world** cases, which have none. One Harbor task per case, 200 in all.
 - Requirements: a Linux host with an NVIDIA GPU, at least 72 GiB of RAM and about 300 GB of disk (see [Installation / Prerequisites](#installation--prerequisites)).
 - Status: work in progress. Task generation, the verifier and the reward conversion are done for both splits, and the oracle and scorer checks below are done. Parity has not been run.
+- To run it: [Installation / Prerequisites](#installation--prerequisites), then [Usage](#usage-create-task-directories), then [Run Evaluation](#run-evaluation--harness).
 
 ## What is 4DCodeBench?
 
@@ -37,7 +38,7 @@ Additional metrics (TIPS, GeoPhys, Uni3D, Occupancy DTW) and geometry-quality ch
 - **Original instruction and environment.** `instruction.md` is the upstream `harness/agent_context/TASK.md`. The agent gets the same `/task/` files and `/input/reference.mp4` as upstream `harness/runtime/infer.py` mounts, in an image built `FROM` the upstream agent image (CUDA 13, Blender 5.2, PyTorch, FFmpeg).
 - **Original scorer, separate verifier.** `environment_mode = "separate"`: the verifier image is built `FROM` the upstream scorer image plus its checkpoints, and holds the case's private reference data. Only `/workspace/world` and `/workspace/solution` cross from the agent, the two directories the upstream harness collects. The verifier has no network, as upstream.
 - **Every metric is a reward key.** `/logs/verifier/reward.json` holds one key per scorer metric plus `executable` (see [Rewards](#rewards)). Nothing is re-implemented, rescaled or combined.
-- **Dataset metric.** `metric.py` (written to the dataset root) averages each key over the trials that report it, as the original aggregates them.
+- **Dataset metric.** `metric.py` (written to the dataset root) averages each key over the trials that report it, as the original aggregates them. This equals upstream's per-case-then-mean whenever every case has the same number of trials.
 - **Oracle.** Synthetic: `solution/solve.sh` submits the published reference world. Real: no oracle exists (see [Oracle](#oracle)).
 - **No custom agents.** Harbor's standard installed agents (`claude-code`, `codex`, ...) run the tasks.
 
@@ -45,11 +46,13 @@ Additional metrics (TIPS, GeoPhys, Uni3D, Occupancy DTW) and geometry-quality ch
 
 | Scorer reading | Harbor reward |
 |---|---|
-| a number | unchanged; every key is in [0, 1], higher better, except `depth_error`: [0, 2], **lower** better |
+| a number | unchanged; every key is in [0, 1], higher better, except `depth_error`: [0, 2], **lower** better, as upstream defines it (not inverted) |
 | `error` | the metric's worst value (0, or 2 for `depth_error`), as `docs/spec.md` aggregates it |
 | `error` from a closed world gate, on the five geometry-quality keys | left out: upstream averages geometry quality over runs that pass the gate |
 | `not_applicable`, `excluded`, `uncomputable` | left out |
 | (both gates pass) | `executable` = 1, else 0 |
+
+`executable` is the gate verdict. The upstream viewer also requires the agent CLI to exit 0; Harbor records agent failures separately.
 
 Upstream's scorer writes per-metric readings only; the paper's Overall score (the mean of the five families) is not part of the released code, so the adapter writes no combined score. Which key, if any, should be the primary one is open with the Harbor team.
 
@@ -117,7 +120,7 @@ export ANTHROPIC_API_KEY=...        # or CLAUDE_CODE_OAUTH_TOKEN (`claude setup-
 harbor trial start -p datasets/4dcodebench/synthetic-b-01 -a claude-code -m anthropic/claude-opus-5-5
 ```
 
-For Codex, set `OPENAI_API_KEY`, or `CODEX_AUTH_JSON_PATH=~/.codex/auth.json` for a ChatGPT login. An agent run may take up to the 6 h budget in `task.toml` (as upstream); scoring then takes a few minutes per case, up to about 30 minutes on the largest scenes.
+For Codex, set `OPENAI_API_KEY`, or `CODEX_AUTH_JSON_PATH=~/.codex/auth.json` for a ChatGPT login. An agent run may take up to the 6 h budget in `task.toml` (as upstream); scoring then takes a few minutes per case, up to about 30 minutes on the largest scenes. The paper reports 3,600 agent runs taking 5,983 hours and $16,495 in all, about 1.7 h and $4.6 per run on average.
 
 ### Reading the results
 
@@ -169,9 +172,9 @@ Parity has **not** been run. Agents, models, the subset and the number of runs a
 Proposed plan (not yet agreed):
 
 - Start with a fixed subset of 10–20 synthetic cases covering every scene family, then the real split; report each split separately.
-- The same agent CLI at a pinned version, model and effort on both sides: upstream `harness/runtime/infer.py` with the `4dcb/agent:dev` image, and Harbor's installed agent with kwargs that reproduce the upstream command line (for Claude Code, `permission_mode: dontAsk` and upstream's `allowed_tools`, since Harbor's default is `bypassPermissions`). `run_4dcodebench.yaml` has the kwargs.
+- The same agent CLI at a pinned version (the upstream agent image installs Claude Code and Codex unpinned), model and effort on both sides: upstream `harness/runtime/infer.py` with the `4dcb/agent:dev` image, and Harbor's installed agent with kwargs that reproduce the upstream command line (for Claude Code, `permission_mode: dontAsk` and upstream's `allowed_tools`, since Harbor's default is `bypassPermissions`). `run_4dcodebench.yaml` has the kwargs.
 - The same images, GPU type and scorer resources (8 CPUs, 64 GiB, 1 GPU) on both sides; at least 3 runs per side.
-- Apply `rewards.py` to the original scorer's output too, so that only the agent runs differ; report each metric's mean ± SEM over runs. `flow_distribution` needs a small tolerance (see [Notes & Caveats](#notes--caveats)).
+- Apply `rewards.py` to the original scorer's output too, so that only the agent runs differ; report each metric's mean ± SEM over runs. `flow_distribution` needs a small tolerance (see [`flow_distribution` is not exactly reproducible](#flow_distribution-is-not-exactly-reproducible)).
 
 ### Oracle and scorer checks
 
@@ -194,7 +197,7 @@ The real split has no reference world, hence no oracle. Instead, five fixed diag
 - `empty` and `shortvideo` (one frame short): video gate closed;
 - `nodynamics` and `invalidworld` (the static wall moves): world gate closed.
 
-`scripts/real_pilot/run_pilot.sh` runs both sides and the comparison. Separately, Codex reconstructed two of these cases end to end; both sides agreed on all 18 readings on one, and on 17 on the other (`flow_distribution`, see Notes & Caveats). That run used a non-standard Codex sandbox and is not parity.
+`scripts/real_pilot/run_pilot.sh` runs both sides and the comparison. Separately, Codex reconstructed two of these cases end to end; both sides agreed on all 18 readings on one, and on 17 on the other (see [`flow_distribution` is not exactly reproducible](#flow_distribution-is-not-exactly-reproducible)). That run used a non-standard Codex sandbox and is not parity.
 
 ## Notes & Caveats
 
@@ -218,22 +221,15 @@ None of these is reported upstream yet.
 
 `flow_distribution` (real cases) compares the reference video's optical flow (RAFT) with the flow of the agent's render. Upstream's scorer does not compute it deterministically on the GPU: rescoring the same submission varied by about 0.002, on both sides (0.5736–0.5756). Every other key is exactly reproducible. Parity needs a small tolerance on this key. Not yet reported upstream.
 
-### Other notes
+### Agent environment and data
 
-- **`depth_error` is lower-is-better, in [0, 2]**, as upstream defines it; the adapter does not invert it. All other keys are in [0, 1], higher better.
-- **`executable`** is the gate verdict. The upstream viewer also requires the agent CLI to exit 0; Harbor records agent failures separately.
-- **`metric.py` averages over trials**, which equals upstream's per-case-then-mean whenever every case has the same number of trials.
 - **Agent network.** Upstream gives the agent a public network, and so does the adapter. The synthetic reference worlds are public on Hugging Face, so an agent with internet access could download its case's answer, upstream and here alike. `--agent-network allowlist` restricts the agent to its inference host; parity would have to apply that on both sides.
 - **No leakage through packaging.** The agent image contains only the task context and the video. Reference worlds, estimates and checkpoints are only in the verifier image and in `solution/`, which Harbor uploads only for the oracle.
-- **Gated checkpoints.** The scorer uses Meta's DINOv3, which is gated on Hugging Face: each user needs a Hugging Face account with approved access to download it. The `4dcb/scorer-checkpoints:dev` image contains it, so keep that image local and never push it to a public registry.
 - **Redistribution.** 23 of the 100 real videos are not redistributed by the authors; upstream's `download_data.py` rebuilds them from their public sources. The Hugging Face datasets declare no licence. Both must be settled before the dataset is published to the registry, as must where a dataset of this size (about 120 GB of reference data) should live.
-- **Unpinned agent CLIs.** The upstream agent image installs Claude Code and Codex unpinned; pin the version on both sides for parity.
-- **Cost.** The paper reports 3,600 agent runs taking 5,983 hours and $16,495 in all, about 1.7 h and $4.6 per run on average.
-- **Only single-GPU hosts have been tested.**
 
 ## Installation / Prerequisites
 
-1. **Host.** x86_64 Linux with one NVIDIA GPU and a driver for CUDA 13 (R580 or newer); Docker with Compose v2 and the NVIDIA Container Toolkit; at least 8 CPUs and 72 GiB of RAM (the scorer may use 64 GiB); about 160 GB of disk for the images and 120 GB for the data.
+1. **Host.** x86_64 Linux with one NVIDIA GPU and a driver for CUDA 13 (R580 or newer); Docker with Compose v2 and the NVIDIA Container Toolkit; at least 8 CPUs and 72 GiB of RAM (the scorer may use 64 GiB); about 160 GB of disk for the images and 120 GB for the data. Only single-GPU hosts have been tested.
 
 2. **Tools** (with `uv` installed):
 
@@ -260,7 +256,7 @@ None of these is reported upstream yet.
 
    To fetch only a few cases, run `uv run scripts/fetch_case.py --repo "$UPSTREAM" --root /data/4dcb synthetic/B_01` from `src/4dcodebench`; it writes the same layout under `--root`.
 
-5. **Checkpoints** (about 6.7 GB). DINOv3 is gated: request access to [facebook/dinov3-vitl16-pretrain-lvd1689m](https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m), wait for approval, and log in with that account:
+5. **Checkpoints** (about 6.7 GB). The scorer uses Meta's DINOv3, which is gated: request access to [facebook/dinov3-vitl16-pretrain-lvd1689m](https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m), wait for approval, and log in with that account:
 
    ```bash
    hf auth login
@@ -272,6 +268,8 @@ None of these is reported upstream yet.
    ```bash
    bash src/4dcodebench/scripts/build_images.sh "$UPSTREAM" "$CKPT"
    ```
+
+   `4dcb/scorer-checkpoints:dev` contains the gated DINOv3 weights, so keep that image local and never push it to a public registry.
 
 7. **Check the host** (read only), from the adapters repository root. The second argument is the directory holding `cases/` and `data/` (`/data/4dcb` if you used `fetch_case.py`):
 
@@ -285,8 +283,8 @@ None of these is reported upstream yet.
 - **The verifier fails with `scorer checkpoints missing`:** build `4dcb/scorer-checkpoints:dev` (step 6 with the checkpoint directory).
 - **No `reward.json`, and `4dcodebench_failure.txt` in the trial:** the scorer crashed or timed out; see `verifier/4dcodebench_verifier.log`. This is an infrastructure error, not a score of 0.
 - **Every geometry metric is `error`:** the world gate closed. Read `world_gate` in `verifier/4dcodebench/results/reward.detail.json` (for example a missing `solution/build.sh` or `world/dynamics/`).
-- **Some metrics are `error` with "worker exited without a result" or `BrokenProcessPool`:** a scorer worker was probably OOM-killed; check `dmesg` for a memory-cgroup OOM kill and that the host has at least 72 GiB of RAM. On synthetic G_02, `interpenetration` = `error` is expected (the known exception above).
-- **`4dcodebench-compare --atol 0` fails on `flow_distribution` alone, by about 0.001:** see [Notes & Caveats](#notes--caveats).
+- **Some metrics are `error` with "worker exited without a result" or `BrokenProcessPool`:** a scorer worker was probably OOM-killed; check `dmesg` for a memory-cgroup OOM kill and that the host has at least 72 GiB of RAM. On synthetic G_02, `interpenetration` = `error` is expected (see [Changes relative to upstream](#changes-relative-to-upstream)).
+- **`4dcodebench-compare --atol 0` fails on `flow_distribution` alone, by about 0.001:** see [`flow_distribution` is not exactly reproducible](#flow_distribution-is-not-exactly-reproducible).
 - **`harbor lint --select ALL` stops with `Lint failed (ValueError)` on Windows:** seen with Harbor 0.27.0; the default rules pass. Of the optional rules, `root-agent` (the agent runs as root, as upstream) and `unpinned-image` (the `FROM` images are local builds) are expected.
 
 ## Citation
