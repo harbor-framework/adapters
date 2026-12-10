@@ -216,7 +216,7 @@ None of these is reported upstream yet.
 
 ### `flow_distribution` is not exactly reproducible
 
-Flow (`flow_distribution`, real cases) compares how the pixels move between consecutive frames: in the reference video, as estimated by an optical-flow model (RAFT), and in the agent's render, computed from its 3D scene. On one Codex reconstruction (`internet_21_green_plastic_toy`), rescoring the same bytes gave a slightly different value each time, on both sides: 0.5745–0.5753 over 6 original runs, 0.5736–0.5756 over 4 Harbor runs. About 3.5% of the scorer's intermediate flow values differed between runs. Every other key, and this key on every other submission scored so far, was identical. The variation is inside the upstream scorer on the GPU, not in the adapter. An exact comparison of this key can fail on a correct verifier, so parity needs a small tolerance for it. Not yet reported upstream.
+`flow_distribution` (real cases) compares the reference video's optical flow (RAFT) with the flow of the agent's render. Upstream's scorer does not compute it deterministically on the GPU: rescoring the same submission varied by about 0.002, on both sides (0.5736–0.5756). Every other key is exactly reproducible. Parity needs a small tolerance on this key. Not yet reported upstream.
 
 ### Other notes
 
@@ -233,60 +233,51 @@ Flow (`flow_distribution`, real cases) compares how the pixels move between cons
 
 ## Installation / Prerequisites
 
-1. **Host.** x86_64 Linux with one NVIDIA GPU (the validation host: RTX A6000 48 GB; the scorer peaked at 3.6 GiB of GPU memory on B_01, so smaller GPUs likely work), a driver supporting CUDA 13 (R580 or newer), Docker with Compose v2 and the NVIDIA Container Toolkit, at least 8 CPUs and **72 GiB of RAM** (the scorer container may use 64 GiB). Disk: 160 GB free under Docker's root to build the images, plus about 120 GB for the full data (synthetic worlds 65 GB, estimates 53 GB). Windows and macOS are not supported.
+1. **Host.** x86_64 Linux with one NVIDIA GPU and a driver for CUDA 13 (R580 or newer); Docker with Compose v2 and the NVIDIA Container Toolkit; at least 8 CPUs and 72 GiB of RAM (the scorer may use 64 GiB); about 160 GB of disk for the images and 120 GB for the data.
 
-2. **Tools.** `uv`, Harbor (validated with 0.27.0), the Hugging Face CLI `hf`, `git` and `ffmpeg`:
+2. **Tools** (with `uv` installed):
 
    ```bash
    uv tool install harbor==0.27.0
-   uv tool install --with click "huggingface_hub[cli]==1.9.1"   # without click, this hf CLI fails to start
-   sudo apt-get install -y ffmpeg                                # Ubuntu; ffmpeg and ffprobe are needed
+   uv tool install --with click "huggingface_hub[cli]==1.9.1"   # hf does not start without click
+   sudo apt-get install -y git ffmpeg
    ```
 
-3. **The upstream checkout** at the pinned commit:
+3. **Upstream** at the pinned commit. `UPSTREAM` and `CKPT` are used in the steps below:
 
    ```bash
-   git clone https://github.com/4DCodeBench/4DCodeBench
-   git -C 4DCodeBench checkout 6c466be34107d7f388f30f97bf059b68ba1a21b0
+   git clone https://github.com/4DCodeBench/4DCodeBench && UPSTREAM=$PWD/4DCodeBench
+   git -C "$UPSTREAM" checkout 6c466be34107d7f388f30f97bf059b68ba1a21b0
+   CKPT=/data/4dcb/checkpoints
    ```
 
-4. **Data**, with upstream's own script (needs `huggingface_hub`, `h5py`, `hdf5plugin`, `numpy`, `opencv-python` and FFmpeg; no login). It downloads into `cases/` and `data/` of the checkout, and rebuilds the 23 non-redistributed real videos:
+4. **Data** (about 120 GB, no login). Upstream's script downloads into `$UPSTREAM/cases` and `$UPSTREAM/data`, and rebuilds the 23 real videos that are not redistributed:
 
    ```bash
-   cd 4DCodeBench
-   uv run --with huggingface_hub --with h5py --with hdf5plugin --with numpy --with opencv-python \
-       python scripts/download_data.py --estimates
+   (cd "$UPSTREAM" && uv run --with huggingface_hub --with h5py --with hdf5plugin --with numpy --with opencv-python \
+       python scripts/download_data.py --estimates)
    ```
 
-   For a few cases only, `scripts/fetch_case.py` (in this adapter) downloads the same files at pinned revisions and checks each against the Hub:
+   To fetch only a few cases, run `uv run scripts/fetch_case.py --repo "$UPSTREAM" --root /data/4dcb synthetic/B_01` from `src/4dcodebench`; it writes the same layout under `--root`.
+
+5. **Checkpoints** (about 6.7 GB). DINOv3 is gated: request access to [facebook/dinov3-vitl16-pretrain-lvd1689m](https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m), wait for approval, and log in with that account:
 
    ```bash
-   # from src/4dcodebench; about 13 MB for B_01, 220 MB for a real case
-   uv run scripts/fetch_case.py --repo /path/to/4DCodeBench --root /data/4dcb synthetic/B_01 real/abc_130k_01_dual_arm_robotic
+   hf auth login
+   (cd "$UPSTREAM" && scripts/download_checkpoints.sh "$CKPT")
    ```
 
-5. **Scorer checkpoints** (about 6.7 GB). Request access to [facebook/dinov3-vitl16-pretrain-lvd1689m](https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m) on Hugging Face and wait for approval, then:
+6. **Images** (about 35 minutes): the four `4dcb/*` images. From the adapters repository root:
 
    ```bash
-   hf auth login                                   # a token of the approved account
-   cd 4DCodeBench && scripts/download_checkpoints.sh /data/4dcb/checkpoints
+   bash src/4dcodebench/scripts/build_images.sh "$UPSTREAM" "$CKPT"
    ```
 
-6. **Images** (about 35 minutes), from the adapters repository root:
+7. **Check the host** (read only), from the adapters repository root. The second argument is the directory holding `cases/` and `data/` (`/data/4dcb` if you used `fetch_case.py`):
 
    ```bash
-   bash src/4dcodebench/scripts/build_images.sh /path/to/4DCodeBench /data/4dcb/checkpoints
+   bash src/4dcodebench/scripts/vm_preflight.sh "$UPSTREAM" "$UPSTREAM" "$CKPT"
    ```
-
-   This builds `4dcb/sim-base:dev`, `4dcb/agent:dev` and `4dcb/scorer:dev` with the upstream Dockerfiles, and `4dcb/scorer-checkpoints:dev`, the scorer with the checkpoints, for the verifier.
-
-7. **Check the host** (read only):
-
-   ```bash
-   bash src/4dcodebench/scripts/vm_preflight.sh /path/to/4DCodeBench /path/to/4DCodeBench /data/4dcb/checkpoints
-   ```
-
-   The second argument is the directory holding `cases/` and `data/`: the checkout itself after `download_data.py`, or the `--root` of `fetch_case.py`.
 
 ## Troubleshooting
 
