@@ -13,7 +13,7 @@ def write_dataset_toml(output_dir: Path, task_dirs: list[Path]) -> None:
         "",
         "[dataset]",
         'name = "tracelite-ai/twinenv-bench"',
-        'description = "TwinEnv-Bench v1.1 (Balanced-3): 93 counterfactual OS environment adaptation tasks (31 mechanisms x 3 tasks) across 2 paired base/target cells = 186 Harbor tasks."',
+        'description = "TwinEnv-Bench v2.0 (Open-93 Verified): 93 Explicit-Contract Balanced-3 counterfactual OS environment adaptation tasks (31 mechanisms x 3 tasks) across 2 paired base/target cells = 186 Harbor tasks. Oracle: 186/186 (Mean = 1.000, 0 exceptions)."',
         'keywords = ["twinenv-bench", "environment-adaptation", "coding-agents", "counterfactual", "os-sandbox"]',
         "[[dataset.authors]]",
         'name = "TraceLite AI"',

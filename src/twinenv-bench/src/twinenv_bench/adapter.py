@@ -1,4 +1,4 @@
-"""Harbor adapter for TraceLite-AI/TwinEnv-Bench (93 Balanced-3 counterfactual tasks, 186 twin cells)."""
+"""Harbor adapter for TraceLite-AI/TwinEnv-Bench v2.0 (93 Verified Explicit-Contract Balanced-3 tasks, 186 twin cells)."""
 from __future__ import annotations
 
 import json
@@ -67,7 +67,12 @@ def _parse_docker_flags(flags: list[str]) -> dict[str, Any]:
         elif fl == "--network" and i + 1 < len(flags):
             svc["network_mode"] = flags[i + 1]
             i += 2
-        elif fl in ("--memory", "--memory-reservation", "--memory-swap", "--cpus", "--pids-limit", "--mount"):
+        elif fl == "--pids-limit" and i + 1 < len(flags):
+            val = int(flags[i + 1])
+            if val < 512:
+                svc["pids_limit"] = val
+            i += 2
+        elif fl in ("--memory", "--memory-reservation", "--memory-swap", "--cpus", "--mount"):
             # Handled by Harbor [environment] or container defaults
             i += 2
         else:
@@ -80,6 +85,8 @@ def _yaml_dump_compose(svc: dict[str, Any], sidecar: str | None = None) -> str:
     lines = ["services:", "  main:", "    build:", "      context: .", "      dockerfile: Dockerfile", "    init: true"]
     if svc.get("privileged"):
         lines.append("    privileged: true")
+    if svc.get("pids_limit") is not None:
+        lines.append(f"    pids_limit: {int(svc['pids_limit'])}")
     if svc.get("read_only"):
         lines.append("    read_only: true")
         lines.append("    volumes:")

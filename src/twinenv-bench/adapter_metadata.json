@@ -10,13 +10,14 @@
         "size": 186,
         "harness": "agent",
         "supported_agents": [
-          "claude-code",
+          "terminus-2",
           "codex",
+          "claude-code",
           "opencode",
           "openhands"
         ],
         "adaptable": true,
-        "notes": "93 Balanced-3 counterfactual OS environment adaptation tasks (31 mechanisms x 3 tasks) x 2 paired cells (base and target) = 186 Harbor tasks."
+        "notes": "TwinEnv-Bench v2.0 (Open-93 Verified): 93 Explicit-Contract Balanced-3 counterfactual OS environment adaptation tasks (31 mechanisms x 3 tasks) x 2 paired cells (base and target) = 186 Harbor tasks."
       }
     ],
     "harbor_adapter": [
