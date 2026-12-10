@@ -16,6 +16,11 @@ a delivered run (`world` is `<run>/workspace/world`, and the world gate looks fo
 paths are these container paths. The scorer writes `results/reward.json`, `reward.detail.json` and its
 arrays to `/logs/verifier/4dcodebench/`, which Harbor keeps with the trial.
 
+A liquid-only synthetic reference world (`solver/`, no `dynamics/`) gets back the EMPTY
+`dynamics/` it lost in packing before it is scored (`restore_empty_dynamics`; see the
+adapter's `liquid_only_world`). Nothing else of the reference data is touched, and the
+delivered world is scored exactly as delivered.
+
 Exit status: 0 once `/logs/verifier/reward.json` is written. On a missing input or a
 scorer run that produced no complete `reward.json`, no reward file is written and the
 exit status is 1, so Harbor reports a verifier failure instead of a low score.
@@ -50,6 +55,21 @@ def runs_path(path: Path) -> str:
     return "runs/" + path.relative_to(RUNS_ROOT).as_posix()
 
 
+def restore_empty_dynamics(world: Path) -> bool:
+    """Create the empty `dynamics/` of a liquid-only reference world; return whether it did.
+
+    Upstream's world format requires `dynamics/` beside a liquid's `solver/`, and the
+    tracks of an identity-less liquid come from `solver/`, so such a world's `dynamics/`
+    is empty. The published packed world cannot carry an empty directory and upstream's
+    `unpack` does not create it; neither does git keep one in a generated task.
+    """
+
+    if not (world / "solver").is_dir() or (world / "dynamics").exists():
+        return False
+    (world / "dynamics").mkdir()
+    return True
+
+
 def fail(message: str) -> int:
     print(f"4dcodebench verifier: {message}", file=sys.stderr, flush=True)
     (LOGS / "4dcodebench_failure.txt").write_text(message + "\n", encoding="utf-8")
@@ -68,6 +88,9 @@ def main() -> int:
     missing = [name for name in info["required_data"] if not (BENCH / "data" / case / name).exists()]
     if missing:
         return fail(f"reference data missing from the verifier image: {missing}")
+    restored = info["kind"] == "synthetic" and restore_empty_dynamics(BENCH / "data" / case / "world")
+    if restored:
+        print("restored the empty dynamics/ of the liquid-only reference world", flush=True)
 
     shutil.rmtree(OUT, ignore_errors=True)
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
@@ -104,7 +127,8 @@ def main() -> int:
         return fail(f"unusable scorer output (exit status {exit_code}): {error}")
 
     record |= {"case": case, "scorer_exit_status": exit_code,
-               "upstream_commit": info["upstream_commit"]}
+               "upstream_commit": info["upstream_commit"],
+               "reference_empty_dynamics_restored": restored}
     (LOGS / "4dcodebench_readings.json").write_text(
         json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (LOGS / "reward.json").write_text(json.dumps(rewards, indent=2, sort_keys=True) + "\n",

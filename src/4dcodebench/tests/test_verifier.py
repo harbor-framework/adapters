@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from harbor_4dcodebench.adapter import Harbor4DCodeBenchAdapter
+from harbor_4dcodebench.adapter import Harbor4DCodeBenchAdapter, task_id_for
 from harbor_4dcodebench.rewards import REWARD_KEYS
 
 FAKE_SCORER = '''
@@ -42,6 +42,11 @@ for entry in json.loads(Path(args.manifest).read_text()):
     assert (Path(args.cases) / entry["case"] / "reference.mp4").is_file()
     readable = (world / "render.mp4").is_file()
     gate = readable and (world.parent / "solution" / "build.sh").is_file()
+    # like upstream: the world gate needs dynamics/ in the delivered world (scorer/gate.py),
+    # and loading the reference world's materials needs its dynamics/ (scorer/world.py)
+    reference = Path(args.data) / entry["case"] / "world"
+    if gate and (not (world / "dynamics").is_dir() or (reference.is_dir() and not (reference / "dynamics").is_dir())):
+        gate = False
     reward = {key: ("not_applicable" if key in REAL_ONLY else (0.9 if gate else "error"))
               for key in REWARD_KEYS}
     causes = {} if gate else {key: "no_video" for key, value in reward.items() if value == "error"}
@@ -60,9 +65,15 @@ for entry in json.loads(Path(args.manifest).read_text()):
 @pytest.fixture
 def verifier(benchmark, tmp_path, monkeypatch):
     """The generated verifier of synthetic/B_01, with its container paths under tmp_path."""
+    return make_verifier(benchmark, "B_01", tmp_path, monkeypatch)
 
-    Harbor4DCodeBenchAdapter(tmp_path / "out", repo=benchmark, task_ids=["B_01"]).run()
-    tests = tmp_path / "out" / "synthetic-b-01" / "tests"
+
+def make_verifier(repo: Path, name: str, tmp_path: Path, monkeypatch):
+    """Generate synthetic/<name> from `repo` and load its run_verifier.py against the fake scorer."""
+
+    Harbor4DCodeBenchAdapter(tmp_path / "out", repo=repo, task_ids=[name]).run()
+    task = tmp_path / "out" / task_id_for("synthetic", name)
+    tests = task / "tests"
     spec = importlib.util.spec_from_file_location("run_verifier_under_test", tests / "run_verifier.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -84,7 +95,7 @@ def verifier(benchmark, tmp_path, monkeypatch):
     monkeypatch.setenv("SCORER_ROOT", str(scorer.parent))
     monkeypatch.setenv("FAKE_SCORER_ARGS", str(tmp_path / "scorer-args.json"))
     module.root = root
-    module.solution = tmp_path / "out" / "synthetic-b-01" / "solution"
+    module.solution = task / "solution"
     return module
 
 

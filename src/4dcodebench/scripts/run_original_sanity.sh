@@ -16,8 +16,13 @@
 #
 # The world gate requires solution/build.sh beside the scored world (scorer/gate.py),
 # and the released data has none, so the same placeholder build.sh the Harbor oracle
-# submits is placed at <data root>/<kind>/<case>/solution/build.sh first. The upstream
+# submits is placed at <data root>/<kind>/<case>/solution/build.sh first. A liquid-only
+# reference world (solver/, no dynamics/) gets back its empty dynamics/, as the Harbor
+# oracle and verifier restore it (the adapter's liquid_only_world). The upstream
 # repository itself is not touched.
+#
+# Memory: SCORER_MEMORY_MB (default 65536, the adapter's SCORER_MEMORY_MB; the upstream
+# template's example value is 32768).
 set -euo pipefail
 
 usage="usage: run_original_sanity.sh <cases root> <data root> <checkpoint dir> <kind>/<case> [<run name>]"
@@ -27,6 +32,7 @@ checkpoints="$(cd "${3:?$usage}" && pwd)"
 case="${4:?$usage}"
 run="${5:-sanity}"
 image="${SCORER_IMAGE:-4dcb/scorer:dev}"
+memory_mb="${SCORER_MEMORY_MB:-65536}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 [ -f "$cases/$case/reference.mp4" ] || { echo "missing $cases/$case/reference.mp4" >&2; exit 1; }
@@ -38,6 +44,10 @@ done
 
 mkdir -p "$data/$case/solution"
 install -m 0755 "$here/src/harbor_4dcodebench/task-template/solution/build.sh" "$data/$case/solution/build.sh"
+if [ -d "$data/$case/world/solver" ] && [ ! -e "$data/$case/world/dynamics" ]; then
+    mkdir "$data/$case/world/dynamics"
+    echo "restored the empty dynamics/ of the liquid-only reference world"
+fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -54,7 +64,7 @@ done
 gpus=(--gpus 1)
 [ -n "${CUDA_VISIBLE_DEVICES:-}" ] && gpus=(--gpus "device=$CUDA_VISIBLE_DEVICES")
 
-docker run --rm --cpus=8 --memory=32768m "${threads[@]}" "${gpus[@]}" --network none \
+docker run --rm --cpus=8 --memory="${memory_mb}m" "${threads[@]}" "${gpus[@]}" --network none \
     --entrypoint python \
     -v "$cases:/cases:ro" -v "$data:/data:rw" -v "$work/runs:/runs:rw" \
     -v "$checkpoints:/checkpoints:ro" -v "$work/manifest.json:/manifest.json:ro" \

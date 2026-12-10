@@ -23,6 +23,13 @@ ok()   { printf 'ok    %s\n' "$*"; }
 warn() { printf 'WARN  %s\n' "$*"; }
 fail() { printf 'FAIL  %s\n' "$*"; failed=$((failed + 1)); }
 
+echo "== host"
+# the verifier (and the original side) gives the scorer 64 GiB (the adapter's SCORER_MEMORY_MB)
+mem_gib="$(awk '/MemTotal/ {print int($2 / 1048576)}' /proc/meminfo 2>/dev/null)"
+[ "${mem_gib:-0}" -ge 72 ] && ok "memory ${mem_gib} GiB" \
+    || fail "memory ${mem_gib:-?} GiB: the scorer container is limited to 64 GiB; use a host with at least 72 GiB"
+[ "$(nproc 2>/dev/null || echo 0)" -ge 8 ] && ok "CPUs $(nproc)" || fail "under 8 CPUs: the scorer is configured with 8"
+
 echo "== tools"
 for tool in git curl sha256sum docker uv harbor nvidia-smi; do
     if command -v "$tool" >/dev/null 2>&1; then ok "$tool: $(command -v "$tool")"; else fail "$tool not on PATH"; fi

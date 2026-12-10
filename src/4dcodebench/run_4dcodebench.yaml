@@ -23,14 +23,34 @@ metrics:
 agents:
   - name: oracle
 
-# Uncomment to run with other agents (parity agents and models are still to be agreed):
+# Uncomment to run with an agent. The kwargs below reproduce the upstream command line
+# (4DCodeBench harness/runtime/agents.py), as parity requires; pin `version` to the CLI
+# version used on the original side (the upstream agent image installs it unpinned).
+# Parity agents, models and effort are still to be agreed with the Harbor team.
+#
+# Claude Code. Upstream: claude -p ... --model <m> --effort <e> --permission-mode dontAsk
+#   --allowedTools Bash Edit Write Read Glob Grep NotebookEdit. Harbor's default
+#   permission mode is bypassPermissions, so set it explicitly.
+#   Credentials: ANTHROPIC_API_KEY, or CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`).
 # agents:
 #   - name: claude-code
 #     model_name: anthropic/claude-opus-5-5
+#     kwargs:
+#       version: "<pinned Claude Code version>"
+#       reasoning_effort: high
+#       permission_mode: dontAsk
+#       allowed_tools: "Bash Edit Write Read Glob Grep NotebookEdit"
 #
+# Codex. Upstream: codex exec ... --model <m> -c model_reasoning_effort="<e>"
+#   --dangerously-bypass-approvals-and-sandbox (Harbor's Codex agent uses the same flag).
+#   Credentials: OPENAI_API_KEY, or a ChatGPT login via CODEX_AUTH_JSON_PATH=~/.codex/auth.json.
+#   A ChatGPT workspace whose managed policy forbids that flag cannot run it (README).
 # agents:
 #   - name: codex
-#     model_name: openai/gpt-5
+#     model_name: openai/<model>
+#     kwargs:
+#       version: "<pinned Codex version>"
+#       reasoning_effort: high
 
 environment:
   type: docker

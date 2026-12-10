@@ -57,11 +57,13 @@ OPENCV_FOR_THREADS_NUM = "8"
 CV_NUM_THREADS = "8"
 
 [verifier.environment]
-# [scorer.environment] of the upstream runtime template
+# [scorer.environment] of the upstream runtime template, an example to be edited for the
+# host, with memory_mb raised from its 32768: at 32 GiB a scorer worker is OOM-killed on
+# some synthetic cases (G_02, S_02), on the original side as well
 build_timeout_sec = {build_timeout_sec}
 network_mode = "no-network"
 cpus = 8
-memory_mb = 32768
+memory_mb = {scorer_memory_mb}
 gpus = 1
 workdir = "/workspace"
 

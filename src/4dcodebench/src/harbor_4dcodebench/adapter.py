@@ -53,6 +53,13 @@ TASK_TIMEOUT_SEC = 1800
 TASK_PREPARE_TIMEOUT_SEC = 600
 BUILD_TIMEOUT_SEC = 3600
 
+# The scorer container's memory limit. The upstream runtime template is an example to be
+# edited for the host ([scorer.environment] memory_mb = 32768 in runtime.example.toml);
+# at 32 GiB a scorer worker is OOM-killed on synthetic G_02 and S_02, on the original
+# side and in Harbor alike. Both sides of every comparison use this value.
+UPSTREAM_TEMPLATE_MEMORY_MB = 32768
+SCORER_MEMORY_MB = 65536
+
 # The scorer's hidden inputs per kind, relative to data/<kind>/<case>/: the reference
 # world (synthetic) or the dynamic mask (real), and the estimates that the released
 # 4DCodeBench/Dataset-Model-Estimation holds for that kind (config/estimates.py).
@@ -81,17 +88,33 @@ REQUIRED_DATA = {
 DATA_ENTRIES = {"synthetic": ("world", "estimates"), "real": ("annotation", "estimates")}
 
 
+def liquid_only_world(world: Path) -> bool:
+    """A world with an identity-less liquid (`solver/`) and no `dynamics/` directory.
+
+    Upstream's world format (`harness/agent_context/world-format.md`) has four entries,
+    `dynamics/` among them, "plus `solver/`" for such a liquid, whose tracks come from
+    the solver bake rather than from a `dynamics/` archive. A world that holds only such
+    a liquid therefore has an EMPTY `dynamics/`. The published packed worlds cannot carry
+    an empty directory: the upstream `scripts/download_data.py` `unpack` creates
+    `dynamics/` only when it writes an archive into it, so these reference worlds arrive
+    without it (B_09, B_11, B_13, B_14, B_19, B_28 at the pinned data revision).
+    """
+
+    return (world / "solver").is_dir() and not (world / "dynamics").exists()
+
+
 def required_data(kind: str, base: Path) -> tuple[str, ...]:
     """REQUIRED_DATA[kind] for the case whose reference data is under `base`.
 
-    Some published synthetic worlds hold only an identity-less liquid: their packed
-    world (Dataset-Synthetic worlds/<case>.h5) has a `solver/` and no `dynamics` group,
-    so the upstream `unpack` writes no `dynamics/` directory (e.g. B_09). Such a case is
-    not incomplete; its reference world is required as published, without `dynamics/`.
+    A liquid-only synthetic reference world (`liquid_only_world`) arrives without its
+    empty `dynamics/`. Such a case is not incomplete: `world/dynamics` is not required
+    of the data. Generated tasks hold the world as published (git and the dataset hubs
+    keep no empty directory either); the oracle (`solution/solve.sh`) and the verifier
+    (`tests/run_verifier.py`) restore the empty directory at run time.
     """
 
     names = REQUIRED_DATA[kind]
-    if kind == "synthetic" and (base / "world/solver").is_dir() and not (base / "world/dynamics").exists():
+    if kind == "synthetic" and liquid_only_world(base / "world"):
         names = tuple(name for name in names if name != "world/dynamics")
     return names
 
@@ -362,6 +385,7 @@ class Harbor4DCodeBenchAdapter:
             "agent_timeout_sec": AGENT_TIMEOUT_SEC,
             "verifier_timeout_sec": VERIFIER_TIMEOUT_SEC,
             "build_timeout_sec": BUILD_TIMEOUT_SEC,
+            "scorer_memory_mb": SCORER_MEMORY_MB,
             "agent_network": self._agent_network_toml(),
         }
 
