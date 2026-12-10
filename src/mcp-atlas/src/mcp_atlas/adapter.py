@@ -26,6 +26,7 @@ class MCPAtlasAdapter:
         oracle_dir: Path | None = None,
         agent_hosts: list[str] | None = None,
         require_oracle: bool = False,
+        parity: bool = False,
     ):
         self.output_dir = output_dir
         self.dataset = dataset
@@ -35,6 +36,7 @@ class MCPAtlasAdapter:
         self.task_ids = task_ids
         self.agent_hosts = agent_hosts or []
         self.require_oracle = require_oracle
+        self.parity = parity
         self.judge_host = judge_host
         self.oracle_dir = oracle_dir
 
@@ -136,6 +138,12 @@ class MCPAtlasAdapter:
         instruction = output / "instruction.md"
         instruction.write_text(instruction.read_text().replace("{prompt}", prompt))
         (output / "environment" / "enabled_tools.json").write_text(json.dumps(tool_names, indent=2) + "\n")
+        if self.parity:
+            descriptor = {"task_id": task_id, "prompt": prompt, "tools": tool_names}
+            environment = output / "environment"
+            (environment / "atlas-parity-task.json").write_text(json.dumps(descriptor) + "\n")
+            with (environment / "Dockerfile").open("a") as dockerfile:
+                dockerfile.write("COPY atlas-parity-task.json /agent-environment/atlas-parity-task.json\n")
         (output / "tests" / "claims.json").write_text(json.dumps(claims) + "\n")
         shutil.copyfile(self.scorer, output / "tests" / "score_claims.py")
 

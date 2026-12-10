@@ -80,17 +80,60 @@ uv run --project src/mcp-atlas mcp-atlas \
 
 ## Comparison with Original Benchmark (Parity)
 
-Formal agent parity is pending. The proposed plan is to:
+We ran the upstream TypeScript agent with DeepSeek V4.1 Flash (`deepseek-flash`) three times per side. We selected 24 of the 362 Oracle-verified tasks (6.6%) to cover both credential-free use (16 tasks) and read-only GitHub use (eight tasks). The upstream claim scorer graded both sets of answers with DeepSeek V4.1 Flash as the judge.
 
-1. Agree on the submission set, validate its live tool environments, and select a representative parity sample targeting 5–10% of the approved set. Document the sample and add `--split parity`.
-2. Wrap the upstream TypeScript agent for Harbor. Match the agent model, judge, sandbox, tool allowlists, fixtures, and execution limits on both runners. Oracle development used local Qwen. Upstream defaults to Gemini, so the parity judge still needs agreement.
-3. Run a matched sanity check, then three matched runs per side. Report the raw scores and mean ± sample SEM for claim coverage and both pass rates. [Harbor Agent Guide](https://www.harbor-index.org/tutorial/agent-guide#step-4-discuss-parity-plans-and-implement-agents)
+| Agent | Model | Metric | Number of Runs | Dataset Size | Original Performance | Harbor Performance |
+| --- | --- | --- | --- | --- | --- | --- |
+| Upstream Atlas agent | DeepSeek V4.1 Flash | Claim coverage | 3 per side | 24 | 51.56% ± 2.11 pp | 54.78% ± 0.38 pp |
+| Upstream Atlas agent | DeepSeek V4.1 Flash | Pass rate at 50% coverage | 3 per side | 24 | 59.72% ± 1.39 pp | 63.89% ± 3.67 pp |
+| Upstream Atlas agent | DeepSeek V4.1 Flash | Pass rate at 75% coverage | 3 per side | 24 | 30.56% ± 3.67 pp | 31.94% ± 1.39 pp |
+
+The run-score ranges overlap on all three metrics. Per-task MSEs were `0.0183` for claim coverage, `0.0509` for pass rate at 50%, and `0.0231` for pass rate at 75%, on a 0–1 scale.
+
+A separate Harbor Codex CLI `0.172.0` check with DeepSeek V4.1 Flash completed six tasks with zero exceptions. Five met both pass thresholds. Both GitHub-backed tasks made successful GitHub MCP calls and earned full claim coverage.
+[Raw run scores](parity_experiment.json) · [Original benchmark](https://github.com/scaleapi/mcp-atlas) · [Adapter PR](https://github.com/harbor-framework/adapters/pull/172)
+
+Set `MODEL_HOST` and `SANDBOX_HOST` to the provider and sandbox hostnames. For self-starting sandboxes, pass additional `--agent-host` flags for the required package and tool endpoints.
+
+```sh
+uv run --project src/mcp-atlas mcp-atlas --scorer score_claims.py \
+  --split parity --output-dir datasets/mcp-atlas-parity \
+  --agent-host "$MODEL_HOST" --agent-host "$SANDBOX_HOST"
+```
+
+Use the same upstream TypeScript harness and tool fixtures on both sides. Build `services/agent-harness` with `npm ci && npm run build` and archive `dist/` and `node_modules/` as `ATLAS_HARNESS_ARCHIVE`. Set `ATLAS_UPSTREAM_REVISION`, `ATLAS_AGENT_BASE_URL`, and `ATLAS_AGENT_API_KEY`. For external sandboxes, use fresh state per task and set the URL and token as described below.
+
+```sh
+PYTHONPATH="src/mcp-atlas/src${PYTHONPATH:+:$PYTHONPATH}" \
+  harbor run -p datasets/mcp-atlas-parity -a mcp_atlas.parity_agent:AtlasAgent \
+  -m deepseek-flash --n-concurrent 1 --disable-verification \
+  --jobs-dir jobs/mcp-atlas-parity
+```
+
+For the original runner, export the same tasks to `parity-tasks.csv` with `TASK`, `PROMPT`, and `ENABLED_TOOLS` from the generated `environment/atlas-parity-task.json` files. With the upstream harness running, use the following command.
+
+```sh
+python run_eval.py --input parity-tasks.csv --output upstream.csv --model deepseek-flash \
+  --image ghcr.io/scaleapi/mcp-atlas:1.2.8 --concurrency 1 \
+  --max-turns 256 --max-tool-calls 100 --extra-llm-params '{"temperature":0,"max_tokens":4096}'
+```
+
+Export Harbor's `agent/answer.txt` files as `harbor.csv` with `task_id` and `response` columns. Use the same `groundtruth.csv` (`TASK`, `PROMPT`, `GTFA_CLAIMS`) and judge endpoint to grade both outputs with the upstream scorer.
+
+```sh
+for side in upstream harbor; do
+  python services/scoring/score_claims.py --groundtruth-file groundtruth.csv \
+    --model-file "$side.csv" --evaluator-model deepseek-flash --output-dir "scores/$side"
+done
+```
+
+Repeat the paired runs with fresh output paths. [Upstream runner and scoring](https://github.com/scaleapi/mcp-atlas)
 
 ## Notes & Caveats
 
 Some tool servers need network access, credentials, or seeded fixtures. Generate live tasks with `--agent-host` for each outbound host needed by the agent or sandbox setup. Use `--judge-host` to restrict verifier traffic to the judge.
 
-For credentialed tools, configure the credentials and fixtures in a separate upstream sandbox. Set `MCP_ATLAS_SANDBOX_URL` and `MCP_ATLAS_SANDBOX_TOKEN` in the Harbor runtime environment, and allow the sandbox host when generating the tasks. Configure the sandbox for the chosen task's tools. The adapter client filters discovery and calls by the task allowlist. The full set of live environments still needs validation.
+For credentialed tools, run the upstream Atlas Docker sandbox with the required credentials and fixtures. Set `MCP_ATLAS_SANDBOX_URL` and `MCP_ATLAS_SANDBOX_TOKEN` in Harbor, and allow the sandbox host when generating tasks. For GitHub, set `GITHUB_TOKEN` in the sandbox. The adapter filters discovery and calls by the task allowlist. Live tool coverage beyond the tested tasks remains open. [Upstream sandbox setup](https://github.com/scaleapi/mcp-atlas/blob/main/services/agent-environment/README.md)
 
 ## Installation / Prerequisites
 
@@ -99,6 +142,8 @@ Use Python 3.12, `uv`, and Docker on Linux amd64, with a Harbor build that suppo
 ## Troubleshooting
 
 If a required tool is missing, check `/tmp/mcp-atlas/sandbox.log` in the agent container. In the upstream sandbox image, one Git smoke test failed during Git server startup.
+
+For the GitHub smoke tests, we built the GitHub MCP server from the same upstream revision the image selects because the release image's npm launcher failed. The affected Python MCP tools (Fetch, CLI, and PubMed) used `mcp<2` in the local sandbox.
 
 A trial stays unscored if the judge fails to grade every claim. Check verifier connectivity and the Docker egress proxy if responses disconnect. In the local run, a 65-second proxy response deadline resolved the remaining disconnects while retaining the judge allowlist.
 

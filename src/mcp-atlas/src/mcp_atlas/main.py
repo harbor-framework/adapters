@@ -7,6 +7,34 @@ from .adapter import MCPAtlasAdapter
 
 DEFAULT_OUTPUT_DIR = Path("datasets/mcp-atlas")
 
+# Fixed sample from the measured upstream and Harbor parity runs.
+PARITY_TASK_IDS = (
+    "688706e2ca6b330849710721",
+    "688ba1b3e95696e72dd93e8e",
+    "688ba1b3e95696e72dd93eaf",
+    "688fb11183792b921381bd14",
+    "6890e7fd2516f66b0a628e68",
+    "6896416f7b30e5d8ccd7c8b4",
+    "6896416f7b30e5d8ccd7c8bf",
+    "6896416f7b30e5d8ccd7c8c6",
+    "6897a6002b64a8c831efa2fb",
+    "6897a6002b64a8c831efa301",
+    "68993ef3cf3e953b8ab83f88",
+    "68993ef3cf3e953b8ab83fa9",
+    "68993ef3cf3e953b8ab83fdf",
+    "689cd6f8522029b7ad7b2026",
+    "689f4d693e212e8ef3390731",
+    "689f4d693e212e8ef339073e",
+    "689f4d693e212e8ef3390740",
+    "68a398aa2f58036e8d45edd2",
+    "68a398aa2f58036e8d45ede2",
+    "68a398aa2f58036e8d45ede3",
+    "68a398aa2f58036e8d45ee01",
+    "68a398aa2f58036e8d45ee09",
+    "68a398aa2f58036e8d45ee0c",
+    "68a398aa2f58036e8d45ee11",
+)
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -34,7 +62,10 @@ def main() -> None:
         default=None,
         help="Only generate these task IDs",
     )
-    selection.add_argument("--split", choices=("full",), help="Generate the full public release (the default)")
+    selection.add_argument(
+        "--split", choices=("full", "parity"), default="full",
+        help="Generate the full public release or the frozen parity sample",
+    )
     parser.add_argument("--require-oracle", action="store_true", help="Require an answer for every selected task")
     parser.add_argument(
         "--dataset", type=Path,
@@ -53,13 +84,14 @@ def main() -> None:
         args.output_dir,
         overwrite=args.overwrite,
         limit=args.limit,
-        task_ids=args.task_ids,
+        task_ids=list(PARITY_TASK_IDS) if args.split == "parity" else args.task_ids,
         dataset=args.dataset,
         scorer=args.scorer,
         judge_host=args.judge_host,
         oracle_dir=args.oracle_dir,
         agent_hosts=args.agent_host,
         require_oracle=args.require_oracle,
+        parity=args.split == "parity",
     )
 
     adapter.run()

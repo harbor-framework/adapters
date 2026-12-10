@@ -1,6 +1,10 @@
 jobs_dir: jobs
 n_attempts: 1
 n_concurrent_trials: 4
+retry:
+  max_retries: 5
+  include_exceptions:
+    - RuntimeError
 verifier_timeout_multiplier: 2.0
 environment:
   type: docker
@@ -11,5 +15,9 @@ verifier:
     EVAL_LLM_CONCURRENCY: "1"
 agents:
   - name: oracle
+# For a standard-agent run, replace the agents block and use datasets/mcp-atlas.
+# agents:
+#   - name: codex
+#     model_name: deepseek-flash
 datasets:
   - path: datasets/mcp-atlas-oracle
