@@ -5,7 +5,10 @@
 This adapter converts [4DCodeBench](https://github.com/4DCodeBench/4DCodeBench) into Harbor tasks. The agent watches a video and writes a 4D graphics program (Blender render, camera, per-frame meshes and trajectories) that reproduces the dynamic scene. The original scorer, unmodified, grades the result in a separate GPU verifier container.
 
 - Source: https://github.com/4DCodeBench/4DCodeBench, pinned at commit `6c466be34107d7f388f30f97bf059b68ba1a21b0`
-- Data: [Dataset-Synthetic](https://huggingface.co/datasets/4DCodeBench/Dataset-Synthetic), [Dataset-Real-World](https://huggingface.co/datasets/4DCodeBench/Dataset-Real-World), [Dataset-Model-Estimation](https://huggingface.co/datasets/4DCodeBench/Dataset-Model-Estimation)
+- Data, three Hugging Face datasets:
+  - [Dataset-Synthetic](https://huggingface.co/datasets/4DCodeBench/Dataset-Synthetic): the synthetic cases' videos and reference 4D worlds;
+  - [Dataset-Real-World](https://huggingface.co/datasets/4DCodeBench/Dataset-Real-World): the real cases' videos and dynamic-region masks;
+  - [Dataset-Model-Estimation](https://huggingface.co/datasets/4DCodeBench/Dataset-Model-Estimation) (53 GB): model estimates precomputed on every reference video (depth, optical flow, 2D tracks, geometry, DINOv3 and TIPS features), which the scorer compares the agent's render against.
 - Splits: 100 **synthetic** cases, which have published reference 4D worlds, and 100 **real-world** cases, which have none. One Harbor task per case, 200 in all.
 - Requirements: a Linux host with an NVIDIA GPU, at least 72 GiB of RAM and about 300 GB of disk (see [Installation / Prerequisites](#installation--prerequisites)).
 - Status: work in progress. Task generation, the verifier and the reward conversion are done for both splits, and the oracle and scorer checks below are done. Parity has not been run.
@@ -101,11 +104,11 @@ From the adapters repository root:
 # synthetic oracle (submits each case's reference world)
 harbor run -c src/4dcodebench/run_4dcodebench_synthetic_oracle.yaml
 
-# both splits; edit the `agents:` block to run an agent instead of the oracle
+# all generated tasks; replace the `agents:` block (a template is in the file) to run an agent
 harbor run -c src/4dcodebench/run_4dcodebench.yaml
 ```
 
-The configs pass `metric.py` as the job metric. A plain `harbor run -p datasets/4dcodebench` falls back to Harbor's default mean, which counts a metric that does not apply to a case (for example `depth_error` on synthetic cases) as 0. Report the synthetic and real splits separately: they score different metrics (generate them with `--split`, or select tasks with `task_names`).
+Both configs use `metric.py` as the job metric, because the default mean would count a metric a task does not have as 0 (e.g. `depth_error`, lower is better, on every synthetic task). Report the two splits separately, since they score different metrics: `run_4dcodebench.yaml` runs both, so add `task_names: ["*real-*"]` (or `"*synthetic-*"`) to run one.
 
 ### Running Individual Trial
 
@@ -172,77 +175,44 @@ Proposed plan (not yet agreed):
 
 ### Oracle and scorer checks
 
-**Synthetic oracle.** For each case, the original scorer's `--sanity` reading (the reference world scored against itself) was compared with the Harbor oracle trial on the same world, requiring exact equality of every reading and both gate verdicts.
+**Synthetic oracle.** The oracle submits each case's reference world. On all 100 synthetic cases, the Harbor oracle trial and the original scorer's `--sanity` run (the reference world scored against itself) agree exactly, on every reading and gate verdict. All 100 have `executable` = 1, and 99 compute every metric. Two issues in upstream's released data and configuration are handled (see [Changes relative to upstream](#changes-relative-to-upstream)):
 
-| Cases | Runs per side | Cases with any difference | Harbor `executable` = 1 | Every metric computed |
-|---|---|---|---|---|
-| all 100 synthetic | 1 | 0 of 100 | 94 of 100 | 92 of 100 |
-| the 8 below, after the two fixes, plus B_01 as a control | 1 | 0 of 9 | 9 of 9 | 8 of 9 (G_02: `interpenetration` = `error`) |
-
-The 8 cases that did not compute every metric in the 100-case run failed identically on both sides, for reasons in upstream's released data and configuration (see [Notes & Caveats](#notes--caveats)). The adapter handles them as follows; the rerun is the second row above:
-
-| Cases | What happened | Fix | After the fix |
-|---|---|---|---|
-| B_09, B_11, B_13, B_14, B_19, B_28 | liquid-only reference worlds arrive without the empty `dynamics/` that upstream's gate requires; world gate closed | the oracle and the verifier restore the empty directory | fixed: gate open, `executable` = 1, every metric computed |
-| S_02 | a scorer worker was killed at the 32 GiB example limit of upstream's runtime template | the scorer gets 64 GiB, on both sides | fixed: peak 39 GiB |
-| G_02 | the same | the same | **not fixed**: `interpenetration` is still `error` on both sides, at 64 GiB and at 88 GiB; the other 13 applicable metrics are at 1.0 or within 5e-7 of it. A known exception, see [Notes & Caveats](#changes-relative-to-upstream) |
-
-Combining both runs, all 100 synthetic cases have `executable` = 1 and 99 compute every metric; every reading agreed exactly on every case. In every case, the world Harbor handed to the verifier was byte-identical to the published reference world (apart from the restored empty `dynamics/`), and no trial raised an exception. The rerun ran on 2026-12-09 on 1× RTX A6000 (driver 620.73.04, 14 vCPUs, 98 GiB, Docker 29.10.1, Harbor 0.27.0) and took 7 h for the 9 cases, one at a time.
-
-To reproduce one case by hand, from the adapters repository root (`/data/4dcb` as `fetch_case.py` writes it; `scripts/real_pilot/run_synthetic.sh` runs the same steps for a list of cases, see `scripts/real_pilot/README.md`):
+- **B_09, B_11, B_13, B_14, B_19, B_28** (liquid-only worlds): the released worlds lack the empty `dynamics/` that upstream's gate requires; the oracle and the verifier restore it.
+- **S_02, G_02**: upstream's example 32 GiB scorer limit is too small; the scorer gets 64 GiB on both sides.
+- **G_02** is a known exception: `interpenetration` runs out of memory even at 64 GiB (and at 88 GiB), on both sides, and reads `error`. Its other metrics are at their ceiling.
 
 ```bash
-# 1. generate the task, before any original-side run touches the data
-(cd src/4dcodebench && uv run 4dcodebench --repo /path/to/4DCodeBench --cases-root /data/4dcb/cases \
-    --data-root /data/4dcb/data --task-ids synthetic/B_01 --output-dir ../../datasets/4dcodebench)
-
-# 2. original side, on a copy of the case data (the scorer writes into the data root)
-mkdir -p /data/4dcb/orig-data/synthetic && cp -a /data/4dcb/data/synthetic/B_01 /data/4dcb/orig-data/synthetic/
-bash src/4dcodebench/scripts/run_original_sanity.sh /data/4dcb/cases /data/4dcb/orig-data \
-    /data/4dcb/checkpoints synthetic/B_01 sanity-1
-
-# 3. Harbor side
-harbor trial start -p datasets/4dcodebench/synthetic-b-01 -a oracle --trials-dir trials --trial-name b01-oracle-1
-
-# 4. exact comparison: any difference in a state, a gate verdict or a number fails
-(cd src/4dcodebench && uv run 4dcodebench-compare --atol 0 \
-    --original /data/4dcb/orig-data/synthetic/B_01/sanity-1/results \
-    --harbor ../../trials/b01-oracle-1/verifier/4dcodebench/results)
+# Harbor side only; scripts/real_pilot/run_synthetic.sh runs both sides and the exact comparison per case
+harbor run -c src/4dcodebench/run_4dcodebench_synthetic_oracle.yaml
 ```
-
-Each original run needs a new run name (the scorer merges into an existing `reward.json`).
 
 ### Real-world cross-scoring pilot
 
-The real split has no reference world, hence no oracle. To check that its tasks run and that the Harbor verifier scores them exactly as the original scorer does, fixed **diagnostic submissions** (deliberately simple placeholder scenes, not reconstructions) were scored by both scorers on 3 released cases: `abc_130k_01_dual_arm_robotic`, `phys101_01_solid_object_dropped` (one of upstream's transparent cases) and `internet_21_green_plastic_toy` (a video rebuilt by the dataset's `prepare_videos.py`). Each submission takes a different path through the scorer's gates:
+The real split has no reference world, hence no oracle. Instead, five fixed diagnostic submissions (placeholder scenes, not reconstructions), each taking a different path through the scorer's gates, were scored by both sides on 3 real cases: ABC-130K, a transparent Phys101 case, and a video rebuilt by the dataset's `prepare_videos.py`. All 15 pairs agree exactly, on every reading and gate verdict:
 
-| Submission | Gate path | Pairs agreeing exactly |
-|---|---|---|
-| `smoke`: a static wall and a moving cube | both gates open; every applicable metric computed, including the four real-only ones | 3 of 3 |
-| `empty`: nothing submitted | video gate closed (`no_video`) | 3 of 3 |
-| `shortvideo`: one frame short | video gate closed (`video_mismatch`) | 3 of 3 |
-| `nodynamics`: no `world/dynamics/` | world gate closed (`no_world`) | 3 of 3 |
-| `invalidworld`: the static wall moved at one frame | world gate closed (`invalid_world`) | 3 of 3 |
+- `smoke` (a static wall and a moving cube): both gates open; every applicable metric is computed, including the four real-only ones, which are `excluded` on the transparent case as upstream specifies;
+- `empty` and `shortvideo` (one frame short): video gate closed;
+- `nodynamics` and `invalidworld` (the static wall moves): world gate closed.
 
-A pair passes only if both sides read the same bytes, every reading and gate verdict is identical (`--atol 0`), and Harbor's `reward.json` equals `rewards.convert()` of both outputs. All 15 pairs passed (all 270 readings identical; run on 2026-12-09, same host as the synthetic rerun). On `smoke`, the four real-only metrics were computed on `abc_130k_01_dual_arm_robotic` and `internet_21_green_plastic_toy`, and `excluded` on the transparent `phys101_01_solid_object_dropped`, as upstream specifies. Reproduce with `scripts/real_pilot/run_pilot.sh` (see `scripts/real_pilot/README.md`).
-
-Separately, an agent (Codex 0.172.0, `gpt-6.2-astra`) reconstructed two of these cases end to end, and both reconstructions were scored by both sides: all 18 readings agreed on `abc_130k_01_dual_arm_robotic`, and 17 on `internet_21_green_plastic_toy`, where `flow_distribution` differed by 0.0017 (see Notes & Caveats). This used a non-standard Codex sandbox required by the account's managed workspace policy; it is not parity.
+`scripts/real_pilot/run_pilot.sh` runs both sides and the comparison. Separately, Codex reconstructed two of these cases end to end; both sides agreed on all 18 readings on one, and on 17 on the other (`flow_distribution`, see Notes & Caveats). That run used a non-standard Codex sandbox and is not parity.
 
 ## Notes & Caveats
 
 ### Oracle
 
-**Synthetic.** The oracle submits the published reference world. `solve.sh` copies it into `/workspace/world` and installs a placeholder `solution/build.sh`, which exists only because the scorer's world gate requires the file; the authors' simulation programs are not released, and the placeholder says so and exits 1. The oracle's score is therefore each case's ceiling, the quantity upstream's `--sanity` reports, and it is **not 1.0 on every metric**: the geometry-quality checks grade the reference meshes themselves (83 of 100 cases are below 1 on at least one, down to 0.56), and some reference-based metrics fall below 1 by at most 6e-5. Only B_01 and B_04 are 1.0 on every metric. On G_02 the oracle's `interpenetration` is `error` (see [Changes relative to upstream](#changes-relative-to-upstream)). A perfect score is not defined for these reconstructions; this was accepted by the Harbor team. The oracle check is that Harbor reproduces the original readings exactly, case by case. No metric is normalised or thresholded.
+**Synthetic.** The oracle submits the published reference world, plus a placeholder `solution/build.sh` that the scorer's gate requires (the authors' simulation programs are not released). Its score is each case's ceiling, not 1.0: the geometry-quality metrics grade the reference meshes themselves, and only B_01 and B_04 are 1.0 on every metric. On G_02, `interpenetration` is `error` (see below). The Harbor team accepted this; the check is that Harbor reproduces the original readings exactly.
 
-**Real world.** No reference 4D world exists for real videos, so there is no oracle: `solve.sh` writes nothing and exits 1, and no reconstruction is fabricated. Real cases are scored against the video and the published model estimates only (the reference-world metrics are `not_applicable`). The cross-scoring pilot above is the evidence that these tasks run and are scored as upstream scores them.
+**Real world.** There is no reference world, so there is no oracle: `solve.sh` exits 1. Real cases are scored against the video and the model estimates only.
 
 ### Changes relative to upstream
 
-The scoring code is unchanged. Two things differ from upstream's released data and example configuration, on both sides of every comparison; a third item is a known exception that the adapter leaves as upstream has it:
+The scoring code is unchanged. On both sides of every comparison:
 
-- **Liquid-only worlds get back an empty `dynamics/`.** Upstream's world format has `camera.json`, `render.mp4`, `meshes/` and `dynamics/`, plus `solver/` for a liquid. A world holding only a liquid has an empty `dynamics/`, since its motion comes from `solver/`. The released packed worlds cannot carry an empty directory, so B_09, B_11, B_13, B_14, B_19 and B_28 arrive without it, and upstream's own gate and world loader then reject them. The oracle (`solve.sh`), the verifier's copy of the reference world (`run_verifier.py`, recorded as `reference_empty_dynamics_restored`) and the original-side scripts restore that one empty directory. Nothing else is added or changed, and an agent's world is never repaired: a delivered world without `dynamics/` is scored as delivered. Not yet reported upstream.
-- **The scorer gets 64 GiB of memory.** Upstream's runtime template (`harness/runtime/templates/runtime.example.toml`), an example meant to be edited per host, gives the scorer 8 CPUs, 1 GPU, no network and 32 GiB. At 32 GiB a scorer worker was OOM-killed on G_02 and S_02, on both sides. The adapter keeps the other settings and sets `memory_mb = 65536` (`SCORER_MEMORY_MB` in `adapter.py`); the original-side scripts use the same value. This fixes S_02 (peak 39 GiB).
-- **Known exception: G_02's `interpenetration`.** G_02 has the largest reference world (9.8 GB). Upstream's `interpenetration` metric judges frames on a pool of forked workers sized by `OMP_NUM_THREADS`, which upstream's runtime sets to the scorer's CPU count, 8 (`scorer/metrics/frames.py`, `harness/runtime/common.py`). The scorer holds about 41 GiB once the world is loaded; when the pool starts, memory grows by about 20 GiB a minute until the container limit kills a worker. This happened at 64 GiB on both sides, and again at 88 GiB on the original side (the most the 98 GiB validation host could safely give), so the reading is `error` and the true peak is unknown. The other 13 applicable metrics are at 1.0 or within 5e-7 of it, and both sides agree exactly. Upstream's Docker backend applies the same kind of limit (32 GiB in its template), so upstream's own Docker setup fails here too; its SIF backend applies no memory limit. Lowering the worker count would change upstream's scorer configuration for every case, so the adapter keeps it. Not yet reported upstream.
+- **Liquid-only worlds get back an empty `dynamics/`.** A liquid's motion is in `solver/`, so a liquid-only world has an empty `dynamics/`, which upstream's gate requires. The packed release cannot store an empty directory, so B_09, B_11, B_13, B_14, B_19 and B_28 arrive without it. The oracle and the verifier's copy of the reference world restore it; an agent's world is never repaired.
+- **The scorer gets 64 GiB**, not the 32 GiB of upstream's example runtime template, on which S_02 and G_02 ran out of memory.
+- **Known exception: G_02's `interpenetration`.** Upstream runs this metric on 8 forked workers (`OMP_NUM_THREADS`), whose memory grows with the world. On G_02, the largest world, it is killed at 64 GiB and at 88 GiB alike and reads `error`. Fewer workers would change upstream's configuration for every case, so the adapter keeps it.
+
+None of these is reported upstream yet.
 
 ### `flow_distribution` is not exactly reproducible
 
