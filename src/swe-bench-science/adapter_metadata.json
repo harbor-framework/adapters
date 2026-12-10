@@ -20,18 +20,20 @@
       {
         "split": "test",
         "adapted_benchmark_size": 96,
-        "parity_benchmark_size": 0,
-        "parity_sampling_rate": 0,
+        "parity_benchmark_size": 6,
+        "parity_sampling_rate": 0.0625,
         "registry_benchmark_size": 0,
         "added_agents": [
           "None"
         ],
-        "parity_matching_agents": [],
+        "parity_matching_agents": [
+          "codex@0.172.0"
+        ],
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": "$0",
-        "notes": "Generated from the upstream default selection. Full oracle validation and model parity are pending."
+        "parity_costs": "$2.62",
+        "notes": "The generator supports 96 default tasks; 65 passed Oracle verification on both runners."
       }
     ]
   }

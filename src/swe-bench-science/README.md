@@ -113,7 +113,37 @@ Use `--task-ids` to select specific tasks.
 
 ## Comparison with Original Benchmark (Parity)
 
-The 65 fixed patches passed on both Pier and Harbor. Formal agent parity is pending. The proposed sample is `002`, `004`, `013`, `038`, `067`, and `089`, covering Python, C, C++, and all three bundle layouts. The proposed `--split parity` option is pending.
+We selected six of the 65 Oracle-verified tasks to cover Python, C, C++, and all three upstream bundle layouts. Both runners used the upstream verifier.
+
+| Agent | Model | Metric | Runs per side | Tasks | Pier (mean ± SEM) | Harbor (mean ± SEM) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Codex CLI 0.172.0 | DeepSeek V4.1 Flash | Patch pass rate | 3 | 6 | 77.78% ± 5.56 pp | 77.78% ± 5.56 pp |
+
+Run-score ranges overlap. Per-task pass-rate MSE was `0.0370`. [Raw scores and settings](parity_experiment.json) · [Original benchmark](https://github.com/OpenMOSS/SWE-bench-Science) · [Adapter PR](https://github.com/harbor-framework/adapters/pull/171)
+
+From the adapter repo root, set `SCIENCE_REPO` to the upstream checkout. Use the same DeepSeek Responses URL (`CODEX_BASE_URL`), credentials (`OPENAI_API_KEY`), and Codex provider TOML (`CODEX_CONFIG`) on both sides. Disable web search and set the Harbor allowlists as described above. Use a Harbor build that supports the Codex provider config. [Pier setup](https://github.com/OpenMOSS/SWE-bench-Science/blob/main/docs/run-batch.md)
+
+```sh
+sample=datasets/swe-bench-science-parity
+uv run --project src/swe-bench-science swe-bench-science \
+  --source-dir ../swe-bench-science-upstream --split parity --output-dir "$sample"
+
+pier_sample=datasets/swe-bench-science-pier-parity
+mkdir -p "$pier_sample"
+for task in "$sample"/task_*; do
+  cp -R "../swe-bench-science-upstream/tasks/${task##*/}" "$pier_sample/"
+done
+
+MODEL=deepseek-flash CODEX_VERSION=0.172.0 CODEX_REASONING_EFFORT=high \
+  python "$SCIENCE_REPO/scripts/run_batch.py" --path "$pier_sample" --agent codex \
+  --agent-kwarg "config_toml_file=$CODEX_CONFIG" --n-concurrent 2
+
+harbor run -p "$sample" -a codex -m deepseek-flash --n-concurrent 2 \
+  --agent-kwarg version=0.172.0 --agent-kwarg reasoning_effort=high \
+  --agent-kwarg "config=$CODEX_CONFIG"
+```
+
+Repeat the paired runs three times in total.
 
 ## Notes & Caveats
 
@@ -122,6 +152,10 @@ OpenMOSS withholds the reference patches. For BLAS or OpenMP resource limits, th
 ## Installation / Prerequisites
 
 Use Python 3.12, `uv`, and Docker Engine 28+ on Linux amd64. Use a Harbor build that supports separate verifiers, post-agent artifact collection, and Docker network policies.
+
+## Troubleshooting
+
+Check the Docker image architecture and open `upstream-reward.json` for details on verifier failures.
 
 ## Citation
 
