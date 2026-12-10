@@ -13,6 +13,24 @@ from pathlib import Path
 from typing import Any
 
 
+
+PREBUILT_IMAGES: dict[str, str] = {
+    "envbench-base:1": "ghcr.io/tracelite-ai/twinenv-v2:base-v2.0",
+    "tlsbx:py3.12": "ghcr.io/tracelite-ai/twinenv-v2:tlsbx-py3.12-v2.0",
+    "tlsbx:py3.8": "ghcr.io/tracelite-ai/twinenv-v2:tlsbx-py3.8-v2.0",
+    "tlsbx:py3.14": "ghcr.io/tracelite-ai/twinenv-v2:tlsbx-py3.14-v2.0",
+    "tlsbx-web:py3.12": "ghcr.io/tracelite-ai/twinenv-v2:web-py3.12-v2.0",
+    "tlsbx-mitm:1": "ghcr.io/tracelite-ai/twinenv-v2:mitm-v2.0",
+    "aea-supp-workspace:revised-20261112": "ghcr.io/tracelite-ai/twinenv-v2:supp-v2.0",
+}
+
+
+def _resolve_image(image: str) -> str:
+    if os.environ.get("TWINENV_USE_LOCAL_IMAGES", "").lower() in ("1", "true", "yes"):
+        return image
+    return PREBUILT_IMAGES.get(image, image)
+
+
 def _quote_toml(val: str) -> str:
     return json.dumps(val, ensure_ascii=False)
 
@@ -127,7 +145,7 @@ def _yaml_dump_compose(svc: dict[str, Any], sidecar: str | None = None) -> str:
     if sidecar == "proxy":
         lines.extend([
             "  tlsbx-proxy:",
-            "    image: tlsbx:py3.12",
+            f"    image: {_resolve_image('tlsbx:py3.12')}",
             "    command:",
             '      - "sh"',
             '      - "-c"',
@@ -139,7 +157,7 @@ def _yaml_dump_compose(svc: dict[str, Any], sidecar: str | None = None) -> str:
     elif sidecar == "mitm":
         lines.extend([
             "  tlsbx-mitm:",
-            "    image: tlsbx-mitm:1",
+            f"    image: {_resolve_image('tlsbx-mitm:1')}",
             "    command:",
             '      - "sh"',
             '      - "-c"',
@@ -306,7 +324,7 @@ class TwinEnvBenchAdapter:
             shutil.copy2(setup_sh, env_dir / "setup.sh")
 
         # Handle custom dockerfile (1 task in base_container)
-        base_image = spec["image"]
+        base_image = _resolve_image(spec["image"])
         if spec["custom_dockerfile"]:
             custom_df_dir = task_dir / spec["custom_dockerfile"]
             if custom_df_dir.is_dir():
@@ -316,7 +334,10 @@ class TwinEnvBenchAdapter:
                         shutil.copytree(item, dst, symlinks=True, dirs_exist_ok=True)
                     else:
                         shutil.copy2(item, dst)
-                df_lines = (env_dir / "Dockerfile").read_text().splitlines()
+                df_lines = [
+                    re.sub(r"^(FROM\s+)(\S+)", lambda m: m.group(1) + _resolve_image(m.group(2)), ln)
+                    for ln in (env_dir / "Dockerfile").read_text().splitlines()
+                ]
             else:
                 df_lines = [f"FROM {base_image}"]
         else:

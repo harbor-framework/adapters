@@ -17,7 +17,7 @@
           "openhands"
         ],
         "adaptable": true,
-        "notes": "TwinEnv-Bench v2.0 (Open-93 Verified): 93 Explicit-Contract Balanced-3 counterfactual OS environment adaptation tasks (31 mechanisms x 3 tasks) x 2 paired cells (base and target) = 186 Harbor tasks."
+        "notes": "TwinEnv-Bench v2.0 (Open-93 Verified): 93 Explicit-Contract Balanced-3 counterfactual OS environment adaptation tasks (31 mechanisms x 3 tasks) x 2 paired cells = 186 Harbor tasks, backed by prebuilt public GHCR images (ghcr.io/tracelite-ai/twinenv-v2:*). Canonical primary metric: End-to-End Target Pass@1 (P0, all 93 tasks, refusals = 0; 1:1 aligned with Harbor mean reward)."
       }
     ],
     "harbor_adapter": [
