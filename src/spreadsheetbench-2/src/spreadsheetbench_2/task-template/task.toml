@@ -1,0 +1,21 @@
+schema_version = "1.4"
+source = "SpreadsheetBench 2"
+artifacts = ["/workspace/output"]
+
+[task]
+name = "TASK_NAME"
+authors = [{name = "SpreadsheetBench 2 authors (Jian Zhu et al.)"}]
+
+[agent]
+timeout_sec = 3600
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 1800
+
+[environment]
+build_timeout_sec = 1800
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+network_mode = "public"
