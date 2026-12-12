@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "browsecomp",
+    "adapter_builders": [
+      "Zhengyang Guo (gzybrian@gmail.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "test",
+        "size": 1266,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "OpenAI publishes a generic model sampler and evaluator, but not the Deep Research or browsing-agent runner used for the paper results."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "test",
+        "adapted_benchmark_size": 1266,
+        "parity_benchmark_size": 30,
+        "parity_sampling_rate": 0.0237,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "browsecomp-simple-evals-one-shot@0.1.0+simple-evals.652c89d0ca9d"
+        ],
+        "parity_matching_agents": [
+          "browsecomp-simple-evals-one-shot@0.1.0+simple-evals.652c89d0ca9d+gpt-5.6-sol"
+        ],
+        "parity_unmatching_agents": [
+          "codex (historical Daytona run, no paired reference)"
+        ],
+        "parity_costs": null,
+        "notes": "The maintainer accepted the three-run one-shot pilot (seed 0, 30 tasks, overlapping run ranges). The separate single-run Codex 0.154.0 search pilot on those IDs scored 27/30 on the reference side and 26/30 on Harbor. All 60 valid trials used live search. Nine credit-interrupted Harbor trials were rerun, with peak recovery concurrency eight. The single pair has no run-level SEM. Evidence: https://huggingface.co/datasets/harborframework/parity-experiments/blob/aa88ddf5970b2bfd2c61ac1c777ca08b7046ecc1/adapters/browsecomp/README.md#search-enabled-codex-pilot-on-30-matched-tasks. The historical Daytona result of 24/30 is exploratory. The registry count remains zero pending scaffold publication (https://github.com/harbor-framework/harbor-datasets/pull/340). The historical one-shot cost estimate was $5. The search pilot’s Harbor jobs reported $80.14 in cost_usd. The combined cost across both lanes and graders is unknown."
+      }
+    ]
+  }
+]

@@ -1,0 +1,54 @@
+# Matched seed-0 search pilot. Generate the full public scaffolds before running.
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 1
+retry:
+  max_retries: 0
+environment:
+  type: docker
+  extra_docker_compose:
+    - src/browsecomp/search_pilot/compose.yaml
+agents:
+  - name: codex
+    model_name: openai/gpt-5.6-sol
+    override_timeout_sec: 3600
+    kwargs:
+      version: "0.154.0"
+      skip_install: true
+      web_search: live
+      reasoning_effort: xhigh
+extra_instruction_paths:
+  - src/browsecomp/agentic_instruction.md
+datasets:
+  - path: datasets/browsecomp
+    task_names:
+      - browsecomp-0789
+      - browsecomp-0862
+      - browsecomp-0083
+      - browsecomp-0531
+      - browsecomp-1048
+      - browsecomp-0996
+      - browsecomp-0830
+      - browsecomp-0622
+      - browsecomp-0977
+      - browsecomp-0734
+      - browsecomp-1195
+      - browsecomp-0448
+      - browsecomp-1034
+      - browsecomp-0286
+      - browsecomp-0578
+      - browsecomp-0287
+      - browsecomp-0195
+      - browsecomp-0514
+      - browsecomp-1091
+      - browsecomp-1233
+      - browsecomp-0301
+      - browsecomp-0636
+      - browsecomp-0203
+      - browsecomp-0152
+      - browsecomp-0677
+      - browsecomp-0967
+      - browsecomp-1147
+      - browsecomp-0207
+      - browsecomp-0725
+      - browsecomp-0890
