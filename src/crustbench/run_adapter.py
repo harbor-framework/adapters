@@ -12,6 +12,8 @@ from adapter import CRUSTBenchAdapter
 
 # CRUST-bench upstream repository (used only when --clone-crustbench is enabled)
 CRUSTBENCH_REPO_URL = "https://github.com/anirudhkhatry/CRUST-bench.git"
+# Pinned upstream commit so generated tasks are reproducible.
+CRUSTBENCH_COMMIT = "4b4702544b800a3821feea128c5b9e413665dc83"
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -34,11 +36,20 @@ def _read_ids_from_file(path: Path) -> list[str]:
 def _clone_repo(temp_dir: Path) -> Path:
     """Clone benchmark repository to temporary directory."""
     repo_path = temp_dir / "crustbench"
-    logger.info("Cloning crustbench repository from {}...".format(CRUSTBENCH_REPO_URL))
+    logger.info(
+        f"Cloning crustbench repository from {CRUSTBENCH_REPO_URL} "
+        f"at {CRUSTBENCH_COMMIT}..."
+    )
 
     try:
         subprocess.run(
             ["git", "clone", CRUSTBENCH_REPO_URL, str(repo_path)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        subprocess.run(
+            ["git", "-C", str(repo_path), "checkout", "--detach", CRUSTBENCH_COMMIT],
             check=True,
             capture_output=True,
             text=True,
@@ -111,14 +122,48 @@ def _collect_ids(ids_cli: Iterable[str] | None, ids_file: Path | None) -> list[s
 
 
 def _process_benchmark(
-    benchmark_root: Path | None, output_dir: Path, task_ids: list[str]
+    benchmark_root: Path | None,
+    output_dir: Path,
+    task_ids: list[str] | None,
+    limit: int | None = None,
 ) -> None:
-    """Process benchmark repository with the adapter."""
+    """Process benchmark repository with the adapter.
+
+    When ``task_ids`` is None, all projects found in ``benchmark_root`` are used
+    (or demo ids when there is no benchmark root).
+    """
     # Create adapter instance
     adapter = CRUSTBenchAdapter(task_dir=output_dir, benchmark_root=benchmark_root)
 
+    if task_ids is None:
+        task_ids = adapter.list_source_ids()
+        if task_ids:
+            logger.info(f"Discovered {len(task_ids)} tasks")
+        elif benchmark_root is not None:
+            raise RuntimeError(
+                f"No CRUST-bench projects found under {benchmark_root}/datasets "
+                "(expected CBench/ or CRUST_bench.zip); refusing to generate "
+                "demo placeholder tasks"
+            )
+        else:
+            task_ids = _collect_ids(None, None)
+            logger.warning(
+                f"No benchmark root given; generating {len(task_ids)} demo "
+                "placeholder tasks"
+            )
+    if limit is not None:
+        task_ids = task_ids[: max(0, limit)]
+        logger.info(f"Limiting to {len(task_ids)} tasks")
+
+    known_ids = set(adapter.list_source_ids())
     logger.info(f"Processing {len(task_ids)} tasks...")
     for source_id in task_ids:
+        if benchmark_root is not None and source_id not in known_ids:
+            logger.error(
+                f"Unknown CRUST-bench project id {source_id!r} (ids are CBench "
+                "directory names); skipping instead of generating a demo task"
+            )
+            continue
         try:
             # Convert source benchmark ID to Harbor task ID
             local_task_id = CRUSTBenchAdapter.make_local_task_id(source_id)
@@ -149,28 +194,17 @@ def main() -> None:
         logger.error(f"Specified repository path does not exist: {benchmark_root}")
         sys.exit(1)
 
+    if args.ids_file is not None and not args.ids_file.exists():
+        logger.error(f"--ids-file does not exist: {args.ids_file}")
+        sys.exit(1)
+
     output_dir: Path = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
     logger.info(f"Adapter will output tasks to: {output_dir.resolve()}")
 
-    # Collect task IDs, with special handling when using benchmark root
-    all_ids = _collect_ids(args.task_ids, args.ids_file)
-
-    # If we have a benchmark root and no explicit IDs were given, discover them
-    if (not args.task_ids and not args.ids_file) and benchmark_root is not None:
-        # Create temporary adapter just to discover task IDs
-        temp_adapter = CRUSTBenchAdapter(
-            task_dir=output_dir, benchmark_root=benchmark_root
-        )
-        discovered = temp_adapter.list_source_ids()
-        if discovered:
-            all_ids = discovered
-            logger.info(f"Discovered {len(all_ids)} tasks from benchmark repository")
-
-    # Apply limit after discovery
-    if args.limit is not None:
-        all_ids = all_ids[: max(0, args.limit)]
-        logger.info(f"Limiting to {len(all_ids)} tasks")
+    # None means discover from the benchmark root (after cloning, if any).
+    explicit_ids = _collect_ids(args.task_ids, args.ids_file)
+    all_ids = explicit_ids if (args.task_ids or args.ids_file) else None
 
     # Main processing logic
     if clone_flag:
@@ -179,7 +213,7 @@ def main() -> None:
             logger.info(f"Using temporary directory for cloning: {temp_path}")
             try:
                 cloned_repo_root = _clone_repo(temp_path)
-                _process_benchmark(cloned_repo_root, output_dir, all_ids)
+                _process_benchmark(cloned_repo_root, output_dir, all_ids, args.limit)
             except Exception as e:
                 logger.error(
                     f"Error during processing with cloned repo: {e}", exc_info=True
@@ -196,7 +230,7 @@ def main() -> None:
         else:
             logger.info(f"Using existing crustbench repository at: {benchmark_root}")
         try:
-            _process_benchmark(benchmark_root, output_dir, all_ids)
+            _process_benchmark(benchmark_root, output_dir, all_ids, args.limit)
         except Exception as e:
             logger.error(
                 f"Error during processing with existing repo: {e}", exc_info=True

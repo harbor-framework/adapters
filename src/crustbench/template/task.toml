@@ -27,7 +27,8 @@ tags = ["TODO"]
 # =============================================================================
 [verifier]
 # Maximum time (in seconds) allowed for verification to complete
-timeout_sec = 120.0
+# (covers an offline dependency rebuild if the agent wipes target/)
+timeout_sec = 900.0
 
 # =============================================================================
 # Agent Section

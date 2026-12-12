@@ -20,6 +20,9 @@ logger = logging.getLogger(__name__)
 
 TEMPLATE_DIR = Path(__file__).parent / "template"
 
+# Corrected "<project>.Cargo.lock" files for stale upstream locks (see README).
+CARGO_LOCK_OVERRIDES_DIR = Path(__file__).parent / "cargo_lock_overrides"
+
 
 class CRUSTBenchAdapter:
     """Adapter for CRUST-bench benchmark.
@@ -223,7 +226,7 @@ class CRUSTBenchAdapter:
                 try:
                     content = c_file.read_text(encoding="utf-8", errors="replace")
                     # Use relative path to preserve directory structure (e.g., src/toolbox/general/matrix_math.c)
-                    rel_path = str(c_file.relative_to(project_dir))
+                    rel_path = c_file.relative_to(project_dir).as_posix()
                     c_sources.append({"filename": rel_path, "content": content})
                 except Exception as e:
                     logger.warning(f"Failed to read {c_file}: {e}")
@@ -234,7 +237,7 @@ class CRUSTBenchAdapter:
                 try:
                     content = h_file.read_text(encoding="utf-8", errors="replace")
                     # Use relative path to preserve directory structure (e.g., include/toolbox/general/matrix_math.h)
-                    rel_path = str(h_file.relative_to(project_dir))
+                    rel_path = h_file.relative_to(project_dir).as_posix()
                     h_sources.append({"filename": rel_path, "content": content})
                 except Exception as e:
                     logger.warning(f"Failed to read {h_file}: {e}")
@@ -311,7 +314,7 @@ class CRUSTBenchAdapter:
 
         # Restore solve.sh if it was backed up
         if solve_sh_backup:
-            solve_sh_path.write_text(solve_sh_backup, encoding="utf-8")
+            solve_sh_path.write_text(solve_sh_backup, encoding="utf-8", newline="\n")
             logger.info("Restored solve.sh from backup")
 
         # Ensure environment directory exists for rbench_reference
@@ -368,7 +371,7 @@ class CRUSTBenchAdapter:
             content = content.replace("{{H_SOURCES}}", h_sources_md)
             content = content.replace("{{RUST_INTERFACES}}", interfaces_md)
             content = content.replace("{{RUST_TESTS}}", tests_md)
-            instruction_path.write_text(content, encoding="utf-8")
+            instruction_path.write_text(content, encoding="utf-8", newline="\n")
 
         # Update task.toml difficulty
         config_path = output_dir / "task.toml"
@@ -388,7 +391,7 @@ class CRUSTBenchAdapter:
                 content,
                 count=1,
             )
-            config_path.write_text(content, encoding="utf-8")
+            config_path.write_text(content, encoding="utf-8", newline="\n")
 
         # Copy RBench test files to environment/ directory for Docker COPY
         rbench_project = record.get("rbench_project")
@@ -396,27 +399,19 @@ class CRUSTBenchAdapter:
             rbench_dest = output_dir / "environment" / "rbench_reference"
             if rbench_dest.exists():
                 shutil.rmtree(rbench_dest)
-            shutil.copytree(rbench_project, rbench_dest)
+            # Skip shipped build output and nested .git (breaks `git add`).
+            shutil.copytree(
+                rbench_project,
+                rbench_dest,
+                ignore=shutil.ignore_patterns("target", ".git"),
+            )
 
-            # Remove nested git metadata if present. These tasks are vendored snapshots;
-            # keeping a `.git/` inside causes `git add` in the main repo to fail / be treated
-            # as an embedded repo or broken submodule.
-            nested_git_dir = rbench_dest / ".git"
-            if nested_git_dir.exists():
-                shutil.rmtree(nested_git_dir, ignore_errors=True)
-
-            # Normalize Cargo edition for compatibility with the default task image.
-            # Some upstream RBench projects specify edition = "2024", which requires
-            # an unstable Cargo feature. Our template image is stable Rust, so we
-            # rewrite it to 2021.
-            cargo_toml = rbench_dest / "Cargo.toml"
-            if cargo_toml.exists():
-                cargo_content = cargo_toml.read_text(encoding="utf-8", errors="replace")
-                if 'edition = "2024"' in cargo_content:
-                    cargo_content = cargo_content.replace(
-                        'edition = "2024"', 'edition = "2021"'
-                    )
-                    cargo_toml.write_text(cargo_content, encoding="utf-8")
+            # Keep the upstream Cargo.lock unless it is stale.
+            lock_override = (
+                CARGO_LOCK_OVERRIDES_DIR / f"{rbench_project.name}.Cargo.lock"
+            )
+            if lock_override.exists():
+                shutil.copyfile(lock_override, rbench_dest / "Cargo.lock")
 
             # Fix lib.rs to correctly reference interfaces subdirectory
             lib_rs = rbench_dest / "src" / "lib.rs"
@@ -461,7 +456,7 @@ class CRUSTBenchAdapter:
                         if iface_file.stem != "mod":
                             new_content += f"pub use interfaces::{iface_file.stem};\n"
 
-                    lib_rs.write_text(new_content, encoding="utf-8")
+                    lib_rs.write_text(new_content, encoding="utf-8", newline="\n")
 
                 # Create interfaces/mod.rs if it doesn't exist
                 interfaces_dir = rbench_dest / "src" / "interfaces"
@@ -475,7 +470,9 @@ class CRUSTBenchAdapter:
                                 modules.append(f"pub mod {rs_file.stem};")
                         if modules:
                             mod_rs.write_text(
-                                "\n".join(modules) + "\n", encoding="utf-8"
+                                "\n".join(modules) + "\n",
+                                encoding="utf-8",
+                                newline="\n",
                             )
 
             logger.info(f"Copied RBench project to {rbench_dest}")
@@ -496,8 +493,8 @@ class CRUSTBenchAdapter:
         result = []
         for src in sources:
             filename = src.get("filename", "unknown")
-            # Reference files in rbench_reference
-            result.append(f"- `environment/rbench_reference/src/{subdir}/{filename}`")
+            # Path inside the container
+            result.append(f"- `/workspace/rbench_reference/src/{subdir}/{filename}`")
 
         return "\n".join(result)
 
@@ -526,12 +523,12 @@ class CRUSTBenchAdapter:
             file_path = env_dir / filename
             try:
                 file_path.parent.mkdir(parents=True, exist_ok=True)
-                file_path.write_text(content, encoding="utf-8")
+                file_path.write_text(content, encoding="utf-8", newline="\n")
                 logger.info(f"Saved {filename} to {file_path}")
             except Exception as e:
                 logger.warning(f"Failed to save {filename}: {e}")
 
             # Create markdown reference
-            result.append(f"See `environment/{filename}`")
+            result.append(f"See `/workspace/environment/{filename}`")
 
         return "\n\n".join(result)
