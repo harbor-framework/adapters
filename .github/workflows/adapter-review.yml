@@ -25,9 +25,6 @@ jobs:
     with:
       pr-number: ${{ github.event.issue.number }}
       automation-ref: c430229086b0f290e0b4d4ee2b9b89101a05d496
-      # Repository variables (Settings → Secrets and variables → Actions → Variables).
-      # Unset REVIEW_BOT_MODEL_NAME keeps claude-code-action's default model; unset
-      # ANTHROPIC_BASE_URL uses the Anthropic API.
       model: ${{ vars.REVIEW_BOT_MODEL_NAME }}
       anthropic-base-url: ${{ vars.ANTHROPIC_BASE_URL }}
     secrets:
