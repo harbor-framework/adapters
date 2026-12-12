@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "mcp-atlas",
+    "adapter_builders": [
+      "jys-sun (42954019+jys-sun@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "train",
+        "size": 500,
+        "harness": "agent",
+        "supported_agents": [
+          "atlas-upstream@a0b3c97"
+        ],
+        "adaptable": true,
+        "notes": "The upstream benchmark ships a custom TypeScript harness."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "train",
+        "adapted_benchmark_size": 500,
+        "parity_benchmark_size": 24,
+        "parity_sampling_rate": 0.048,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "atlas-upstream@a0b3c97"
+        ],
+        "parity_matching_agents": [
+          "atlas-upstream@a0b3c97+deepseek-flash"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$1.10",
+        "notes": "The generator supports all 500 public tasks. Full-credit Harbor Oracle replay is recorded for 362 saved answers across batches and retries. Separate Harbor Codex smoke tests completed six tasks with zero exceptions, including two GitHub-backed tasks that earned full claim coverage."
+      }
+    ]
+  }
+]

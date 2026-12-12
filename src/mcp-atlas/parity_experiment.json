@@ -1,0 +1,68 @@
+[
+  {
+    "adapter_name": "mcp-atlas",
+    "agent": "atlas-upstream@a0b3c97",
+    "model": "deepseek-flash",
+    "date": "2026-12-09",
+    "adapted_benchmark_size": 500,
+    "parity_benchmark_size": 24,
+    "number_of_runs": 3,
+    "notes": "Scores are percentages. The fixed sample contains 16 tasks requiring no external tool credentials and eight GitHub-backed tasks. Both sides used the upstream TypeScript agent and tool allowlists, with temperature 0, 4096 output tokens, up to 256 turns and 100 tool calls. The upstream claim scorer graded both sets of answers with DeepSeek V4.1 Flash as judge. Per-task MSEs on a 0–1 scale: 0.018274 for claim coverage, 0.050926 for the 50% threshold, and 0.023148 for the 75% threshold. The run used the provider alias deepseek-flash. API charges including judging: US$1.1042. Separate Harbor Codex 0.172.0 smoke tests with deepseek-flash completed six tasks with zero exceptions. Five met both pass thresholds. Tasks 68a398aa2f58036e8d45ee11 and 68a398aa2f58036e8d45edd2 each earned full claim coverage and made one and two successful GitHub MCP calls, respectively. The six standard-agent trials are excluded from the paired parity scores.",
+    "original_parity_repo": "https://github.com/scaleapi/mcp-atlas",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/172"
+    ],
+    "dataset_pr": [],
+    "parity_pr": [],
+    "metrics": [
+      {
+        "benchmark_name": "MCP Atlas",
+        "metric": "claim_coverage",
+        "original": "51.56 ± 2.11",
+        "harbor": "54.78 ± 0.38",
+        "original_runs": [
+          55.68333333,
+          48.69166667,
+          50.29583333
+        ],
+        "harbor_runs": [
+          54.35416667,
+          55.52916667,
+          54.45416667
+        ]
+      },
+      {
+        "benchmark_name": "MCP Atlas",
+        "metric": "pass_0_50",
+        "original": "59.72 ± 1.39",
+        "harbor": "63.89 ± 3.67",
+        "original_runs": [
+          62.5,
+          58.33333333,
+          58.33333333
+        ],
+        "harbor_runs": [
+          62.5,
+          70.83333333,
+          58.33333333
+        ]
+      },
+      {
+        "benchmark_name": "MCP Atlas",
+        "metric": "pass_0_75",
+        "original": "30.56 ± 3.67",
+        "harbor": "31.94 ± 1.39",
+        "original_runs": [
+          37.5,
+          25.0,
+          29.16666667
+        ],
+        "harbor_runs": [
+          33.33333333,
+          33.33333333,
+          29.16666667
+        ]
+      }
+    ]
+  }
+]
