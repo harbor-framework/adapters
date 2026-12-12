@@ -21,10 +21,14 @@ jobs:
       pull-requests: write
       issues: read
       id-token: write
-    uses: harbor-index/adapter-automation/.github/workflows/adapter-review.yml@f2ebf9c297ca57d9b7ce8a046cef4a2e228ca2b2
+    uses: harbor-index/adapter-automation/.github/workflows/adapter-review.yml@c430229086b0f290e0b4d4ee2b9b89101a05d496
     with:
       pr-number: ${{ github.event.issue.number }}
-      automation-ref: f2ebf9c297ca57d9b7ce8a046cef4a2e228ca2b2
+      automation-ref: c430229086b0f290e0b4d4ee2b9b89101a05d496
+      # Repository variables (Settings → Secrets and variables → Actions → Variables).
+      # Unset REVIEW_BOT_MODEL_NAME keeps claude-code-action's default model; unset
+      # ANTHROPIC_BASE_URL uses the Anthropic API.
+      model: ${{ vars.REVIEW_BOT_MODEL_NAME }}
+      anthropic-base-url: ${{ vars.ANTHROPIC_BASE_URL }}
     secrets:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      ANTHROPIC_BASE_URL: ${{ secrets.ANTHROPIC_BASE_URL }}

@@ -92,8 +92,9 @@ Located in `.github/workflows/`:
   comment on a PR (from an owner/member/collaborator/contributor). Runs
   `scripts/validate_adapter.py` on the adapters touched by the PR (detected under `src/`), then an
   AI review against the adapter spec. It calls the shared workflow in
-  `harbor-index/adapter-automation` at a pinned commit. The existing API key and endpoint
-  are passed from this repository's secrets.
+  `harbor-index/adapter-automation` at a pinned commit. The API key comes from this repository's
+  `ANTHROPIC_API_KEY` secret; the review model and endpoint come from the repository variables
+  `REVIEW_BOT_MODEL_NAME` and `ANTHROPIC_BASE_URL`.
 - `update-parity-summary.yml` — on push to the default branch touching any
   `src/*/parity_experiment.json`, regenerates the repo-root `parity_summary.csv` via
   `scripts/generate_parity_summary.py` and commits it.

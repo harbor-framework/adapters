@@ -123,7 +123,8 @@ Request automated review by commenting `/review-adapter` on an adapter PR.
 Owners, members, collaborators, and contributors can request it. The review runs
 through a shared workflow in
 [adapter-automation](https://github.com/harbor-index/adapter-automation), using the
-API key and endpoint already configured in this repository's secrets.
+API key from this repository's secrets and the model and endpoint from its repository
+variables `REVIEW_BOT_MODEL_NAME` and `ANTHROPIC_BASE_URL`.
 
 For a self-review, ask your coding agent to follow
 [review-adapter](skills/review-adapter/SKILL.md). This local entry loads the full
