@@ -1,0 +1,41 @@
+[
+  {
+    "adapter_name": "omegause-officeval",
+    "adapter_builders": [
+      "Junwei He (50818235+jweihe@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 100,
+        "harness": "None",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "94 static and 6 layout tasks graded by OmegaUse-OfficeVal public verifiers (no bundled agent or LLM harness). Eight public-input reference solvers."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 100,
+        "parity_sampling_rate": 1.0,
+        "registry_benchmark_size": 100,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [
+          "claude-code@2.1.322+claude-sonnet-4-6",
+          "claude-code@2.1.322+claude-haiku-4-5-20251001"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$699.68",
+        "notes": "Three independent Sonnet 4.6 runs per side covered all 100 tasks (31.04% \u00b1 1.45 pp original vs 30.81% \u00b1 0.45 pp Harbor), alongside six-task Haiku 4.5 and Sonnet 4.6 pilots. Static tasks use the published rubrics; the six layout tasks use LibreOffice Writer on both sides. Run-score ranges overlap across all three paired experiments. Recorded Claude Code cost estimates include both pilots, the three full runs, and reported interrupted attempts."
+      }
+    ]
+  }
+]

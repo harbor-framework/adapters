@@ -1,0 +1,117 @@
+[
+  {
+    "adapter_name": "omegause-officeval",
+    "agent": "claude-code@2.1.322",
+    "model": "claude-haiku-4-5-20251001",
+    "date": "2026-11-23",
+    "adapted_benchmark_size": 100,
+    "parity_benchmark_size": 6,
+    "number_of_runs": 3,
+    "notes": "Local paired evaluation on static tasks 026, 033, 067, 070, 085 and 090. Claude Code ran independently on both sides at low effort with 12 turns and a USD 0.40 per-rollout limit. The scores are mean normalized completion rates in percent, with the sample standard error across runs. The six Word layout tasks are outside this sample.",
+    "metrics": [
+      {
+        "benchmark_name": "OmegaUse-OfficeVal",
+        "metric": "mean completion rate",
+        "original": "19.065348 \u00b1 3.043146",
+        "original_runs": [
+          24.467028890634545,
+          13.935803438945623,
+          18.793212820608733
+        ],
+        "harbor": "18.220790 \u00b1 2.080223",
+        "harbor_runs": [
+          15.864404481352635,
+          16.429543686803214,
+          22.36842105263158
+        ]
+      }
+    ],
+    "original_parity_repo": "https://github.com/jweihe/OmegaUse-OfficeVal/tree/harbor-parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/166"
+    ],
+    "dataset_pr": [
+      "https://huggingface.co/datasets/harborframework/harbor-datasets/discussions/72"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/329",
+      "https://huggingface.co/datasets/jwhe/omegause-officeval-parity-experiments/tree/f4252c0524c1071fa3c8f6981fda1b7ad28b4f79/adapters/omegause-officeval"
+    ]
+  },
+  {
+    "adapter_name": "omegause-officeval",
+    "agent": "claude-code@2.1.322",
+    "model": "claude-sonnet-4-6",
+    "date": "2026-11-23",
+    "adapted_benchmark_size": 100,
+    "parity_benchmark_size": 6,
+    "number_of_runs": 2,
+    "notes": "Local paired evaluation on static tasks 026, 033, 067, 070, 085 and 090. Claude Code ran independently on both sides at low effort with 12 turns and a USD 0.40 per-rollout limit. The scores are mean normalized completion rates in percent, with the sample standard error across runs. The six Word layout tasks are outside this sample.",
+    "metrics": [
+      {
+        "benchmark_name": "OmegaUse-OfficeVal",
+        "metric": "mean completion rate",
+        "original": "36.392287 \u00b1 9.723002",
+        "original_runs": [
+          46.115288220551385,
+          26.66928515318146
+        ],
+        "harbor": "34.965543 \u00b1 1.102239",
+        "harbor_runs": [
+          36.067781393782965,
+          33.86330409356725
+        ]
+      }
+    ],
+    "original_parity_repo": "https://github.com/jweihe/OmegaUse-OfficeVal/tree/harbor-parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/166"
+    ],
+    "dataset_pr": [
+      "https://huggingface.co/datasets/harborframework/harbor-datasets/discussions/72"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/329",
+      "https://huggingface.co/datasets/jwhe/omegause-officeval-parity-experiments/tree/f4252c0524c1071fa3c8f6981fda1b7ad28b4f79/adapters/omegause-officeval"
+    ]
+  },
+  {
+    "adapter_name": "omegause-officeval",
+    "agent": "claude-code@2.1.322",
+    "model": "claude-sonnet-4-6",
+    "date": "2026-11-26",
+    "adapted_benchmark_size": 100,
+    "parity_benchmark_size": 100,
+    "number_of_runs": 3,
+    "notes": "Independent 100-task runs with the same Claude Code release, Sonnet model, medium effort, 24-turn limit, and 1,800-second rollout timeout on both sides. The 94 static tasks use the published rubrics. Both sides use the LibreOffice Writer layout backend on the six layout tasks. The original run reports document endpoint retries and verified malformed deliveries. Scores show mean \u00b1 sample SEM in percent units. The observed full-run score ranges overlap.",
+    "metrics": [
+      {
+        "benchmark_name": "OmegaUse-OfficeVal",
+        "metric": "mean completion rate",
+        "original": "31.038222 \u00b1 1.446554",
+        "original_runs": [
+          32.990389146360705,
+          28.2129942056296,
+          31.911282268226536
+        ],
+        "harbor": "30.811638 \u00b1 0.446918",
+        "harbor_runs": [
+          30.52257778562717,
+          30.22367819495476,
+          31.68865715872704
+        ]
+      }
+    ],
+    "original_parity_repo": "https://github.com/jweihe/OmegaUse-OfficeVal/tree/harbor-parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/166"
+    ],
+    "dataset_pr": [
+      "https://huggingface.co/datasets/harborframework/harbor-datasets/discussions/72"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/329",
+      "https://huggingface.co/datasets/jwhe/omegause-officeval-parity-experiments/tree/f4252c0524c1071fa3c8f6981fda1b7ad28b4f79/adapters/omegause-officeval"
+    ]
+  }
+]
