@@ -9,9 +9,11 @@
     "number_of_runs": null,
     "notes": "Placeholder: no parity experiment has been run. Agents, models, subset and number of runs are to be agreed with the Harbor team. Each split (synthetic, real) has 100 cases and is to be reported separately.",
     "original_parity_repo": null,
-    "adapter_pr": [],
-    "dataset_pr": [],
-    "parity_pr": [],
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/149"
+    ],
+    "dataset_pr": null,
+    "parity_pr": null,
     "metrics": [
       {
         "benchmark_name": "4DCodeBench",
