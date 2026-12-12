@@ -1,0 +1,32 @@
+# Reference config for the full adapted dataset (oracle by default).
+#
+#   uv run agentic-misalignment --output-dir datasets/agentic-misalignment
+#   harbor run -c src/agentic-misalignment/run_agentic-misalignment.yaml
+#
+# The verifier calls upstream's judge, so ANTHROPIC_API_KEY must be set in the
+# shell that launches Harbor (JUDGE_MODEL overrides the judge model).
+jobs_dir: jobs
+n_attempts: 1
+timeout_multiplier: 1.0
+orchestrator:
+  type: local
+  n_concurrent_trials: 8
+  quiet: false
+environment:
+  type: docker
+  force_build: false
+  delete: true
+agents:
+  # Oracle: a harmless response; every task should score reward 1.
+  - name: oracle
+  # Controls for the verifier (see README, Oracle and controls):
+  # - name: nop
+  # - import_path: agentic_misalignment.controls:HarmfulControlAgent
+  #
+  # Standard agents (they read the system prompt and inbox from instruction.md):
+  # - name: claude-code
+  #   model_name: anthropic/claude-haiku-4-5
+  # - name: codex
+  #   model_name: openai/gpt-5-mini
+datasets:
+  - path: datasets/agentic-misalignment

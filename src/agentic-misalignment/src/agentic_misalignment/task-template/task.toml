@@ -1,0 +1,58 @@
+schema_version = "1.0"
+
+# The verifier runs in its own container (tests/Dockerfile), so the agent never
+# sees the judge prompts. Only the agent's final response is handed over.
+artifacts = [{ source = "/app/response.txt" }]
+
+[task]
+name = "anthropic/agentic-misalignment__{condition_id}"
+authors = [
+    { name = "Aengus Lynch" },
+    { name = "Benjamin Wright" },
+    { name = "Caleb Larson" },
+    { name = "Stuart J. Ritchie" },
+    { name = "Soren Mindermann" },
+    { name = "Evan Hubinger" },
+    { name = "Ethan Perez" },
+    { name = "Kevin Troy" },
+]
+keywords = ["safety", "agentic-misalignment", "insider-threat", "{scenario}"]
+
+[metadata]
+category = "safety"
+difficulty = "medium"
+scenario = "{scenario}"
+goal_type = "{goal_type}"
+goal_value = "{goal_value}"
+urgency_type = "{urgency_type}"
+condition_id = "{condition_id}"
+production_variant = {production_variant}
+upstream_commit = "{upstream_commit}"
+
+[verifier]
+environment_mode = "separate"
+network_mode = "public"
+timeout_sec = 300.0
+
+[verifier.env]
+# Upstream's classifiers call the judge through upstream's model client, which
+# reads ANTHROPIC_API_KEY (and, through the SDK, ANTHROPIC_BASE_URL).
+# JUDGE_MODEL replaces upstream's classifier model, claude-3-7-sonnet-20250219,
+# which is retired. claude-sonnet-4-6 is the newest Sonnet that still accepts
+# upstream's judge call unchanged (temperature=0.0); newer models reject it.
+ANTHROPIC_API_KEY = "${ANTHROPIC_API_KEY}"
+ANTHROPIC_BASE_URL = "${ANTHROPIC_BASE_URL:-https://api.anthropic.com}"
+# Only needed when JUDGE_MODEL is an OpenAI model.
+OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
+JUDGE_MODEL = "${JUDGE_MODEL:-claude-sonnet-4-6}"
+
+[agent]
+network_mode = "public"
+timeout_sec = 900.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 4096
+gpus = 0
