@@ -30,6 +30,18 @@ class _DeadlineReached(Exception):
     """`timeout` stopped a command of the current phase at the deadline."""
 
 
+def starts_the_cli(command: str, env: dict[str, str] | None) -> bool:
+    """Whether this command of a phase is the CLI run that carries the prompt.
+
+    Harbor put the prompt in an environment variable of the CLI's command up to 0.27 and uploads
+    it to a file that the CLI reads on standard input from 0.28 on (harbor#3019), so the command
+    itself is what both releases have in common.
+    """
+    if any(key.startswith("CLAUDE_CODE_INSTRUCTION") for key in env or {}):
+        return True
+    return "claude --verbose" in command
+
+
 def continue_prompt(seconds_left: int) -> str:
     """Return the prompt from upstream's agents/common.sh."""
     return (
@@ -86,7 +98,7 @@ class ClaudeCodeUntilDeadline(ClaudeCode):
         if left <= 0:
             # The deadline passed while the phase was being set up. The command that carries
             # the prompt is the CLI itself, which must not start now; the rest is cleanup.
-            if any(key.startswith("CLAUDE_CODE_INSTRUCTION") for key in env or {}):
+            if starts_the_cli(command, env):
                 raise _DeadlineReached
             return await super().exec_as_agent(
                 environment, command, env=env, cwd=cwd, timeout_sec=timeout_sec

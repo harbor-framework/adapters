@@ -161,7 +161,12 @@ def test_task_config(tasks: Path) -> None:
 
 def test_harbor_runs_the_verifier_in_a_sandbox_of_its_own(tasks: Path) -> None:
     from harbor.lint.models import LintRule
-    from harbor.lint.task import lint_task
+
+    try:  # Harbor 0.28.0 moved the entry point out of harbor.lint.task
+        from harbor.lint.runner import lint_task
+    except ImportError:
+        from harbor.lint.task import lint_task
+
     from harbor.models.task.config import TaskConfig
     from harbor.models.task.paths import TaskPaths
     from harbor.models.task.verifier_mode import resolve_verifier_environment_definition
@@ -2116,6 +2121,14 @@ class TestContinuationLoop:
         self.setup_seconds = 0
         self.commands: list[str] = []
         self.runs: list[tuple[bool, int, str]] = []
+        # Harbor 0.28.0 uploads the prompt to a file that the CLI reads on standard input,
+        # where earlier releases put it in an environment variable of the CLI's command.
+        self.uploads: dict[str, str] = {}
+
+        async def upload_file(local_path, remote_path, *args, **kwargs) -> None:
+            self.uploads[str(remote_path)] = Path(local_path).read_text()
+
+        self.environment = Mock(upload_file=AsyncMock(side_effect=upload_file))
         monkeypatch.setattr(agents.time, "monotonic", lambda: self.clock)
 
         async def sleep(seconds: float) -> None:
@@ -2132,7 +2145,13 @@ class TestContinuationLoop:
                     self.clock += self.setup_seconds
                 return types.SimpleNamespace(stdout="", return_code=0)
             limit = int(re.match(r"timeout --signal=TERM --kill-after=30s (\d+)s bash -o pipefail -c ", command)[1])
-            prompt = next(value for key, value in env.items() if key.startswith("CLAUDE_CODE_INSTRUCTION"))
+            prompt = next(
+                (value for key, value in (env or {}).items() if key.startswith("CLAUDE_CODE_INSTRUCTION")),
+                None,
+            )
+            if prompt is None:
+                path = re.search(r"<(/tmp/claude-code-instruction-[0-9a-f]+\.txt)", command)[1]
+                prompt = self.uploads[path]
             self.runs.append(("--continue" in command, limit, prompt))
             step = self.steps.pop(0)
             self.clock += min(abs(step), limit)
@@ -2147,7 +2166,7 @@ class TestContinuationLoop:
     @pytest.mark.asyncio
     async def test_continues_until_the_deadline_stops_the_cli(self, agent) -> None:
         self.steps = [300, 200, 200]
-        await agent.run("the prompt", Mock(), Mock())
+        await agent.run("the prompt", self.environment, Mock())
         assert [(resumed, limit) for resumed, limit, _ in self.runs] == [(False, 600), (True, 300), (True, 100)]
         assert self.runs[0][2] == "the prompt"
         assert self.runs[1][2] == (
@@ -2162,7 +2181,7 @@ class TestContinuationLoop:
     async def test_the_cli_never_starts_after_the_deadline(self, agent) -> None:
         self.steps = [598]
         self.setup_seconds = 1
-        await agent.run("the prompt", Mock(), Mock())
+        await agent.run("the prompt", self.environment, Mock())
         # One second was left for a second run, and its setup used it up.
         assert [(resumed, limit) for resumed, limit, _ in self.runs] == [(False, 599)]
         assert self.steps == []
@@ -2170,7 +2189,7 @@ class TestContinuationLoop:
     @pytest.mark.asyncio
     async def test_a_failed_resume_starts_over_with_the_task_prompt(self, agent) -> None:
         self.steps = [-10, -5, 100, 1000]
-        await agent.run("the prompt", Mock(), Mock())
+        await agent.run("the prompt", self.environment, Mock())
         assert [(resumed, prompt == "the prompt") for resumed, _, prompt in self.runs] == [
             (False, True),
             (True, False),
@@ -2184,7 +2203,7 @@ class TestContinuationLoop:
 
         self.steps = [-10] * 5
         with pytest.raises(NonZeroAgentExitCodeError):
-            await agent.run("the prompt", Mock(), Mock())
+            await agent.run("the prompt", self.environment, Mock())
         # Run 1 starts a session; runs 2 and 3 each resume and then start over.
         assert [resumed for resumed, _, _ in self.runs] == [False, True, False, True, False]
 
@@ -2194,7 +2213,7 @@ class TestContinuationLoop:
 
         self.steps = [-550]
         with pytest.raises(NonZeroAgentExitCodeError):
-            await agent.run("the prompt", Mock(), Mock())
+            await agent.run("the prompt", self.environment, Mock())
         assert len(self.runs) == 1
 
     @pytest.mark.parametrize("budget", ["", "-1700000000\n", "0\n"])
@@ -2202,5 +2221,27 @@ class TestContinuationLoop:
     async def test_a_missing_timer_is_an_error(self, agent, budget) -> None:
         self.budget = budget
         with pytest.raises(RuntimeError):
-            await agent.run("the prompt", Mock(), Mock())
+            await agent.run("the prompt", self.environment, Mock())
         assert self.runs == []
+
+
+def test_the_cli_run_is_recognised_however_harbor_passes_the_prompt() -> None:
+    """Both ways Harbor has given the CLI its prompt, and the phase's other commands."""
+    pytest.importorskip("harbor")
+    from inferencebench.agents import starts_the_cli
+
+    env_var = "CLAUDE_CODE_INSTRUCTION_C53F0BD6"
+    on_stdin = (
+        'export PATH="$HOME/.local/bin:$PATH"; { rm -f /tmp/claude-code-instruction-c53f.txt'
+        " 2>/dev/null; claude --verbose --output-format=stream-json --print 2>&1; }"
+        " </tmp/claude-code-instruction-c53f.txt | tee /logs/agent/claude-code.txt"
+    )
+    in_env = (
+        'export PATH="$HOME/.local/bin:$PATH"; printf "%s" "$claude_code_instruction_c53f" |'
+        " claude --verbose --output-format=stream-json --print 2>&1 | tee /logs/claude-code.txt"
+    )
+    assert starts_the_cli(on_stdin, {"ANTHROPIC_API_KEY": "test"})  # Harbor 0.28.0 and later
+    assert starts_the_cli(in_env, {env_var: "the prompt"})  # up to Harbor 0.27.0
+    assert starts_the_cli("whatever the CLI's command becomes", {env_var: "the prompt"})
+    assert not starts_the_cli("mkdir -p $CLAUDE_CONFIG_DIR/debug", {"ANTHROPIC_API_KEY": "test"})
+    assert not starts_the_cli("rm -rf /tmp/harbor-agent-config", None)

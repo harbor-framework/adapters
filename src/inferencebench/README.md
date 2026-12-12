@@ -147,7 +147,7 @@ uv run --project src/inferencebench --with harbor==0.26.0 harbor run -c src/infe
     -p datasets/inferencebench -i inferencebench-a-mistral-7b-21-1337
 ```
 
-Without `-p` and `-i`, a configuration runs all 12 tasks. Harbor 0.26.0 does not limit the version of the Daytona SDK and cannot use its 2.x releases, hence `--with 'daytona<2'`; Harbor 0.27.0 and later install a release that they can use. `harbor run` lists the host variables that the tasks read and asks whether to proceed; add `-y` where no terminal is attached.
+Without `-p` and `-i`, a configuration runs all 12 tasks. Harbor 0.26.0 does not limit the version of the Daytona SDK and cannot use its 2.x releases, hence `--with 'daytona<2'`; Harbor 0.27.0 and later install a release that they can use. `harbor run` lists the host variables that the tasks read and asks whether to proceed; add `-y` where no terminal is attached. The adapter's tests pass on Harbor 0.25.0 through 0.28.1.dev; the parity agent recognises the CLI's own command, because Harbor passed the prompt in an environment variable up to 0.27.0 and uploads it to a file that the CLI reads on standard input from 0.28.0 on.
 
 ### Oracle pilot
 
