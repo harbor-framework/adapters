@@ -1,0 +1,33 @@
+[
+  {
+    "adapter_name": "twinenv-bench",
+    "adapter_builders": [
+      "TraceLite AI (contact@tracelite.ai)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 186,
+        "harness": "agent",
+        "supported_agents": [
+          "terminus-2",
+          "codex",
+          "claude-code",
+          "opencode",
+          "openhands"
+        ],
+        "adaptable": true,
+        "notes": "TwinEnv-Bench v2.0 (Open-93 Verified): 93 Explicit-Contract Balanced-3 counterfactual OS environment adaptation tasks (31 mechanisms x 3 tasks) x 2 paired cells = 186 Harbor tasks, backed by prebuilt public GHCR images (ghcr.io/tracelite-ai/twinenv-v2:*). Canonical primary metric: End-to-End Target Pass@1 (P0, all 93 tasks, refusals = 0; 1:1 aligned with Harbor mean reward)."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 186,
+        "parity_benchmark_size": 186,
+        "parity_sampling_rate": 1.0,
+        "registry_benchmark_size": 186
+      }
+    ]
+  }
+]
