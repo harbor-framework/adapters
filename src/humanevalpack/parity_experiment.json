@@ -1,0 +1,26 @@
+[
+  {
+    "adapter_name": "humanevalpack",
+    "agent": "mini-swe-agent@2.4.6",
+    "model": "openai/deepseek-v4.1-flash",
+    "date": "2026-12-02",
+    "adapted_benchmark_size": 818,
+    "parity_benchmark_size": 80,
+    "number_of_runs": 3,
+    "notes": "Scenario 2: the upstream harness (bigcode-evaluation-harness) only does single-shot generation, so the same agent (mini-swe-agent 2.4.6, installed the same way Harbor installs it) was run on both sides and the original side was scored with the upstream HumanEvalFixTests.process_results + Muennighoff/code_eval_octopack executor. Sample: 80 tasks, 16 per language (js, java, go, cpp, rust), drawn with seed 20261201 from the 818 adapted tasks, skipping the 5 repaired tasks (parity/make_sample.py). Both sides get the same runnable file and the same instruction (checked 80/80 identical). Model served through an OpenAI-compatible endpoint (deepseek-v4.1-flash). Trials that failed before the agent started (agent install network errors, Docker compose build errors, setup timeouts) were re-run on both sides and are not counted; agent and model failures, including timeouts (600 s on both sides), are counted as unsolved. Per-task pass rates agree on 78/80 tasks; the two differences are java-119 (original 2/3, harbor 3/3) and java-142 (original 1/3, harbor 2/3). MSE of per-task pass rates: 0.0028.",
+    "original_parity_repo": "https://github.com/Mingqwqqaq/bigcode-evaluation-harness/tree/harbor-parity",
+    "adapter_pr": ["https://github.com/harbor-framework/adapters/pull/142"],
+    "dataset_pr": ["https://github.com/harbor-framework/harbor-datasets/pull/339"],
+    "parity_pr": ["https://huggingface.co/datasets/harborframework/parity-experiments/discussions/341"],
+    "metrics": [
+      {
+        "benchmark_name": "HumanEvalPack (HumanEvalFix, js/java/go/cpp/rust)",
+        "metric": "pass@1 (%)",
+        "original": "98.75 +/- 0.72",
+        "harbor": "99.58 +/- 0.42",
+        "original_runs": [98.75, 97.50, 100.00],
+        "harbor_runs": [98.75, 100.00, 100.00]
+      }
+    ]
+  }
+]

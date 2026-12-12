@@ -1,0 +1,30 @@
+[
+  {
+    "adapter_name": "humanevalpack",
+    "adapter_builders": ["Feikai Gao (mingqwqqaq@gmail.com)"],
+    "original_benchmark": [
+      {
+        "split": "humanevalfixtests-{js,java,go,cpp,rust}",
+        "size": 820,
+        "harness": "llm",
+        "supported_agents": ["None"],
+        "adaptable": true,
+        "notes": "HumanEvalFix (tests variant) from bigcode/humanevalpack, 164 problems per language, evaluated with bigcode-evaluation-harness + Muennighoff/code_eval_octopack. The Python subset (164) is already covered by the humanevalfix adapter and can be generated here with --languages python."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 818,
+        "parity_benchmark_size": 80,
+        "parity_sampling_rate": 0.098,
+        "registry_benchmark_size": null,
+        "added_agents": ["None"],
+        "parity_matching_agents": ["mini-swe-agent@2.4.6+openai/deepseek-v4.1-flash"],
+        "parity_unmatching_agents": null,
+        "parity_costs": "$5",
+        "notes": "Parity on an 80-task stratified sample (16 per language), 3 runs per side, Scenario 2 (same agent on both sides; original side scored with the upstream bigcode-evaluation-harness evaluator). Original 98.75 +/- 0.72, Harbor 99.58 +/- 0.42 (pass@1 %, mean +/- sample SEM). Cost: the 6 counted runs used ~7.3M input and ~1.1M output tokens (~$3.5 at DeepSeek's peak cache-miss list price for DeepSeek-V4.1-Flash, $0.30/$1.20 per 1M tokens); ~$5 including re-run and discarded attempts."
+      }
+    ]
+  }
+]
