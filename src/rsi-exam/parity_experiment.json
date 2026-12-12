@@ -1,0 +1,36 @@
+[
+  {
+    "adapter_name": "rsi-exam",
+    "agent": "claude-code@2.1.336",
+    "model": "claude-opus-5",
+    "date": "2026-12-08",
+    "adapted_benchmark_size": 35,
+    "parity_benchmark_size": 22,
+    "number_of_runs": 3,
+    "notes": "Parity split (--split parity): the 22 public tasks needing no GPU/TPU and no task-side LLM key. Both sides ran concurrently on one Linux host (64 vCPU) with Harbor 0.27.0, Docker 29.10.1, dataset revision 66f54935, upstream protocol aiming-lab/RSI-Exam@085036f, claude-code 2.1.336, reasoning_effort=max, WebSearch/WebFetch disabled. Deviations applied to both sides: 3h agent window (12h upstream), $25 per-trial spend cap (hit by 17/66 original and 22/66 Harbor trials). Harbor is lower in all 3 runs (mean gap 0.034); feeder_phase_impedance_inversion is below every original run in all 3 Harbor runs although both sides used identical agent/grader images (see README). Infrastructure zeros kept in scores: model API UnknownApiError once per side (run 3), qlib_alpha_factor_icir VerifierTimeoutError once per side. Earlier attempt voided by a DNS failure under Docker 25 (both sides); total cost about $3,125 including a 6-task sanity run.",
+    "original_parity_repo": "https://github.com/aiming-lab/RSI-Exam",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/148"
+    ],
+    "dataset_pr": [],
+    "parity_pr": [],
+    "metrics": [
+      {
+        "benchmark_name": "RSI-Exam",
+        "metric": "mean normalized hidden-set score",
+        "original": "0.4827 ± 0.0145",
+        "harbor": "0.4490 ± 0.0187",
+        "original_runs": [
+          0.490836,
+          0.502729,
+          0.454436
+        ],
+        "harbor_runs": [
+          0.482937,
+          0.445611,
+          0.418468
+        ]
+      }
+    ]
+  }
+]
