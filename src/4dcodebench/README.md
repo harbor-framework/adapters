@@ -172,11 +172,11 @@ Parity has **not** been run. Agents, models, the subset and the number of runs a
 Proposed plan (not yet agreed):
 
 - **Subset:** 20 fixed cases, 10 synthetic (at least one per scene family) and 10 real, agreed with the Harbor team. `--split parity` will generate them, and the team publishes them under the `parity` tag. Report each split separately.
-- **Agents and models**, to be confirmed: the strongest model of each provider in the paper, in its own CLI as upstream runs it: `codex` with GPT-6 Astra [Max] (Overall rank 1), `claude-code` with Claude Opus 5.5 [High] (rank 2), `antigravity-cli` with Gemini 3.8 Flash [High] (the only Gemini model evaluated).
+- **Agent and model**, to be confirmed: `codex` with GPT-6 Astra [Low], as upstream runs it (Overall rank 5 in the paper, which also runs Astra at [High] and [Max]). Parity checks that both sides give the same scores, which one configuration from the paper's evaluation shows, and one low-effort model keeps the cost low.
 - The same agent CLI at a pinned version (the upstream agent image installs Claude Code and Codex unpinned), model and effort on both sides: upstream `harness/runtime/infer.py` with the `4dcb/agent:dev` image, and Harbor's installed agent with kwargs that reproduce the upstream command line (for Claude Code, `permission_mode: dontAsk` and upstream's `allowed_tools`, since Harbor's default is `bypassPermissions`). `run_4dcodebench.yaml` has the kwargs.
 - The same images, GPU type and scorer resources (8 CPUs, 64 GiB, 1 GPU) on both sides; at least 3 runs per side.
 - Apply `rewards.py` to the original scorer's output too, so that only the agent runs differ; report each metric's mean ± sample SEM over runs. `flow_distribution` needs a small tolerance (see [`flow_distribution` is not exactly reproducible](#flow_distribution-is-not-exactly-reproducible)).
-- **Estimated cost:** 20 cases × 3 runs × 2 sides = 120 runs per model. With the paper's averages ($11.3 per run for Astra [Max], $6.65 for other proprietary models, 1.66 h per run on one GPU), that is about $2,950 and 600 GPU hours for the three models, or $2,150 and 400 GPU hours for Astra and Opus only, plus scoring (a few minutes per run).
+- **Estimated cost:** 20 cases × 3 runs × 2 sides = 120 runs. With the paper's figures ($3.5 per run for Astra [Low], 1.66 h per run on one GPU on average), that is about $420 and 200 GPU hours, plus scoring (a few minutes per run). Budget: $500.
 
 ### Oracle and scorer checks
 
