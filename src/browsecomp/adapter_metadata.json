@@ -1,0 +1,41 @@
+[
+    {
+        "adapter_name": "browsecomp",
+        "adapter_builders": [
+            "Zhenheng Tang (coolzhtang@gmail.com)"
+        ],
+        "original_benchmark": [
+            {
+                "split": "test",
+                "size": 1266,
+                "harness": "llm",
+                "supported_agents": [
+                    "None"
+                ],
+                "adaptable": true,
+                "notes": "OpenAI simple-evals BrowseComp test split (1,266 questions), not BrowseComp-Plus. The public reference evaluator uses model API samplers; the custom Claude Code original-side runner reported in Harbor PR #1521 is absent from the currently linked reproduction fork. Its historical solver model is documented separately in parity_experiment.json."
+            }
+        ],
+        "harbor_adapter": [
+            {
+                "split": "test",
+                "adapted_benchmark_size": 1266,
+                "parity_benchmark_size": 30,
+                "parity_sampling_rate": 0.023696682464454975,
+                "parity_sampling_note": "Historical fixed prefix of the first 30 CSV rows: original indices 0..29 correspond to browsecomp_001..browsecomp_030. Three recorded runs per side; not random sampling or full-dataset model parity.",
+                "registry_benchmark_size": 0,
+                "added_agents": [
+                    "None"
+                ],
+                "parity_matching_agents": [
+                    "claude-code@2.1.79+claude-haiku-4-5-20251001"
+                ],
+                "parity_unmatching_agents": [
+                    "None"
+                ],
+                "parity_costs": null,
+                "notes": "Version 0.2 exports 1,266 content-free scaffolds with unchanged IDs and privately resolves checksum-pinned current questions using a Harbor 0.28.0 launcher; gold and scoped judge credentials remain in separate verifier context, and /app/answer.txt is retained as a grading artifact. Checksum/selected-record and staging helpers follow Brian adapters#44 at eab4f47041f7977126683d632f6fdcfd86f8765f with attribution; this does not adopt or claim its results. Historical April 2026 arrays and summaries remain: original 24.4 +/- 2.2 sample SEM, Harbor 22.2 +/- 1.1, percentage points. parity_matching_agents records numerical range overlap only; matched protocol and acceptance remain unresolved because judges differ, Harbor reports 13/7/6 errors, and original runner/canonical samples are incomplete. The historical 1,266/1,266 oracle is separate evidence and does not validate this runtime. No new solver parity is claimed. Registry size remains 0: our historical dataset PR #226 is pending; #340 is a related contribution only. HF #244 remains draft as checked 2026-12-06. Policy 2026-12-06.v1 supplies notice, URL indicators and retained-log audit; no hard source blocking is enforced, including provider-hosted search/fetch coverage. Strict blocking remains a maintainer coordination item. Historical costs are unknown. See README for new runtime evidence and limitations."
+            }
+        ]
+    }
+]
