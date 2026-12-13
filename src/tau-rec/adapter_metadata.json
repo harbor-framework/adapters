@@ -29,9 +29,11 @@
         "parity_matching_agents": [
           "tau-rec-parity-agent@1.0+gpt-5-mini-2025-08-07"
         ],
-        "parity_unmatching_agents": null,
-        "parity_costs": 25,
-        "notes": "Full-set parity over all 60 tasks, 3 runs per side. A standard-agent run with claude-code@2.1.329 + claude-haiku-5-5 (1 run, 50.00%) shows the tasks work with a Harbor CLI agent; codex was not usable on the OpenAI account used for these runs."
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$26",
+        "notes": "Full-set parity over all 60 tasks, 3 runs per side, with gpt-5-mini-2025-08-07 (since retired by OpenAI; about $25). Head check at adapter commit 61ffae4 with gpt-5.4-mini-2026-03-17 as agent and user simulator, 1 run per side (about $1): original 18.33%, Harbor 25.00%. A standard-agent run with claude-code@2.1.329 + claude-haiku-5-5 at the same commit (1 run, 53.33%) shows the tasks work with a Harbor CLI agent; codex was not usable on the OpenAI account used for these runs."
       }
     ]
   }

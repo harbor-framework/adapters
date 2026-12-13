@@ -1,4 +1,4 @@
-## τ-Rec → Harbor Adapter
+# τ-Rec → Harbor Adapter
 
 ## Overview
 
@@ -17,9 +17,10 @@ Most conversational recommender benchmarks use an LLM as the judge, which can be
 
 - **Native runtime in a sidecar.** The `movie-runtime` sidecar runs τ-Rec's own `Orchestrator`, `ToolKit`, user simulator and policy. The agent reaches it only through MCP tools (start the conversation, message the user, search and inspect the catalog, recommend). Nothing is re-implemented, so the conversation and scoring are τ-Rec's.
 - **Tamper-resistant grading.** The authoritative conversation trace is written to a sidecar-only path (`/var/lib/tau-rec/trace.json`) and collected by Harbor as an artifact after the agent stops. Grading runs in a separate verifier environment (`environment_mode = "separate"`) built from a pinned τ-Rec clone, using τ-Rec's `CombinedEvaluator`. A forged trace written from the agent's container does not change the reward (tested).
-- **No answers in reach.** The agent's image is Python plus `mcp` only, and the tools it sees are named neutrally. The gold answers live only in the sidecar and verifier images.
+- **Failed runs are not scores.** Natively, a trial whose user simulator, tools or orchestrator raises is logged as FAIL and left unscored. Here the sidecar marks such a trace (`trial_error`) and the verifier exits non-zero, so Harbor records a verifier error (`RewardFileNotFoundError`) instead of a reward of 0. An error the agent reports itself still scores as its trace does, so an agent cannot void a trial. Checked in a Harbor trial with a failing simulator.
+- **Answers out of reach.** The agent's image is Python plus `mcp` only, the tools it sees are named neutrally, and the gold answers live only in the sidecar and verifier images. τ-Rec's tasks and answer key are public on GitHub, so while the agent runs, `main` can reach only the `movie-runtime` sidecar and the OpenAI and Anthropic APIs (`[agent] network_mode = "allowlist"` in `task.toml`); agent setup keeps public egress. Checked from `main` in a Harbor trial: GitHub, the answer-key URL and PyPI were refused, and the OpenAI API answered.
 - **Pinned builds.** Every image clones τ-Rec at `v2.1.0` and checks the commit, uses `uv sync --frozen`, a digest-pinned Python base image, a pinned `uv`, and a constraints file for the MCP packages.
-- **Oracle.** `solution/` holds a scripted oracle that plays a correct conversation for each task. It scores 60/60.
+- **Oracle.** `solution/` holds a scripted oracle that plays a correct conversation for each task. It scores 60/60 at the current adapter commit.
 - **Parity agent.** `tau_rec_parity_agent.py` wraps τ-Rec's own `LiteLLMAgent`, so Harbor-side parity runs send the same model requests as the original harness.
 - **Checkout check.** The adapter verifies that `--tau-rec-root` is at the pinned commit, and clones the pinned tag into `src/tau-rec/.cache/tau-rec` if no checkout is given.
 
@@ -28,7 +29,7 @@ Most conversational recommender benchmarks use an LLM as the judge, which can be
 ```
 datasets/tau-rec/
 ├── task_001/ … task_060/
-│   ├── task.toml                     # task config: MCP server, artifacts, separate verifier
+│   ├── task.toml                     # task config: MCP server, agent egress allowlist, artifacts, separate verifier
 │   ├── instruction.md                # what the agent is told
 │   ├── environment/
 │   │   ├── Dockerfile                # main (agent) image: python + mcp only
@@ -107,7 +108,7 @@ Results are saved in the `jobs/` directory by default (configurable via `jobs_di
 
 #### Running the oracle locally
 
-Every trial, oracle included, needs `OPENAI_API_KEY`: the `movie-runtime` sidecar's user simulator (`gpt-5-mini` by default, `TAU_REC_USER_MODEL` to change it) calls OpenAI. `OPENAI_BASE_URL` is optional.
+Every trial, oracle included, needs `OPENAI_API_KEY`: the `movie-runtime` sidecar's user simulator (`gpt-5.4-mini-2026-03-17` by default, `TAU_REC_USER_MODEL` to change it) calls OpenAI. `OPENAI_BASE_URL` is optional.
 
 ```bash
 export OPENAI_API_KEY=...   # required; the sidecar refuses to start without it
@@ -117,6 +118,7 @@ harbor run -y -c src/tau-rec/run_tau-rec.yaml
 - `harbor run` asks for confirmation before passing host env vars (`OPENAI_API_KEY`, `OPENAI_BASE_URL`, `TAU_REC_USER_MODEL`) into the tasks; `-y` answers yes, which non-interactive runs (CI, scripts, no TTY) need or the run aborts.
 - Logs: the authoritative trace stays in the sidecar at `/var/lib/tau-rec/trace.json`; Harbor collects it into the trial's `artifacts/` dir after the agent stops, and the separate verifier grades that copy.
 - Docker needs the Compose v2 plugin (`docker compose`). Containers on Compose networks must resolve `api.openai.com`; a sidecar that cannot reach OpenAI keeps retrying the user turn rather than failing fast.
+- The agent phase runs under an egress allowlist, so the environment backend must support allowlists (Docker does; Daytona does not). If the agent's model endpoint is not `api.openai.com` or `api.anthropic.com` (a custom `OPENAI_BASE_URL`, a gateway), add it with `--allow-agent-host <host>`.
 
 ### Running Individual Trial
 
@@ -157,26 +159,31 @@ Parity compares tau-Rec's own harness (`tau-rec run`) with the Harbor adapter on
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|------------------|--------------|------------------------------|----------------------------|
 | tau-rec-parity-agent@1.0 | gpt-5-mini-2025-08-07 | Average Reward (= pass^1) | 3 | 60 (100%) | 38.33% ± 0.96% | 43.89% ± 2.42% |
-| claude-code@2.1.329 | claude-haiku-5-5 | Average Reward | 1 | 60 (100%) | – | 50.00% |
+| tau-rec-parity-agent@1.0 (head check) | gpt-5.4-mini-2026-03-17 | Average Reward (= pass^1) | 1 | 60 (100%) | 18.33% | 25.00% |
+| claude-code@2.1.329 | claude-haiku-5-5 | Average Reward | 1 | 60 (100%) | – | 53.33% |
 
 - Per-run scores: original 36.67%, 38.33%, 40.00%; Harbor 43.33%, 48.33%, 40.00%. The run-score ranges overlap, at 40.00%.
 - Pooled over the 3 runs: pass^1/2/3 is 0.383/0.283/0.233 on the original and 0.439/0.333/0.283 on Harbor. The paired per-task Δ pass^1 (Harbor − original) is +0.056, with a task-bootstrap 95% interval of [−0.006, +0.122]. pass^4 is not reported because each side has 3 runs; pass^1/2/3 are given.
-- A fidelity diagnostic found no structural difference between the two sides. The system prompt, tool definitions and greeting, and the user-simulator request, were compared in-process for all 60 tasks; first-request token counts were also compared across all 360 trials. Tool results, error text and the abstain path were checked in stubbed-model equivalence tests (3 extra scripted scenarios covering 7 behaviours, all identical, beyond the adapter's own parity-agent tests) and against counts from the real runs (tool-error results 1/3656 original vs 0/3720 Harbor; the same two recommend argument forms on abstain). Harbor scored at or above the original in every round, recommended (rather than abstained) more often (on 21 of the 30 tasks where the recommend count differs; sign test p=0.043, paired permutation p=0.067), and had fewer multi-turn conversations (13% vs 23% of trials with two or more agent turns). These p-values are uncorrected across the several metrics examined. The pattern is consistent with sampling variance, but a systematic difference is not ruled out. These 3+3 runs predate the adapter's later integrity changes (separate verifier, sidecar-only trace, benchmark data removed from the agent container) and were not repeated in full; after those changes the oracle scored 60/60, and an 8-task parity sanity check scored 5/8 on Harbor and 4/8 on the original (paired delta +0.125, task-bootstrap 95% interval 0 to +0.375 over 8 tasks; the earlier sanity run on the same 8 tasks scored 3/8 on both sides). The parity agent's model requests were not changed by those edits: its tau-Rec Python environment, installed afresh after the change, has a package list (uv pip freeze) identical to the previous environment's, and the in-process request-comparison and stubbed-model equivalence tests still pass.
-- The claude-code row is a single standard-agent run with no original-benchmark equivalent. It shows that a Harbor CLI agent can drive the tasks through the MCP tools. This run was made after the adapter's integrity changes (separate verifier, sidecar-only trace, benchmark data removed from the agent container); an earlier run before those changes scored 51.67%. One trial (`task_025`) hit a claude-code installer TLS error during agent setup, before any model call, and Harbor's configured infrastructure retry re-ran it automatically; all 60 tasks are scored (30/60 correct). Codex could not be run on the OpenAI account used here (OpenAI rejected the requests with `codex_byok_restricted_by_api_credit_promo`: the organization is enrolled in the monthly API Credits benefit with ChatGPT subscriptions, which blocks bring-your-own-key Codex usage), so claude-code was used instead.
+- A fidelity diagnostic found no structural difference between the two sides. The system prompt, tool definitions and greeting, and the user-simulator request, were compared in-process for all 60 tasks; first-request token counts were also compared across all 360 trials. Tool results, error text and the abstain path were checked in stubbed-model equivalence tests (3 extra scripted scenarios covering 7 behaviours, all identical, beyond the adapter's own parity-agent tests) and against counts from the real runs (tool-error results 1/3656 original vs 0/3720 Harbor; the same two recommend argument forms on abstain). Harbor scored at or above the original in every round, recommended (rather than abstained) more often (on 21 of the 30 tasks where the recommend count differs; sign test p=0.043, paired permutation p=0.067), and had fewer multi-turn conversations (13% vs 23% of trials with two or more agent turns). These p-values are uncorrected across the several metrics examined. The pattern is consistent with sampling variance, but a systematic difference is not ruled out.
+- **Head check.** The 3+3 runs predate the adapter's later changes: the integrity changes (separate verifier, sidecar-only trace, benchmark data removed from the agent container) and the review fixes (runtime failures left unscored, agent egress allowlist, native prompt rules in the instruction). OpenAI has since retired their model, `gpt-5-mini` (the alias and the `2025-08-07` snapshot), so they cannot be repeated. To check the current adapter end to end, one run per side was made at adapter commit `61ffae4` with the successor model, `gpt-5.4-mini-2026-03-17`, as both agent and user simulator: original 11/60 (18.33%), Harbor 15/60 (25.00%). Per task the sides agree on 52 of 60 (Harbor alone solved 6, the original alone 2; sign test p = 0.29), and the paired Δ pass^1 is +0.067 with a task-bootstrap 95% interval of [−0.017, +0.150]. Both sides recommended in 59 trials and abstained in 1, and the first agent request carried the same parameters on both sides. The oracle scores 60/60 at the same commit. Under this model the agent recommends almost at once (59 of 60 original trials end in a recommendation, after 70 user turns in all), so these scores are much lower than the 3+3 runs' and are not comparable to them. An earlier 8-task sanity check, after the integrity changes and with the old model, scored 5/8 on Harbor and 4/8 on the original.
+- **Versions.** Every job ran Harbor's framework at `ec6aeab` (main, 2026-11-13); the Harbor checkouts added only adapter files (Harbor-repo commits `0db3bbf` for the 3+3 runs and `99ec168` for the earlier oracle, sanity and claude-code runs). The head check, the head oracle and the claude-code row used adapter commit `61ffae4` in this repository. User simulator: in the 3+3 runs, the `gpt-5-mini` alias, which resolved to `gpt-5-mini-2025-08-07` on every logged original-side call (Harbor-side simulator calls are not logged); in the head runs, `gpt-5.4-mini-2026-03-17`.
+- The claude-code row is a single standard-agent run with no original-benchmark equivalent, made at `61ffae4` (current instruction, egress allowlist, `gpt-5.4-mini-2026-03-17` simulator): 32/60, with no exceptions and no retries. It shows that a Harbor CLI agent can drive the tasks through the MCP tools. Earlier runs with the previous instruction and the retired simulator scored 51.67% (before the integrity changes) and 50.00% (after). Codex could not be run on the OpenAI account used here (OpenAI rejected the requests with `codex_byok_restricted_by_api_credit_promo`: the organization is enrolled in the monthly API Credits benefit with ChatGPT subscriptions, which blocks bring-your-own-key Codex usage), so claude-code was used instead.
 
 Links: [adapter PR](https://github.com/harbor-framework/adapters/pull/147) · [dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/304) · [parity results PR](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/306) (files at [nbharaths/tau-rec-harbor-parity](https://huggingface.co/datasets/nbharaths/tau-rec-harbor-parity) until the shared dataset accepts uploads) · [original benchmark](https://github.com/nbharaths/tau-rec) (v2.1.0, unmodified).
 
 Reproduction:
 - **Original side:** run [tau-Rec](https://github.com/nbharaths/tau-rec) at tag `v2.1.0` (commit `8b4c3e6823add74f6c209fff864e2eae6849880c`), after `uv sync --frozen`, with `OPENAI_API_KEY` set:
   ```bash
-  uv run --frozen tau-rec run --track data --trials 1 --model gpt-5-mini-2025-08-07 --output <dir>
+  uv run --frozen tau-rec run --track data --trials 1 --model gpt-5.4-mini-2026-03-17 \
+    --simulator-model gpt-5.4-mini-2026-03-17 --output <dir>
   ```
-  The defaults are tools mode, keyword retrieval (bm25-v1), `--max-turns 20`, no trial timeout, and the `gpt-5-mini` simulator at temperature 1.0. Run it 3 times.
-- **Harbor side:** from the repository root, with `OPENAI_API_KEY` set, run 3 times:
+  The defaults are tools mode, keyword retrieval (bm25-v1), `--max-turns 20`, no trial timeout, and simulator temperature 1.0. The 3+3 runs used `--model gpt-5-mini-2025-08-07` and the default `gpt-5-mini` simulator, both since retired.
+- **Harbor side:** from the repository root, with `OPENAI_API_KEY` set:
   ```bash
   PYTHONPATH="$PWD/src/tau-rec" harbor run -y -c src/tau-rec/run_tau-rec.yaml \
-    -a tau_rec_parity_agent:TauRecParityAgent -m gpt-5-mini-2025-08-07
+    -a tau_rec_parity_agent:TauRecParityAgent -m openai/gpt-5.4-mini-2026-03-17
   ```
+  Keep the `openai/` prefix: under the agent allowlist, litellm in the agent container cannot download its model list, and its bundled list predates this model. The sidecar's simulator defaults to the same model.
   `PYTHONPATH="$PWD/src/tau-rec"` is required. The parity agent is imported from `src/tau-rec/` (import path `tau_rec_parity_agent:TauRecParityAgent`), and `harbor` does not put `src/tau-rec/` on `sys.path`. Without it, the run fails with `No module named 'tau_rec_parity_agent'`.
 - **Standard agent:** set `ANTHROPIC_API_KEY` for the agent and `OPENAI_API_KEY` for the simulator, then run:
   ```bash
@@ -187,10 +194,14 @@ Reproduction:
 ## Notes & Caveats
 
 - **Launching the parity agent:** run `harbor run` from the repository root with `PYTHONPATH="$PWD/src/tau-rec"`. The agent is imported as `tau_rec_parity_agent:TauRecParityAgent`, and without that path the import fails with `No module named 'tau_rec_parity_agent'`.
-- **Every trial calls OpenAI:** the `movie-runtime` sidecar's user simulator (`gpt-5-mini`) needs `OPENAI_API_KEY` for every trial, oracle included.
+- **User simulator replaced.** τ-Rec v2.1.0's default user simulator, `gpt-5-mini`, has been retired by OpenAI (the alias and its `gpt-5-mini-2025-08-07` snapshot now return `NotFoundError`). The sidecar defaults to its successor, `gpt-5.4-mini-2026-03-17`; set `TAU_REC_USER_MODEL` to use another model. This is the one setting where the adapter departs from the native defaults, and scores under the new simulator are not comparable to scores under the old one.
+- **Every trial calls OpenAI:** the sidecar's user simulator needs `OPENAI_API_KEY` for every trial, oracle included.
+- **Instruction for standard agents.** Standard agents get `instruction.md`, which lists the MCP tools and carries the native system prompt's rules word for word: when to abstain, that `###ACCEPTED###` / `###REJECTED###` replies do not end the conversation, NR versus R, and the closing line (a unit test checks each rule against the native prompt). The parity agent ignores it and uses the native system prompt.
+- **Egress allowlist.** While the agent runs, `main` reaches only `movie-runtime`, `api.openai.com` and `api.anthropic.com`; add others with `--allow-agent-host`. Harbor enforces this through an egress-control sidecar that `main` shares a network namespace with, which needs a backend with allowlist support (Docker, not Daytona). The `movie-runtime` sidecar declares its network explicitly, so it stays outside the fence and keeps its own egress for the simulator.
+- **Failed runs:** a trial the runtime marks as failed ends as a Harbor verifier error (`RewardFileNotFoundError`), not a score. To re-run such trials automatically, add `RewardFileNotFoundError` to `retry.include_exceptions`.
 - **Re-runs after host sleep:** the first attempt at round 1 stalled while the host was repeatedly asleep and was stopped by the operator. Its partial outputs were discarded on both sides, and round 1 was relaunched. The host slept again during the relaunched round 1. The trials in flight during that sleep were `task_001`–`task_008` on Harbor and `task_001`–`task_010` on the original side; `task_001`–`task_010` were re-run once on **both** sides, and those re-runs replace the originals in round 1. No other trials were replaced.
-- **Standard-agent retry:** in the claude-code run, one trial (`task_025`) hit a claude-code installer TLS error during agent setup, before any model call. Harbor's configured infrastructure-only retry (`max_retries: 2`, for `NetworkConnectionError` and `AgentSetupTimeoutError`) re-ran it automatically, and the retried trial is the one scored, so all 60 tasks are scored. This was an infrastructure failure, not an agent outcome.
-- **DNS on colima:** on the colima Docker VM used here, the VM resolver timed out on IPv6 (AAAA) lookups. That breaks CLI agents (codex, claude-code) inside `main`, while A-record lookups, the sidecar and the parity agent were unaffected. The standard-agent runs used a run-level compose overlay that sets `dns: [8.8.8.8, 1.1.1.1]` on `main` (passed with `--extra-docker-compose`); it is not part of the adapter. Codex and claude-code also install node and their CLI in every trial, so a longer agent-setup timeout (`--agent-setup-timeout-multiplier`) helps on slow hosts.
+- **Standard-agent retry:** the claude-code run allows infrastructure-only retries (`max_retries: 2`, for `NetworkConnectionError` and `AgentSetupTimeoutError`). The current run needed none. In the earlier 50.00% run, one trial (`task_025`) hit a claude-code installer TLS error during agent setup, before any model call, and was re-run automatically.
+- **DNS on colima:** on the colima Docker VM used here, the VM resolver timed out on IPv6 (AAAA) lookups, which broke CLI agents (codex, claude-code) inside `main`. The earlier standard-agent runs used a run-level compose overlay that set `dns: [8.8.8.8, 1.1.1.1]` on `main`. That overlay cannot be combined with the egress allowlist (Docker rejects `dns` on a service that uses another service's network), so the current claude-code run used none. It needed none: all 60 trials installed and ran. Codex and claude-code also install node and their CLI in every trial, so a longer agent-setup timeout (`--agent-setup-timeout-multiplier`) helps on slow hosts.
 - **Codex not run:** Harbor's `codex` agent could not be run on the OpenAI account used here. OpenAI rejected its requests with `codex_byok_restricted_by_api_credit_promo`: the organization is enrolled in the monthly API Credits benefit with ChatGPT subscriptions, which blocks bring-your-own-key Codex usage. The standard-agent run used `claude-code` instead.
 - **Residual difference:** see the parity section. Harbor scored at or above the original in every round, recommended more often, and had fewer multi-turn conversations. This is consistent with sampling variance, but a systematic difference is not ruled out.
 
@@ -204,14 +215,16 @@ Reproduction:
   uv sync
   ```
 - `OPENAI_API_KEY` for every trial (the sidecar's user simulator), plus the key for whichever agent model you run (e.g. `ANTHROPIC_API_KEY` for claude-code).
-- Network access during image builds and trials: the sidecar and verifier images clone τ-Rec from GitHub, and the parity agent installs τ-Rec in the agent container at setup.
+- Network access during image builds and agent setup: the sidecar and verifier images clone τ-Rec from GitHub, and the parity agent installs τ-Rec in the agent container at setup. While the agent runs, `main` is limited to the egress allowlist.
 
 ## Troubleshooting
 
 - **`No module named 'tau_rec_parity_agent'`** when running the parity agent: run from the repository root with `PYTHONPATH="$PWD/src/tau-rec"`.
 - **Sidecar exits at start:** `OPENAI_API_KEY` is not set, or `-y` was not passed in a non-interactive run, so Harbor did not forward host env vars.
 - **Trials hang on the user's turn:** the sidecar cannot reach `api.openai.com`; it retries instead of failing. Check DNS and network from Compose containers.
-- **CLI agents fail to install (DNS errors, `EAI_AGAIN`, TLS errors):** on colima the VM resolver can time out on IPv6 lookups. A compose overlay that sets `dns: [8.8.8.8, 1.1.1.1]` on `main` (`--extra-docker-compose`), a larger `--agent-setup-timeout-multiplier`, and infra-only retries (`NetworkConnectionError`, `AgentSetupTimeoutError`) fixed it here.
+- **`start_conversation failed: … has been deprecated`** (and a `RewardFileNotFoundError` for the trial): the user-simulator model was retired. Set `TAU_REC_USER_MODEL` to a current model.
+- **The agent's model calls fail to connect:** its endpoint is not on the egress allowlist. Add the host with `--allow-agent-host <host>`.
+- **CLI agents fail to install (DNS errors, `EAI_AGAIN`, TLS errors):** on colima the VM resolver can time out on IPv6 lookups. A larger `--agent-setup-timeout-multiplier` and infra-only retries (`NetworkConnectionError`, `AgentSetupTimeoutError`) help; a `dns:` overlay on `main` no longer works with the egress allowlist.
 - **Build timeouts on a cold cache:** `build_timeout_sec` is 600. The first build clones τ-Rec and installs its locked environment, which can take longer on a slow network; re-run once the cache is warm, or raise the timeout locally.
 - **`verify_checkout` errors about a missing `data/tasks` or a non-git directory:** a clone into `src/tau-rec/.cache/tau-rec` was interrupted. Delete `src/tau-rec/.cache/tau-rec` and re-run.
 
