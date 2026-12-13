@@ -78,6 +78,14 @@ class DeepResearchBenchAdapter:
             print(
                 f"Parity split selected: {len(cases)} cases (idx % {PARITY_IDX_MODULUS} == {PARITY_IDX_REMAINDER})"
             )
+        if self.task_ids:
+            wanted = set(self.task_ids)
+            cases = [
+                c
+                for c in cases
+                if self.sanitize_task_id(c["case_id"]) in wanted
+                or c["case_id"] in wanted
+            ]
         if self.limit is not None:
             cases = cases[: self.limit]
 
@@ -89,13 +97,6 @@ class DeepResearchBenchAdapter:
         for case in cases:
             raw_id = case["case_id"]
             sanitized = self.sanitize_task_id(raw_id)
-
-            if (
-                self.task_ids
-                and sanitized not in self.task_ids
-                and raw_id not in self.task_ids
-            ):
-                continue
 
             task_folder = self.output_dir / sanitized
             if task_folder.exists():
@@ -146,7 +147,7 @@ class DeepResearchBenchAdapter:
             # just its hash, so the oracle can be recognised without the judge,
             # and without anything an agent could obtain from public sources.
             token = secrets.token_hex(32)
-            (solution_dir / "oracle_token.txt").write_text(token)
+            (solution_dir / "oracle_token.txt").write_text(token, encoding="utf-8")
             oracle_token_sha256 = hashlib.sha256(token.encode()).hexdigest()
 
         # Hidden verifier config: rubric, blocked refs and oracle token hash.
@@ -161,18 +162,20 @@ class DeepResearchBenchAdapter:
             "blocked": case["blocked"],
             "oracle_token_sha256": oracle_token_sha256,
         }
-        (tests_dir / "config.json").write_text(json.dumps(config_data, indent=2))
+        (tests_dir / "config.json").write_text(
+            json.dumps(config_data, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
 
         # Customize task.toml
         task_toml_path = output_dir / "task.toml"
         if task_toml_path.exists():
-            content = task_toml_path.read_text()
+            content = task_toml_path.read_text(encoding="utf-8")
             content = content.replace("{task_id}", sanitized_id)
-            task_toml_path.write_text(content)
+            task_toml_path.write_text(content, encoding="utf-8")
 
         # Customize instruction.md
         instruction_path = output_dir / "instruction.md"
         if instruction_path.exists():
-            content = instruction_path.read_text()
+            content = instruction_path.read_text(encoding="utf-8")
             content = content.replace("{QUESTION_MD}", case["prompt"])
-            instruction_path.write_text(content)
+            instruction_path.write_text(content, encoding="utf-8")

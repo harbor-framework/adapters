@@ -201,7 +201,7 @@ def main():
         print("ERROR: /tests/config.json not found")
         sys.exit(1)
 
-    config = json.loads(config_path.read_text())
+    config = json.loads(config_path.read_text(encoding="utf-8"))
     # Upstream passes content.task to the judge, not the agent-facing prompt.
     task_prompt = config["task"]
     rubric = config.get("rubric", {})
@@ -213,7 +213,7 @@ def main():
     if not agent_output_md.exists():
         agent_output_zero("/workspace/output.md not found")
     print(f"Reading markdown report: {agent_output_md}")
-    paper_content = agent_output_md.read_text()
+    paper_content = agent_output_md.read_text(encoding="utf-8", errors="ignore")
 
     paper_content = paper_content.strip()
     if not paper_content:
