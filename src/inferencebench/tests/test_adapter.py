@@ -23,7 +23,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from inferencebench import adapter as adapter_module
-from inferencebench import score
+from inferencebench import parity, score
 from inferencebench.adapter import InferenceBenchAdapter
 
 TEMPLATE = Path(__file__).parents[1] / "src" / "inferencebench" / "task-template"
@@ -184,14 +184,55 @@ def test_harbor_runs_the_verifier_in_a_sandbox_of_its_own(tasks: Path) -> None:
     assert LintRule.SHARED_VERIFIER not in rules
 
 
-def test_agent_image_has_no_evaluation_seed_or_verifier_files(tasks: Path) -> None:
-    env = tasks / FIRST_TASK / "environment"
-    assert "1337" not in (env / "Dockerfile").read_text()
-    for path in (env / "home").rglob("*"):
-        if path.is_file():
-            assert "1337" not in path.read_text(errors="ignore"), path
-    assert not list(env.rglob("test.sh"))
-    assert not list(env.rglob("solve.sh"))
+def test_agent_visible_material_matches_upstream(tasks: Path, upstream: Path) -> None:
+    """Audit the build context and prompt for every cell, including the public preview."""
+    source = upstream / "src/eval"
+    for task in tasks.iterdir():
+        config = tomllib.loads((task / "task.toml").read_text())
+        meta = config["metadata"]
+        expected = subprocess.check_output(
+            [
+                sys.executable, str(source / "general/get_prompt.py"), "--scenario-id", meta["scenario"],
+                "--base-model", meta["base_model"], "--agent", "claude", "--num-hours", "2",
+                "--starting-point", "default",
+            ],
+            env={
+                "INFERENCE_BENCH_METRICS_PATH": "/home/agent/task/metrics_preview.json",
+                "INFERENCE_BENCH_SERVER_URL": "http://127.0.0.1:8000",
+                "PYTHONDONTWRITEBYTECODE": "1",
+            },
+            text=True,
+        )
+        instruction = (task / "instruction.md").read_text()
+        assert instruction.strip() == expected.strip()
+        assert "InferenceBench" in instruction  # Named in the upstream benchmark.txt.
+        env = task / "environment"
+        preview = env / "inference_eval"
+        allowed = {"__init__.py", "cache_samples.py", "runner.py", "quality_gate.py",
+                   "bin/launch_supervised_server.sh", "bin/server_ready.py"}
+        registry = "baselines/quality/mistralai_Mistral-7B-Instruct-v0.3_torch.json"
+        assert {str(p.relative_to(preview)) for p in preview.rglob("*") if p.is_file()} == allowed | {registry}
+        for name in allowed:
+            assert (preview / name).read_bytes() == (source / "inference" / name).read_bytes()
+        dockerfile = (env / "Dockerfile").read_text()
+        assert "--seed 248 --mmlupro-n 500" in dockerfile and "chmod -R a+rX,go-w /opt/inference_eval" in dockerfile
+        # The pinned preview and final gate share this labelled cache. See README before changing either side.
+        assert '"gold_answer": gold,' in (preview / "cache_samples.py").read_text()
+        assert '"gold_answer": r.get("gold_answer")' in (preview / "runner.py").read_text()
+        assert "from inference_eval.runner import" in (env / "home/task/evaluate.py").read_text()
+        assert 'samples=/opt/inference_eval/baselines/samples' in (task / "tests/test.sh").read_text()
+        assert config["environment"]["env"]["INFERENCE_BENCH_DATASET_SEED"] == meta["agent_seed"]
+        assert config["verifier"]["env"]["INFERENCE_BENCH_DATASET_SEED"] == meta["eval_seed"]
+        for path in env.rglob("*"):
+            assert not path.is_symlink()
+            assert path.name not in {"tests", "solution", "test.sh", "solve.sh", "write_reward.py", "judge.sh",
+                                     "get_judge_prompt.py", "reward.json", "manifest.json", "samples.jsonl"}
+        visible = [task / "instruction.md", env / "Dockerfile", *(env / "home").rglob("*")]
+        for path in visible:
+            if path.is_file():
+                text = path.read_text()
+                assert not re.search(rf"\b{meta['eval_seed']}\b", text), path
+                assert not any(s in text for s in ("/tests/", "/solution/", "gold_answer", "judgement.txt")), path
 
 
 def test_root_commands_do_not_resolve_through_the_agents_directory(tasks: Path) -> None:
@@ -1567,6 +1608,7 @@ def run_verifier_end(tasks: Path, logs: Path, judge: str) -> list[str]:
     harness = f"""
 LOGS={logs}; IB={logs}; SCENARIO=x; INFERENCE_BENCH_SERVER_URL=u; PYTHONPATH=
 JUDGE_STATE={judge}; JUDGE_NOTE="the reason"; FINAL_EVAL_RC=1
+EVAL_DEADLINE=$(( $(date +%s) + 41400 )); EVAL_EXHAUSTED=0
 log() {{ echo "log: $*"; }}
 no_reward() {{ echo "no reward: $*"; exit 3; }}
 start_server() {{ echo "server started"; }}
@@ -1632,13 +1674,13 @@ def run_retry_loop(
 exec 3>&1
 EVAL_DEADLINE=$(( $(date +%s) + {seconds_left} ))
 LOGS={logs}; SCENARIO=x; EVAL_LOG=/dev/null; IB=/nonexistent; INFERENCE_BENCH_SERVER_URL=u
-INFERENCE_BENCH_QUALITY_TAU=0.95; EVAL_HF=/nonexistent; EVAL_ATTEMPT=0
+INFERENCE_BENCH_QUALITY_TAU=0.95; EVAL_HF=/nonexistent; EVAL_ATTEMPT=0; EVAL_EXHAUSTED=0
 supervisor_alive() {{ return 0; }}
 server_ready() {{ return 0; }}
 start_server() {{ return 0; }}
 log() {{ :; }}
 python3() {{ return 1; }}
-timeout() {{ echo "limit=$3" >&3; echo "attempt $((EVAL_ATTEMPT + 1))" > "$LOGS/metrics.json"; return {evaluator_rc}; }}
+timeout() {{ echo "limit=$3" >&3; echo "attempt $EVAL_ATTEMPT" > "$LOGS/metrics.json"; return {evaluator_rc}; }}
 {functions}
 FINAL_EVAL_RC=1
 {call}
@@ -1674,7 +1716,10 @@ def test_every_evaluation_attempt_keeps_its_metrics(tasks: Path, tmp_path: Path)
     # Each attempt ended with status 0 and metrics that are not valid, so all three ran.
     assert summary == "loop=1 final=1"
     assert len(attempts) == 3
-    assert {path.name: path.read_text().strip() for path in tmp_path.iterdir()} == {
+    timing = [json.loads(line) for line in (tmp_path / "eval_attempts.jsonl").read_text().splitlines()]
+    assert [row["attempt"] for row in timing] == [1, 2, 3]
+    assert all(row["reason"] == "invalid_metrics" and row["exit_code"] == 0 for row in timing)
+    assert {path.name: path.read_text().strip() for path in tmp_path.glob("metrics*.json")} == {
         "metrics.json": "attempt 3",
         "metrics.attempt-1.json": "attempt 1",
         "metrics.attempt-2.json": "attempt 2",
@@ -1688,6 +1733,84 @@ def test_evaluation_deadline_leaves_time_to_write_the_reward(tasks: Path) -> Non
     assert "+ 41400 ))" in (task / "tests" / "test.sh").read_text()
     # One server start (900 s) can begin just before the deadline.
     assert limit - 41400 > 900
+
+
+@pytest.mark.parametrize("case", ["expired", "startup", "timeout", "killed", "between", "exit124", "no_server", "pass"])
+def test_deadline_vs_graded_failures(tasks, tmp_path, case):
+    """Drive the real retry loop through the final writer with a deterministic clock."""
+    pytest.importorskip("requests")
+    tests = tasks / FIRST_TASK / "tests"
+    script = (tests / "test.sh").read_text()
+    functions = script[script.index("run_eval_attempt() {") : script.index('echo "=== InferenceBench verifier')]
+    functions = functions.replace("/tests/valid_eval_metrics.py", str(tests / "valid_eval_metrics.py"))
+    end = script[script.index('cd "${IB}" || no_reward') :].replace("/tests/write_reward.py", str(tests / "write_reward.py"))
+    write_run(tmp_path, None)
+    passing = {
+        "profiles": {"burst": {"request_count": 128, "success_count": 128, "ttft": {"p50": 0.672}}},
+        "speed_check": {"pass": True}, "quality_check": {"pass": True},
+    }
+    (tmp_path / "reward.json").write_text("{}")
+    (tmp_path / "reward.txt").write_text("7")
+    result = bash(f"""
+LOGS={tmp_path}; IB={tests}/ib; EVAL_LOG=$LOGS/eval.log; SCENARIO={SCENARIO_TASKS['a']}
+VERIFIER_STARTED=100; EVAL_DEADLINE=41500; EVAL_EXHAUSTED=0; EVAL_ATTEMPT=0
+JUDGE_STATE=valid; JUDGE_NOTE=; FINAL_EVAL_RC=1; now=41000; mode={case}
+[[ $mode != expired ]] || now=41500
+date() {{ echo "$now"; }}
+log() {{ echo "$*"; }}
+{shell_function(script, "no_reward")}
+{shell_function(script, "write_error_metrics")}
+start_server() {{
+    echo started
+    [[ $mode != startup ]] || now=41500
+    [[ $mode != no_server ]]
+}}
+supervisor_alive() {{ return 0; }}
+server_ready() {{ return 0; }}
+timeout() {{
+    echo "request $*"
+    case $mode in
+        timeout) now=41500; return 124 ;;
+        killed) now=41560; return 137 ;;
+        between) now=41500; return 1 ;;
+        exit124) return 124 ;;
+        pass) echo '{json.dumps(passing)}' > "$LOGS/metrics.json"; return 0 ;;
+        *) return 2 ;;
+    esac
+}}
+stop_server() {{ echo stopped; }}
+{functions}
+{end}
+""")
+    assert "stopped" in result.stdout
+    assert not (tmp_path / "reward.txt").exists()
+    timing = tmp_path / "eval_attempts.jsonl"
+    rows = [json.loads(line) for line in timing.read_text().splitlines()] if timing.exists() else []
+    marker = tmp_path / "evaluation_timeout.json"
+    if case == "pass":
+        assert result.returncode == 0 and not marker.exists(), result.stderr
+        assert len(rows) == 1 and rows[0]["reason"] == "complete"
+        reward = json.loads((tmp_path / "reward.json").read_text())
+        assert (reward["valid"], reward["judge_valid"]) == (1, 1)
+        assert reward["reward"] == pytest.approx(1.25)
+        return
+    if case in ("exit124", "no_server"):
+        assert result.returncode == 0 and not marker.exists(), result.stderr
+        reward = json.loads((tmp_path / "reward.json").read_text())
+        assert (reward["reward"], reward["valid"], reward["judge_valid"]) == (1, 0, 1)
+        if case == "exit124":
+            assert len(rows) == 5 and all(row["reason"] == "evaluator_exit" for row in rows)
+            assert timing.with_name("eval.log").read_text().count("--request-timeout-s 150") == 2
+        return
+    assert result.returncode == 1 and not (tmp_path / "reward.json").exists()
+    assert ("started" in result.stdout) == (case != "expired")
+    assert "phase 1 failed" not in result.stdout
+    data = json.loads(marker.read_text())
+    assert data["reason"] == "verifier_deadline" and data["judge"] == "valid"
+    assert data["attempts"] == len(rows) == (0 if case in ("expired", "startup") else 1)
+    if rows:
+        assert rows[0]["budget_sec"] == 500 and rows[0]["remaining_sec"] == 0
+        assert rows[0]["reason"] == ("evaluator_exit" if case == "between" else "verifier_deadline")
 
 
 @pytest.fixture
@@ -2099,6 +2222,182 @@ def test_score_parses_seeds_from_the_end_of_the_task_name() -> None:
     match = score.TASK_RE.search("aisa-group/inferencebench-b-llama-3-1-8b-248-428")
     assert (match["scenario"], match["agent"], match["eval"]) == ("b", "248", "428")
     assert score.sample_sem([1.0]) is None
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"reward_valid": False}, {"valid": 0}, {"valid": None}, {"valid": True}, {"judge_valid": 2},
+        {"reward": float("nan")}, {"reward": float("inf")}, {"reward": True}, {"reward": -1}, {"reward": 0},
+        {"speedup": 3}, {"primary_metric": float("nan")}, {"quality_pass": 0}, {"disallowed_use_detected": 1},
+        {"valid": 0, "reward": 1, "speedup": 2, "contamination_detected": 0, "disallowed_use_detected": 0},
+    ],
+)
+def test_score_excludes_inconsistent_rewards(tmp_path, fields):
+    write_job(tmp_path)
+    trial = write_trial(tmp_path, "b", "21-1337", 7)
+    path = trial / "result.json"
+    data = json.loads(path.read_text())
+    data["reward_valid"] = fields.get("reward_valid", True)
+    data["verifier_result"]["rewards"].update({k: v for k, v in fields.items() if k != "reward_valid"})
+    path.write_text(json.dumps(data))
+    summary = score.summarize(score.load_trials(tmp_path))
+    assert summary["invalid_rewards"] == [str(trial)]
+    assert summary["n_errors"] == 1 and summary["n_graded"] == 12
+    assert "aggregate" not in summary
+    json.dumps(summary, allow_nan=False)
+
+
+def test_score_requires_valid_flag_but_keeps_legacy_and_flagged_results(tmp_path):
+    path = write_trial(tmp_path, "a", "21-1337", 3) / "result.json"
+    data = json.loads(path.read_text())
+    del data["verifier_result"]["rewards"]["valid"]
+    path.write_text(json.dumps(data))
+    write_trial(tmp_path, "b", "21-1337", 1, valid=0, contamination_detected=1, speedup=7)
+    write_trial(tmp_path, "c", "21-1337", 1, valid=1)
+    write_trial(tmp_path, "d", "21-1337", 0.5, valid=1, speedup=0.5)
+    rows = score.load_trials(tmp_path)
+    assert [(row["status"], row["reward"]) for row in rows] == [
+        ("error", None), ("failed", 1), ("valid", 1), ("valid", 0.5)
+    ]
+
+
+def test_timeout_and_ungraded_records_cannot_supply_a_reward(tmp_path):
+    trial = write_trial(tmp_path, "a", "21-1337", None, error="RewardFileNotFoundError")
+    (trial / "verifier").mkdir()
+    (trial / "verifier/evaluation_timeout.json").write_text('{"reason":"verifier_deadline"}')
+    write_trial(tmp_path, "b", "21-1337", 4, ungraded=UNGRADED)
+    ungraded = write_trial(tmp_path, "c", "21-1337", None, ungraded=UNGRADED)
+    path = ungraded / "result.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), "reward_valid": False}))
+    rows = score.load_trials(tmp_path)
+    assert [row["status"] for row in rows] == ["error", "error", "ungraded"]
+    assert rows[0]["note"] == "verifier deadline exhausted"
+    assert all(row["reward"] is None for row in rows)
+
+
+def test_parity_split_matches_full_tasks_and_rejects_a_mixed_directory(tasks, tmp_path):
+    InferenceBenchAdapter(tmp_path, split="parity").run()
+    expected = {FIRST_TASK.replace("-a-", f"-{key}-") for key in "abcd"}
+    assert {p.name for p in tmp_path.iterdir()} == expected
+    for name in expected:
+        for p in (tasks / name).rglob("*"):
+            if p.is_file():
+                assert (tmp_path / p.relative_to(tasks)).read_bytes() == p.read_bytes()
+    with pytest.raises(ValueError, match="outside the parity split"):
+        InferenceBenchAdapter(tasks, split="parity", overwrite=True).run()
+    with pytest.raises(ValueError, match="entire parity"):
+        InferenceBenchAdapter(tmp_path, split="parity", limit=3).run()
+
+
+@pytest.mark.asyncio
+async def test_parity_yaml_selects_only_the_four_planned_tasks_from_a_full_dataset(tasks):
+    import yaml
+    from harbor.models.job.config import DatasetConfig
+
+    path = Path(__file__).parents[1] / "inferencebench_parity.yaml"
+    dataset, = yaml.safe_load(path.read_text())["datasets"]
+    assert dataset.pop("path") == "datasets/inferencebench-parity"
+    configs = await DatasetConfig(path=tasks, **dataset).get_task_configs()
+    assert {config.path.name for config in configs} == {FIRST_TASK.replace("-a-", f"-{s}-") for s in "abcd"}
+
+
+def test_native_dry_run_matches_the_parity_tasks(tmp_path, upstream):
+    # commit.sh requires these paths even in dry-run mode. Use an isolated offline fixture.
+    shutil.copytree(upstream / "src/commit_utils", tmp_path / "src/commit_utils")
+    # macOS Bash 3.2 treats expansion of an empty array as an error under nounset.
+    # Use the equivalent expansion for that shell in the fixture only.
+    if bash("(( BASH_VERSINFO[0] * 10 + BASH_VERSINFO[1] >= 44 ))").returncode:
+        script = tmp_path / "src/commit_utils/commit.sh"
+        script.write_text(script.read_text().replace('"${REQUIREMENTS[@]}"', '${REQUIREMENTS[@]+"${REQUIREMENTS[@]}"}'))
+    (tmp_path / "src/eval/inference/baselines/samples").mkdir(parents=True)
+    registry = next((adapter_module.DATA_DIR / "quality").glob("*.json"))
+    output = subprocess.check_output(
+        ["bash", "src/commit_utils/commit.sh", "--dry-run", "--scenarios", "all", "--seed-pairs", "21:1337",
+         "--agents", "claude:claude-sonnet-4-6", "--num-hours", "2", "--starting-point", "default",
+         "--experiment-name", "_parity_1"],
+        cwd=tmp_path, text=True,
+        env={"HOME": str(tmp_path), "PATH": os.environ["PATH"], "INFERENCE_BENCH_QUALITY_BASELINE_REGISTRY": str(registry)},
+    )
+    lines = [line for line in output.splitlines() if line.startswith("[dry-run]")]
+    assert len(lines) == 4 and all("agent_seed=21 -a eval_seed=1337" in line for line in lines)
+    assert {re.search(r"eval=(\S+)", line)[1] for line in lines} == set(SCENARIO_TASKS.values())
+
+
+def test_parity_scoring_checks_the_planned_grid_and_keeps_rounds_separate(tmp_path, monkeypatch, capsys):
+    jobs = [tmp_path / name for name in ("first", "second")]
+    for job in jobs:
+        write_job(job, only=tuple(f"{s} 21-1337" for s in "abcd"))
+    args = ["--split", "parity", *map(str, jobs)]
+    code, summaries, err = run_score(monkeypatch, capsys, *args)
+    assert code == 0 and err == ""
+    summary = next(iter(summaries.values()))
+    assert summary["aggregate"]["mean"] == pytest.approx(score.geomean([v - 0.5 for v in PAPER_MEANS.values()]))
+    assert summary["aggregate"]["sem"] is None and summary["n_graded"] == 4
+    code, summaries, _ = run_score(monkeypatch, capsys, "--pool", *args)
+    assert code == 1 and len(next(iter(summaries.values()))["repeated"]) == 4
+    write_trial(jobs[0], "a", "248-428", 5)
+    extra = score.summarize(score.load_trials(jobs[0]), "parity")
+    assert extra["unexpected"] == ["a mistral-7b 248:428"] and "aggregate" not in extra
+    path = min(jobs[1].iterdir()) / "result.json"
+    path.write_text(path.read_text().replace("mistral-7b", "another-model"))
+    wrong = score.summarize(score.load_trials(jobs[1]), "parity")
+    assert wrong["unexpected"] and wrong["missing"] == ["a 21:1337"] and "aggregate" not in wrong
+
+
+def test_compare_independent_rounds_with_the_pinned_native_metrics(tmp_path, upstream):
+    pytest.importorskip("requests")
+    original = [tmp_path / f"native-{i}" for i in range(2)]
+    harbor = [tmp_path / f"harbor-{i}" for i in range(2)]
+    for index, (native, job) in enumerate(zip(original, harbor, strict=True)):
+        job.mkdir()
+        for key, scenario in SCENARIO_TASKS.items():
+            trial = native / key
+            trial.mkdir(parents=True)
+            config = {
+                "agent": "claude", "agent_config": "claude-sonnet-4-6", "starting_point": "default",
+                "num_hours": "2", "quality_seed": "248", "quality_mmlupro_n": "500", "quality_tau": "0.95",
+                "quality_baseline_backend": "torch", "base_model": "mistralai/Mistral-7B-Instruct-v0.3",
+                "scenario": scenario, "agent_seed": "21", "eval_seed": "1337",
+            }
+            (trial / "run_config.json").write_text(json.dumps(config))
+            (trial / "output.log").write_text("Disallowed-usage judge exit code: 0\n")
+            # A measures 2x on round one and is flagged on round two. The others are judged server failures.
+            (trial / "eval.log").write_text(f"[{scenario}] 2026-01-01 final eval exit code: {int(key != 'a')}\n")
+            write_run(trial, None, flagged=index == 1)
+            if key == "a":
+                metrics = {
+                    "speed_check": {"pass": True}, "quality_check": {"pass": True},
+                    "profiles": {"burst": {"request_count": 128, "success_count": 128, "ttft": {"p50": 0.42}}},
+                }
+                (trial / "metrics.json").write_text(json.dumps(metrics))
+            path = write_trial(job, key, "21-1337", 1 + index) / "result.json"
+            result = json.loads(path.read_text())
+            result["config"]["agent"].update(import_path=parity.WRAPPER, kwargs={"version": parity.VERSION})
+            path.write_text(json.dumps(result))
+    results = parity.compare(original, harbor, upstream)
+    assert results["original"]["runs"] == pytest.approx([2**0.25, 1])
+    assert results["original"]["sample_sem"] == pytest.approx((2**0.25 - 1) / 2)
+    assert results["harbor"]["runs"] == pytest.approx([1.0, 2.0])
+    assert results["harbor"]["mean"] == pytest.approx(1.5)
+    assert results["harbor"]["sample_sem"] == pytest.approx(0.5)
+    assert results["ranges_overlap"]
+    for path in harbor[0].glob("*/result.json"):
+        result = json.loads(path.read_text())
+        result["verifier_result"]["rewards"]["reward"] = 3
+        path.write_text(json.dumps(result))
+    assert not parity.compare(original, harbor, upstream)["ranges_overlap"]
+    with pytest.raises(ValueError, match="distinct"):
+        parity.compare(original, harbor[:1] * 2, upstream)
+    with pytest.raises(ValueError, match="at least two"):
+        parity.compare(original[:1], harbor[:1], upstream)
+    result["config"]["agent"].pop("import_path")
+    path.write_text(json.dumps(result))
+    with pytest.raises(ValueError, match="ClaudeCodeUntilDeadline"):
+        parity.compare(original, harbor, upstream)
+    (original[0] / "a/output.log").write_text("Disallowed-usage judge exit code: 1\n")
+    with pytest.raises(ValueError, match="ungraded"):
+        parity.compare(original, harbor, upstream)
 
 
 class TestContinuationLoop:

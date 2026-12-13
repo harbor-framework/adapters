@@ -4,7 +4,7 @@ import argparse
 import logging
 from pathlib import Path
 
-from .adapter import InferenceBenchAdapter, parse_num_hours
+from .adapter import SPLITS, InferenceBenchAdapter, parse_num_hours
 
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[4] / "datasets" / "inferencebench"
 
@@ -14,8 +14,10 @@ def main() -> None:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=DEFAULT_OUTPUT_DIR,
-        help="Directory to write generated tasks",
+        help="Defaults to datasets/inferencebench or datasets/inferencebench-parity",
+    )
+    parser.add_argument(
+        "--split", choices=SPLITS, default="full", help="All tasks or the proposed A–D subset (21:1337)"
     )
     parser.add_argument(
         "--limit",
@@ -49,8 +51,10 @@ def main() -> None:
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    default = DEFAULT_OUTPUT_DIR if args.split == "full" else DEFAULT_OUTPUT_DIR.with_name("inferencebench-parity")
     adapter = InferenceBenchAdapter(
-        args.output_dir,
+        args.output_dir or default,
+        split=args.split,
         overwrite=args.overwrite,
         limit=args.limit,
         task_ids=args.task_ids,

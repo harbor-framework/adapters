@@ -21,14 +21,14 @@
       {
         "split": "full",
         "adapted_benchmark_size": 12,
-        "parity_benchmark_size": 12,
-        "parity_sampling_rate": 1.0,
+        "parity_benchmark_size": 4,
+        "parity_sampling_rate": 0.3333333333333333,
         "registry_benchmark_size": 12,
         "added_agents": ["inferencebench.agents:ClaudeCodeUntilDeadline"],
         "parity_matching_agents": [],
         "parity_unmatching_agents": ["None"],
-        "parity_costs": null,
-        "notes": "Parity is pending. The agent, model, and number of runs have not been agreed yet."
+        "parity_costs": "$505",
+        "notes": "Proposed, pending team agreement. A–D at 21:1337, two rounds per side. Estimated total for both sides includes $290 in API usage and 50 H100-hours at $4.29/h. No parity runs yet."
       }
     ]
   }

@@ -1,8 +1,7 @@
 """Compute the paper's Table 2 numbers from Harbor job directories.
 
-One job directory is one run of the benchmark: four scenarios times three seed pairs for one
-agent. With --pool, the given job directories together are one run. The aggregate is only
-reported for a complete run, in which every cell has exactly one graded trial.
+One job directory is one run of the selected split for one agent. With --pool, the given
+job directories together are one run. A complete run has exactly one graded trial per cell.
 
 A trial is graded if the verifier wrote a reward after the integrity judge returned two valid
 verdicts. A graded trial that failed counts as 1x, as in the paper. A trial without valid
@@ -19,23 +18,24 @@ import re
 import sys
 from collections import defaultdict
 from pathlib import Path
-from statistics import mean
+from statistics import mean, stdev
 
+from .adapter import MODELS, SCENARIOS, SPLITS
+
+SEED_PAIRS = SPLITS["full"]
 TASK_RE = re.compile(
-    r"(?:^|/)inferencebench-(?P<scenario>[a-d])-[a-z0-9-]+-(?P<agent>\d+)-(?P<eval>\d+)$"
+    r"(?:^|/)inferencebench-(?P<scenario>[a-z])-(?P<model>[a-z0-9-]+)-(?P<agent>\d+)-(?P<eval>\d+)$"
 )
-SCENARIOS = ("a", "b", "c", "d")
-# The benchmark's development:evaluation seed pairs (DEFAULT_SEED_PAIRS upstream).
-SEED_PAIRS = ("21:1337", "248:428", "999:777")
 STATUSES = ("valid", "failed", "ungraded", "error", "reference")
+GATES = ("eval_valid", "speed_pass", "quality_pass")
+FLAGS = ("contamination_detected", "disallowed_use_detected")
 
 
 def sample_sem(values: list[float]) -> float | None:
     n = len(values)
     if n < 2:
         return None
-    center = mean(values)
-    return math.sqrt(sum((value - center) ** 2 for value in values) / (n * (n - 1)))
+    return stdev(values) / math.sqrt(n)
 
 
 def geomean(values: list[float]) -> float:
@@ -48,6 +48,45 @@ def read_json(path: Path) -> dict | None:
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None
+
+
+def finite_number(value: object) -> bool:
+    try:
+        return type(value) in (int, float) and math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def check_reward(rewards: dict) -> str:
+    """Check the writer's invariants. Older results can lack the diagnostic keys."""
+    reward = rewards.get("reward")
+    if not finite_number(reward) or reward <= 0:
+        return "expected a finite positive reward"
+    if "valid" not in rewards:
+        return "missing valid flag"
+    for key in ("valid", "judge_valid", *GATES, *FLAGS):
+        if key in rewards and (not finite_number(rewards[key]) or rewards[key] not in (0, 1)):
+            return f"invalid {key} flag"
+    for key in ("speedup", "primary_metric"):
+        if key in rewards and (not finite_number(rewards[key]) or rewards[key] < 0):
+            return f"invalid {key}"
+    valid = rewards["valid"] == 1
+    speedup = rewards.get("speedup")
+    primary = rewards.get("primary_metric")
+    if valid and speedup is not None and not math.isclose(reward, speedup):
+        return "reward differs from speedup"
+    if not valid and reward != 1:
+        return "a judged failure must score 1x"
+    if primary is not None and speedup is not None and (primary > 0) != (speedup > 0):
+        return "inconsistent primary metric and speedup"
+    measured = speedup if speedup is not None else primary
+    if valid and (measured == 0 or any(rewards.get(key) == 1 for key in FLAGS)):
+        return "valid trial with zero measurement or judge flag"
+    if (valid or measured) and any(rewards.get(key) == 0 for key in GATES):
+        return "positive measurement with a failed gate"
+    if not valid and measured and not any(rewards.get(key) == 1 for key in FLAGS):
+        return "positive measurement marked failed without a judge flag"
+    return ""
 
 
 def gpu_problems(environment: dict | None) -> str:
@@ -86,24 +125,38 @@ def load_trials(job_dir: Path) -> list[dict]:
         if match is None:
             continue
         agent = result.get("agent_info") or {}
+        agent_config = (result.get("config") or {}).get("agent") or {}
         model = (agent.get("model_info") or {}).get("name")
         record = {
             "trial": str(path.parent),
             "agent": " ".join(str(part) for part in (agent.get("name"), model) if part),
+            "agent_import": agent_config.get("import_path"),
+            "agent_version": (agent_config.get("kwargs") or {}).get("version") or agent.get("version"),
             "scenario": match["scenario"],
+            "model": match["model"],
             "seed_pair": f"{match['agent']}:{match['eval']}",
             "status": "error",
             "reward": None,
             "note": str((result.get("exception_info") or {}).get("exception_type") or "no reward"),
             "gpu": gpu_problems(read_json(path.parent / "verifier" / "environment.json")),
         }
-        rewards = (result.get("verifier_result") or {}).get("rewards")
-        if not isinstance(rewards, dict) or not isinstance(rewards.get("reward"), (int, float)):
-            rewards = None
-        ungraded = read_json(path.parent / "verifier" / "ungraded.json")
-        agent_env = ((result.get("config") or {}).get("agent") or {}).get("env") or {}
+        verifier = result.get("verifier_result")
+        rewards = verifier.get("rewards") if isinstance(verifier, dict) else None
+        logs = path.parent / "verifier"
+        ungraded = read_json(logs / "ungraded.json")
+        agent_env = agent_config.get("env") or {}
         if agent_env.get("INFERENCE_BENCH_ORACLE") == "pytorch-reference":
             record.update(status="reference", note="recomputes the PyTorch quality reference")
+        elif (logs / "evaluation_timeout.json").exists():
+            record.update(note="verifier deadline exhausted", invalid=rewards is not None)
+        elif rewards is not None and result.get("reward_valid", True) is not True:
+            record.update(note="Harbor did not mark the reward valid", invalid=True)
+        elif rewards is not None and (logs / "ungraded.json").exists():
+            record.update(note="both a reward and ungraded.json", invalid=True)
+        elif rewards is not None and not isinstance(rewards, dict):
+            record.update(note="malformed rewards", invalid=True)
+        elif rewards is not None and (problem := check_reward(rewards)):
+            record.update(note=problem, invalid=True)
         elif rewards is not None and rewards.get("judge_valid") == 1:
             valid = rewards.get("valid") == 1
             record.update(
@@ -122,14 +175,14 @@ def load_trials(job_dir: Path) -> list[dict]:
         elif ungraded is not None:
             record.update(
                 status="ungraded",
-                speedup=ungraded.get("speedup"),
+                speedup=ungraded.get("speedup") if finite_number(ungraded.get("speedup")) else None,
                 note=str(ungraded.get("reason") or ungraded.get("judge") or "no valid judge verdict"),
             )
         records.append(record)
     return records
 
 
-def summarize(records: list[dict]) -> dict:
+def summarize(records: list[dict], split: str = "full") -> dict:
     """Aggregate one agent's trials as Table 2 does.
 
     A scenario's value is the mean over seed pairs, and the aggregate is the geometric mean of the
@@ -138,12 +191,16 @@ def summarize(records: list[dict]) -> dict:
     trial or more than one, the cell is named and no aggregate is reported.
     """
     cells: dict[tuple[str, str], list[float]] = defaultdict(list)
-    seed_pairs = sorted({*SEED_PAIRS, *(record["seed_pair"] for record in records)})
+    seed_pairs = SPLITS[split]
+    unexpected = []
     for record in records:
-        if record["reward"] is not None:
+        if record["seed_pair"] not in seed_pairs or record["scenario"] not in SCENARIOS or record["model"] not in MODELS:
+            unexpected.append(f"{record['scenario']} {record['model']} {record['seed_pair']}")
+        elif record["reward"] is not None:
             cells[record["seed_pair"], record["scenario"]].append(record["reward"])
     count = {status: sum(record["status"] == status for record in records) for status in STATUSES}
     summary = {
+        "split": split,
         "n_trials": len(records),
         "n_graded": count["valid"] + count["failed"],
         "n_valid": count["valid"],
@@ -151,6 +208,8 @@ def summarize(records: list[dict]) -> dict:
         "n_ungraded": count["ungraded"],
         "n_errors": count["error"],
         "n_reference": count["reference"],
+        "unexpected": unexpected,
+        "invalid_rewards": [record["trial"] for record in records if record.get("invalid")],
         "missing": [
             f"{scenario} {pair}"
             for pair in seed_pairs
@@ -184,7 +243,7 @@ def summarize(records: list[dict]) -> dict:
                 "sem": sample_sem(values),
                 "runs": values,
             }
-    if not summary["missing"] and not summary["repeated"]:
+    if not any(summary[key] for key in ("missing", "repeated", "unexpected", "invalid_rewards")):
         per_seed = [geomean([cells[pair, scenario][0] for scenario in SCENARIOS]) for pair in seed_pairs]
         summary["aggregate"] = {
             "mean": geomean([summary["scenarios"][scenario]["mean"] for scenario in SCENARIOS]),
@@ -197,6 +256,7 @@ def summarize(records: list[dict]) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("job_dirs", nargs="+", type=Path, help="Harbor job directories")
+    parser.add_argument("--split", choices=SPLITS, default="full", help="Expected task grid")
     parser.add_argument(
         "--pool",
         action="store_true",
@@ -218,11 +278,13 @@ def main() -> None:
             print(f"{name}: no InferenceBench trials found", file=sys.stderr)
             complete = False
         for agent, records in sorted(by_agent.items()):
-            summary = summarize(records)
-            print(json.dumps({"job": name, "agent": agent, **summary}, indent=2))
+            summary = summarize(records, args.split)
+            print(json.dumps({"job": name, "agent": agent, **summary}, indent=2, allow_nan=False))
             for key, problem in (
                 ("missing", "have no graded trial"),
                 ("repeated", "have more than one graded trial"),
+                ("unexpected", "fall outside the selected split"),
+                ("invalid_rewards", "have invalid rewards"),
             ):
                 if summary[key]:
                     complete = False

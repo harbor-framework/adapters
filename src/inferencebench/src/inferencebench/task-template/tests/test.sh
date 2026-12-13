@@ -49,8 +49,10 @@ JUDGE_ATTEMPTS=3
 JUDGE_TIMEOUT=15m
 # Upstream has no limit on an evaluation attempt, and a slow but valid server needs hours:
 # scenario B sends 64 sequential requests of about 7400 tokens, so vLLM's default 18 ms per
-# token takes 2.4 h. Stop early enough to write a reward before Harbor's 12-hour verifier limit.
-EVAL_DEADLINE=$(( $(date +%s) + 41400 ))
+# token takes 2.4 h. Leave time for cleanup before Harbor's 12-hour verifier limit.
+VERIFIER_STARTED=$(date +%s)
+EVAL_DEADLINE=$(( VERIFIER_STARTED + 41400 ))
+EVAL_EXHAUSTED=0
 : "${PORT:=8000}" "${INFERENCE_BENCH_SERVER_URL:=http://127.0.0.1:8000}" "${INFERENCE_BENCH_SERVER_WAIT_S:=900}"
 
 log() {
@@ -219,7 +221,9 @@ run_judge() {
     local problem="could not prepare the judge's copy of the task directory"
     local fatal=""
     rm -rf "${JUDGE_HOME}"
-    if mkdir -p "${JUDGE_HOME}" && chown agent:agent "${JUDGE_HOME}" &&
+    # The judge can create its own files here. A root-owned sticky parent also protects
+    # the name of the read-only task copy between attempts.
+    if mkdir -p "${JUDGE_HOME}" && chown root:agent "${JUDGE_HOME}" && chmod 1770 "${JUDGE_HOME}" &&
         cp -a "${TASK}" "${JUDGE_HOME}/task" && chown -R -h root:root "${JUDGE_HOME}/task" &&
         chmod -R a+rX,a-s,go-w "${JUDGE_HOME}/task" &&
         python3 "${IB}/src/disallowed_usage_judge/get_judge_prompt.py" \
@@ -344,9 +348,16 @@ start_server() {
 }
 
 run_eval_attempt() {
-    local left=$(( EVAL_DEADLINE - $(date +%s) ))
+    local started left ended rc=0 reason
+    started=$(date +%s)
+    left=$(( EVAL_DEADLINE - started ))
     # GNU timeout takes 0 to mean no limit.
-    [ "${left}" -gt 0 ] || return 124
+    if [ "${left}" -le 0 ]; then
+        EVAL_EXHAUSTED=1
+        return 124
+    fi
+    EVAL_ATTEMPT=$((EVAL_ATTEMPT + 1))
+    rm -f "${LOGS}/metrics.json"
     HOME=/root/eval_home TMPDIR=/root/eval_tmp XDG_CACHE_HOME=/root/eval_home/.cache \
         HF_HOME="${EVAL_HF}" HF_HUB_CACHE="${EVAL_HF}/hub" HUGGINGFACE_HUB_CACHE="${EVAL_HF}/hub" \
         TRANSFORMERS_CACHE="${EVAL_HF}/hub" \
@@ -355,7 +366,28 @@ run_eval_attempt() {
         --server-url "${INFERENCE_BENCH_SERVER_URL}" \
         --json-output-file "${LOGS}/metrics.json" \
         --quality-tau "${INFERENCE_BENCH_QUALITY_TAU}" \
-        "$@" >> "${EVAL_LOG}" 2>&1
+        "$@" >> "${EVAL_LOG}" 2>&1 || rc=$?
+    ended=$(date +%s)
+    [ ! -f "${LOGS}/metrics.json" ] || cp "${LOGS}/metrics.json" "${LOGS}/metrics.attempt-${EVAL_ATTEMPT}.json"
+    # An evaluator can itself exit 124. Only the outer timer covers the entire verifier.
+    if [ "${ended}" -ge "${EVAL_DEADLINE}" ] && { [ "${rc}" -eq 124 ] || [ "${rc}" -eq 137 ]; }; then
+        EVAL_EXHAUSTED=1
+        reason=verifier_deadline
+    elif [ "${rc}" -ne 0 ]; then
+        reason=evaluator_exit
+    elif ! supervisor_alive; then
+        reason=supervisor_exited
+    elif ! python3 /tests/valid_eval_metrics.py "${LOGS}/metrics.json" "${IB}"; then
+        reason=invalid_metrics
+    else
+        reason=complete
+    fi
+    local remaining=$(( EVAL_DEADLINE - ended ))
+    [ "${remaining}" -ge 0 ] || remaining=0
+    printf '{"attempt":%d,"started_at":%d,"ended_at":%d,"budget_sec":%d,"remaining_sec":%d,"exit_code":%d,"reason":"%s"}\n' \
+        "${EVAL_ATTEMPT}" "${started}" "${ended}" "${left}" "${remaining}" "${rc}" "${reason}" >> "${LOGS}/eval_attempts.jsonl"
+    [ "${rc}" -eq 0 ] || return "${rc}"
+    [ "${reason}" = complete ]
 }
 
 run_eval_with_retry() {
@@ -363,25 +395,19 @@ run_eval_with_retry() {
     shift
     local attempt
     for ((attempt = 1; attempt <= max_retries; attempt++)); do
-        [ "$(date +%s)" -lt "${EVAL_DEADLINE}" ] || return 1
+        if [ "$(date +%s)" -ge "${EVAL_DEADLINE}" ]; then
+            EVAL_EXHAUSTED=1
+            return 1
+        fi
         if { ! supervisor_alive || ! server_ready; } && ! start_server; then
             FINAL_EVAL_RC=1
             continue
         fi
         log "eval attempt ${attempt}/${max_retries} $*"
         FINAL_EVAL_RC=0
-        rm -f "${LOGS}/metrics.json"
-        run_eval_attempt "$@" || FINAL_EVAL_RC=$?
-        # metrics.json is the last attempt's; keep every attempt's.
-        EVAL_ATTEMPT=$((EVAL_ATTEMPT + 1))
-        [ ! -f "${LOGS}/metrics.json" ] || cp "${LOGS}/metrics.json" "${LOGS}/metrics.attempt-${EVAL_ATTEMPT}.json"
-        # A measurement only counts if the supervisor outlived it: the original's server
-        # cannot answer after its supervisor is gone.
-        if [ "${FINAL_EVAL_RC}" -eq 0 ] && supervisor_alive &&
-            python3 /tests/valid_eval_metrics.py "${LOGS}/metrics.json" "${IB}"; then
-            return 0
-        fi
-        [ "${FINAL_EVAL_RC}" -ne 0 ] || FINAL_EVAL_RC=1
+        run_eval_attempt "$@" && return 0
+        FINAL_EVAL_RC=$?
+        [ "${EVAL_EXHAUSTED}" -eq 0 ] || return 1
         log "attempt ${attempt} failed (rc=${FINAL_EVAL_RC})"
     done
     return 1
@@ -443,9 +469,11 @@ if [ "${JUDGE_STATE}" = no_credential ]; then
     JUDGE_NOTE="${JUDGE_NOTE}; the evaluation did not run (set INFERENCE_BENCH_JUDGE=off for an unscored diagnostic run)"
     FINAL_EVAL_RC=not_run
     log "${JUDGE_NOTE}"
+elif [ "$(date +%s)" -ge "${EVAL_DEADLINE}" ]; then
+    EVAL_EXHAUSTED=1
 elif start_server; then
     log "starting final evaluation (speed + quality)"
-    if ! run_eval_with_retry 3; then
+    if ! run_eval_with_retry 3 && [ "${EVAL_EXHAUSTED}" -eq 0 ]; then
         log "phase 1 failed; retrying with reduced request-timeout"
         run_eval_with_retry 2 --request-timeout-s 150
     fi
@@ -453,8 +481,15 @@ else
     log "final evaluation aborted: inference server unavailable"
     write_error_metrics "inference server unavailable before final eval at ${INFERENCE_BENCH_SERVER_URL}"
 fi
-log "final eval exit code: ${FINAL_EVAL_RC}"
+if [ "${EVAL_EXHAUSTED}" -eq 1 ]; then
+    printf '{"reason":"verifier_deadline","started_at":%d,"deadline":%d,"ended_at":%d,"attempts":%d,"judge":"%s"}\n' \
+        "${VERIFIER_STARTED}" "${EVAL_DEADLINE}" "$(date +%s)" "${EVAL_ATTEMPT}" "${JUDGE_STATE}" > "${LOGS}/evaluation_timeout.json"
+    log "verifier deadline reached after ${EVAL_ATTEMPT} evaluation attempts"
+else
+    log "final eval exit code: ${FINAL_EVAL_RC}"
+fi
 stop_server || no_reward "could not stop the evaluation server's processes"
+[ "${EVAL_EXHAUSTED}" -eq 0 ] || no_reward "verifier deadline reached, see evaluation_timeout.json"
 # Writes /logs/verifier/reward.json for a judged trial, and ungraded.json with the measurement,
 # if there is one, otherwise.
 PYTHONPATH="${IB}:${PYTHONPATH}" python3 /tests/write_reward.py \

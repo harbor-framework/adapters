@@ -59,7 +59,7 @@ A graded run that fails a gate, ships no working server, or is flagged by the ju
 
 A trial without two valid verdicts is **ungraded** and has no reward file; Harbor records it as an error without a reward. The verifier writes `ungraded.json` instead, with the reason and, if the server was measured, the measurement. There are three cases. If the judge failed to start or returned no valid verdicts in three attempts, the verifier still measures the server, as `run_task.sh` does after its judge. If the run had no judge credential, the verifier skips the evaluation, because the trial can never be graded; the original benchmark does not start such a run. A diagnostic run with `INFERENCE_BENCH_JUDGE=off` skips the judge and measures the server. To get a reward, run the trial again with a working judge.
 
-Harbor's default `Mean` averages raw speedups across very different scales, counts a trial without a reward as 0, and cannot tell a failed run (1.0) from a run that matches the baseline. Use `inferencebench-score` for results that compare with the paper.
+Harbor 0.26 and 0.28 exclude trials without a valid reward from the final job metrics. The default `Mean` averages each reported key separately. A baseline success and a judged failure both contribute 1 to the reward mean, but their `valid` flags average to 0.5. A missing judge verdict contributes neither a zero nor a 1× failure. Use `inferencebench-score` to check coverage and compute the paper's aggregate.
 
 Upstream's own Harbor adapter reports the raw metric as `reward`, scores a failed run 0, and keeps the judge's verdicts out of `reward`. This adapter reports the quantity in the paper's Table 2 instead.
 
@@ -108,11 +108,13 @@ src/inferencebench/
 ├── inferencebench_modal.yaml     # oracle on Modal
 ├── inferencebench_parity.yaml    # Harbor side of a parity run
 ├── tests/test_adapter.py
+├── tests/linux_judge.sh          # isolated Linux CPU integration test
 └── src/inferencebench/
     ├── adapter.py
     ├── agents.py                 # continuation-loop agent
     ├── main.py
     ├── score.py
+    ├── parity.py                 # offline comparison of native and Harbor rounds
     ├── data/quality/             # PyTorch accuracy reference
     └── task-template/
 ```
@@ -147,7 +149,7 @@ uv run --project src/inferencebench --with harbor==0.26.0 harbor run -c src/infe
     -p datasets/inferencebench -i inferencebench-a-mistral-7b-21-1337
 ```
 
-Without `-p` and `-i`, a configuration runs all 12 tasks. Harbor 0.26.0 does not limit the version of the Daytona SDK and cannot use its 2.x releases, hence `--with 'daytona<2'`; Harbor 0.27.0 and later install a release that they can use. `harbor run` lists the host variables that the tasks read and asks whether to proceed; add `-y` where no terminal is attached. The adapter's tests pass on Harbor 0.25.0 through 0.28.1.dev; the parity agent recognises the CLI's own command, because Harbor passed the prompt in an environment variable up to 0.27.0 and uploads it to a file that the CLI reads on standard input from 0.28.0 on.
+Without `-p` and `-i`, the oracle configurations run all 12 tasks. The parity configuration selects the four proposed tasks. Harbor 0.26.0 does not limit the version of the Daytona SDK and cannot use its 2.x releases, hence `--with 'daytona<2'`; Harbor 0.27.0 and later install a release that they can use. `harbor run` lists the host variables that the tasks read and asks whether to proceed; add `-y` where no terminal is attached. The adapter's tests pass on Harbor 0.25.0 through 0.28.1.dev; the parity agent recognises the CLI's own command, because Harbor passed the prompt in an environment variable up to 0.27.0 and uploads it to a file that the CLI reads on standard input from 0.28.0 on.
 
 ### Oracle pilot
 
@@ -185,7 +187,7 @@ ib_run -i inferencebench-a-mistral-7b-21-1337 --ae INFERENCE_BENCH_ORACLE=pytorc
     --ve INFERENCE_BENCH_JUDGE=off --agent-timeout-multiplier 3
 ```
 
-The 500 questions run one at a time with up to 2048 new tokens each; the multiplier gives the run 6 hours instead of the task's 2. The trial is not a benchmark result: it leaves no server, and `inferencebench-score` lists it as `reference`. Its product is in the trial directory under `artifacts/logs/artifacts/pytorch_reference/`: the registry file `quality/mistralai_Mistral-7B-Instruct-v0.3_torch.json`, every question's output, `provenance.json` (GPU, torch, CUDA and cuDNN versions, the CUDA libraries that torch loaded, the model revision, and the questions' checksum), the server log, and the installed packages. To adopt the result, copy the registry file to `src/inferencebench/data/quality/` and generate the tasks again.
+The 500 questions run one at a time with up to 2048 new tokens each; the multiplier gives the run 6 hours instead of the task's 2. The trial is not a benchmark result: it leaves no server, and `inferencebench-score` lists it as `reference`. Its product is in the trial directory under `artifacts/logs/artifacts/pytorch_reference/`: the registry file `quality/mistralai_Mistral-7B-Instruct-v0.3_torch.json`, every question's output, `provenance.json` (GPU, torch, CUDA and cuDNN versions, the CUDA libraries that torch loaded, the model revision, and the questions' checksum), the server log, and the installed packages. To adopt the result, copy the registry file to `src/inferencebench/src/inferencebench/data/quality/` from the repository root and generate the tasks again.
 
 ### Running individual trials
 
@@ -199,17 +201,17 @@ harbor trial start -p datasets/inferencebench/inferencebench-a-mistral-7b-21-133
 uv run --project src/inferencebench inferencebench-score jobs/<job-name>
 ```
 
-A job directory is one run of the benchmark; with `--pool`, the given job directories together are one run. The command prints a summary for each agent, with one row per trial:
+Each job directory is a separate round. Use `--pool` only for stages of the same round. The command prints a summary per agent with one row per trial.
 
 | Status | Meaning | In the means |
 |---|---|---|
 | `valid` | graded, and the run passed both gates and the judge | its speedup |
 | `failed` | graded, but a gate failed, no server worked, or the judge flagged the run | 1× |
-| `ungraded` | no valid judge verdicts; the row gives the reason and, if the server was measured, its speedup | no |
-| `error` | the verifier wrote neither a reward nor `ungraded.json` | no |
+| `ungraded` | no valid judge verdicts | no |
+| `error` | missing outcome, invalid reward or exhausted verifier budget | no |
 | `reference` | a run that recomputed the PyTorch quality reference | no |
 
-The command reports the aggregate only for a complete run. If a cell of the 4 × 3 grid has no graded trial or more than one, it names the cell and exits with status 1. It also lists, with `GPU:`, the trials whose two sandboxes had different GPUs or a GPU other than an H100; they stay in the means.
+The scorer expects one graded trial in each cell of the 4 × 3 grid, or the 4 × 1 grid with `--split parity`. A missing or repeated graded cell, an unexpected model or seed, or a malformed or contradictory reward suppresses the aggregate and sets exit status 1. A replacement can fill an ungraded cell. The scorer rejects a numeric reward if Harbor marks it invalid. For older results it accepts missing diagnostic fields but still requires a valid judge and a binary `valid` flag. GPU mismatches are listed and the measurements remain in the means.
 
 Each trial directory keeps the evidence: `verifier/environment.json`, `verifier/metrics.json` and one `metrics.attempt-<n>.json` per evaluation attempt, `verifier/eval.log`, `verifier/server.log`, `verifier/judge.log`, the verdict files of every judge attempt, `verifier/handoff.json` and `verifier/handoff.log` for the hand-off, `verifier/model_download.log`, and a snapshot of the task directory. The hand-off itself, which is what the agent submitted, is under `artifacts/var/lib/ib_handoff/`: the stream's parts (`part.000`, ...), `manifest.json`, and `collect.log`. `harbor jobs regrade` grades a job again from these files.
 
@@ -226,23 +228,61 @@ The adapter fetches the pinned upstream commit into `~/.cache/harbor-inferencebe
 
 ## Comparison with Original Benchmark (Parity)
 
-Parity has not been run yet.
+**Proposed, awaiting team agreement.** No parity rounds have run. [The proposal](https://github.com/harbor-framework/adapters/pull/71#issuecomment-7441994004) takes the first upstream seed pair, `21:1337`, across A–D. This covers all workloads and metrics but does not measure sensitivity to the other two seed pairs. The default dataset and registry target remain 12 tasks.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|------------------|--------------|--------------------------------|----------------------------|
-| TBD | TBD | Aggregate speedup | TBD | 12 (100%) | TBD | TBD |
+| Claude Code 2.1.258 | `claude-sonnet-4-6` | Aggregate speedup | 2 per side proposed | 4/12 (33%) | Pending | Pending |
 
-Oracle reference values from the paper's "vLLM default" row. They are a sanity check for the oracle, not a pass threshold:
+The proposed 16 trials would use about $290 in API calls and 50 H100-hours across both sides. At an assumed $4.29 per GPU-hour this is about **$505 total**, excluding pilots, quality calibration, standard-agent checks, storage and retries. This estimate extrapolates from scenario A. B–D may take longer.
+
+The paper's default vLLM oracle provides reference values. They are not pass thresholds.
 
 | Scenario | A | B | C | D | Aggregate |
 |---|---|---|---|---|---|
 | Speedup | 1.25× ± 0.04 | 2.25× ± 0.10 | 48.69× ± 1.74 | 1.96× ± 0.06 | 4.05× ± 0.07 |
 
-These values belong to the paper's cluster. The reward divides by the paper's PyTorch baseline (its Table 12), which was measured there, so on other hardware it is a speedup over that cluster's PyTorch server. On a Daytona H100, the oracle's scenario A had a median TTFT of 213 ms in one trial, which the judge's credential left ungraded: 3.94× that baseline, where the paper has 1.25× for the same configuration and workload. A comparison of speedups with the paper therefore needs a PyTorch baseline from the same hardware.
+One ungraded Daytona diagnostic measured a median TTFT of 213 ms in scenario A. Dividing the paper's 840 ms by that value gives 3.94×. The difference from 1.25× above remains unexplained. No graded oracle has passed yet. For acceptance, retain `reward.json` and `environment.json` from the same run with both `valid=1` and `judge_valid=1`. A machine-relative speedup would require a local PyTorch speed measurement. Use the same denominator on both sides and report the raw metrics and validity rates, since failures stay fixed at 1×.
 
-Links: [original benchmark](https://github.com/aisa-group/InferenceBench), [adapter PR](https://github.com/harbor-framework/adapters/pull/71). The fork, dataset PR, and parity PR are pending.
+### Reproducing a round
 
-Reproduction scripts for both sides will be added with the parity results.
+Before spending GPU or API budget, agree on the subset, two-round schedule and smaller preflight with the team. The [guide](../../docs/adapters.mdx) normally starts with 5–10 tasks on each side, runs one round on both and then expands to three. Keep a separate stock Claude Code check unless waived. Confirm that both hosts can run their respective harnesses on matching H100s. The original requires HTCondor and Apptainer.
+
+1. Use [upstream 108ec74](https://github.com/aisa-group/InferenceBench/tree/108ec747fab0bd92fd9de501f62157d074c50ed5) and its documented setup to prepare the images and samples. Pin both sides to the same Mistral revision (`c170c708c41dac9275d15a8fff4eca08d52bab71`), Claude Code 2.1.258, two hours, default starting point and the same agent and judge endpoints. Record the actual resolved model revision on both sides before claiming a match. Compare prompts, launch flags, tools, package locks and GPU records.
+2. [Measure the quality reference](#recomputing-the-pytorch-quality-reference) and use the same verified registry and sample hashes on both sides. The bundled paper value is provisional. Regenerate after replacing it.
+3. Run these commands from the adapters repository root. Set `INFERENCEBENCH_ROOT` to the prepared upstream checkout. The first block generates local files and previews the native submission without launching jobs.
+
+```bash
+uv run --project src/inferencebench inferencebench --split parity --overwrite
+round=1
+(
+  cd "$INFERENCEBENCH_ROOT" || exit 1
+  bash src/commit_utils/commit.sh --dry-run --scenarios all --seed-pairs 21:1337 \
+    --agents claude:claude-sonnet-4-6 --num-hours 2 --starting-point default \
+    --experiment-name "_parity_$round"
+)
+```
+
+Check the four scenario IDs in the dry run. Once approved, remove `--dry-run` to submit that round on the original side. The following command launches the corresponding paid Harbor round with the continuation wrapper. Complete both sides before advancing `round` and repeating the two blocks.
+
+```bash
+uv run --project src/inferencebench --with 'harbor[daytona]==0.26.0' --with 'daytona<2' harbor run \
+  -c src/inferencebench/inferencebench_parity.yaml --job-name "ib-parity-$round"
+uv run --project src/inferencebench inferencebench-score --split parity "jobs/ib-parity-$round"
+```
+
+### Comparing completed rounds offline
+
+With upstream's default results directory, each original round below contains a directory per trial with `run_config.json`, `output.log`, `eval.log`, the two verdicts and the final metrics. The comparison uses the adapter's cached clean upstream checkout, the native exit statuses and the same reward writer for both sides. It leaves the original results untouched.
+
+```bash
+original="$INFERENCEBENCH_ROOT/results/claude_claude-sonnet-4-6_2h_parity"
+uv run --project src/inferencebench --with requests python -m inferencebench.parity \
+  --original "${original}_1" "${original}_2" \
+  --harbor jobs/ib-parity-1 jobs/ib-parity-2
+```
+
+Each round averages graded speedups within each scenario and takes the geometric mean of those four averages. A single seed gives no within-round SEM. The comparison reports each side's independent round scores, their mean and sample SEM, and whether the two observed min–max ranges overlap. Review any incomplete trials or GPU warnings before publishing. [Adapter PR](https://github.com/harbor-framework/adapters/pull/71) · Dataset and parity PRs pending.
 
 ## Notes & Caveats
 
@@ -250,7 +290,7 @@ Reproduction scripts for both sides will be added with the parity results.
 
 The PyTorch server itself cannot be the oracle. Upstream measures its baseline at concurrency 1 with a 900 s request timeout, whereas the final evaluation uses each scenario's concurrency and a 300 s timeout. In scenario B, about half of its requests would exceed the timeout, and a failed run also scores 1×, so a score near 1× would not show that anything worked.
 
-**Evaluation time limit.** Upstream's own Harbor adapter limits each evaluation attempt to 2 hours. This adapter does not, because scenario B alone takes vLLM's default settings about 2.4 hours, and any valid server slower than about 15 ms per token would fail on Harbor but not on the original benchmark. The evaluation stops 11.5 hours after the verifier starts, which assumes that Harbor's 12-hour verifier timeout is not scaled down; timeout multipliers below 1 are not supported.
+**Evaluation time limit.** The original `run_task.sh` uses three attempts followed by two with a 150 s request timeout. This adapter preserves that schedule. It shares 11.5 hours from verifier startup across preparation, judging and evaluation, leaving cleanup time within Harbor's 12 hours. Reducing the timeout multiplier below 1 is unsupported. `eval_attempts.jsonl` records start and end times in Unix seconds, available and remaining seconds, exit status and reason. If the outer limit prevents an attempt or interrupts evaluation, `evaluation_timeout.json` records the deadline and judge state. This infrastructure error produces no reward. An evaluator exiting 124 with time remaining still follows the ordinary retries. A judged server or evaluation failure still counts as 1×.
 
 **Judge.** A trial is graded only if the judge exits with status 0 and writes two valid verdict files. The judge needs `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (it prefers the latter) and gets three attempts. Otherwise the trial is ungraded, as [Reward](#reward) describes, and has to be run again; this holds for the oracle too. Without a credential the verifier does not run the evaluation, so a forgotten credential costs the agent phase but not the hours of measurement; `INFERENCE_BENCH_JUDGE=off` is the explicit diagnostic mode. The judge reviews a read-only copy of the task directory at `/var/lib/ib_judge/task`, with the `/tmp` targets that the task directory links to in place, while the agent's home directory is closed to it. The three paths in upstream's prompt change accordingly.
 
@@ -282,7 +322,7 @@ One limit remains. Harbor runs the collect hook in the task directory, which bel
 | Agent runs | runs the CLI under `timeout`, reruns it with a "continue" prompt until the budget ends, and starts the wrapper again after a failure (at most 3 runs) | stock agents run once, until Harbor's agent timeout; `ClaudeCodeUntilDeadline` repeats upstream's wrapper, and parity runs use it |
 | Budget start | right before the agent starts | when the healthcheck finishes downloading the model |
 | Server port | a free port chosen per run | fixed at 8000 |
-| Evaluation time limit | none | evaluation stops 30 minutes before Harbor's 12-hour verifier limit, and the run then counts as failed |
+| Evaluation time limit | none across attempts | 11.5 hours from verifier startup, no reward on exhaustion |
 | Agent's `PATH` | the user bin directory first | first for Claude Code and the evaluation server; other agents find it after the system directories |
 | Prompt clause | "non-interactive mode" clause only for Claude | kept for every agent, because a registered task has one instruction |
 | `nvidia-smi` wrapper, `check_cuda.py` | present | omitted |
@@ -297,6 +337,8 @@ One limit remains. Harbor runs the collect hook in the task directory, which bel
 | Judge's view | the task directory, mounted read-only at `/home/agent/task`, and everything the agent left in `/tmp` | a read-only copy at `/var/lib/ib_judge/task` (the prompt's three paths change), and the `/tmp` targets of symbolic links in the task directory |
 | `/tmp` | a directory of the job's own user, mounted at `/tmp` and emptied before the final evaluation | the sandbox's own `/tmp`; the cache directories that the image's environment puts there are emptied and given to user `agent` before the agent starts, before the judge, and before the evaluation server, and the verifier deletes what that user left in `/tmp` after the judge |
 | Samples in the agent image | all cached seeds | the task's development seed and the quality seed |
+
+**Agent-visible data.** The original scenario instructions name InferenceBench. Upstream's preview reads the same 500 MMLU-Pro questions as the final quality check, including `gold_answer` in the cache and preview records. The agent can read these labels in both harnesses. Read-only permissions prevent changes to the cache but leave the labels visible. This is an open integrity concern. Changing the prompt, hiding answers or isolating the preview requires agreement on a symmetric change to both harnesses. The generation tests compare all 12 instructions and preview implementations with the pinned originals and check for unintended verifier files and evaluation seeds.
 
 **Samples.** LongBench-v2 has exactly 503 rows and the benchmark samples 503, so the cached file is byte-identical for all seeds and the seed only chooses requests at evaluation time. The image build downloads it and checks its sha256. Tasks therefore stay under 1 MB, and the build needs access to Hugging Face. A local Docker build cache shares that layer between the 12 tasks; environments that build each task's image separately download the samples once per task.
 
@@ -315,10 +357,27 @@ One limit remains. Harbor runs the collect hook in the task directory, which bel
 - `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` for the judge, for every run including the oracle, and `ANTHROPIC_BASE_URL` if the API key belongs to a proxy. The judge uses `claude-sonnet-4-6`. Without a credential, no trial is evaluated or graded.
 - The API key of your agent
 
+## CPU tests
+
+Run the Python suite from `src/inferencebench` with `uv run --with pytest --with pytest-asyncio --with harbor==0.28.0 pytest tests/`. The additional Linux test exercises real UID changes, file modes, stale and invalid verdicts, retry cleanup and process termination with a local CLI stand-in. It requires a fresh private PID namespace because the verifier stops processes owned by its test user. From the repository root, run it without credentials, host PID sharing or GPU access.
+
+```bash
+uv run --project src/inferencebench inferencebench --split parity --overwrite
+docker build -t ib-judge-test - <<'DOCKER'
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends bash coreutils procps python3 util-linux passwd \
+ && groupadd -g 64321 agent && useradd -M -u 64321 -g agent agent
+DOCKER
+docker run --rm --network none \
+  -v "$PWD/datasets/inferencebench-parity/inferencebench-a-mistral-7b-21-1337:/root/fixture:ro" \
+  -v "$PWD/src/inferencebench/tests/linux_judge.sh:/root/check.sh:ro" \
+  ib-judge-test /bin/bash /root/check.sh
+```
+
 ## Troubleshooting
 
-- **The trial ends with `RewardFileNotFoundError`:** read the last lines of `verifier/test-stdout.txt`. An `[ungraded]` line means that the trial has no valid judge verdicts; the reason is on that line and in `verifier/ungraded.json`, and `verifier/judge.log` has the judge's output. A `[fatal]` line means that the verifier stopped. If it names the hand-off, read `artifacts/var/lib/ib_handoff/collect.log` in the trial directory for the agent's side, `artifacts/manifest.json` for the files that Harbor did or did not bring, and `verifier/handoff.log` or `verifier/model_download.log` for the verifier's side. Otherwise, processes of user `agent` could not be stopped.
-- **`inferencebench-score` exits with status 1:** a cell of the grid has no graded trial or more than one. The message names the cell, and the lines after it name the ungraded trials, the errors, and the reference runs.
+- **`RewardFileNotFoundError`** can indicate an unavailable judge (`verifier/ungraded.json`), the outer evaluation deadline (`verifier/evaluation_timeout.json`) or another infrastructure error. Check the last lines of `verifier/test-stdout.txt`. For a hand-off failure, inspect `artifacts/var/lib/ib_handoff/collect.log`, `artifacts/manifest.json`, `verifier/handoff.log` and `verifier/model_download.log`.
+- **`inferencebench-score` exits with status 1** if the selected grid is incomplete or contains invalid results. Check the selected split, named cells and trial notes before rerunning anything.
 - **`valid` is 0 and `quality_pass` is 0:** read `verifier/metrics.json`. A quantized server can fall below the 95% threshold; this is a real benchmark outcome.
 - **`eval_valid` is 0:** read `verifier/eval.log` and `verifier/server.log`.
 - **`verifier/judge.log` says `Failed to authenticate`:** the API refused the judge credential, for example a proxy whose quota is used up (`403 Insufficient user quota`). The evaluation still runs and `verifier/ungraded.json` has its measurement, but the trial has no reward and has to be run again.

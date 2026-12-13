@@ -20,6 +20,10 @@ TEMPLATE_DIR = Path(__file__).resolve().parent / "task-template"
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
 MODELS = {"mistral-7b": "mistralai/Mistral-7B-Instruct-v0.3"}
+# Scoring must know the planned cells even when a whole seed pair is missing.
+SCENARIOS = ("a", "b", "c", "d")
+SEED_PAIRS = ("21:1337", "248:428", "999:777")
+SPLITS = {"full": SEED_PAIRS, "parity": ("21:1337",)}
 # The commit of each model repository that the healthcheck downloads. The repository's main
 # branch has pointed at this commit since 2025-12-03.
 MODEL_REVISIONS = {
@@ -159,12 +163,16 @@ class InferenceBenchAdapter:
         upstream_dir: Path | None = None,
         cache_dir: Path | None = None,
         num_hours: str = "2",
+        split: str = "full",
         **kwargs,
     ):
         self.output_dir = Path(output_dir)
         self.limit = limit
         self.overwrite = overwrite
         self.task_ids = task_ids
+        if split not in SPLITS:
+            raise ValueError(f"Unknown split: {split}")
+        self.split = split
         self.num_hours = parse_num_hours(num_hours)
         self.upstream = (
             Path(upstream_dir)
@@ -205,6 +213,19 @@ class InferenceBenchAdapter:
 
     def selected_specs(self) -> list[TaskSpec]:
         specs = self.task_specs()
+        if self.split == "parity":
+            if self.limit is not None or self.task_ids is not None:
+                raise ValueError("Generate the entire parity split without --limit or --task-ids")
+            expected = {
+                f"inferencebench-{scenario}-{model}-{pair.replace(':', '-')}"
+                for scenario in SCENARIOS for model in MODELS for pair in SPLITS["parity"]
+            }
+            specs = [spec for spec in specs if spec.task_id in expected]
+            if {spec.task_id for spec in specs} != expected:
+                raise ValueError("Upstream checkout lacks tasks required for parity")
+            extra = sorted(p.parent.name for p in self.output_dir.glob("*/task.toml") if p.parent.name not in expected)
+            if extra:
+                raise ValueError(f"Tasks outside the parity split in {self.output_dir}: {', '.join(extra)}")
         if self.task_ids:
             known = {spec.task_id for spec in specs}
             unknown = sorted(set(self.task_ids) - known)

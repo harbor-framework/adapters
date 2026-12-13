@@ -1,13 +1,13 @@
 [
   {
     "adapter_name": "inferencebench",
-    "agent": "<agent>@<version>",
-    "model": "<model>",
-    "date": "YYYY-MM-DD",
+    "agent": "claude-code@2.1.258",
+    "model": "claude-sonnet-4-6",
+    "date": null,
     "adapted_benchmark_size": 12,
-    "parity_benchmark_size": 12,
+    "parity_benchmark_size": 4,
     "number_of_runs": null,
-    "notes": "Parity is pending. The agent, model, and number of runs have not been agreed yet.",
+    "notes": "Proposal only. A–D at 21:1337 with the original Claude wrapper and ClaudeCodeUntilDeadline, two hours per task, two rounds per side. Subset, schedule, exact model revision, hardware and baseline are pending confirmation. No runs yet.",
     "original_parity_repo": null,
     "adapter_pr": ["https://github.com/harbor-framework/adapters/pull/71"],
     "dataset_pr": null,
@@ -16,8 +16,8 @@
       {
         "benchmark_name": "InferenceBench",
         "metric": "Aggregate speedup",
-        "original": "<mean +/- sample_SEM, e.g. 45.2% +/- 1.3%>",
-        "harbor": "<mean +/- sample_SEM, e.g. 44.8% +/- 1.1%>",
+        "original": null,
+        "harbor": null,
         "original_runs": [],
         "harbor_runs": []
       }

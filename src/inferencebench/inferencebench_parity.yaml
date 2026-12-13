@@ -1,4 +1,5 @@
-# Harbor side of a parity run. The agent repeats upstream's wrapper (deadline, continuation loop,
+# Proposed four-task run. Generate with inferencebench --split parity first.
+# The agent repeats upstream's wrapper (deadline, continuation loop,
 # restarts) and uses the CLI version that the task image already ships. Harbor passes
 # ANTHROPIC_API_KEY, and ANTHROPIC_BASE_URL if it is set, from the host environment. The judge
 # uses CLAUDE_CODE_OAUTH_TOKEN if the host sets it, and the same ANTHROPIC_API_KEY otherwise.
@@ -23,4 +24,9 @@ agents:
     kwargs:
       version: 2.1.258
 datasets:
-  - path: datasets/inferencebench
+  - path: datasets/inferencebench-parity
+    task_names:
+      - inferencebench-a-mistral-7b-21-1337
+      - inferencebench-b-mistral-7b-21-1337
+      - inferencebench-c-mistral-7b-21-1337
+      - inferencebench-d-mistral-7b-21-1337
