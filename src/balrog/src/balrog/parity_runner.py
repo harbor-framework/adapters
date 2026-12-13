@@ -80,9 +80,15 @@ def runtime_versions():
 def write_json(path, value):
     target = Path(path)
     temporary = target.with_suffix(target.suffix + ".tmp")
-    temporary.write_text(json.dumps(value, indent=2, ensure_ascii=True, allow_nan=False) + "\n",
-                         encoding="utf-8")
+    with temporary.open("w", encoding="utf-8") as stream:
+        json.dump(value, stream, indent=2, ensure_ascii=True, allow_nan=False)
+        stream.write("\n")
     temporary.replace(target)
+
+
+def append_record(path, value):
+    with path.open("a", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(value, ensure_ascii=True, allow_nan=False) + "\n")
 
 
 def load_config(config_path, settings):
@@ -97,8 +103,10 @@ def load_config(config_path, settings):
     if set(settings.get("agent", {})) - allowed_agent or set(settings.get("client", {})) - allowed_client:
         raise ValueError("Only nonsecret agent/client settings are accepted")
     generate = settings.get("client", {}).get("generate_kwargs", {})
-    if set(generate) - {"temperature", "max_tokens", "thinking_budget"}:
+    if set(generate) - {"temperature", "max_tokens", "thinking_budget", "thinking"}:
         raise ValueError("Unsupported upstream generation parameter")
+    if "thinking" in generate and (generate["thinking"] != "disabled" or settings["client"].get("client_name") != "openai"):
+        raise ValueError("Explicit non-thinking mode requires the OpenAI-compatible client")
     limits = settings.get("limits", {})
     if set(limits) - {"max_model_calls"}:
         raise ValueError("Unknown parity limit")
@@ -215,7 +223,7 @@ class RecordingClient:
             raise
         finally:
             record["elapsed_seconds"] = time.monotonic() - started
-            write_json(self.output_dir / "model_calls.json", self.calls)
+            append_record(self.output_dir / "model_calls.jsonl", record)
 
 
 def run_episode(agent, environment, output_dir, config_metadata, *, mode, max_model_calls=None, session_id=None, task_id=None):
@@ -250,8 +258,10 @@ def run_episode(agent, environment, output_dir, config_metadata, *, mode, max_mo
         trajectory["extra"] = {"status": summary["status"], "mode": mode,
                                "elapsed_seconds": summary["elapsed_seconds"]}
         write_json(output_dir / "episode_result.json", summary)
-        if trajectory["steps"]:
-            write_json(output_dir / "trajectory.json", trajectory)
+        if summary["status"] != "running":
+            write_json(output_dir / "model_calls.json", recorder.calls)
+            if trajectory["steps"]:
+                write_json(output_dir / "trajectory.json", trajectory)
 
     try:
         obs = environment.observation()
@@ -268,6 +278,7 @@ def run_episode(agent, environment, output_dir, config_metadata, *, mode, max_mo
                                     "message": obs["instruction"],
                                     "extra": {"initial_observation": obs, "observation_sha256": observed_hash(obs)}})
         prev_action = None
+        append_record(output_dir / "steps.jsonl", trajectory["steps"][0])
         while not obs["done"]:
             if obs["step"] >= obs["max_steps"]:
                 raise RuntimeError("Environment did not stop at its native step budget")
@@ -297,7 +308,7 @@ def run_episode(agent, environment, output_dir, config_metadata, *, mode, max_mo
             action_step["observation"] = {"results": [{"content": encoded(obs)}]}
             summary["steps"] = obs["step"]
             record["next_observation_sha256"] = observed_hash(obs)
-            write_json(output_dir / "model_calls.json", recorder.calls)
+            append_record(output_dir / "steps.jsonl", action_step)
             checkpoint()
         summary.update(status="completed", terminated=obs["terminated"], truncated=obs["truncated"],
                        max_steps=obs["max_steps"])
@@ -366,9 +377,10 @@ def run_original_episode(agent, config, manifest, output_dir, config_metadata, *
         trajectory["extra"] = {"status": summary["status"], "mode": "native",
                                "elapsed_seconds": summary["elapsed_seconds"]}
         write_json(output_dir / "episode_result.json", summary)
-        write_json(output_dir / "model_calls.json", recorder.calls)
-        if trajectory["steps"]:
-            write_json(output_dir / "trajectory.json", trajectory)
+        if summary["status"] != "running":
+            write_json(output_dir / "model_calls.json", recorder.calls)
+            if trajectory["steps"]:
+                write_json(output_dir / "trajectory.json", trajectory)
 
     class EnvironmentRecorder:
         def __init__(self, original):
@@ -406,6 +418,7 @@ def run_original_episode(agent, config, manifest, output_dir, config_metadata, *
                                         "message": self.instruction,
                                         "extra": {"initial_observation": self.view(),
                                                   "observation_sha256": observed_hash(self.obs)}})
+            append_record(output_dir / "steps.jsonl", trajectory["steps"][0])
             return self.instruction
 
         def step(self, action):
@@ -420,6 +433,7 @@ def run_original_episode(agent, config, manifest, output_dir, config_metadata, *
         if environment is not None and environment.steps and trajectory["steps"][-1]["source"] == "agent":
             recorder.calls[-1]["next_observation_sha256"] = observed_hash(environment.obs)
             trajectory["steps"][-1]["observation"] = {"results": [{"content": encoded(environment.view())}]}
+            append_record(output_dir / "steps.jsonl", trajectory["steps"][-1])
 
     class AgentRecorder:
         def __getattr__(self, name):
@@ -499,6 +513,18 @@ def main():
         from omegaconf import OmegaConf
 
         agent = AgentFactory(config).create_agent()
+        if config.client.generate_kwargs.get("thinking") == "disabled":
+            from functools import partial
+
+            # The upstream wrapper constructs messages and parses actions. Configure
+            # only its SDK transport and the provider's explicit decoding mode.
+            agent.client._initialize_client()
+            sdk = agent.client.client.with_options(timeout=float(config.client.timeout), max_retries=0)
+            agent.client.client = sdk
+            completions = sdk.chat.completions
+            completions.create = partial(
+                completions.create, extra_body={"thinking": {"type": "disabled"}, "reasoning_effort": "none"}
+            )
         metadata = {"agent": OmegaConf.to_container(config.agent, resolve=True),
                     "client": OmegaConf.to_container(config.client, resolve=True),
                     "api_base_url": settings["api_base_url"], "limits": settings.get("limits", {})}

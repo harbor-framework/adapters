@@ -124,6 +124,12 @@ class ParityTest(unittest.TestCase):
             server_episode.close()
         native_calls = json.loads((self.path / "native/model_calls.json").read_text())
         http_calls = json.loads((self.path / "http/model_calls.json").read_text())
+        for side, calls in (("native", native_calls), ("http", http_calls)):
+            directory = self.path / side
+            journal = [json.loads(line) for line in (directory / "model_calls.jsonl").read_text().splitlines()]
+            self.assertEqual([row["prompt_sha256"] for row in journal], [row["prompt_sha256"] for row in calls])
+            steps = [json.loads(line) for line in (directory / "steps.jsonl").read_text().splitlines()]
+            self.assertEqual(steps, json.loads((directory / "trajectory.json").read_text())["steps"])
         self.assertEqual(len(native_calls), len(http_calls))
         for left, right in zip(native_calls, http_calls):
             for field in ("messages", "prompt_sha256", "request_messages", "request_prompt_sha256",

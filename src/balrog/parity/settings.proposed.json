@@ -7,13 +7,14 @@
   },
   "client": {
     "client_name": "openai",
-    "model_id": "deepseek-flash",
+    "model_id": "deepseek-v4.1-flash",
     "generate_kwargs": {
       "temperature": 1,
-      "max_tokens": 8192
+      "max_tokens": 256,
+      "thinking": "disabled"
     },
     "timeout": 60,
-    "max_retries": 5,
+    "max_retries": 3,
     "delay": 2,
     "alternate_roles": false
   },

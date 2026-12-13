@@ -11,17 +11,15 @@
 | NetHack | 3 | NetHackChallenge (seeds 0, 1, 2) |
 | MiniHack | 3 | Medium Boxoban, MazeWalk 9×9, Quest Easy |
 
-**Agent and model.** Run BALROG's pinned text-only `naive` agent directly and via Harbor's `balrog-native` bridge on Daytona. Use DeepSeek V4.1 Flash via 2077ai on both sides. Confirm the gateway ID (candidate `deepseek-flash`) and thinking mode first. Match prompts, temperature 1, 8,192 output tokens, 16 text observations, native action limits, timeouts and scoring.
+**Agent and model.** I propose the pinned BALROG text-only `naive` agent on both sides (via `balrog-native` on Harbor), on Daytona through 2077ai. Use `deepseek-v4.1-flash`, temperature 1, 16 text observations, 256 output tokens per action, thinking disabled and reasoning effort `none`. Both sides use a 60-second SDK timeout, up to three upstream attempts, the original prompts, action limits and native progression scorer. Confirm equal per-environment episode deadlines after Daytona preflight.
 
-**Schedule.** Start with 10 sanity tasks per side, excluded from statistics. Run all 22 cases once on both sides, inspect the pair, then complete two more paired runs. That gives **132 formal episodes and 20 sanity episodes (152 total)**. No additional CLI sweep is scheduled.
+**Schedule.** Run the same 22 fixed cases on each side three times, with fresh histories: 44 episodes per paired round and 132 formal episodes total. The ten local sanity pairs are diagnostics outside the formal statistics. A supplementary standard-agent run is awaiting a scope decision.
 
-**Estimated API cost including sanity.** I budgeted 75 calls per episode for 112 shorter games, 500 for each of 20 Crafter games and 1,000 for each of 20 NetHack games. These planning assumptions give 38,400 calls. At 2,000 input and 200 billed output tokens per call and [DeepSeek's public peak rates](https://api-docs.deepseek.com/quick_start/pricing/) of $0.30 per million uncached input and $1.20 per million output tokens, the estimate is **$32.26** ($3.53 sanity and $28.73 formal), excluding Daytona.
-
-The previous flat assumption of 100 calls per game gives $12.77. If NetHack averages 10,000 calls and other assumptions hold, the estimate rises to $183.46. These scenarios are unmeasured and do not cap native steps. Verify 2077ai pricing and track billed tokens including reasoning and retries during sanity. Pause if the projected spend exceeds the agreed budget and retain incomplete trials separately.
+**API budget.** The two local diagnostic windows increased the 2077ai key's meter by $1.63 and $8.14 ($9.76 total, including unsuccessful attempts). For the 132 formal episodes I estimate **$76.00 additional**, or about **$25.33 for the first 44**. NetHack accounts for about $71.91: seed 0 took 4,092 original and 4,051 Harbor calls. If the 18 formal NetHack episodes average 10,000 calls each at the observed token mix, the formal estimate rises to **$180.72**. Daytona, any extra preflight and a standard-agent evaluation are additional. I propose checking the first paired round against the agreed budget before proceeding. See the [sanity results and budget calculation](sanity-dec11.md).
 
 **Comparison.** Average native progression within each environment, then weight the six means equally. Report raw scores and mean ± sample SEM over three runs per side. Report paired-run MSE (mean of the three squared score differences) and check run-score range overlap overall and by environment. Investigate disjoint ranges or uninformative scores before rerunning. Preserve logs, submissions and grades. Infrastructure failures remain separate from game scores.
 
-Could you confirm this scope, the exact model ID and the API budget, and provide Daytona access privately? The three oracle questions below remain open.
+Could you confirm the 22-case protocol and budget, how to handle the three oracle limitations, and whether you want a standard CLI-agent evaluation?
 
 ## Reproduction
 
@@ -34,7 +32,7 @@ python scripts/prepare_parity.py --split sanity --assets-dir /path/to/assets --o
 python scripts/prepare_parity.py --split parity --assets-dir /path/to/assets --output-dir prepared-parity
 ```
 
-Use the corresponding dataset per environment and pass the same split and `--selection-plan parity/plan.proposed.json` to both launchers. Validate Daytona isolation, collection and correct/wrong controls before inference. Start at concurrency one with no automatic job retries. Record the actual model ID, token use, retries and latency. Agree a common deadline per environment using sanity measurements. The proposed 1,800-second diagnostic timeout is not a formal action cap. Stop on missing artifacts, model drift or budget exhaustion. Do not pool different revisions.
+Use the corresponding dataset per environment and pass the same split and `--selection-plan parity/plan.proposed.json` to both launchers. Validate Daytona isolation, collection and correct/wrong controls before inference. Start at concurrency one with no automatic job retries. Record the actual model ID, token use, retries and latency. Agree a common deadline per environment using sanity measurements. The first local pass used 1,800 seconds. The replacement launches allowed 7,200 seconds for Baba TwoRoom and 14,400 for NetHack. Formal deadlines need to account for complete uninterrupted episodes. Stop on missing artifacts, model drift or budget exhaustion. Do not pool different revisions.
 
 ## Oracle limitations and proposed treatment
 

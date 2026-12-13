@@ -147,8 +147,11 @@ def load_settings(path):
         value = settings.get(name, {})
         _require(isinstance(value, dict) and not set(value) - keys, f"Unknown or secret {name} settings")
     generate = settings.get("client", {}).get("generate_kwargs", {})
-    _require(isinstance(generate, dict) and not set(generate) - {"temperature", "max_tokens", "thinking_budget"},
+    _require(isinstance(generate, dict) and not set(generate) - {"temperature", "max_tokens", "thinking_budget", "thinking"},
              "Unknown or secret generation settings")
+    if "thinking" in generate:
+        _require(generate["thinking"] == "disabled" and settings["client"].get("client_name") == "openai",
+                 "Explicit non-thinking mode requires the OpenAI-compatible client")
     model = settings.get("client", {}).get("model_id")
     _require(isinstance(model, str) and model.strip() == model and model and
              not re.search(r"REPLACE[_-]|YOUR[_-]|CHANGEME|TODO|<|>", model, re.IGNORECASE),

@@ -83,7 +83,8 @@ class BalrogNativeAgent(BaseAgent):
             # Remote runs may not mount logs onto the host. Retrieve the report
             # even on timeout so token totals/error evidence survive.
             self.logs_dir.mkdir(parents=True, exist_ok=True)
-            for filename in ("episode_result.json", "model_calls.json", "trajectory.json", "error.json"):
+            for filename in ("episode_result.json", "model_calls.json", "trajectory.json", "error.json",
+                             "model_calls.jsonl", "steps.jsonl"):
                 try:
                     await environment.download_file(str(self.environment_logs_dir / filename), self.logs_dir / filename)
                 except Exception:

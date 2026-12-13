@@ -183,13 +183,26 @@ Replace `HARBOR_PYTHON` with that interpreter's executable path. The script chec
 
 ## Comparison with Original Benchmark (Parity)
 
-**No live model parity has been run.** `parity_experiment.json` remains `[]`; metadata records zero parity tasks, zero registry tasks and `$0` parity cost. No API key is required for the generation and reference validation above.
+**Formal parity runs are pending.** `parity_experiment.json` remains `[]`; metadata records zero parity tasks, zero registry tasks and `$0` parity cost. No API key is required for the generation and reference validation above.
 
 | Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
 |-------|-------|--------|------|--------------|-----------------------|---------------------|
 | Not run | Not confirmed | Native progression; equal environment weights overall | 0 | 0 | N/A | N/A |
 
-The [revised proposal](parity/proposal.md) samples **22/255 cases (8.63%)** across six environments. Crafter and NetHack use seeds 0, 1 and 2 each. Other families use seed 0. The [exact IDs](src/balrog/fixtures/parity_ids.json) retain the ten sanity families and add eight families for navigation, object manipulation, rule changes, coin collection and Boxoban. Both sides use the same BALROG naive agent and proposed DeepSeek V4.1 Flash through 2077ai. The gateway ID and Daytona deployment remain unverified. Ten paired sanity cases are excluded from the three paired 22-case runs (152 total episodes). No supplementary model sweep is planned.
+The [revised proposal](parity/proposal.md) samples **22/255 cases (8.63%)** across six environments. Crafter and NetHack use seeds 0, 1 and 2 each. Other families use seed 0. The [exact IDs](src/balrog/fixtures/parity_ids.json) retain the ten sanity families and add eight families for navigation, object manipulation, rule changes, coin collection and Boxoban. Both sides use the same BALROG naive agent and proposed DeepSeek V4.1 Flash through 2077ai. Local Docker sanity runs used the gateway model ID `deepseek-v4.1-flash`. Daytona deployment remains unverified. Ten paired sanity cases are excluded from the three paired 22-case runs (152 total episodes). No supplementary model sweep is planned.
+
+The local Baba TwoRoom and NetHack timeout diagnostic uses [the Flash sanity settings](parity/settings.sanity-flash.json) on both sides. The client sends `thinking.type=disabled` and `reasoning_effort=none`, allows up to 256 output tokens per action and sets a 60-second SDK timeout with up to three upstream attempts. The Docker launch deadlines are 7,200 seconds for Baba and 14,400 seconds for NetHack. These single-seed diagnostics use their own decoding profile.
+
+The NetHack and MiniHack game images pin the NetHack library's calendar to 2026-11-22 at 12:00 UTC. Moon phase and time of day can affect play and the initial observation. The original evaluator, Harbor game service and trajectory replay all use that game image. SDK timeouts, timestamps and elapsed-time measurements use the system clock.
+
+| Local Docker sanity case, seed 0 | Original steps | Original progression | Harbor steps | Verified Harbor progression |
+|---|---:|---:|---:|---:|
+| Baba TwoRoom Make You Make Win | 100 | 0 | 100 | 0 |
+| NetHackChallenge-v0 | 4,092 | 0.02122138 | 4,051 | 0.02416014 |
+
+Both NetHack episodes ended in-game. Recovery after host restarts reused recorded responses only when the serialized API prompt matched the original request. The separate verifier reproduced each Harbor score. An offline replay of each original submission in the generated game image reproduced its score and termination flags.
+
+During an episode, the runner appends each model response to `model_calls.jsonl` and each completed interaction to `steps.jsonl`. It updates the small `episode_result.json` progress record after each action. On exit it assembles `model_calls.json` and the ATIF `trajectory.json` used by the analysis tools. This keeps log writes proportional to the recorded history on long NetHack runs.
 
 The shared public settings template is [`parity/settings.example.json`](parity/settings.example.json). Its exact model ID is a deliberate placeholder. The proposed settings are not approval to run them. Before live experiments, freeze the same supported agent, model ID, decoding parameters, provider endpoint and history settings on both sides. Set model-call limits per environment so they do not truncate native budgets; the original 128-call BabyAI example is insufficient for Crafter or NetHack. Provider credentials belong in the process environment or ignored `.env.local`, never public settings or artifacts.
 

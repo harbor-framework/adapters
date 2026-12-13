@@ -173,6 +173,9 @@ def generate_suite(adapter):
                 config = config.replace("build_timeout_sec = 900.0", "build_timeout_sec = 1800.0")
                 config = config.replace("memory_mb = 1024", "memory_mb = 2048").replace("storage_mb = 2048", "storage_mb = 4096")
                 (staged / "task.toml").write_text(config, encoding="utf-8", newline="\n")
+            if env_name in {"nle", "minihack"}:
+                shutil.copyfile(PACKAGE_DIR / "runtime-dockerfiles/nethack_calendar.c",
+                                staged / "environment/nethack_calendar.c")
             stage_runtime_lock(PACKAGE_DIR, env_name, staged / "environment")
             vendor = staged / "environment/vendor"
             vendor.mkdir()

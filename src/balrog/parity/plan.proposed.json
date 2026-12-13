@@ -1,6 +1,6 @@
 {
   "status": "PROPOSED_NOT_APPROVED_NOT_RUN",
-  "prepared_on": "2026-12-10",
+  "prepared_on": "2026-12-13",
   "purpose": "Proposed text-only matched subset, pending confirmation in PR #117.",
   "scope": {
     "environments": {
@@ -427,12 +427,12 @@
     "provider": "2077ai",
     "api_base_url": "https://app.ppapi.ai/v1",
     "api": "OpenAI-compatible Chat Completions",
-    "model_id": "deepseek-flash",
+    "model_id": "deepseek-v4.1-flash",
     "selection_reason": "DeepSeek V4.1 Flash as recommended by Harbor-Index.",
-    "provider_availability": "Candidate ID only. Verify the exact 2077ai mapping and effective thinking mode on both sides before running.",
+    "provider_availability": "Verified locally on 2077ai; confirmation pending for formal Daytona runs.",
     "settings_file": "parity/settings.proposed.json",
     "temperature": 1,
-    "max_tokens": 8192,
+    "max_tokens": 256,
     "max_text_history": 16,
     "max_image_history": 0,
     "model_sampling_seed": "Not supplied by upstream client; environment seeds fixed separately.",
@@ -453,11 +453,11 @@
     "outer_episode_timeout_seconds": null,
     "max_model_calls_per_episode": 100000,
     "client": {
-      "max_retries": 5,
+      "max_retries": 3,
       "delay_seconds": 2,
       "alternate_roles": false
     },
-    "timeout_caveat": "The upstream client timeout=60 is not forwarded to the SDK. Live launchers now require an explicit positive per-environment execution timeout. The proposed 1,800 seconds is only a bounded diagnostic limit, not an agreed formal deadline. Both sides use the same execution deadline T; Harbor's outer agent deadline is T+120 seconds for artifact collection. Pin identical SDK and effective request behavior on both sides.",
+    "timeout_caveat": "60-second SDK request timeout with SDK retries disabled and up to three upstream attempts. Both sides use the same per-environment episode deadline, with 120 extra seconds for Harbor artifact collection.",
     "equivalence": [
       "Same prompts, observations, action parsing, invalid-action handling and native scoring",
       "Same model settings, source snapshots, runtime dependencies and limits",
@@ -466,13 +466,13 @@
     ],
     "nle_native_no_progress_timeout": 150,
     "outer_timeout_policy": "Measure per-environment latency, actual calls and retries during the approved diagnostic sanity stage, then agree and freeze sufficiently provisioned formal deadlines on both sides before the first full pair. Early native termination is valid; outer timeout or cost-cap interruption is an incomplete infrastructure outcome, never score zero or native completion. Do not silently shorten native action limits. If the unchanged scope is infeasible, obtain agreement for a separately versioned symmetric scope/budget revision and rerun its validation before paid formal execution.",
-    "settings_file_sha256": "e088f8e4f61eb74714d74bd4f7eb8d17c83d70a7673ce04792a91268189807f9",
+    "settings_file_sha256": "e41fc6e56d77cdb72f2168b5bf83ff5b755c93f69c427b303ee0ea9fb409a188",
     "harbor_revision_policy": "0.27.0 is the host-harness candidate pinned by parity/requirements-harbor.lock for current offline preparation; the completed historical 255-task reference run used 0.26.0. Agree the final harness pin before paid runs and repeat preflight after any version change. Local preparation does not establish Daytona runtime compatibility.",
     "adapter_revision_policy": "Freeze the reviewed PR commit plus generated task, runner and image digests before each experiment revision; the current proposal does not certify an uncommitted checkout as a final execution pin.",
     "implementation_status": {
       "native": "Implemented via the original Evaluator.run_episode with transparent recorders. Docker and Daytona launch paths are implemented; the Daytona lifecycle has only local fake-provider validation, not a cloud run.",
       "harbor": "Implemented as balrog.agent:BalrogNativeAgent using the same pinned upstream naive agent through public HTTP observations/actions.",
-      "real_model_validation": "Not run; offline fake-client and reference validation are separate evidence.",
+      "real_model_validation": "Ten completed local pairs across two decoding profiles; see parity/sanity-dec11.md. Formal Daytona parity pending.",
       "preflight_gaps": [
         "Confirm model/protocol availability and compare actual prompts, effective settings and request behavior during approved paired sanity before scaling.",
         "Validate both implemented execution paths on Daytona with the supplied credentials. Local schemas, provider source interfaces and fake lifecycle tests pass, but remote builds, exact runtime inventories, permissions, service isolation, protected collection, verifier execution and deletion still need a real preflight. If the platform changes the locked runtime, diagnose or agree a matched alternative; do not weaken the drift guard.",
@@ -502,6 +502,12 @@
       "diagnostic_seconds": 1800,
       "worst_case_mean_seconds_per_action_to_finish_within_diagnostic": 0.018,
       "interpretation": "Using all 100,000 allowed model-action cycles within 1,800 seconds would require an average of at most 18 ms per cycle, including provider latency, simulation and recording. This is arithmetic, not a latency forecast or a claim that every NLE episode reaches its action limit. The diagnostic deadline is not evidence of formal completion feasibility."
+    },
+    "thinking": "disabled",
+    "reasoning_effort": "none",
+    "diagnostic_outer_episode_timeout_seconds_by_environment_for_replacements": {
+      "babaisai": 7200,
+      "nle": 14400
     }
   },
   "platform": "Daytona",
@@ -511,32 +517,29 @@
     "runs_per_side": 3,
     "formal_episodes": 132,
     "total_episodes": 152,
-    "order": "Paired sanity, paired run 1, then paired runs 2 and 3. Exclude sanity. No supplementary CLI runs scheduled.",
+    "order": "Daytona preflight, paired round 1, then paired rounds 2 and 3. Exclude diagnostic sanity. Standard-agent scope pending confirmation.",
     "concurrency": 1,
     "job_retries": 0
   },
   "estimate": {
-    "input_tokens_per_call": 2000,
-    "output_tokens_per_call": 200,
-    "peak_usd_per_million_input": 0.3,
-    "peak_usd_per_million_output": 1.2,
-    "estimated_usd": 32.256,
-    "source": "https://api-docs.deepseek.com/quick_start/pricing/",
-    "caveat": "Illustrative only. Re-estimate from sanity including retries, reasoning and long NLE episodes. Excludes Daytona.",
-    "episodes_by_group": {
-      "other": 112,
-      "crafter": 20,
-      "nle": 20
+    "basis": "Measured 2077ai meter deltas and token volumes, scaled by environment. See parity/sanity-dec11.md.",
+    "sanity_spent_usd": 9.76412,
+    "formal_usd": 76.0,
+    "first_paired_round_usd": 25.33,
+    "formal_usd_by_environment": {
+      "babyai": 0.15,
+      "babaisai": 1.48,
+      "textworld": 0.41,
+      "crafter": 1.92,
+      "nle": 71.91,
+      "minihack": 0.13
     },
-    "assumed_calls_per_episode_by_group": {
-      "other": 75,
-      "crafter": 500,
-      "nle": 1000
-    },
-    "sanity_usd": 3.528,
-    "formal_usd": 28.728,
-    "scenario_100_calls_each_usd": 12.768,
-    "scenario_10000_calls_nle_only_other_assumptions_unchanged_usd": 183.456
+    "formal_usd_if_nle_averages_10000_calls": 180.72,
+    "excludes": [
+      "Daytona",
+      "additional preflight",
+      "supplementary agent evaluation"
+    ]
   },
   "statistics": {
     "metric": "Native progression. Average within environment, then equally across six environments. Report both sides mean and sample SEM over three repeats.",

@@ -259,6 +259,7 @@ class LauncherTests(unittest.TestCase):
 
     def test_secret_bearing_or_placeholder_settings_fail_before_execution(self):
         for mutate in (
+            lambda s: s["client"]["generate_kwargs"].update(thinking="auto"),
             lambda s: s["client"].update(api_key="do-not-read-or-print"),
             lambda s: s["client"].update(model_id="REPLACE_MODEL"),
             lambda s: s.update(api_base_url="https://user:password@example.test/v1"),

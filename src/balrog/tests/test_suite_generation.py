@@ -83,6 +83,12 @@ class SuiteGenerationTests(unittest.TestCase):
             self.assertEqual(len(paths), 2)
             for path in paths:
                 episode = checker.read_json(path / "environment/episode.json")
+                calendar = path / "environment/nethack_calendar.c"
+                if episode["env_name"] == "nle":
+                    self.assertEqual(calendar.read_bytes(),
+                                     (adapter.PACKAGE_DIR / "runtime-dockerfiles/nethack_calendar.c").read_bytes())
+                else:
+                    self.assertFalse(calendar.exists())
                 assert_separate_verifier_contract(self, path, episode)
                 status = checker.read_json(path / "solution/reference_status.json")
                 reference = checker.read_json(path / "solution/oracle_actions.json")
