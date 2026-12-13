@@ -273,6 +273,8 @@ async def test_agent_error_fails_trial_as_native(monkeypatch, tmp_path):
         (tmp_path / "trace.json").read_text()
     )
     assert strip_timings(bridged_trace) == strip_timings(native_trace)
+    # Reported by the agent, so not a runtime failure: no B1 marker.
+    assert "trial_error" not in json.loads((tmp_path / "trace.json").read_text())
 
 
 async def test_report_agent_error_validation(tmp_path):

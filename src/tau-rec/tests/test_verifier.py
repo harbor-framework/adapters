@@ -90,6 +90,41 @@ def test_missing_tau_rec_data_is_a_verifier_failure(tmp_path, monkeypatch):
     assert not (tmp_path / "out" / "reward.txt").exists()
 
 
+def test_runtime_failure_marker_is_a_verifier_failure(tmp_path):
+    """B1: a trace the runtime marked as failed gets no reward (exit non-zero),
+    even when its events alone would score."""
+    t = json.loads(FIXTURES[0].read_text())
+    t.pop("evaluation")
+    t["trial_error"] = "RuntimeError: simulated provider error"
+    (tmp_path / "t.json").write_text(json.dumps(t))
+    assert run(tmp_path, t["task_id"], tmp_path / "t.json") != 0
+    assert not (tmp_path / "out" / "reward.txt").exists()
+    error = json.loads((tmp_path / "out" / "result.json").read_text())["error"]
+    assert "simulated provider error" in error
+
+
+async def test_simulator_failure_end_to_end_is_unscored(tmp_path):
+    """B1 end to end: the sidecar session's simulator raises, and grading its
+    trace through test.sh leaves no reward file."""
+    from conftest import RUNTIME_DIR, StubUser
+    from tau_rec.agents.base import AgentResponse
+
+    bridge = load_module(RUNTIME_DIR / "bridge.py")
+    task_id = "task_001"
+    sidecar = tmp_path / "movie-runtime-root"
+    session = bridge.Session(
+        task_id,
+        ROOT,
+        simulator=StubUser(["I'd like a movie."], fail_on=2),
+        trace_path=sidecar / SIDECAR_TRACE.lstrip("/"),
+    )
+    await session.start()
+    with pytest.raises(bridge.SessionError, match="simulated provider error"):
+        await session.submit(AgentResponse("Any genre in mind?"))
+    reward = run_test_sh(tmp_path, task_id, {"verifier": sidecar}, ok=False)
+    assert not reward.exists()
+
+
 def test_unknown_task_id_is_a_verifier_failure(tmp_path):
     t = json.loads(FIXTURES[0].read_text())
     t.pop("evaluation")
@@ -102,11 +137,13 @@ SIDECAR_TRACE = "/var/lib/tau-rec/trace.json"
 VERIFIER_PYTHON = "/opt/tau-rec/.venv/bin/python"
 
 
-def run_test_sh(tmp_path: Path, task_id: str, roots: dict[str, Path]) -> Path:
+def run_test_sh(
+    tmp_path: Path, task_id: str, roots: dict[str, Path], ok: bool = True
+) -> Path:
     """Run tests/test.sh against a sandbox standing in for the verifier
     container: ``roots["verifier"]`` replaces ``/`` for the trace path and
     ``/logs``; the grader is evaluate.py under this interpreter. Returns the
-    reward file."""
+    reward file. ``ok=False`` expects test.sh to fail (a verifier error)."""
     text = (TESTS_DIR / "test.sh").read_text()
     verifier = roots["verifier"]
     (tmp_path / "tests").mkdir(parents=True, exist_ok=True)
@@ -123,7 +160,10 @@ def run_test_sh(tmp_path: Path, task_id: str, roots: dict[str, Path]) -> Path:
     done = subprocess.run(
         ["bash", "-c", script], env=env, capture_output=True, text=True
     )
-    assert done.returncode == 0, done.stderr
+    if ok:
+        assert done.returncode == 0, done.stderr
+    else:
+        assert done.returncode != 0, done.stdout
     return verifier / "logs" / "verifier" / "reward.txt"
 
 

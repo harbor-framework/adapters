@@ -116,6 +116,28 @@ def test_task_env_requires_only_openai_api_key(tmp_path):
     assert "env" not in cfg["verifier"]["environment"]
 
 
+def test_agent_egress_is_allowlisted(tmp_path):
+    """N1: while the agent runs, main reaches only the sidecar and the model
+    APIs; the sidecar opts out of Harbor's egress control (explicit networks)
+    so main can still dial it by name and its simulator keeps its egress."""
+    import yaml
+
+    p = generate(tmp_path, ["task_001"])[0]
+    cfg = tomllib.loads((p / "task.toml").read_text())
+    assert cfg["agent"]["network_mode"] == "allowlist"
+    assert cfg["agent"]["allowed_hosts"] == [
+        SIDECAR,
+        "api.openai.com",
+        "api.anthropic.com",
+    ]
+    url = cfg["environment"]["mcp_servers"][0]["url"]
+    assert url == f"http://{SIDECAR}:8000/mcp"
+    compose = yaml.safe_load((p / "environment/docker-compose.yaml").read_text())
+    assert compose["services"][SIDECAR]["networks"] == ["default"]
+    assert "networks" not in compose["services"]["main"]
+    assert "network_mode" not in compose["services"]["main"]
+
+
 def test_verifier_is_separate_and_reads_only_the_sidecar_artifact(tmp_path):
     """C2: the authoritative trace lives in the sidecar's own filesystem and
     reaches a separate verifier as a Harbor artifact; nothing is shared with

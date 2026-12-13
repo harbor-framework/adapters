@@ -154,6 +154,31 @@ def test_instruction_names_every_tool():
         assert f"`{definition['function']['name']}(" in text
 
 
+def test_instruction_carries_the_native_rules():
+    """N3: standard agents get the native system prompt's rules, word for word:
+    when to abstain, that user feedback does not end the conversation, the
+    NR-vs-R note and the closing line."""
+    instruction = " ".join(
+        (RUNTIME_DIR.parents[1] / "instruction.md").read_text().split()
+    )
+    native = " ".join(native_setup("task_001")[1].split())
+    for rule in [
+        'Abstention is a strong statement: "the catalog has no answer."',
+        "On satisfiable tasks, abstaining counts as a failure.",
+        "When in doubt, commit to your best-effort pick rather than abstaining",
+        "an imperfect genre match are NOT grounds for abstention.",
+        "responses) are informational feedback only.",
+        "Use rejections as feedback to pick a better candidate",
+        '"NR" (Not Rated) is NOT the same as "R".',
+        "Only treat them as interchangeable if the user explicitly says they "
+        "are fine with unrated content.",
+        "Engage the user in natural conversation to understand their "
+        "preferences before making a recommendation.",
+    ]:
+        assert rule in native, rule
+        assert rule in instruction, rule
+
+
 async def test_trace_after_every_event(tmp_path):
     s = session(tmp_path)
     await s.start()
@@ -377,8 +402,38 @@ async def test_simulator_error_persists_trace(tmp_path):
         (Role.USER, USER_LINES[0]),
         (Role.AGENT, "Any genre in mind?"),
     ]
+    # B1: a runtime failure is marked, so the verifier leaves it unscored.
+    raw = json.loads((tmp_path / "t.json").read_text())
+    assert raw["trial_error"] == "RuntimeError: simulated provider error"
     with pytest.raises(SessionError, match="simulated provider error"):
         await s.submit(AgentResponse("hello?"))
+
+
+async def test_tool_error_marks_the_trace(tmp_path, monkeypatch):
+    """A tool that raises fails the trial in the runtime: marked, as above."""
+    s = session(tmp_path)
+
+    def broken_call(name, arguments):
+        raise RuntimeError("catalog unavailable")
+
+    # The toolkit is cached per task and shared: patch it only for this test.
+    monkeypatch.setattr(s.toolkit, "call", broken_call)
+    await s.start()
+    with pytest.raises(SessionError, match="catalog unavailable"):
+        await asyncio.wait_for(s.submit(RESPONSES[0]), timeout=5)
+    raw = json.loads((tmp_path / "t.json").read_text())
+    assert raw["trial_error"] == "RuntimeError: catalog unavailable"
+
+
+async def test_reported_agent_error_is_not_marked(tmp_path):
+    """An error the agent reports fails the trial as natively, but carries no
+    marker: the trial scores as its trace does, so an agent cannot void it."""
+    s = session(tmp_path)
+    await s.start()
+    with pytest.raises(SessionError, match="trial failed: APIError: provider down"):
+        await asyncio.wait_for(s.report_error("APIError", "provider down"), timeout=5)
+    assert s.trial_error is None
+    assert "trial_error" not in json.loads((tmp_path / "t.json").read_text())
 
 
 async def test_turn_limit_reports_end(tmp_path):
