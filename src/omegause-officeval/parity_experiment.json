@@ -7,7 +7,7 @@
     "adapted_benchmark_size": 100,
     "parity_benchmark_size": 6,
     "number_of_runs": 3,
-    "notes": "Local paired evaluation on static tasks 026, 033, 067, 070, 085 and 090. Claude Code ran independently on both sides at low effort with 12 turns and a USD 0.40 per-rollout limit. The scores are mean normalized completion rates in percent, with the sample standard error across runs. The six Word layout tasks are outside this sample.",
+    "notes": "Local paired evaluation on static tasks 026, 033, 067, 070, 085 and 090 (Harbor 0.23.0). Claude Code ran independently on both sides with claude-haiku-4-5-20251001 at low effort with 12 turns and a USD 0.40 per-rollout limit. The scores are mean normalized completion rates in percent, with the sample standard error across runs. The six Word layout tasks are outside this sample.",
     "metrics": [
       {
         "benchmark_name": "OmegaUse-OfficeVal",
@@ -46,7 +46,7 @@
     "adapted_benchmark_size": 100,
     "parity_benchmark_size": 6,
     "number_of_runs": 2,
-    "notes": "Local paired evaluation on static tasks 026, 033, 067, 070, 085 and 090. Claude Code ran independently on both sides at low effort with 12 turns and a USD 0.40 per-rollout limit. The scores are mean normalized completion rates in percent, with the sample standard error across runs. The six Word layout tasks are outside this sample.",
+    "notes": "Local paired evaluation on static tasks 026, 033, 067, 070, 085 and 090 (Harbor 0.23.0). Claude Code ran independently on both sides with Anthropic's immutable pinned first-party snapshot ID claude-sonnet-4-6 (canonicalModel: claude-sonnet-4-6, released 2026-02-17; Anthropic retired -YYYYMMDD suffixes starting with Claude 4.6) at low effort with 12 turns and a USD 0.40 per-rollout limit. The scores are mean normalized completion rates in percent, with the sample standard error across runs. The six Word layout tasks are outside this sample.",
     "metrics": [
       {
         "benchmark_name": "OmegaUse-OfficeVal",
@@ -83,7 +83,7 @@
     "adapted_benchmark_size": 100,
     "parity_benchmark_size": 100,
     "number_of_runs": 3,
-    "notes": "Independent 100-task runs with the same Claude Code release, Sonnet model, medium effort, 24-turn limit, and 1,800-second rollout timeout on both sides. The 94 static tasks use the published rubrics. Both sides use the LibreOffice Writer layout backend on the six layout tasks. The original run reports document endpoint retries and verified malformed deliveries. Scores show mean \u00b1 sample SEM in percent units. The observed full-run score ranges overlap.",
+    "notes": "Independent 100-task runs on Harbor 0.23.0 (Oracle re-verified identically on Harbor 0.28.0) with Claude Code 2.1.322, Anthropic's immutable pinned first-party snapshot ID claude-sonnet-4-6 (canonicalModel: claude-sonnet-4-6, released 2026-02-17; Anthropic retired -YYYYMMDD suffixes starting with Claude 4.6), medium effort, 24-turn limit, and 1,800-second rollout timeout on both sides. The 94 static tasks use the published 138be68 rubrics (matching the registered dataset in harbor-datasets#72: 93/100 full-credit Oracle tasks, mean 0.9930, with 7 known upstream 138be68 issues in tasks 042, 044, 045, 059, 065, 077, and 084 merged upstream in PR #5 at 837b1b7 for 100/100 Oracle). Both sides use the LibreOffice Writer layout backend on the six layout tasks. The original run reports document endpoint retries and verified malformed deliveries. Scores show mean \u00b1 sample SEM in percent units. The observed full-run score ranges overlap.",
     "metrics": [
       {
         "benchmark_name": "OmegaUse-OfficeVal",

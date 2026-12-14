@@ -34,7 +34,7 @@
           "None"
         ],
         "parity_costs": "$699.68",
-        "notes": "Three independent Sonnet 4.6 runs per side covered all 100 tasks (31.04% \u00b1 1.45 pp original vs 30.81% \u00b1 0.45 pp Harbor), alongside six-task Haiku 4.5 and Sonnet 4.6 pilots. Static tasks use the published rubrics; the six layout tasks use LibreOffice Writer on both sides. Run-score ranges overlap across all three paired experiments. Recorded Claude Code cost estimates include both pilots, the three full runs, and reported interrupted attempts."
+        "notes": "Three independent Sonnet 4.6 runs per side on Harbor 0.23.0 (with Anthropic's immutable pinned first-party snapshot ID claude-sonnet-4-6, released 2026-02-17) covered all 100 tasks (31.04% \u00b1 1.45 pp original vs 30.81% \u00b1 0.45 pp Harbor), alongside six-task Haiku 4.5 and Sonnet 4.6 pilots. Static tasks use the published 138be68 rubrics (registered dataset in harbor-datasets#72: 93/100 full-credit Oracle tasks, mean 0.9930, verified identically on Harbor 0.23.0 and Harbor 0.28.0; 7 upstream issues in 042, 044, 045, 059, 065, 077, 084 merged in OmegaUse-OfficeVal#5 at 837b1b7 earn 100/100); the six layout tasks use LibreOffice Writer on both sides. Run-score ranges overlap across all three paired experiments. Recorded Claude Code cost estimates include both pilots, the three full runs, and reported interrupted attempts."
       }
     ]
   }
