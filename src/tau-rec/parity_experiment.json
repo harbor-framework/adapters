@@ -1,6 +1,44 @@
 [
   {
     "adapter_name": "tau-rec",
+    "date": "2026-12-14",
+    "adapted_benchmark_size": 60,
+    "parity_benchmark_size": 60,
+    "original_parity_repo": "https://github.com/nbharaths/tau-rec",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/147"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/304"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/306"
+    ],
+    "agent": "tau-rec-parity-agent@1.0",
+    "model": "gpt-5.4-mini-2026-03-17",
+    "number_of_runs": 3,
+    "notes": "Full 60-task movies-v1 parity with the current default user simulator, at adapter commit d329a4a. Original side: tau-rec v2.1.0 (commit 8b4c3e6823add74f6c209fff864e2eae6849880c), `tau-rec run --track data --trials 1 --model gpt-5.4-mini-2026-03-17 --simulator-model gpt-5.4-mini-2026-03-17` (tools mode, keyword retrieval / bm25-v1, max_turns 20, no trial timeout, legacy harness, provider_order none). Harbor side: tau-rec-parity-agent with model openai/gpt-5.4-mini-2026-03-17, which runs tau-Rec's own LiteLLMAgent against the movie-runtime MCP sidecar (tau-Rec's own Orchestrator, ToolKit and scorer). User simulator gpt-5.4-mini-2026-03-17 at temperature 1.0 on both sides. Metric: mean reward per run over 60 tasks (= pass^1 with one trial per task); scores are mean +/- sample SEM over 3 runs per side; run-score ranges overlap (original 16.67-28.33%, Harbor 21.67-30.00%). Pooled pass^1/2/3: Harbor 0.267/0.167/0.117, original 0.217/0.122/0.083; paired per-task delta pass^1 +0.050 (task-bootstrap 95% interval -0.017 to +0.122). Behaviour matched: of 180 trials per side, Harbor recommended in 169 and abstained in 11, the original in 173 and 7; 7.19 vs 7.06 tool calls per trial; no tool-error results on either side. The difference is on tasks with a valid answer (43 vs 34 of 165 trials); on the 5 abstain tasks both sides scored 5 of 15. Harbor also scored higher in the gpt-5-mini runs (+0.056); each interval includes zero, but a small systematic difference is not ruled out. The oracle scored 60/60 at the same commit. Re-runs: Harbor round 3 was first interrupted by host sleep (20 agent exits on lost connections, 2 verifier setups without network) and was stopped, discarded and re-run in full; the original side's round 3 had finished before the sleep and is kept. In the re-run, task_055 failed in agent setup (a PyPI download dropped, before any model call) and was re-run once; that re-run replaces it. Versions: Harbor's framework at ec6aeab (main, 2026-11-13); the Harbor checkout added only adapter files. An earlier single run per side at adapter commit 61ffae4, before the turn checks, scored original 18.33% (11/60) and Harbor 25.00% (15/60).",
+    "metrics": [
+      {
+        "benchmark_name": "tau-rec",
+        "metric": "Average Reward",
+        "original": "21.67 ± 3.47",
+        "harbor": "26.67 ± 2.55",
+        "original_runs": [
+          16.6667,
+          20.0,
+          28.3333
+        ],
+        "harbor_runs": [
+          21.6667,
+          28.3333,
+          30.0
+        ]
+      }
+    ]
+  },
+  {
+    "adapter_name": "tau-rec",
     "date": "2026-11-19",
     "adapted_benchmark_size": 60,
     "parity_benchmark_size": 60,
@@ -17,7 +55,7 @@
     "agent": "tau-rec-parity-agent@1.0",
     "model": "gpt-5-mini-2025-08-07",
     "number_of_runs": 3,
-    "notes": "Full 60-task movies-v1 parity. Original side: tau-rec v2.1.0 (commit 8b4c3e6823add74f6c209fff864e2eae6849880c), `tau-rec run --track data --trials 1 --model gpt-5-mini-2025-08-07` (tools mode, keyword retrieval / bm25-v1, max_turns 20, no trial timeout, legacy harness, provider_order none). Harbor side: tau-rec-parity-agent, which runs tau-Rec's own LiteLLMAgent against the movie-runtime MCP sidecar (tau-Rec's own Orchestrator, ToolKit and scorer). User simulator gpt-5-mini at temperature 1.0 on both sides. Metric: mean reward per run over 60 tasks (= pass^1 with one trial per task); scores are mean +/- sample SEM over 3 runs per side; run-score ranges overlap at 40.00%. Pooled pass^1/2/3: Harbor 0.439/0.333/0.283, original 0.383/0.283/0.233; paired per-task delta pass^1 +0.056 (task-bootstrap 95% interval -0.006 to +0.122). pass^4 is not reported because each side has 3 runs; pass^1/2/3 are given. A fidelity diagnostic found no structural difference between the two sides. The system prompt, tool definitions and greeting, and the user-simulator request, were compared in-process for all 60 tasks; first-request token counts were also compared across all 360 trials. Tool results, error text and the abstain path were checked in stubbed-model equivalence tests (3 extra scripted scenarios covering 7 behaviours, all identical, beyond the adapter's own parity-agent tests) and against counts from the real runs (tool-error results 1/3656 original vs 0/3720 Harbor; the same two recommend argument forms on abstain). Harbor scored at or above the original in every round, recommended (rather than abstained) more often (on 21 of the 30 tasks where the recommend count differs; sign test p=0.043, paired permutation p=0.067), and had fewer multi-turn conversations (13% vs 23% of trials with two or more agent turns). These p-values are uncorrected across the several metrics examined. The pattern is consistent with sampling variance, but a systematic difference is not ruled out. The first attempt at round 1 stalled while the host was repeatedly asleep, was stopped by the operator, and was discarded on both sides before round 1 was relaunched. The relaunched round 1 was also interrupted by host sleep; the trials in flight then were task_001-task_008 on Harbor and task_001-task_010 on the original side, and task_001-task_010 were re-run once on both sides and replace the originals. Versions: every job ran Harbor's framework at ec6aeab (main, 2026-11-13); the Harbor checkouts added only adapter files (Harbor-repo commits 0db3bbf for these 3+3 runs, 99ec168 for the earlier oracle, sanity and claude-code runs). The user simulator was the gpt-5-mini alias, which resolved to gpt-5-mini-2025-08-07 on every logged original-side call (Harbor-side simulator calls are not logged). These 3+3 runs predate the adapter's integrity changes and the review fixes (runtime failures left unscored, agent egress allowlist, native prompt rules in the instruction), and OpenAI has since retired gpt-5-mini (alias and 2025-08-07 snapshot), so they cannot be repeated. Head check at adapter commit 61ffae4 with the successor model gpt-5.4-mini-2026-03-17 as agent and simulator, one run per side: original 18.33 (11/60), Harbor 25.00 (15/60); per task 52/60 outcomes agree (Harbor alone 6, original alone 2; sign test p=0.29); paired delta pass^1 +0.067, task-bootstrap 95% interval -0.017 to +0.150. The oracle scored 60/60 at the same commit. An earlier 8-task sanity check after the integrity changes, with the old model, scored 5/8 on Harbor and 4/8 on the original.",
+    "notes": "Earlier full 60-task movies-v1 parity with gpt-5-mini-2025-08-07, which OpenAI has since retired. Original side: tau-rec v2.1.0 (commit 8b4c3e6823add74f6c209fff864e2eae6849880c), `tau-rec run --track data --trials 1 --model gpt-5-mini-2025-08-07` (tools mode, keyword retrieval / bm25-v1, max_turns 20, no trial timeout, legacy harness, provider_order none). Harbor side: tau-rec-parity-agent, which runs tau-Rec's own LiteLLMAgent against the movie-runtime MCP sidecar (tau-Rec's own Orchestrator, ToolKit and scorer). User simulator gpt-5-mini at temperature 1.0 on both sides. Metric: mean reward per run over 60 tasks (= pass^1 with one trial per task); scores are mean +/- sample SEM over 3 runs per side; run-score ranges overlap at 40.00%. Pooled pass^1/2/3: Harbor 0.439/0.333/0.283, original 0.383/0.283/0.233; paired per-task delta pass^1 +0.056 (task-bootstrap 95% interval -0.006 to +0.122). pass^4 is not reported because each side has 3 runs; pass^1/2/3 are given. A fidelity diagnostic found no structural difference between the two sides. The system prompt, tool definitions and greeting, and the user-simulator request, were compared in-process for all 60 tasks; first-request token counts were also compared across all 360 trials. Tool results, error text and the abstain path were checked in stubbed-model equivalence tests (3 extra scripted scenarios covering 7 behaviours, all identical, beyond the adapter's own parity-agent tests) and against counts from the real runs (tool-error results 1/3656 original vs 0/3720 Harbor; the same two recommend argument forms on abstain). Harbor scored at or above the original in every round, recommended (rather than abstained) more often (on 21 of the 30 tasks where the recommend count differs; sign test p=0.043, paired permutation p=0.067), and had fewer multi-turn conversations (13% vs 23% of trials with two or more agent turns). These p-values are uncorrected across the several metrics examined. The pattern is consistent with sampling variance, but a systematic difference is not ruled out. The first attempt at round 1 stalled while the host was repeatedly asleep, was stopped by the operator, and was discarded on both sides before round 1 was relaunched. The relaunched round 1 was also interrupted by host sleep; the trials in flight then were task_001-task_008 on Harbor and task_001-task_010 on the original side, and task_001-task_010 were re-run once on both sides and replace the originals. Versions: every job ran Harbor's framework at ec6aeab (main, 2026-11-13); the Harbor checkouts added only adapter files (Harbor-repo commits 0db3bbf for these 3+3 runs, 99ec168 for the earlier oracle, sanity and claude-code runs). The user simulator was the gpt-5-mini alias, which resolved to gpt-5-mini-2025-08-07 on every logged original-side call (Harbor-side simulator calls are not logged). These 3+3 runs predate the adapter's integrity changes and the review fixes (runtime failures left unscored, agent egress allowlist, native prompt rules in the instruction), and OpenAI has since retired gpt-5-mini (alias and 2025-08-07 snapshot), so they cannot be repeated. An earlier 8-task sanity check after the integrity changes, with the old model, scored 5/8 on Harbor and 4/8 on the original.",
     "metrics": [
       {
         "benchmark_name": "tau-rec",
