@@ -372,6 +372,114 @@ async def test_malformed_tool_calls_are_rejected(tmp_path):
     assert not any(isinstance(e, ToolCallEvent) for e in s.trace.events)
 
 
+# Calls the native ToolKit cannot take: each raises inside it (the first is the
+# review's) or, for recommend(5), registers a recommendation the trace cannot hold.
+MISTYPED = [
+    ("recommend", {"item_id": ["x"]}),
+    ("recommend", {"item_id": 5}),
+    ("get_metadata", {"item_id": {"id": COMEDY}}),
+    ("check_availability", {"item_id": COMEDY, "services": 7}),
+    ("get_user_history", {"user_id": ["user_1"]}),
+    ("check_content_preference", {"content_rating": ["R"]}),
+    ("search_catalog", {"query": None}),
+]
+
+
+@pytest.mark.parametrize(
+    "name, arguments", MISTYPED, ids=[f"{n}-{a}" for n, a in MISTYPED]
+)
+@pytest.mark.parametrize("route", ["native-tool", "submit_agent_response"])
+async def test_mistyped_arguments_are_rejected(tmp_path, route, name, arguments):
+    """A mistyped call is refused before the orchestrator sees it, so it cannot
+    fail the trial in the runtime (unscored); the trial goes on."""
+    s = session(tmp_path)
+    async with Client(server.build_server(s)) as client:
+        await client.call_tool("start_conversation", {})
+        if route == "native-tool":
+            request = (name, arguments)
+        else:
+            bad = {"id": "c1", "name": name, "arguments": arguments}
+            request = ("submit_agent_response", {"message": None, "tool_calls": [bad]})
+        with pytest.raises(ToolError, match=f"invalid arguments for {name}"):
+            await asyncio.wait_for(client.call_tool(*request), timeout=5)
+        obs = observation(
+            await client.call_tool("send_message_to_user", {"message": "hi"})
+        )
+    assert obs["kind"] == "user_message" and obs["content"] == USER_LINES[1]
+    assert not any(isinstance(e, ToolCallEvent) for e in s.trace.events)
+    assert s.trial_error is None
+
+
+async def test_missing_arguments_get_the_native_answer(tmp_path):
+    """A missing argument is not refused: the native ToolKit answers it with its
+    own error result, as it answers a native agent."""
+    s = session(tmp_path)
+    await s.start()
+    obs = await asyncio.wait_for(
+        s.submit(AgentResponse(None, [call("get_metadata")])), timeout=5
+    )
+    content = obs["tool_results"][0]["content"]
+    assert content == toolkit("task_001").call("get_metadata", {})
+    assert json.loads(content)["error"].startswith("Missing required argument")
+
+
+def test_schema_valid_arguments_never_raise_in_the_toolkit(tmp_path):
+    """What the check lets through, the native ToolKit answers without raising:
+    every tool, every property over edge-case values, an extra property, and
+    no arguments at all."""
+    s = session(tmp_path)
+    tk = toolkit("task_001")
+    strings = ["", " ", "!!!", "none", COMEDY, "x" * 10_000, "ÿ😀\x00"]
+
+    def values(schema):
+        types = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
+        return (
+            (strings if "string" in types else [])
+            + ([None] if "null" in types else [])
+            + ([[], strings, ["Netflix"]] if "array" in types else [])
+        )
+
+    checked = 0
+    for definition in tk.tool_definitions():
+        name = definition["function"]["name"]
+        properties = definition["function"]["parameters"]["properties"]
+        base = {p: values(schema)[-1] for p, schema in properties.items()}
+        cases = [{}, {**base, "extra": {"nested": [1, None]}}]
+        cases += [
+            {**base, p: value}
+            for p, schema in properties.items()
+            for value in values(schema)
+        ]
+        for arguments in cases:
+            s._check_response(
+                AgentResponse(None, [{"id": "c", "name": name, "arguments": arguments}])
+            )
+            json.loads(tk.call(name, arguments))
+            checked += 1
+    assert checked > 30
+
+
+async def test_oversized_message_is_rejected(tmp_path):
+    """A message over MAX_MESSAGE_BYTES of UTF-8 is refused, so the conversation
+    cannot outgrow the user simulator's input; one at the limit goes through."""
+    s = session(tmp_path)
+    limit = bridge.MAX_MESSAGE_BYTES
+    async with Client(server.build_server(s)) as client:
+        await client.call_tool("start_conversation", {})
+        for request in [
+            ("send_message_to_user", {"message": "x" * (limit + 1)}),
+            ("send_message_to_user", {"message": "é" * (limit // 2 + 1)}),
+            ("submit_agent_response", {"message": "x" * (limit + 1), "tool_calls": []}),
+        ]:
+            with pytest.raises(ToolError, match="message too long"):
+                await asyncio.wait_for(client.call_tool(*request), timeout=5)
+        obs = observation(
+            await client.call_tool("send_message_to_user", {"message": "x" * limit})
+        )
+    assert obs["kind"] == "user_message" and obs["content"] == USER_LINES[1]
+    assert s.trial_error is None
+
+
 @pytest.mark.parametrize(
     "response",
     [RESPONSES[-1], AgentResponse("Any genre in mind?")],

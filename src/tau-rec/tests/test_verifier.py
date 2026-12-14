@@ -125,6 +125,35 @@ async def test_simulator_failure_end_to_end_is_unscored(tmp_path):
     assert not reward.exists()
 
 
+async def test_mistyped_call_end_to_end_is_scored(tmp_path):
+    """The review's void attempt end to end: a mistyped recommend is refused,
+    the trial goes on, and the losing recommendation that ends it grades to 0
+    through test.sh (a reward, not a verifier error)."""
+    from conftest import RUNTIME_DIR, StubUser
+    from tau_rec.agents.base import AgentResponse
+
+    bridge = load_module(RUNTIME_DIR / "bridge.py")
+    task_id = "task_001"
+    sidecar = tmp_path / "movie-runtime-root"
+    session = bridge.Session(
+        task_id,
+        ROOT,
+        simulator=StubUser(["I'd like a movie."]),
+        trace_path=sidecar / SIDECAR_TRACE.lstrip("/"),
+    )
+    await session.start()
+
+    def recommend(item_id):
+        call = {"id": "c1", "name": "recommend", "arguments": {"item_id": item_id}}
+        return session.submit(AgentResponse(None, [call]))
+
+    with pytest.raises(bridge.SessionError, match="invalid arguments for recommend"):
+        await recommend(["x"])
+    assert (await recommend("not_a_movie"))["stop_reason"] == "recommended"
+    reward = run_test_sh(tmp_path, task_id, {"verifier": sidecar})
+    assert float(reward.read_text()) == 0.0
+
+
 def test_unknown_task_id_is_a_verifier_failure(tmp_path):
     t = json.loads(FIXTURES[0].read_text())
     t.pop("evaluation")
