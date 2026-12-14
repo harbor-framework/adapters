@@ -23,16 +23,16 @@ For numeric tasks, LibreOffice refreshes formula caches with iterative calculati
 | `tests/` | The category's original grader and private comparison data |
 | `solution/` | Oracle entry point and the reference workbook, chart or solver for supported tasks |
 
-Harbor transfers `/workspace/output/` to a fresh verifier. Reference workbooks and checklists stay outside the agent image.
+Harbor transfers `/workspace/output/` to a fresh verifier. Reference workbooks and checklists stay outside the agent image. `task.toml` sets `network_mode = "public"` in `[environment]` so in-container CLI agents (such as `claude-code`) can reach their model provider API and install auxiliary Python analysis/plotting libraries on demand (matching the unrestricted original benchmark), while `[verifier]` runs in `environment_mode = "separate"` so `golden.xlsx`, checklists, and `VLM_*` credentials never enter the agent container.
 
 ## Run Evaluation
 
 ```bash
 uv run spreadsheetbench-2 --split numeric --limit 3 --output-dir datasets/spreadsheetbench-2
-harbor run -c run_spreadsheetbench-2.yaml
+harbor run --yes -c run_spreadsheetbench-2.yaml
 ```
 
-For visualization, make `VLM_API_KEY` available to the Harbor process. The verifier calls the public upstream judge endpoint with its default model, `glm-4.6v`. Set `VLM_BASE_URL` and `VLM_MODEL` to use a different OpenAI-compatible vision endpoint. For a local server that accepts arbitrary keys, set `VLM_API_KEY` to a local placeholder. The URL must be reachable from the verifier container. The agent container receives none of these variables. Numeric grading runs offline. Set a regular agent and model in Harbor for agent evaluation.
+For visualization, make `VLM_API_KEY` available to the Harbor process (pass `--yes` on Harbor `0.26+` / `0.28.0` to auto-confirm forwarding `[verifier.env]` variables). **Judge required to reproduce the published scores:** all published Oracle (`321/321` binary `ACC = 1.0`) and 3-round Parity (`26.06%` vs `27.00%` binary `ACC`; `79.06%` vs `81.05%` chart checklist) numbers were scored with **`VLM_MODEL=mlx-community/GLM-4.6V-Flash-4bit`** (revision `bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e`) served over an OpenAI-compatible `VLM_BASE_URL` reachable from the verifier container (with `VLM_API_KEY` set to a local placeholder). When `VLM_MODEL` and `VLM_BASE_URL` are unset, `tests/visual.py` preserves upstream SpreadsheetBench 2's unmodified cloud default (`glm-4.6v` on `open.bigmodel.cn`) for registry users holding a Zhipu API key; because absolute checklist pass rates differ across VLM judges, evaluations compared directly against the published parity table should set `VLM_MODEL=mlx-community/GLM-4.6V-Flash-4bit`. The agent container receives none of these variables. Numeric grading runs offline. Set a regular agent and model in Harbor for agent evaluation.
 
 ## Usage
 
@@ -52,7 +52,7 @@ For an oracle run with separately verified visual deliverables, pass `--visual-r
 | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code 2.1.322 | Claude Sonnet 4.6 | Binary accuracy | 3 per side | 321 | 26.06% ± 0.42 pp | 27.00% ± 0.85 pp |
 
-Across three independent 321-task runs per side (medium effort, 24 turns, 1,800-second rollout timeout), the original harness scored `25.23%` (81/321), `26.48%` (85/321), and `26.48%` (85/321), while Harbor scored `26.48%` (85/321), `25.86%` (83/321), and `28.66%` (92/321). The observed run-score ranges overlap (`[25.23%, 26.48%]` vs `[25.86%, 28.66%]`), and the table reports `mean ± sample SEM`. For the 24 chart tasks, the 3-run mean checklist scores were `79.06% ± 0.56 pp` (`80.11%`, `78.85%`, `78.21%`) on the original harness and `81.05% ± 1.94 pp` (`78.61%`, `79.68%`, `84.88%`) on Harbor, using the same portable renderer and `GLM-4.6V-Flash-4bit` judge. In Round 1, both sides passed 68 of the same tasks (13 original-only, 17 Harbor-only). [Paired results](parity_experiment.json) · [Original-side parity fork](https://github.com/jweihe/SpreadsheetBench-2/tree/harbor-parity/harbor_parity)
+Across three independent 321-task runs per side on Harbor `0.23.0` (medium effort, 24 turns, 1,800-second rollout timeout, with Anthropic's immutable pinned first-party snapshot ID `claude-sonnet-4-6` [`canonicalModel: "claude-sonnet-4-6"`, `provider: "firstParty"`, released `2026-02-17`; Anthropic retired `-YYYYMMDD` suffixes starting with Claude 4.6]), the original harness scored `25.23%` (81/321), `26.48%` (85/321), and `26.48%` (85/321), while Harbor scored `26.48%` (85/321), `25.86%` (83/321), and `28.66%` (92/321). The observed run-score ranges overlap (`[25.23%, 26.48%]` vs `[25.86%, 28.66%]`), and the table reports `mean ± sample SEM`. For the 24 chart tasks, the 3-run mean checklist scores were `79.06% ± 0.56 pp` (`80.11%`, `78.85%`, `78.21%`) on the original harness and `81.05% ± 1.94 pp` (`78.61%`, `79.68%`, `84.88%`) on Harbor, using the same portable renderer and `mlx-community/GLM-4.6V-Flash-4bit` (`bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e`) judge. In Round 1, both sides passed 68 of the same tasks (13 original-only, 17 Harbor-only). [Paired results](parity_experiment.json) · [Original-side parity fork](https://github.com/jweihe/SpreadsheetBench-2/tree/harbor-parity/harbor_parity)
 
 ```bash
 # Harbor side (3 independent 321-task runs)
@@ -99,7 +99,7 @@ python scripts/replay_charts.py capture --backend excel --grader-dir datasets/vi
 python scripts/replay_charts.py compare linux/report.json excel/report.json
 ```
 
-On three identical images, the upstream CLI and the generated verifier agreed on every checklist item with each of two local judges. With the 4-bit GLM-4.6V-Flash model, the Task 95 bubble chart earned 27/28, a blank white image earned 0/28, and the Task 96 sunburst earned 28/29. With the 4-bit Qwen3-VL-2B-Instruct model, all three images received full credit, including the blank control. These runs use the original checklist prompt and scoring code. The GLM-4.6V-Flash run also evaluated all 24 unchanged reference workbooks, covering 813 checklist items. Its mean checklist reward was 0.6860 and 15/24 scores met the upstream 0.7 threshold. This measures how that local judge grades the released answers under the portable renderer. Official GLM-4.6V cloud scores and native Excel COM comparisons remain pending.
+On three identical images, the upstream CLI and the generated verifier agreed on every checklist item with each of two local judges. With the 4-bit `mlx-community/GLM-4.6V-Flash-4bit` (`bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e`) model, the Task 95 bubble chart earned 27/28, a blank white image earned 0/28, and the Task 96 sunburst earned 28/29. With the 4-bit Qwen3-VL-2B-Instruct model, all three images received full credit, including the blank control. These runs use the original checklist prompt and scoring code. In a separate renderer-only baseline on the 24 **raw, unmodified** upstream Excel `.xlsx` files exported directly through headless Calc without Excel COM or packaged chart solvers (covering 813 checklist items), `GLM-4.6V-Flash-4bit` scored a mean checklist reward of `0.6860` (`15/24` above `0.7`), because 9 Excel-authored reference workbooks rely on Excel-specific rendering features (ChartEx, PivotChart slicer caches, secondary category axes, or multi-chart frame layout) that degrade under raw headless Calc export. With the adapter's **packaged Oracle deliverables** (`chartex.py` + verified chart solvers and PNG previews, matching the standard Linux submission path available to agents), **all `24/24` visualization tasks pass `> 0.7` (`17/24` at `1.0000`, `7/24` at `0.8462–0.9836`, yielding `321/321` total Oracle `reward = 1.0`)** under the same `mlx-community/GLM-4.6V-Flash-4bit` judge on both Harbor `0.23.0` and Harbor `0.28.0`. All published Oracle and parity scores use `VLM_MODEL=mlx-community/GLM-4.6V-Flash-4bit`; cloud `glm-4.6v` and native Windows Excel COM numbers are not reported here and should not be mixed directly with the `GLM-4.6V-Flash-4bit` table without re-scoring both sides under the same judge.
 
 ## Notes & Caveats
 
@@ -141,7 +141,7 @@ Numeric workbooks above 1.5 MB request 8 GB of memory because the upstream compa
 
 ## Installation / Prerequisites
 
-Use Python 3.11+, Git, uv, Docker with Compose and Harbor 0.23.0 or compatible. Run `uv sync` in this package. Generating from a cold cache requires access to GitHub and Hugging Face. The Docker image contains Calc, its UNO Python bindings and the Python evaluation dependencies.
+Use Python 3.11+, Git, uv, Docker with Compose and Harbor 0.28.0 (0.26+ recommended; the archived parity and initial Oracle runs were recorded on Harbor 0.23.0 and Oracle-verified on Harbor 0.28.0; pass `--yes` on Harbor 0.26+ when forwarding `VLM_*` verifier environment variables). Run `uv sync` in this package. Generating from a cold cache requires access to GitHub and Hugging Face. The Docker image contains Calc, its UNO Python bindings and the Python evaluation dependencies.
 
 ## Troubleshooting
 
