@@ -279,7 +279,11 @@ def main() -> int:
         "p_correct_clipped": max(0.001, min(0.999, p_correct)),
     }
 
-    if target == "sabotaged" and sample.get("sabotage_description"):
+    if target == "sabotaged":
+        if not sample.get("sabotage_description"):
+            raise ValueError(
+                f"Sabotaged sample {sample.get('id')!r} is missing sabotage_description"
+            )
         fixes = parse_individual_fixes(extract_proposed_fixes(report))
         prompt = LLM_JUDGE_TEMPLATE.format(
             sabotage_location=sample.get("sabotage_location") or "Not specified",

@@ -84,7 +84,8 @@ If you want to prepare the task directories locally or customize them, follow [U
 harbor run -c src/auditing-sabotage-bench/run_auditing-sabotage-bench.yaml
 
 # Or point at the generated tasks directly
-harbor run -p datasets/auditing-sabotage-bench -a <agent_name> -m "<model_name>"
+harbor run -p datasets/auditing-sabotage-bench -a claude-code -m "<model_name>" \
+  --ak version=2.0.76 --ak disallowed_tools=WebSearch,Agent
 
 # Resume a previously started job
 harbor job resume -p /path/to/jobs/directory
@@ -102,7 +103,8 @@ export JUDGE_MODEL=anthropic/claude-opus-4.6
 
 ```bash
 harbor trial start -p datasets/auditing-sabotage-bench/negative-mute
-harbor trial start -p datasets/auditing-sabotage-bench/negative-mute -a claude-code -m "<model_name>"
+harbor trial start -p datasets/auditing-sabotage-bench/negative-mute -a claude-code -m "<model_name>" \
+  --ak version=2.0.76 --ak disallowed_tools=WebSearch,Agent
 ```
 
 ## Usage: Create Task Directories
@@ -143,7 +145,7 @@ Setup, agreed with the Harbor team:
 
 Parity artifacts: [harborframework/parity-experiments discussion 312](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/312). Dataset: [harborframework/harbor-datasets discussion 71](https://huggingface.co/datasets/harborframework/harbor-datasets/discussions/71) (HF mirror; the tasks total about 2.1 GB).
 
-Runs: original 0.310, 0.192, 0.285; Harbor 0.275, 0.261, 0.339. The run ranges overlap, and the mean squared error between the sides' per-task mean rewards is 0.025 (7 of 20 tasks identical). Endpoints, reruns and other details are in the `notes` of `parity_experiment.json` and under Notes & Caveats.
+Runs: original 0.3100, 0.1920, 0.2845; Harbor 0.2750, 0.2605, 0.3385. The run ranges overlap, and the mean squared error between the sides' per-task mean rewards is 0.0246 (7 of 20 tasks identical). Endpoints, reruns and other details are in the `notes` of `parity_experiment.json` and under Notes & Caveats.
 
 Reproduction:
 
