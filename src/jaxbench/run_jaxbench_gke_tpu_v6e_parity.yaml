@@ -13,7 +13,6 @@
 # See run_jaxbench_gke_tpu_v6e.yaml for GKE prerequisites.
 
 jobs_dir: jobs
-n_attempts: 1
 timeout_multiplier: 1.0
 # One v6e chip: extra concurrent trials would only wait Pending for the TPU.
 n_concurrent_trials: 1
@@ -56,7 +55,8 @@ agents:
       # key itself; LiteLLM reads OPENAI_API_KEY for `openai/` models, so set both.
       MSWEA_API_KEY: ${LLM_API_KEY}
       OPENAI_API_KEY: ${LLM_API_KEY}
-      OPENAI_BASE_URL: https://app-us.ppapi.ai/v1
+      # OpenAI-compatible endpoint serving the model (parity used the PP API; see README).
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL}
       # LiteLLM has no price entry for this model; keep cost tracking from aborting the run.
       MSWEA_COST_TRACKING: ignore_errors
 
@@ -71,13 +71,14 @@ environment:
   # pins the agent toolchain for reproducibility (use the same value on the original side).
   env:
     UV_EXCLUDE_NEWER: "2026-10-17T00:00:00Z"
+  # Placeholders: set them to your GKE cluster here or override with `--ek key=value`.
+  # project_id defaults to $GOOGLE_CLOUD_PROJECT or the active gcloud project.
   kwargs:
-    project_id: tpu-test-448023
-    cluster_name: lehui-tpu-us-central1
-    region: us-central1
+    cluster_name: <gke-cluster>
+    region: <region>
     namespace: default
-    registry_location: us-central1
-    registry_name: harbor-jaxbench
+    registry_location: <artifact-registry-location>
+    registry_name: <artifact-registry-repo>
 
 # JAXBench paper aggregates (arXiv:2607.20466, Table 2): mean of per-task `reward`
 # (built-in) plus the geometric mean of floored speedups.

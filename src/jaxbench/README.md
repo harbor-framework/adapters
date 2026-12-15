@@ -110,11 +110,11 @@ src/jaxbench/
 ## Run Evaluation / Harness
 
 All commands run from the repository root. Every task needs a TPU v6e chip, so jobs use Harbor's GKE
-environment (see [Installation / Prerequisites](#installation--prerequisites)); edit the `environment.kwargs`
-(project, cluster, region, Artifact Registry) in the config to match your project.
+environment (see [Installation / Prerequisites](#installation--prerequisites)). The configs ship with
+placeholder `environment.kwargs` (cluster, region, Artifact Registry): fill them in, or pass them with `--ek`,
+which overrides the config. `project_id` defaults to `$GOOGLE_CLOUD_PROJECT` or the active gcloud project.
 
-Commands that do not use a config file must pass the same GKE settings on the command line; the examples
-below use this variable:
+The examples below pass the GKE settings with this variable (it works with or without `-c`):
 
 ```bash
 GKE=(-e gke --ek project_id=<gcp_project> --ek cluster_name=<cluster> --ek region=<region>
@@ -138,11 +138,11 @@ harbor run -d ai-hypercomputer/jaxbench@parity "${GKE[@]}" -a <agent_name> -m "<
 
 ```bash
 # Full dataset, oracle agent (other agents are commented out in the file)
-harbor run -c src/jaxbench/run_jaxbench_gke_tpu_v6e.yaml
+harbor run -c src/jaxbench/run_jaxbench_gke_tpu_v6e.yaml "${GKE[@]}"
 
 # XLA-baseline oracle on all 49 tasks / upstream Pallas oracles
-harbor run -c src/jaxbench/run_jaxbench_gke_tpu_v6e_xla_oracle.yaml
-harbor run -c src/jaxbench/run_jaxbench_gke_tpu_v6e_pallas_oracle.yaml
+harbor run -c src/jaxbench/run_jaxbench_gke_tpu_v6e_xla_oracle.yaml "${GKE[@]}"
+harbor run -c src/jaxbench/run_jaxbench_gke_tpu_v6e_pallas_oracle.yaml "${GKE[@]}"
 
 # Locally generated dataset with any agent
 harbor run -p datasets/jaxbench "${GKE[@]}" -a <agent_name> -m "<model_name>"
@@ -185,7 +185,7 @@ Flags:
 
 Upstream JAXBench ships an evaluation harness but no agent runner, so parity follows Scenario 2: the
 upstream repository is forked and a runner for the same Harbor-compatible agent is added there
-([`liulehui/accelerator-agents@harbor-parity`, `JAXBench/harbor_parity/`](https://github.com/liulehui/accelerator-agents/tree/harbor-parity/JAXBench/harbor_parity)).
+([`liulehui/accelerator-agents@49fcef6`, `JAXBench/harbor_parity/`](https://github.com/liulehui/accelerator-agents/tree/49fcef6139b0e66a655007620f8b5de84796fb69/JAXBench/harbor_parity)).
 Both sides run mini-swe-agent with the same model, prompt, configuration and hardware, and both grade the
 agent's final `/workspace/kernel.py` with upstream `python -m JAXBench evaluate`. Parity uses the
 15-task `parity` split (7 priority kernels: `1p 3p 4p 8p 12p 15p 16p`; 8 KernelBench-fused:
@@ -221,22 +221,23 @@ on every run of both sides.
 | Grading | upstream `python -m JAXBench evaluate --tpu v6e` at `7afeb78`, kernel imported in-process, with the same leftover-process cleanup and busy-TPU retry on both sides (the Harbor grader has since been isolated; see [Notes & Caveats](#notes--caveats)) |
 
 **Reproduce (Harbor side).** Requires a GKE cluster with a TPU v6e 1x1 node pool and an Artifact Registry
-repository (see [Installation / Prerequisites](#installation--prerequisites)); set `environment.kwargs` in
-the config to your project.
+repository (see [Installation / Prerequisites](#installation--prerequisites)); pass your GKE settings with
+`"${GKE[@]}"` (or fill in `environment.kwargs` in the config).
 
 ```bash
 cd src/jaxbench && uv run jaxbench --output-dir ../../datasets/jaxbench-parity --split parity && cd ../..
-export LLM_API_KEY=...   # PP API key; the config passes it to the agent as OPENAI_API_KEY
+export LLM_API_KEY=...   # API key for the endpoint; the config passes it to the agent as OPENAI_API_KEY
+export OPENAI_BASE_URL=https://app-us.ppapi.ai/v1   # the endpoint parity used
 for i in 1 2 3; do
-  uvx --from 'harbor[gke]==0.23.0' harbor run -c src/jaxbench/run_jaxbench_gke_tpu_v6e_parity.yaml
+  uvx --from 'harbor[gke]==0.23.0' harbor run -c src/jaxbench/run_jaxbench_gke_tpu_v6e_parity.yaml "${GKE[@]}"
 done
 ```
 
 **Reproduce (original side).** See the fork's
-[`JAXBench/harbor_parity/README.md`](https://github.com/liulehui/accelerator-agents/blob/harbor-parity/JAXBench/harbor_parity/README.md):
+[`JAXBench/harbor_parity/README.md`](https://github.com/liulehui/accelerator-agents/blob/49fcef6139b0e66a655007620f8b5de84796fb69/JAXBench/harbor_parity/README.md) (commit `49fcef6`):
 
 ```bash
-git clone -b harbor-parity https://github.com/liulehui/accelerator-agents && cd accelerator-agents
+git clone https://github.com/liulehui/accelerator-agents && cd accelerator-agents && git checkout 49fcef6
 gcloud builds submit JAXBench/harbor_parity --project PROJECT --region us-central1 \
   --tag us-central1-docker.pkg.dev/PROJECT/REPO/jaxbench-original:v1
 export LLM_API_KEY=...
@@ -253,7 +254,7 @@ networking event (below), and grading attempts that found the TPU still held by 
 all rerun until each task had one valid result per run on each side (90 valid results in total).
 
 **Links:** original benchmark: [AI-Hypercomputer/accelerator-agents](https://github.com/AI-Hypercomputer/accelerator-agents/tree/main/JAXBench) ·
-parity fork: [liulehui/accelerator-agents@harbor-parity](https://github.com/liulehui/accelerator-agents/tree/harbor-parity/JAXBench/harbor_parity) ·
+parity fork: [liulehui/accelerator-agents@49fcef6](https://github.com/liulehui/accelerator-agents/tree/49fcef6139b0e66a655007620f8b5de84796fb69/JAXBench/harbor_parity) ·
 adapter PR: [harbor-framework/adapters#6](https://github.com/harbor-framework/adapters/pull/6) ·
 dataset PR: [harbor-framework/harbor-datasets#268](https://github.com/harbor-framework/harbor-datasets/pull/268) · parity results (Hugging Face): [harborframework/parity-experiments#273](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/273)
 
