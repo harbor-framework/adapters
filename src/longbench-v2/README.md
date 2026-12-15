@@ -63,6 +63,12 @@ metric is zero-shot accuracy.
   `/app/answer.txt` artifact that Harbor collects after the agent phase, so
   nothing in the agent's container can affect grading, and finished trials can
   be regraded (`harbor regrade`) without rerunning the agent.
+- **Network policy** (Harbor ≥ 0.27 egress control): the gold answers are in
+  the public dataset, so `task.toml` sets `[agent] network_mode = "allowlist"`
+  (Harbor adds the agent's own inference host automatically; nothing else is
+  reachable) and `[verifier] network_mode = "no-network"`. Agent installation
+  runs beforehand under the public `[environment]` baseline. See the controls
+  in "How It Is Graded".
 - Deterministic verifier: `extract_answer` is a verbatim port of the official
   `pred.py::extract_answer` (same two regexes, nothing more), and reward
   follows `result.py`'s default accuracy (unparseable / missing answer = 0).
@@ -84,7 +90,7 @@ metric is zero-shot accuracy.
 ```text
 datasets/longbench-v2/
 ├── longbench-v2-66ead7bd5a08c7b9b35dca7a/
-│   ├── task.toml                 # separate verifier; artifacts = ["/app/answer.txt"]
+│   ├── task.toml                 # separate verifier; artifacts = ["/app/answer.txt"]; agent allowlist / verifier no-network
 │   ├── instruction.md            # official 0-shot prompt + file pointers
 │   ├── environment/
 │   │   ├── Dockerfile            # python:3.12-slim, COPY context.txt /app/
@@ -182,6 +188,36 @@ phase and restores it at the same path in the verifier container before
 `test.sh` runs; if the agent never wrote it, the artifact is recorded as missing
 and `grade.py` scores `missing_answer_file` = 0. The agent never has access to
 `/tests/` (grader or gold answer) in either container.
+
+**Network policy (answer-lookup protection).** The pinned dataset, gold
+answers included, is publicly downloadable, so an agent with open egress could
+fetch it instead of reading `/app/context.txt`. Generated tasks therefore
+restrict egress with Harbor's network policy: `[agent] network_mode =
+"allowlist"` with no hosts of its own — Harbor allowlists the agent's inference
+endpoint automatically (or `--allow-agent-host <host>` for an endpoint Harbor
+cannot infer) — and `[verifier] network_mode = "no-network"`. Agent
+installation (`apt`, Claude Code bootstrap, …) happens before the agent phase
+under the `[environment]` baseline, which stays `public`, so no install mirrors
+need listing. Controls run on Harbor 0.27.0 (local Docker, 2026-12-15) with a
+probe `solve.sh` that tries to fetch the dataset page, the gold `data.json`
+(`huggingface.co/datasets/zai-org/LongBench-v2/resolve/2b48e494/data.json`),
+the upstream GitHub repo and `example.com` from the agent container, plus
+`example.com` from the verifier container:
+
+| Policy in `task.toml`            | Agent → HF page / gold `data.json` / GitHub / example.com | Verifier → example.com |
+|----------------------------------|------------------------------------------------------------|------------------------|
+| none (Harbor default `public`)   | all reachable, HTTP 200                                    | reachable, HTTP 200    |
+| generated tasks (allowlist / no-network) | all blocked (TLS handshake cut by the egress sidecar; DNS still resolves) | blocked |
+
+Positive control under the same policy: `claude-code` + `claude-haiku-5-5`
+through the parity gateway (`ANTHROPIC_BASE_URL`) solved a parity task
+normally (reward 1.0, 7 turns), i.e. the inference host was allowlisted
+without any task-side configuration. The 50-task parity split also re-passed
+the oracle under the policy (50/50). The parity runs reported below predate
+the policy (both sides ran with Harbor's default public egress); scanning all
+1,726 tool calls in the 300 agent logs found no network use (no `curl`,
+`wget`, `pip`, `apt`, `git clone`, or URL in any command), so the restriction
+does not change the parity setting in practice.
 
 Grader controls on a generated task (gold = D): official format → 1; wrong
 letter → 0; missing file → 0; prose without the sentence → 0; `D`, `(D)`,
@@ -357,6 +393,12 @@ Accuracy = fraction of tasks with reward 1.0; per-split numbers come from
 
 ## Notes & Caveats
 
+- **Egress is restricted in generated tasks.** Agents can reach only their own
+  model endpoint during the agent phase (allowlist) and the verifier has no
+  network. Agents whose inference endpoint Harbor cannot infer need
+  `--allow-agent-host <hostname>`; to run with open egress deliberately,
+  regenerate with a modified template. Docker egress control needs the
+  `docker buildx` plugin (see Troubleshooting).
 - **Context as a file vs. inline prompt.** The original feeds the whole
   context into one prompt and truncates the middle if it exceeds the model's
   window. Harbor agents read `/app/context.txt` with tools and may read
@@ -384,8 +426,9 @@ Accuracy = fraction of tasks with reward 1.0; per-split numbers come from
 
 ## Installation / Prerequisites
 
-- Docker and Harbor ≥ 0.27 (separate-verifier support; `uv sync` in
-  `src/longbench-v2` installs it).
+- Docker (with the `buildx` CLI plugin, required by Harbor's egress-control
+  sidecar) and Harbor ≥ 0.27 (separate verifier and network policy; `uv sync`
+  in `src/longbench-v2` installs it).
 - `cd src/longbench-v2 && uv sync`.
 - ~500 MB disk for the dataset cache plus generated tasks.
 - No API keys are needed for generation or oracle runs.
@@ -402,6 +445,13 @@ Accuracy = fraction of tasks with reward 1.0; per-split numbers come from
   via the adapter template, or use the `parity` split.
 - Re-download data: delete `./.cache/longbench-v2/data.json` (relative to the
   working directory).
+- `Failed to build Docker image harbor-prebuilt:harbor-docker-egress-control-sidecar…
+  unknown flag: --file`: the Docker CLI has no `buildx` plugin (common with
+  Colima / plain `docker` installs). Install it, e.g. `brew install
+  docker-buildx` and symlink it into `~/.docker/cli-plugins/`.
+- Agent cannot reach its model endpoint: Harbor infers the inference host from
+  the agent's base URL; if it warns that it could not, pass
+  `--allow-agent-host <hostname>` to `harbor run`.
 - `missing_answer_file` although the agent wrote an answer: the answer must be
   at exactly `/app/answer.txt` — it is the only artifact carried from the
   agent's container into the separate verifier container.
