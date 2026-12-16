@@ -19,10 +19,10 @@
     "harbor_adapter": [
       {
         "split": "train",
-        "adapted_benchmark_size": 500,
+        "adapted_benchmark_size": 362,
         "parity_benchmark_size": 24,
-        "parity_sampling_rate": 0.048,
-        "registry_benchmark_size": 0,
+        "parity_sampling_rate": 0.066,
+        "registry_benchmark_size": 362,
         "added_agents": [
           "atlas-upstream@a0b3c97"
         ],
@@ -32,8 +32,8 @@
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": "$1.10",
-        "notes": "The generator supports all 500 public tasks. Full-credit Harbor Oracle replay is recorded for 362 saved answers across batches and retries. Separate Harbor Codex smoke tests completed six tasks with zero exceptions, including two GitHub-backed tasks that earned full claim coverage."
+        "parity_costs": "$1.91",
+        "notes": "The default dataset holds the 362 public tasks with a verified Oracle answer; --all-tasks generates all 500, without a solution for the other 138. Oracle: 362/362 full credit in one Harbor 0.26.0 run with deepseek-flash as judge. Parity: 3 paired runs on 24 tasks with deepseek-flash as agent and judge."
       }
     ]
   }

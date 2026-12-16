@@ -3,64 +3,68 @@
     "adapter_name": "mcp-atlas",
     "agent": "atlas-upstream@a0b3c97",
     "model": "deepseek-flash",
-    "date": "2026-12-09",
-    "adapted_benchmark_size": 500,
+    "date": "2026-12-16",
+    "adapted_benchmark_size": 362,
     "parity_benchmark_size": 24,
     "number_of_runs": 3,
-    "notes": "Scores are percentages. The fixed sample contains 16 tasks requiring no external tool credentials and eight GitHub-backed tasks. Both sides used the upstream TypeScript agent and tool allowlists, with temperature 0, 4096 output tokens, up to 256 turns and 100 tool calls. The upstream claim scorer graded both sets of answers with DeepSeek V4.1 Flash as judge. Per-task MSEs on a 0–1 scale: 0.018274 for claim coverage, 0.050926 for the 50% threshold, and 0.023148 for the 75% threshold. The run used the provider alias deepseek-flash. API charges including judging: US$1.1042. Separate Harbor Codex 0.172.0 smoke tests with deepseek-flash completed six tasks with zero exceptions. Five met both pass thresholds. Tasks 68a398aa2f58036e8d45ee11 and 68a398aa2f58036e8d45edd2 each earned full claim coverage and made one and two successful GitHub MCP calls, respectively. The six standard-agent trials are excluded from the paired parity scores.",
+    "notes": "Scores are percentages. Harbor 0.26.0 (commit 3cb627394b95d3ae605f31e0d694edf508cf4b7b), 2026-12-16. The fixed 24-task parity split (6.6% of the 362 Oracle-verified tasks) has 16 tasks needing no credentials and 8 that also use GitHub tools with a read-only token. Both sides ran on the same sandbox: the upstream image with a fix that makes its released tool servers start (mcp<2 for uvx servers; github and weather built at their pinned commits). No server failed to load; 62 GitHub calls upstream and 59 in Harbor. Both sides ran the upstream TypeScript agent at a0b3c97 with its tool allowlists, temperature 0, thinking disabled, 4096 output tokens, up to 256 turns and 100 tool calls. The model is DeepSeek-V4.1-Flash. The DeepSeek API lists no dated model ID: every agent and judge response reported model deepseek-flash with system_fingerprint 73542ed2c8053d571c85d712aa4ac397, and the API model list showed version badge 1214. The pinned upstream claim scorer graded both sides with deepseek-flash as judge (upstream default: Gemini 3.1 Pro preview). Per-task MSEs on a 0-1 scale: 0.0398 for claim coverage, 0.0602 for the 50% threshold, 0.0926 for the 75% threshold. No Harbor trial raised an exception or ApiError; 8 Harbor trials hit the 100-call limit and were scored on their last message, as upstream does. One upstream trial hit the harness's 1800 s limit and was retried once (both sides allow up to three retries). API cost including the smoke stage and judging: about US$1.91 at DeepSeek's published prices, mostly peak hours. Separately, Codex CLI 0.172.0 with deepseek-flash ran the six smoke tasks on Harbor 0.26.0 with the fixed sandbox and no exceptions: the four credential-free tasks scored claim coverage 1.000, 0.929, 0.500, 0.500, and the two GitHub tasks (external sandbox, read-only token) made successful GitHub calls and scored 1.000 each. These standard-agent trials are excluded from the paired parity scores.",
     "original_parity_repo": "https://github.com/scaleapi/mcp-atlas",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/172"
     ],
-    "dataset_pr": [],
-    "parity_pr": [],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/357"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/371"
+    ],
     "metrics": [
       {
         "benchmark_name": "MCP Atlas",
         "metric": "claim_coverage",
-        "original": "51.56 ± 2.11",
-        "harbor": "54.78 ± 0.38",
+        "original": "70.86 ± 2.80",
+        "harbor": "69.39 ± 3.52",
         "original_runs": [
-          55.68333333,
-          48.69166667,
-          50.29583333
+          76.35833333,
+          69.00416667,
+          67.22083333
         ],
         "harbor_runs": [
-          54.35416667,
-          55.52916667,
-          54.45416667
+          72.025,
+          73.72916667,
+          62.40833333
         ]
       },
       {
         "benchmark_name": "MCP Atlas",
         "metric": "pass_0_50",
-        "original": "59.72 ± 1.39",
-        "harbor": "63.89 ± 3.67",
+        "original": "73.61 ± 5.01",
+        "harbor": "72.22 ± 6.05",
         "original_runs": [
-          62.5,
-          58.33333333,
-          58.33333333
+          83.33333333,
+          70.83333333,
+          66.66666667
         ],
         "harbor_runs": [
-          62.5,
           70.83333333,
-          58.33333333
+          83.33333333,
+          62.5
         ]
       },
       {
         "benchmark_name": "MCP Atlas",
         "metric": "pass_0_75",
-        "original": "30.56 ± 3.67",
-        "harbor": "31.94 ± 1.39",
+        "original": "61.11 ± 2.78",
+        "harbor": "61.11 ± 1.39",
         "original_runs": [
-          37.5,
-          25.0,
-          29.16666667
+          66.66666667,
+          58.33333333,
+          58.33333333
         ],
         "harbor_runs": [
-          33.33333333,
-          33.33333333,
-          29.16666667
+          62.5,
+          62.5,
+          58.33333333
         ]
       }
     ]

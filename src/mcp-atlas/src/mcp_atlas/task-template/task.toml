@@ -29,7 +29,7 @@ MCP_ATLAS_SANDBOX_TOKEN = "${MCP_ATLAS_SANDBOX_TOKEN:-}"
 
 [verifier]
 environment_mode = "separate"
-timeout_sec = 300.0
+timeout_sec = 1200.0
 {judge_network}
 
 [verifier.environment]

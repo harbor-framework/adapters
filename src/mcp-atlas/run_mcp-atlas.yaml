@@ -3,9 +3,12 @@ n_attempts: 1
 n_concurrent_trials: 4
 retry:
   max_retries: 5
-  include_exceptions:
-    - RuntimeError
-verifier_timeout_multiplier: 2.0
+# A judge failure leaves no reward file. Harbor does not retry these by default.
+override_error_policy:
+  RewardFileNotFoundError:
+    should_retry: true
+  VerifierTimeoutError:
+    should_retry: true
 environment:
   type: docker
   force_build: true
@@ -13,11 +16,12 @@ environment:
 verifier:
   env:
     EVAL_LLM_CONCURRENCY: "1"
+# Default: Oracle replay of the bundled answers.
 agents:
   - name: oracle
-# For a standard-agent run, replace the agents block and use datasets/mcp-atlas.
+# For a standard-agent run (tasks have public agent network by default):
 # agents:
 #   - name: codex
 #     model_name: deepseek-flash
 datasets:
-  - path: datasets/mcp-atlas-oracle
+  - path: datasets/mcp-atlas

@@ -64,7 +64,11 @@ def main() -> None:
     )
     selection.add_argument(
         "--split", choices=("full", "parity"), default="full",
-        help="Generate the full public release or the frozen parity sample",
+        help="Generate the Oracle-verified tasks (full) or the frozen parity sample",
+    )
+    selection.add_argument(
+        "--all-tasks", action="store_true",
+        help="Generate all 500 public tasks. Tasks without a verified Oracle answer have no solution/.",
     )
     parser.add_argument("--require-oracle", action="store_true", help="Require an answer for every selected task")
     parser.add_argument(
@@ -74,10 +78,21 @@ def main() -> None:
     parser.add_argument("--scorer", type=Path, required=True, help="Path to the upstream score_claims.py")
     parser.add_argument(
         "--agent-host", action="append",
-        help="Allow an outbound host during setup and agent execution. Repeat for each host.",
+        help="Restrict agent network access to these hosts (default: public). Repeat for each host.",
     )
     parser.add_argument("--judge-host", help="Restrict verifier egress to this host")
-    parser.add_argument("--oracle-dir", type=Path, help="Optional directory of TASK_ID.txt reference answers")
+    parser.add_argument(
+        "--public-agent-network", action="store_true",
+        help="Give the agent unrestricted network access. This is the default; the flag overrides --agent-host.",
+    )
+    parser.add_argument(
+        "--offline-agent", action="store_true",
+        help="Generate tasks with no agent network access (enough for Oracle replay only).",
+    )
+    parser.add_argument(
+        "--oracle-dir", type=Path,
+        help="Directory of TASK_ID.txt Oracle answers (default: the bundled oracle-answers/)",
+    )
     args = parser.parse_args()
 
     adapter = MCPAtlasAdapter(
@@ -92,6 +107,9 @@ def main() -> None:
         agent_hosts=args.agent_host,
         require_oracle=args.require_oracle,
         parity=args.split == "parity",
+        all_tasks=args.all_tasks,
+        public_agent_network=args.public_agent_network,
+        offline_agent=args.offline_agent,
     )
 
     adapter.run()

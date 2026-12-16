@@ -8,6 +8,8 @@ from pathlib import Path
 from datasets import load_dataset
 
 TEMPLATE = Path(__file__).with_name("task-template")
+# Screened Oracle answers, one TASK_ID.txt per task. The default selection is these tasks.
+ORACLE_ANSWERS = Path(__file__).with_name("oracle-answers")
 DATASET_ID = "ScaleAI/MCP-Atlas"
 TASK_COLUMNS = ("TASK", "PROMPT", "ENABLED_TOOLS", "GTFA_CLAIMS")
 TASK_ID_PATTERN = re.compile(r"[0-9a-f]{24}")
@@ -27,6 +29,9 @@ class MCPAtlasAdapter:
         agent_hosts: list[str] | None = None,
         require_oracle: bool = False,
         parity: bool = False,
+        all_tasks: bool = False,
+        public_agent_network: bool = False,
+        offline_agent: bool = False,
     ):
         self.output_dir = output_dir
         self.dataset = dataset
@@ -38,7 +43,10 @@ class MCPAtlasAdapter:
         self.require_oracle = require_oracle
         self.parity = parity
         self.judge_host = judge_host
-        self.oracle_dir = oracle_dir
+        self.oracle_dir = oracle_dir if oracle_dir is not None else ORACLE_ANSWERS
+        self.all_tasks = all_tasks
+        self.public_agent_network = public_agent_network
+        self.offline_agent = offline_agent
 
     def run(self) -> None:
         if not self.scorer.is_file():
@@ -48,6 +56,8 @@ class MCPAtlasAdapter:
         if self.limit is not None and self.limit < 0:
             raise ValueError("--limit must be nonnegative")
         requested = self.task_ids
+        if requested is None and not self.all_tasks:
+            requested = self._answered_task_ids()
         if requested is not None and any(
             not TASK_ID_PATTERN.fullmatch(task_id) for task_id in requested
         ):
@@ -101,14 +111,23 @@ class MCPAtlasAdapter:
                         backup.rename(destination)
                     raise
 
+    def _answered_task_ids(self) -> list[str]:
+        if not self.oracle_dir.is_dir():
+            raise FileNotFoundError(f"Expected an Oracle answer directory: {self.oracle_dir}")
+        task_ids = sorted(
+            path.stem for path in self.oracle_dir.glob("*.txt") if TASK_ID_PATTERN.fullmatch(path.stem)
+        )
+        if not task_ids:
+            raise ValueError(f"No TASK_ID.txt Oracle answers in {self.oracle_dir}")
+        return task_ids
+
     def _oracle_answer(self, task_id: str) -> str | None:
-        if self.oracle_dir is not None:
-            source = self.oracle_dir / f"{task_id}.txt"
-            if source.is_file():
-                answer = source.read_text().strip()
-                if not answer:
-                    raise ValueError(f"Empty Oracle answer for task {task_id}")
-                return answer
+        source = self.oracle_dir / f"{task_id}.txt"
+        if source.is_file():
+            answer = source.read_text().strip()
+            if not answer:
+                raise ValueError(f"Empty Oracle answer for task {task_id}")
+            return answer
         return None
 
     def _write_task(
@@ -122,8 +141,13 @@ class MCPAtlasAdapter:
             raise ValueError(f"Invalid reference claims for task {task_id}")
 
         shutil.copytree(TEMPLATE, output, ignore=shutil.ignore_patterns("solution", "__pycache__"))
-        agent_network = 'network_mode = "no-network"'
-        if self.agent_hosts:
+        # Agents reach their model API and the live MCP tools from inside the task container.
+        agent_network = 'network_mode = "public"'
+        if self.public_agent_network:
+            pass
+        elif self.offline_agent:
+            agent_network = 'network_mode = "no-network"'
+        elif self.agent_hosts:
             agent_network = f'network_mode = "allowlist"\nallowed_hosts = {json.dumps(self.agent_hosts)}'
         judge_network = 'network_mode = "public"'
         if self.judge_host:
