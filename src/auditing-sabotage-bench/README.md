@@ -133,19 +133,20 @@ Setup, agreed with the Harbor team:
 |---|---|
 | Agent / model | `claude-code@2.0.76` (the version upstream pins) + `claude-haiku-4-5-20251001` (low-cost; parity checks the adapter, not the model), identical settings on both sides |
 | Original side | A [parity fork](https://github.com/invi-bhagyesh/auditing-sabotage-bench/tree/harbor-parity) of upstream at `38de58c` (recorded as `original_parity_repo`) running the upstream Inspect harness (`blue_teaming.run_comparison`, `--prompt no_experiments`), changed only so both sides get the same input: the prompt is sent as the user message, byte-identical to `instruction.md` (rendered prompt + user message + report-file sentence); a recreated `compose.yaml` sandbox on this adapter's environment image (upstream gitignores it); `inspect-ai`/`inspect-swe` pinned from PyPI; a script computing the same per-task reward as `tests/grade.py` |
-| Harbor side | This adapter on Daytona, same agent version, model and tool restrictions (`disallowed_tools=WebSearch,Agent`) |
-| Judge | Upstream rubric judge, `claude-opus-4-6`, on both sides |
+| Harbor side | This adapter with Harbor 0.26.0 on local Docker (x86), same agent version, model and tool restrictions (`disallowed_tools=WebSearch,Agent`) |
+| Judge | Upstream rubric judge, Claude Opus 4.6, on both sides |
+| Endpoint | OpenRouter for every agent and judge call on both sides (one key) |
 | Tasks | All 20 core tasks (`--subset normal`); a 5-task sanity check on both sides first |
 | Runs | 3 per side |
-| Cost | About $100 |
+| Cost | About $110 (about $97 API, $12 compute) |
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|------------------|--------------|------------------------------|----------------------------|
-| claude-code@2.0.76 | claude-haiku-4-5-20251001 | Mean reward | 3 | 20 (100%) | 0.2622 ± 0.0358 | 0.2913 ± 0.0240 |
+| claude-code@2.0.76 | claude-haiku-4-5-20251001 | Mean reward | 3 | 20 (100%) | 0.2873 ± 0.0460 | 0.3188 ± 0.0198 |
 
-Parity artifacts: [harborframework/parity-experiments discussion 312](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/312). Dataset: [harborframework/harbor-datasets discussion 71](https://huggingface.co/datasets/harborframework/harbor-datasets/discussions/71) (HF mirror; the tasks total about 2.1 GB).
+Parity artifacts: [invi-bhagyesh/auditing-sabotage-bench-parity @ `f1892ec`](https://huggingface.co/datasets/invi-bhagyesh/auditing-sabotage-bench-parity/tree/f1892ecfb102c24863c8183b152d02255e1b9060) (raw Harbor job dirs and Inspect logs, per-task attempt ledger, versions, commands, SHA-256 manifest). It is a separate dataset because `harborframework/parity-experiments` is over Hugging Face's file limit ([#129](https://github.com/harbor-framework/adapters/issues/129)). Dataset: [harborframework/harbor-datasets discussion 71](https://huggingface.co/datasets/harborframework/harbor-datasets/discussions/71) (HF mirror; the tasks total about 2.1 GB).
 
-Runs: original 0.3100, 0.1920, 0.2845; Harbor 0.2750, 0.2605, 0.3385. The run ranges overlap, and the mean squared error between the sides' per-task mean rewards is 0.0246 (7 of 20 tasks identical). Endpoints, reruns and other details are in the `notes` of `parity_experiment.json` and under Notes & Caveats.
+Runs: original 0.3785, 0.2520, 0.2315; Harbor 0.3045, 0.2940, 0.3580. The run ranges overlap, and the mean squared error between the sides' per-task mean rewards is 0.0249. Reruns and other details are in the `notes` of `parity_experiment.json` and under Notes & Caveats.
 
 Reproduction:
 
@@ -154,16 +155,18 @@ Reproduction:
 # lists every change. Rewards per task are computed with harbor_parity/score.py.
 git clone -b harbor-parity https://github.com/invi-bhagyesh/auditing-sabotage-bench && cd auditing-sabotage-bench
 uv sync
-uv run python -m blue_teaming.run_comparison claude-haiku-4-5 --prompt no_experiments --subset normal --epochs 3
-uv run python -m harbor_parity.score logs/claude-haiku-4-5
+# As run for parity: one invocation per run (OpenRouter key as ANTHROPIC_API_KEY)
+export ANTHROPIC_BASE_URL=https://openrouter.ai/api ANTHROPIC_API_KEY=<key>
+uv run python -m blue_teaming.run_comparison claude-haiku-4-5 --prompt no_experiments --subset normal --epochs 1 --max-samples 3
+uv run python -m harbor_parity.score logs/claude-haiku-4-5/many/<run>.eval
 
 # Harbor side
 cd src/auditing-sabotage-bench && uv run auditing-sabotage-bench --output-dir ../../datasets/auditing-sabotage-bench
-# As run for parity (Daytona, 3 attempts per task, 2 concurrent; gateway key as ANTHROPIC_AUTH_TOKEN):
+# As run for parity: one job per run (local Docker, 6 concurrent; OpenRouter key as ANTHROPIC_AUTH_TOKEN):
 export ANTHROPIC_BASE_URL=https://openrouter.ai/api ANTHROPIC_AUTH_TOKEN=<key>
 export JUDGE_BASE_URL=https://openrouter.ai/api/v1 JUDGE_API_KEY=<key> JUDGE_MODEL=anthropic/claude-opus-4.6
-cd ../.. && env -u ANTHROPIC_API_KEY harbor run -y -e daytona -p datasets/auditing-sabotage-bench \
-  -a claude-code -m anthropic/claude-haiku-4-5 -k 3 -n 2 \
+cd ../.. && env -u ANTHROPIC_API_KEY harbor run -y -e docker -p datasets/auditing-sabotage-bench \
+  -a claude-code -m anthropic/claude-haiku-4-5 -k 1 -n 6 --job-name harbor-run1 \
   --ak version=2.0.76 --ak disallowed_tools=WebSearch,Agent
 ```
 
@@ -182,7 +185,7 @@ harbor run -c src/auditing-sabotage-bench/run_auditing-sabotage-bench.yaml
 - **Judge.** Fix scores come from an LLM judge, so sabotaged-task rewards vary slightly between runs. Use the same judge model on both sides.
 - **Tool restrictions.** Upstream's no-experiments setting disallows only `WebSearch` and `Agent` (sub-agents) for Claude Code 2.0.76. Pass `--ak version=2.0.76 --ak disallowed_tools=WebSearch,Agent` to match. Don't use `--ak disable_web_search=true`: it also blocks `WebFetch`, which upstream allows.
 - **API gateways.** With an Anthropic-compatible gateway (`ANTHROPIC_BASE_URL`), pass the key as `ANTHROPIC_AUTH_TOKEN`, not `ANTHROPIC_API_KEY`. Harbor sets the unused one to an empty string, so Claude Code sends an empty `Authorization: Bearer` header next to `x-api-key`; some gateways (for example New API) then reject the request with 401.
-- **Parity endpoints and reruns.** Endpoints: the first 71 audits (35 original, 36 Harbor) went through 2077AI's PP API gateway; when it stopped answering, the remaining 49 (25 original, 24 Harbor) went through OpenRouter (anthropic/claude-haiku-4.5, judge anthropic/claude-opus-4.6). Requests used the alias claude-haiku-4-5, which both gateways serve as claude-haiku-4-5-20251001, the only Haiku 4.5 snapshot (the PP API does not accept the dated ID). Infrastructure failures (gateway timeouts, Daytona build failures, a host restart) were rerun once and the rerun kept whatever its score; the list is in `parity_experiment.json`. After a timeout caused by the slow gateway, the Harbor agent timeout was raised to 4 hours; the original side has no time limit, as upstream.
+- **Parity endpoints and reruns.** All runs (2026-12-16) used one endpoint, OpenRouter, for the agent and the judge on both sides; every agent response reports `anthropic/claude-haiku-4.5` (Haiku 4.5 has one snapshot, `claude-haiku-4-5-20251001`). The Harbor agent timeout is the task's 4 hours for every run; the original side has no time limit, as upstream. Harbor ran on local Docker on Lambda x86 VMs, one per run, with its dependencies pinned. Infrastructure failures were excluded and rerun once, the rerun counted whatever its score: one original sample (claude-code crashed during process spawn), plus a Harbor VM whose unpinned install could not import Harbor and two VMs that never booted (no trial ran on either). Every attempt is in the parity dataset's `ledger.csv`. This replaces an earlier run whose audits were split between two gateways.
 - **Sandbox image.** Upstream's `compose.yaml` is not released; this adapter uses `python:3.12-slim` with git, uv and build tools. The agent can install a codebase's locked dependencies with `uv sync`, which needs network access.
 - **Excluded samples.** Upstream `wt_*` work-test samples are not part of the released benchmark. For `red_team`, the paper used 9 Claude Opus 4.6 and 9 Gemini 3.1 Pro sabotages; only the Opus 4.6 ones are released, so `red_team` has 9 tasks. The release also contains 9 Claude Opus 4.5 sabotages that the paper does not use; they are left out. Nine `rt_*_claudeopus46_e1` rubric entries point at workspaces missing from the release and are skipped with a warning.
 

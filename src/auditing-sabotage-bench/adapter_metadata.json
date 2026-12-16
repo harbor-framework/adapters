@@ -34,7 +34,7 @@
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": "$100",
+        "parity_costs": "$110",
         "notes": "No-experiments audit setting. One prompt addition on both sides: save the final output to /workspace/audit_report.txt."
       }
     ]
