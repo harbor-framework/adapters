@@ -131,8 +131,28 @@ def grade_answer(
         max_output_tokens=1024,
         reasoning={"effort": "low"},
     )
+    if (
+        response.status != "completed"
+        or response.error is not None
+        or response.incomplete_details is not None
+    ):
+        raise RuntimeError(
+            f"SimpleQA judge failed ({response.status}): "
+            f"{response.error or response.incomplete_details}"
+        )
+    for item in response.output:
+        status = getattr(item, "status", None)
+        if status != "completed" and (item.type == "message" or status is not None):
+            raise RuntimeError(f"Incomplete judge output: {item.type} ({status})")
+        if item.type == "message" and any(
+            part.type == "refusal" for part in item.content
+        ):
+            raise RuntimeError("SimpleQA judge refused to grade")
+
     response_text = response.output_text.strip()
     print(f"Grader response: {response_text}")
+    if not response_text:
+        raise RuntimeError("SimpleQA judge returned empty output")
 
     # Extract grade letter (A, B, or C)
     match = re.search(r"(A|B|C)", response_text.upper())
@@ -149,14 +169,13 @@ def main():
     # Ensure log directory exists
     Path("/logs/verifier").mkdir(parents=True, exist_ok=True)
 
-    # Load ground truth
-    ground_truth_path = Path("/tests/ground_truth.json")
-    if not ground_truth_path.exists():
-        print("ERROR: /tests/ground_truth.json not found")
-        Path("/logs/verifier/reward.txt").write_text("0")
-        return
-
-    ground_truth = json.loads(ground_truth_path.read_text())
+    # Load and validate ground truth (fixture errors must raise, not score 0)
+    ground_truth = json.loads(Path("/tests/ground_truth.json").read_text())
+    if not isinstance(ground_truth, dict) or not all(
+        isinstance(ground_truth.get(k), str) and ground_truth[k].strip()
+        for k in ("question", "expected_answer")
+    ):
+        raise ValueError("Invalid /tests/ground_truth.json")
 
     # Load predicted answer
     answer_path = Path("/workspace/answer.txt")
