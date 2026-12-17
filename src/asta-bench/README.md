@@ -221,7 +221,7 @@ uv run --frozen python scripts/harbor_parity_original_side.py \
   --model anthropic/claude-haiku-4-5 --concurrency 4
 ```
 
-Links: [original benchmark](https://github.com/allenai/asta-bench) · [fork used for parity](https://github.com/smiky2011/asta-bench/tree/claude-haiku-judges) · [adapter PR](https://github.com/harbor-framework/adapters/pull/43) (migrated from [harbor#1654](https://github.com/harbor-framework/harbor/pull/1654)) · [dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/230) · [parity and oracle artifacts](https://huggingface.co/datasets/hqefheq/asta-bench-parity/tree/bc1b185b0de50678d32fab4154fec16caae1f28a/adapters/asta-bench).
+Links: [original benchmark](https://github.com/allenai/asta-bench) · [fork used for parity](https://github.com/smiky2011/asta-bench/tree/claude-haiku-judges) · [adapter PR](https://github.com/harbor-framework/adapters/pull/43) (migrated from [harbor#1654](https://github.com/harbor-framework/harbor/pull/1654)) · [dataset PR](https://github.com/harbor-framework/harbor-datasets/pull/230) · [parity and oracle artifacts](https://huggingface.co/datasets/hqefheq/asta-bench-parity/tree/5fbb2aa2ff96422fd0447c573f3038b177018bbd/adapters/asta-bench).
 
 ## Notes & Caveats
 
