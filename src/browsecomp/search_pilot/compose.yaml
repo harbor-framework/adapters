@@ -1,0 +1,6 @@
+# Use the same locally built candidate image as the direct reference runner.
+services:
+  main:
+    build: !reset null
+    image: browsecomp-search-pilot:codex-0.154.0
+    pull_policy: never
