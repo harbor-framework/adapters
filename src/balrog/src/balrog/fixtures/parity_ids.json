@@ -1,0 +1,36 @@
+{
+  "babyai": [
+    "babyai-goto-seed-0",
+    "babyai-pickup-seed-0",
+    "babyai-open-seed-0",
+    "babyai-putnext-seed-0"
+  ],
+  "babaisai": [
+    "babaisai-goto-win-seed-0",
+    "babaisai-make-win-distr-rule-seed-0",
+    "babaisai-make-win-seed-0",
+    "babaisai-two-room-goto-win-seed-0",
+    "babaisai-two-room-break-stop-goto-win-distr-obj-seed-0",
+    "babaisai-two-room-make-you-make-win-seed-0"
+  ],
+  "textworld": [
+    "textworld-treasure-hunter-seed-0",
+    "textworld-the-cooking-game-seed-0",
+    "textworld-coin-collector-seed-0"
+  ],
+  "crafter": [
+    "crafter-default-seed-0",
+    "crafter-default-seed-1",
+    "crafter-default-seed-2"
+  ],
+  "nle": [
+    "nle-nethackchallenge-v0-seed-0",
+    "nle-nethackchallenge-v0-seed-1",
+    "nle-nethackchallenge-v0-seed-2"
+  ],
+  "minihack": [
+    "minihack-boxoban-medium-v0-seed-0",
+    "minihack-mazewalk-9x9-v0-seed-0",
+    "minihack-quest-easy-v0-seed-0"
+  ]
+}
