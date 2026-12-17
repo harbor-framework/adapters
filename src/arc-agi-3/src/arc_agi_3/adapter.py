@@ -14,9 +14,9 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-HF_REPO_ID = "zarczynski/arc-agi-3-public"
+HF_REPO_ID = "nullcolonelkernel/arc-agi-3-public"
 HF_REPO_TYPE = "dataset"
-HF_REVISION = "f5757d68c2589be59b3119b6ed9fc6b652aff937"
+HF_REVISION = "18013895ae00f6242a2c895951d46714967e5d6c"
 
 DEFAULT_DATASET_CACHE_DIR = Path.home() / ".cache" / "harbor" / "arc-agi-3"
 
