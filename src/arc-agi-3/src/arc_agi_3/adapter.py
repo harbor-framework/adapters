@@ -108,15 +108,15 @@ class ARCAGI3Adapter:
         │   │   ├── Dockerfile.game
         │   │   ├── game_server.py
         │   │   ├── play.py
-        │   │   ├── <module>.py
-        │   │   └── metadata.json
+        │   │   └── <module>.py
         │   ├── solution/
         │   │   └── solve.sh
         │   ├── tests/
         │   │   ├── Dockerfile
         │   │   ├── grade.py
         │   │   ├── test.sh
-        │   │   └── <module>.py
+        │   │   ├── <module>.py
+        │   │   └── metadata.json
         │   ├── instruction.md
         │   └── task.toml
         └── ...
@@ -169,6 +169,10 @@ class ARCAGI3Adapter:
         metadata = json.loads(metadata_file.read_text())
         task_id = metadata["game_id"]
 
+        baseline_actions = metadata.get("baseline_actions")
+        if not baseline_actions or any(not isinstance(h, int) or h <= 0 for h in baseline_actions):
+            raise ValueError(f"Could not find positive integer `baseline_actions` in metadata.json for {task_id}")
+
         out_dir = self.output_dir / task_id
         if out_dir.exists():
             if not self.overwrite:
@@ -179,8 +183,8 @@ class ARCAGI3Adapter:
 
         shutil.copytree(TASK_TEMPLATE_DIR, out_dir)
         shutil.copy2(game_file, out_dir / "environment" / game_file.name)
-        shutil.copy2(metadata_file, out_dir / "environment" / "metadata.json")
         shutil.copy2(game_file, out_dir / "tests" / game_file.name)
+        shutil.copy2(metadata_file, out_dir / "tests" / "metadata.json")
 
         source = game_file.read_text()
         class_match = _GAME_CLASS_PATTERN.search(source)
@@ -189,7 +193,6 @@ class ARCAGI3Adapter:
         class_name = class_match.group(1)
 
         tags = metadata.get("tags", [])
-        baseline_actions = metadata.get("baseline_actions", [])
         agent_timeout_sec = max(
             MIN_AGENT_TIMEOUT_SEC, sum(baseline_actions) * SECONDS_PER_BASELINE_ACTION
         )
@@ -214,15 +217,6 @@ class ARCAGI3Adapter:
         _render_template(
             out_dir / "tests" / "grade.py",
             module_substitutions,
-        )
-        _render_template(
-            out_dir / "instruction.md",
-            {
-                **module_substitutions,
-                "__TITLE__": metadata.get("title", module.upper()),
-                "__GAME_ID__": task_id,
-                "__TAGS__": ", ".join(tags) if tags else "none",
-            },
         )
         _render_template(
             out_dir / "task.toml",
