@@ -20,7 +20,13 @@ from pathlib import Path
 TEMPLATE_DIR = Path(__file__).parent / "task-template"
 # Pre-generated oracle papers (src/mlr-bench/oracle_papers/<slug>.md),
 # produced once by generate_oracle.py and committed to the repo.
-ORACLE_PAPERS_DIR = Path(__file__).resolve().parents[2] / "oracle_papers"
+# The wheel bundles both data sources alongside the module.
+DATA_DIR = Path(__file__).resolve().parent
+if not (DATA_DIR / "parity_subset.txt").is_file():
+    DATA_DIR = DATA_DIR.parents[1]
+ORACLE_PAPERS_DIR = DATA_DIR / "oracle_papers"
+PARITY_SUBSET = DATA_DIR / "parity_subset.txt"
+HF_REVISION = "f1a9a989d4925ff8145e70810e144130be3f8a11"
 HF_DATASET_ID = "chchenhui/mlrbench-tasks"
 ADAPTER_NAME = "mlr-bench"
 
@@ -56,7 +62,7 @@ class MlrBenchAdapter:
 
         print(f"Loading {HF_DATASET_ID} from HuggingFace...")
         # The dataset uses 'all_tasks' as its only split name (not 'train').
-        return load_dataset(HF_DATASET_ID, split="all_tasks")
+        return load_dataset(HF_DATASET_ID, revision=HF_REVISION, split="all_tasks")
 
     def _generate_task(
         self, task_name: str, task_description: str, task_dir: Path
@@ -65,10 +71,17 @@ class MlrBenchAdapter:
 
         Returns True if the task was written, False if it was skipped.
         """
+        if task_dir.exists() and not self.overwrite:
+            print(f"  Skipping (exists): {task_dir.name}")
+            return False
+
+        slug = _slugify(task_name)
+        oracle_paper = ORACLE_PAPERS_DIR / f"{slug}.md"
+        if not oracle_paper.is_file():
+            raise FileNotFoundError(
+                f"No oracle paper for {slug}: expected {oracle_paper}"
+            )
         if task_dir.exists():
-            if not self.overwrite:
-                print(f"  Skipping (exists): {task_dir.name}")
-                return False
             shutil.rmtree(task_dir)
 
         task_dir.mkdir(parents=True)
@@ -82,7 +95,6 @@ class MlrBenchAdapter:
                 ignore=shutil.ignore_patterns("__pycache__"),
             )
 
-        slug = _slugify(task_name)
         harbor_name = f"{ADAPTER_NAME}/{slug}"
 
         # task.toml — fill in the registry name
@@ -103,11 +115,7 @@ class MlrBenchAdapter:
         # the agent's container never contains and cannot overwrite.
         (task_dir / "tests" / "task_description.md").write_text(task_description)
 
-        # Install the pre-generated oracle paper if one is committed for this
-        # task; without it, solve.sh falls back to a low-scoring placeholder.
-        oracle_paper = ORACLE_PAPERS_DIR / f"{slug}.md"
-        if oracle_paper.is_file():
-            shutil.copy2(oracle_paper, task_dir / "solution" / "oracle_paper.md")
+        shutil.copy2(oracle_paper, task_dir / "solution" / "oracle_paper.md")
 
         print(f"  Generated: {task_dir.name}")
         return True

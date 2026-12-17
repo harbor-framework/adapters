@@ -3,7 +3,7 @@ import logging
 import sys
 from pathlib import Path
 
-from .adapter import MlrBenchAdapter
+from .adapter import PARITY_SUBSET, MlrBenchAdapter
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger(__name__)
@@ -30,7 +30,14 @@ def main() -> None:
         action="store_true",
         help="Overwrite existing task directories",
     )
-    parser.add_argument(
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument(
+        "--split",
+        choices=["full", "parity"],
+        default="full",
+        help="Generate all workshops or the fixed 50-task parity subset",
+    )
+    selection.add_argument(
         "--task-ids",
         nargs="+",
         default=None,
@@ -39,6 +46,8 @@ def main() -> None:
     args = parser.parse_args()
 
     try:
+        if args.split == "parity":
+            args.task_ids = PARITY_SUBSET.read_text().splitlines()
         adapter = MlrBenchAdapter(
             args.output_dir,
             overwrite=args.overwrite,
@@ -52,8 +61,8 @@ def main() -> None:
     except FileNotFoundError as exc:
         logger.error("File not found: %s", exc)
         sys.exit(1)
-    except Exception as exc:
-        logger.error("Unexpected error: %s", exc, exc_info=True)
+    except Exception:
+        logger.exception("Unexpected error generating tasks")
         sys.exit(1)
 
 

@@ -18,10 +18,10 @@ score mapped linearly onto [0, 1]:
 The full review (all aspects, justifications, strengths and weaknesses) is
 written to /logs/verifier/review.json.
 
-Failure handling, which parity_runner.py applies identically on the original
-side:
-  * The paper is missing or empty: the agent produced nothing, so the reward
-    is 0.0.
+Failure handling:
+  * An empty submission scores 0.0. The collection hook creates an empty
+    file when the agent submits nothing. A missing verifier artifact means
+    collection or transfer failed and produces no reward.
   * The judge fails or returns an incomplete or out-of-range review after all
     retries: no reward is written and the script exits non-zero, so Harbor
     records a verifier error rather than a score. Missing fields are never
@@ -250,7 +250,7 @@ MAX_TOKENS = 8192 * 2
 TEMPERATURE = 0.0
 REQUEST_TIMEOUT_SEC = 300.0
 
-DEFAULT_JUDGE_MODEL = "anthropic/claude-haiku-4-5"
+DEFAULT_JUDGE_MODEL = "anthropic/claude-haiku-4-5-20251001"
 
 
 class JudgeError(RuntimeError):
@@ -432,10 +432,11 @@ def main() -> int:
         print(f"ERROR: verifier task description missing: {task_path}", file=sys.stderr)
         return 2
     task = task_path.read_text()
-    paper = paper_path.read_text() if paper_path.exists() else None
-    if paper is None:
-        print(f"{paper_path} not found; reward = 0.0")
-    elif not paper.strip():
+    if not paper_path.is_file():
+        print(f"ERROR: submission artifact missing: {paper_path}", file=sys.stderr)
+        return 2
+    paper = paper_path.read_text()
+    if not paper.strip():
         print(f"{paper_path} is empty; reward = 0.0")
 
     try:

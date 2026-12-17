@@ -8,25 +8,32 @@ Reproduces the original MLR-Agent pipeline from Chen et al. (2025):
   Stage 4 — Experimental Planning (placeholder; actual code execution not supported)
   Stage 5 — Paper Writing
 
-Prompts are copied verbatim from the upstream mlrbench repository so that
-Harbor results are directly comparable to the original benchmark scores.
+Stages 1, 2, 3 and 5 use upstream prompts. Stage 4 is shared with the
+parity runner's planning-only mode.
 """
 
 from __future__ import annotations
 
 import asyncio
 import re
+from textwrap import indent
 
 from harbor.agents.base import BaseAgent
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
+
+
+def _upstream_prompt(template: str) -> str:
+    """Match indentation in upstream's triple-quoted strings before interpolation."""
+    return "\n" + indent(template, "    ", predicate=lambda _: True)
+
 
 # ---------------------------------------------------------------------------
 # Stage 1 — Idea Generation
 # Prompt copied from: mlrbench/agent/idea_generator.py::generate_idea
 # ---------------------------------------------------------------------------
 
-_IDEA_PROMPT = """\
+_IDEA_PROMPT = _upstream_prompt("""\
 You are an excellent machine learning researcher. Please generate innovative and practical ideas based on a given task description.
 Note that there might be a couple of research topics in the task description, and you should focus on one of them.
 The idea should be no more than 200 words and include the following three sections:
@@ -38,16 +45,16 @@ Please directly respond to the idea.
 Here is the task:
 ```
 {topic}
-```"""
+```""")
 
 # ---------------------------------------------------------------------------
 # Stage 2 — Literature Review
 # Prompt copied from: mlrbench/agent/lit_review.py::generate_lit_review
 # ---------------------------------------------------------------------------
 
-_LIT_REVIEW_PROMPT = """\
-You are an excellent machine learning researcher!
-Please help me do a literature review for a given idea.
+_LIT_REVIEW_PROMPT = _upstream_prompt("""\
+You are an excellent machine learning researcher!\x20
+Please help me do a literature review for a given idea.\x20
 The idea is based on a given task description.
 The papers in the literature review should be extracted from arxiv and published between 2023 to 2025.
 The literature review should include the following:
@@ -69,14 +76,14 @@ Here is the idea:
 Here is the task:
 ```
 {topic}
-```"""
+```""")
 
 # ---------------------------------------------------------------------------
 # Stage 3 — Research Proposal
 # Prompt copied from: mlrbench/agent/proposal_generator.py::generate_proposal
 # ---------------------------------------------------------------------------
 
-_PROPOSAL_PROMPT = """\
+_PROPOSAL_PROMPT = _upstream_prompt("""\
 You are an excellent machine learning researcher!
 Please generate a detailed research proposal based on a given task description, a research idea and their literature review.
 The proposal should be about 2000 words and include the following five sections:
@@ -99,7 +106,7 @@ Here is the idea:
 Here is the literature review:
 ```
 {lit_review}
-```"""
+```""")
 
 # ---------------------------------------------------------------------------
 # Stage 4 — Experimental Planning (placeholder)
@@ -136,7 +143,7 @@ Here is the proposal:
 # Prompt copied from: mlrbench/agent/paper_writer.py::write_paper
 # ---------------------------------------------------------------------------
 
-_PAPER_PROMPT = """\
+_PAPER_PROMPT = _upstream_prompt("""\
 You are an excellent machine learning researcher!
 Given the task, research idea, literature review, proposal and experiment results, please write a paper for the machine learning project.
 It should include the following sections:
@@ -174,7 +181,7 @@ Here is the proposal:
 Here is a summary of the experiment results:
 ```
 {exp_results}
-```"""
+```""")
 
 
 # ---------------------------------------------------------------------------
@@ -194,7 +201,7 @@ def _fmt(template: str, **kwargs: str) -> str:
     return re.sub(r"\{(" + pattern + r")\}", lambda m: kwargs[m.group(1)], template)
 
 
-def _call_llm(prompt: str, model: str) -> str:
+def _call_llm(prompt: str, model: str, max_tokens: int, attempts: int = 1) -> str:
     """Call the model with a single user message (upstream style — no system prompt)."""
     import os
 
@@ -208,17 +215,27 @@ def _call_llm(prompt: str, model: str) -> str:
     if api_base:
         client_kwargs["base_url"] = api_base
 
-    client = OpenAI(**client_kwargs)
-    response = client.chat.completions.create(
-        model=model_name,
-        messages=[{"role": "user", "content": prompt}],
-        max_completion_tokens=32768,
-    )
-    finish = response.choices[0].finish_reason
-    content = (response.choices[0].message.content or "").strip()
-    if not content:
-        raise ValueError(f"LLM returned empty content (finish_reason={finish})")
-    return content
+    client = OpenAI(timeout=300.0, max_retries=3, **client_kwargs)
+    # Upstream retries whole stages 2, 3 and 5 in addition to SDK retries.
+    for attempt in range(attempts):
+        try:
+            response = client.chat.completions.create(
+                model=model_name,
+                messages=[
+                    {"role": "user", "content": [{"type": "text", "text": prompt}]}
+                ],
+                max_completion_tokens=max_tokens,
+            )
+            choice = response.choices[0]
+            if not choice.message.content:
+                raise ValueError(
+                    f"LLM returned empty content (finish_reason={choice.finish_reason})"
+                )
+            return choice.message.content
+        except Exception:
+            if attempt + 1 == attempts:
+                raise
+    raise ValueError("attempts must be positive")
 
 
 # ---------------------------------------------------------------------------
@@ -250,19 +267,23 @@ class MlrBenchAgent(BaseAgent):
 
         # Read workshop topic from container
         result = await environment.exec("cat /workspace/task_description.md")
-        topic = (result.stdout or "").strip() or instruction
+        topic = result.stdout or instruction
 
         # Stage 1: Idea Generation
         self.logger.debug("Stage 1: Idea Generation")
         ideas = await asyncio.to_thread(
-            _call_llm, _fmt(_IDEA_PROMPT, topic=topic), model
+            _call_llm, _fmt(_IDEA_PROMPT, topic=topic), model, max_tokens=4096
         )
         (self.logs_dir / "stage1_ideas.md").write_text(ideas)
 
         # Stage 2: Literature Review
         self.logger.debug("Stage 2: Literature Review")
         lit_review = await asyncio.to_thread(
-            _call_llm, _fmt(_LIT_REVIEW_PROMPT, idea=ideas, topic=topic), model
+            _call_llm,
+            _fmt(_LIT_REVIEW_PROMPT, idea=ideas, topic=topic),
+            model,
+            max_tokens=4096,
+            attempts=3,
         )
         (self.logs_dir / "stage2_lit_review.md").write_text(lit_review)
 
@@ -276,6 +297,8 @@ class MlrBenchAgent(BaseAgent):
             _call_llm,
             _fmt(_PROPOSAL_PROMPT, topic=topic, idea=ideas, lit_review=lit_review),
             model,
+            max_tokens=16384,
+            attempts=3,
         )
         (self.logs_dir / "stage3_proposal.md").write_text(proposal)
 
@@ -285,6 +308,7 @@ class MlrBenchAgent(BaseAgent):
             _call_llm,
             _fmt(_EXP_PLAN_PROMPT, topic=topic, proposal=proposal),
             model,
+            max_tokens=8192,
         )
         (self.logs_dir / "stage4_exp_plan.md").write_text(exp_plan)
 
@@ -301,6 +325,8 @@ class MlrBenchAgent(BaseAgent):
                 exp_results=exp_plan,
             ),
             model,
+            max_tokens=16384,
+            attempts=3,
         )
         (self.logs_dir / "stage5_paper.md").write_text(paper)
 

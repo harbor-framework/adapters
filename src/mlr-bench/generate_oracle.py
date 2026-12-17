@@ -75,10 +75,12 @@ def generate_paper(client, task_description: str) -> str:
         ],
         max_completion_tokens=8192,
     )
-    paper = (response.choices[0].message.content or "").strip()
+    if not response.choices:
+        raise RuntimeError("Oracle completion returned no choices")
+    choice = response.choices[0]
+    paper = (choice.message.content or "").strip()
     if not paper:
-        finish = response.choices[0].finish_reason
-        raise RuntimeError(f"Empty completion (finish_reason={finish})")
+        raise RuntimeError(f"Empty completion (finish_reason={choice.finish_reason})")
     return paper
 
 
@@ -101,9 +103,9 @@ def main() -> None:
             f"Set OPENAI_API_KEY in {_ADAPTER_DIR / '.env'} (see .env.example)."
         )
 
-    from openai import OpenAI
+    from openai import OpenAI, OpenAIError
 
-    from mlr_bench.adapter import HF_DATASET_ID, _slugify
+    from mlr_bench.adapter import HF_DATASET_ID, HF_REVISION, _slugify
 
     client_kwargs: dict = {"api_key": api_key}
     api_base = os.environ.get("OPENAI_BASE_URL")
@@ -113,7 +115,7 @@ def main() -> None:
 
     from datasets import load_dataset
 
-    ds = load_dataset(HF_DATASET_ID, split="all_tasks")
+    ds = load_dataset(HF_DATASET_ID, revision=HF_REVISION, split="all_tasks")
 
     requested = None
     if args.task_ids:
@@ -139,7 +141,7 @@ def main() -> None:
             out.write_text(paper)
             done += 1
             print(f"    wrote {len(paper)} chars", flush=True)
-        except Exception as exc:
+        except (OpenAIError, RuntimeError, OSError) as exc:
             failed += 1
             print(f"    ERROR: {exc}", flush=True)
 

@@ -1,4 +1,4 @@
-## MLR-Bench → Harbor Adapter
+# MLR-Bench → Harbor Adapter
 
 ## Overview
 
@@ -9,7 +9,7 @@ MLR-Bench evaluates AI agents on **open-ended machine learning research** tasks 
 - **Dataset size**: 201 tasks total (73 from 2023 workshops, 91 from 2024, 37 from 2025)
 - **Provenance**: [arXiv:2505.19955](https://arxiv.org/abs/2505.19955) (NeurIPS 2025 D&B Track); MIT license
 - **Evaluation**: Fully LLM-as-Judge — no deterministic test suite. Scores are continuous in [0, 1]
-- **Adaptation notes**: The original benchmark uses a custom multi-stage pipeline (MLR-Agent) with no Harbor-compatible CLI agents. This adapter implements `MlrBenchAgent`, a 5-stage reproduction of that pipeline, and scores papers with the official MLR-Judge end-to-end evaluator (upstream [`mlrbench/evals/overall_review.py`](https://github.com/chchenhui/mlrbench/blob/fdf1fc52748444cbf25f986981c815aeaee21c93/mlrbench/evals/overall_review.py), vendored verbatim) using `anthropic/claude-haiku-4-5` as the reviewer. All 201 tasks are adapted; none are excluded.
+- **Adaptation notes**: The original benchmark uses a custom multi-stage pipeline (MLR-Agent) with no Harbor-compatible CLI agents. This adapter implements `MlrBenchAgent`, a 5-stage reproduction of that pipeline, and scores papers with the official MLR-Judge end-to-end evaluator (upstream [`mlrbench/evals/overall_review.py`](https://github.com/chchenhui/mlrbench/blob/fdf1fc52748444cbf25f986981c815aeaee21c93/mlrbench/evals/overall_review.py), vendored verbatim) using `anthropic/claude-haiku-4-5-20251001` as the reviewer. All 201 tasks are adapted; none are excluded.
 - **Scope: planning-only.** Upstream's experiment stage runs a coding-agent CLI that executes code. `MlrBenchAgent` (and the parity runner's `--force-plan` mode) replaces it with a written experimental plan, so papers report no executed results. Full research execution is not supported yet; see [Scope](#scope-planning-only).
 
 ## What is MLR-Bench?
@@ -23,9 +23,10 @@ MLR-Bench ([Chen et al., 2025](https://arxiv.org/abs/2505.19955)) is a benchmark
 - Dockerized Python environment with common data-science packages pre-installed
 - Workshop description shipped with the verifier tests, so the judge reads a copy the agent's container never contains
 - Verifier is the official MLR-Judge overall review (rubric, prompt, JSON extraction, required-key check and 3 retries copied from upstream at `fdf1fc5`, temperature 0). Reward = (Overall − 1) / 9; the full review is saved to `/logs/verifier/review.json`
-- Judge failures are kept separate from zero scores: a missing or empty paper scores 0, but a judge that cannot return a complete, in-range review after 3 attempts writes no reward, so Harbor records a verifier error
+- An empty submission scores 0. If the agent submits nothing, the collection hook creates an empty file before Harbor transfers the paper. A missing file in the separate verifier indicates a collection or transfer failure and produces no reward.
+- If the judge cannot return a complete, in-range review after three attempts, Harbor records a verifier error.
 - Static oracle solution: each task ships a pre-generated research paper (`solution/oracle_paper.md`, generated once by `generate_oracle.py`); `solve.sh` installs it with no runtime API call
-- `MlrBenchAgent` custom agent: 5-stage pipeline (idea → literature review → proposal → experimental plan → paper) using prompts copied verbatim from the upstream mlrbench repo
+- `MlrBenchAgent` custom agent: 5-stage pipeline (idea → literature review → proposal → experimental plan → paper) using four upstream prompts and the same experimental-plan prompt as the parity runner
 
 ## Generated Task Structure
 
@@ -41,6 +42,7 @@ datasets/mlr-bench/
 │   │   ├── solve.sh              # Oracle: installs the pre-generated paper (no API call)
 │   │   └── oracle_paper.md       # Pre-generated research paper (static oracle artifact)
 │   └── tests/
+│       ├── Dockerfile            # Separate verifier with LiteLLM 1.104.1
 │       ├── test.sh               # Verifier entry point
 │       ├── judge.py              # Official MLR-Judge overall review → reward in [0, 1]
 │       └── task_description.md   # Workshop description (verifier-only copy read by the judge)
@@ -74,24 +76,25 @@ src/mlr-bench/
         ├── solution/
         │   └── solve.sh
         └── tests/
+            ├── Dockerfile
             ├── test.sh
             └── judge.py
 ```
 
-## Run Evaluation / Harness in Harbor
+## Run Evaluation / Harness
 
 Harbor Registry & Datasets makes running adapter evaluation easy and flexible.
 
 ### Running with Datasets Registry
 
-Once the dataset is published to the registry, simply run:
+Once published, replace `<org>` with the registry organization.
 
 ```bash
 # Use oracle agent (reference solution)
-harbor run -d mlr-bench -a oracle
+harbor run -d "<org>/mlr-bench" -a oracle
 
 # Use a specific agent and model
-harbor run -d mlr-bench -a claude-code -m "anthropic/claude-sonnet-4-5"
+harbor run -d "<org>/mlr-bench" -a claude-code -m "anthropic/claude-sonnet-4-5"
 ```
 
 ### Using the Custom MLR-Agent
@@ -100,8 +103,8 @@ harbor run -d mlr-bench -a claude-code -m "anthropic/claude-sonnet-4-5"
 # Run the 5-stage MlrBenchAgent (matches upstream pipeline)
 uv run --project src/mlr-bench --extra harbor harbor run \
   -p datasets/mlr-bench \
-  --agent-import-path mlr_bench:MlrBenchAgent \
-  -m openai/gpt-5.2
+  --agent mlr_bench:MlrBenchAgent \
+  -m openai/gpt-5.2-2025-12-11
 ```
 
 ### Using Job Configurations
@@ -125,8 +128,8 @@ harbor trial start -p datasets/mlr-bench/iclr2023-bands
 # Single task with MlrBenchAgent
 uv run --project src/mlr-bench --extra harbor harbor trial start \
   -p datasets/mlr-bench/iclr2023-bands \
-  --agent-import-path mlr_bench:MlrBenchAgent \
-  -m openai/gpt-5.2
+  --agent mlr_bench:MlrBenchAgent \
+  -m openai/gpt-5.2-2025-12-11
 ```
 
 Trial outputs are saved in the `trials/` directory by default.
@@ -143,6 +146,7 @@ Available flags:
 - `--output-dir` — Directory to write generated tasks (default: `../../datasets/mlr-bench`)
 - `--limit` — Generate only the first N tasks
 - `--overwrite` — Overwrite existing task directories
+- `--split parity` — Generate the 50 workshops listed in `parity_subset.txt`. The default split is `full`.
 - `--task-ids` — Only generate specific task IDs (slug or `mlr-bench/<slug>` form)
 
 To run oracle verification across all tasks after generation:
@@ -166,11 +170,13 @@ For agreement with the maintainers before any spend:
 
 | Run | Agent | Model / judge | Tasks | Runs per side |
 |-----|-------|---------------|-------|---------------|
-| Matched parity (plan-only) | upstream MLR-Agent via `parity_runner.py --force-plan` vs `MlrBenchAgent` | `openai/gpt-5.2` / `anthropic/claude-haiku-4-5` | stratified 50-task subset (`parity_subset.txt`, seed 42) | 3 |
-| Standard agent (generalization, not parity) | `claude-code` | `claude-haiku-4-5` / same judge | same 50 tasks | 1 |
+| Matched parity (plan-only) | upstream MLR-Agent via `parity_runner.py --force-plan` vs `MlrBenchAgent` | `openai/gpt-5.2-2025-12-11` / `anthropic/claude-haiku-4-5-20251001` | stratified 50-task subset (`parity_subset.txt`, seed 42) | 3 |
+| Standard agent (generalization, not parity) | `claude-code` | `claude-haiku-4-5-20251001` / same judge | same 50 tasks | 1 |
 | Oracle | static papers | same judge | all 201 | 1 |
 
-Both sides score papers through the same `score_paper()` function and the same failure rules. A missing or empty paper scores 0. A pipeline or judge error is excluded from the mean and reported as a count.
+The subset uses seed 42 and proportional sampling by venue and year. Run 5–10 tasks on both sides, then one full subset on both sides, then extend to three runs per side. Use a new tag and Harbor job name for every repetition, including pilots. Confirm gateway support for the dated models before starting.
+
+Both sides call the same `score_paper()`. This compares the agents and does not independently validate the vendored grader. A completed pipeline with an empty paper scores 0. A missing saved submission or failed judge leaves the run incomplete.
 
 ### Historical results (superseded rubric)
 
@@ -188,35 +194,53 @@ Harbor side:
 
 ```bash
 cd src/mlr-bench
-uv run mlr-bench --output-dir ../../datasets/mlr-bench --overwrite
+uv run mlr-bench --split parity --output-dir ../../datasets/mlr-bench --overwrite
 cd ../..
 uv run --project src/mlr-bench --extra harbor harbor run \
   -c src/mlr-bench/mlr-bench_parity.yaml --job-name mlr-bench-parity-run1
 ```
 
-Original side, from this directory (or from [theap06/mlrbench@harbor-parity](https://github.com/theap06/mlrbench/tree/harbor-parity), `HARBOR_PARITY.md`):
+For the original side, use the runner in this PR. The [reproduction fork](https://github.com/theap06/mlrbench/tree/harbor-parity) documents the historical experiment.
 
 ```bash
 cd src/mlr-bench
-cp .env.example .env   # then set OPENAI_API_KEY / ANTHROPIC_API_KEY to your parity key
+test -f .env || cp .env.example .env   # set OPENAI_API_KEY and ANTHROPIC_API_KEY
 uv sync
-uv run python parity_runner.py --model gpt-5.2 --force-plan \
-  --task-ids-file parity_subset.txt --run-tag run1
+uv run python parity_runner.py --model gpt-5.2-2025-12-11 --force-plan \
+  --task-ids-file parity_subset.txt --run-tag overall-run1
 ```
 
-`parity_runner.py` clones [chchenhui/mlrbench](https://github.com/chchenhui/mlrbench) pinned to `fdf1fc5` and runs the official idea, lit-review, proposal and paper stages. Before each run it checks that the rubric vendored in `judge.py` matches upstream's `OVERALL_RUBRIC`. It then scores papers with the verifier's own `score_paper()`. Rewards are cached with a protocol tag, so papers scored under the old rubric are re-judged rather than reused.
+`parity_runner.py` clones [chchenhui/mlrbench](https://github.com/chchenhui/mlrbench) pinned to `fdf1fc5` and runs the official idea, lit-review, proposal and paper stages. The runner checks the complete text-only judge prompt against upstream before scoring. For planning-only runs the token limits are 4,096 for ideas and literature review, 16,384 for proposals and papers, and 8,192 for the plan. Both sides pass the entire proposal, set a 300-second request timeout and allow three SDK retries. Stages 2, 3 and 5 allow three stage attempts. The idea stage raises on its first failure upstream. The plan runs once.
+
+### Resuming and regrading
+
+The runner writes `parity_runs/<tag>/manifest.json` before generation. It records the task IDs, model, upstream commit, `--force-plan` setting and selected coding CLI (`null` for planning only). Resuming generation requires the same settings, including the same CLI when automatically detected. Use a new tag if any of these change.
+
+Add `--skip-judge` to defer grading. To resume grading the same selection, run the following from `src/mlr-bench`.
+
+```bash
+uv run python parity_runner.py --run-tag overall-run1 --judge-only
+```
+
+For older runs without a manifest, use `--judge-only` with the original selection supplied via `--task-ids-file`, `--task-ids` or `--limit`. This records only the selection and ignores extra task directories. The runner refuses to resume generation from papers or upstream stage outputs whose settings are unknown. Use a fresh tag for new generation. Regrading cannot correct differences in generation settings.
+
+A cache hit requires the same protocol and exact judge ID. Changing `MLR_PARITY_JUDGE` regrades saved papers and moves previous grades and reviews into each task's `attempts/` directory. Previous summaries are kept under the run's `attempts/`. The current `parity_rewards.json` lists selected, scored, missing and errored IDs. The mean stays null until every selected task has a score.
 
 **Scoring**: reward = (Overall − 1) / 9, where Overall is the evaluator's 1–10 overall assessment, the evaluator's headline score. The Clarity, Novelty, Soundness, Significance and Confidence scores are saved in `review.json` alongside it.
 
 ## Notes & Caveats
 
+- The Hub revision `f1a9a989d4925ff8145e70810e144130be3f8a11` matches all 201 workshop files at upstream `fdf1fc5` byte for byte.
+- The verifier receives only the submitted Markdown file in a separate container. Upstream can pass images to its reviewer. Here, both sides review text only and require integer scores within the rubric ranges in addition to upstream's required keys.
+- Every generated task needs a committed oracle paper. Generation fails if the paper is missing.
+
 - **LLM-as-Judge only**: there is no deterministic ground truth. The judge runs at temperature 0 (as upstream), but scores can still vary between runs.
-- **Judge model**: upstream's paper used `gemini-2.5-pro-preview` and `claude-3-7-sonnet` as reviewers. This adapter defaults to `anthropic/claude-haiku-4-5` (set `MODEL_NAME` in `[verifier.env]` to change it). The rubric and prompt are unchanged.
+- **Judge model**: upstream's paper used `gemini-2.5-pro-preview` and `claude-3-7-sonnet` as reviewers. This adapter defaults to `anthropic/claude-haiku-4-5-20251001` (set `MODEL_NAME` in `[verifier.env]` to change it). The rubric and prompt are unchanged.
 - **Judge errors are not zeros**: if the judge cannot return a complete review after 3 attempts, the trial ends with a verifier error and no reward, so it is excluded from the mean rather than counted as 0.
 - **API key required for the judge only**: `tests/judge.py` reads `ANTHROPIC_API_KEY` and optionally `ANTHROPIC_BASE_URL` from `[verifier.env]`. The oracle makes no API calls.
-- **No pre-existing oracle solutions upstream**: MLR-Bench ships no reference papers — upstream evaluation is purely LLM-judge scoring of agent output. The oracle papers here were generated once with a strong model (see `generate_oracle.py`) and committed as static artifacts. Because the judge is LLM-based and the tasks are open-ended, even strong papers do not reach a 1.0 ceiling; the oracle demonstrates solvability with a strong documented score.
+- **No pre-existing oracle solutions upstream**: MLR-Bench ships no reference papers — upstream evaluation is purely LLM-judge scoring of agent output. The oracle papers here were generated once with a strong model (see `generate_oracle.py`) and committed as static artifacts. Because the judge is LLM-based and the tasks are open-ended, even strong papers do not reach a 1.0 ceiling; the current verifier still needs a live oracle run.
 - **Agent timeouts**: tasks have a 1-hour agent timeout. Research tasks that attempt real experiments may need more time; adjust `[agent] timeout_sec` in `task.toml` as needed.
-- **Cost**: each trial makes one judge call (up to 3 on retries) with `anthropic/claude-haiku-4-5`. The review prompt is about 10k characters plus the paper, and a full review is a few thousand tokens. Running all 201 tasks costs a few dollars at this model tier.
+- **Cost**: each trial makes one judge call (up to 3 on retries) with `anthropic/claude-haiku-4-5-20251001`. The review prompt is about 10k characters plus the paper, and a full review is a few thousand tokens. Running all 201 tasks costs a few dollars at this model tier.
 - **Prompt injection surface**: the agent's `research_output.md` is concatenated directly into the judge prompt. A paper containing judge-directed text could theoretically bias scoring — this is inherent to the upstream LLM-judge design and applies equally to both Harbor and original benchmark runs.
 
 ## Installation / Prerequisites
@@ -224,7 +248,7 @@ uv run python parity_runner.py --model gpt-5.2 --force-plan \
 ```bash
 cd src/mlr-bench
 uv sync                  # task generation only
-uv sync --extra harbor   # also installs harbor==0.24.0 for the custom MlrBenchAgent
+uv sync --extra harbor   # also installs harbor==0.28.0 for the custom MlrBenchAgent
 ```
 
 Required environment variables (standard provider APIs):
@@ -233,11 +257,11 @@ Required environment variables (standard provider APIs):
 export ANTHROPIC_API_KEY=sk-ant-... # for judge (claude-haiku-4-5)
 ```
 
-Docker must be installed and running. The Docker image is built automatically from `environment/Dockerfile` on first run.
+Use Harbor 0.28.0 with Docker running. Harbor builds the agent image from `environment/Dockerfile` and the separate verifier from `tests/Dockerfile`. Run the offline tests with `uv run python -m unittest test_parity_runner test_submission`.
 
 ## Troubleshooting
 
-**Trial ends with a verifier error / no reward** — the judge failed 3 times. `/logs/verifier/review.json` and the verifier stdout show why. Check that `ANTHROPIC_API_KEY` (and `ANTHROPIC_BASE_URL` for a gateway) are set; the verifier passes them via `[verifier.env]` in `task.toml`.
+**Trial ends with a verifier error / no reward** — Check verifier stdout and the trial’s `artifacts/manifest.json` for a missing submission artifact. For judge failures, see `/logs/verifier/review.json`. Check that `ANTHROPIC_API_KEY` (and `ANTHROPIC_BASE_URL` for a gateway) are set; the verifier passes them via `[verifier.env]` in `task.toml`.
 
 **Docker build is slow** — first build installs numpy, pandas, scikit-learn, matplotlib, scipy. Subsequent runs use the cached layer.
 

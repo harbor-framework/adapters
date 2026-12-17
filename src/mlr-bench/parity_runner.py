@@ -9,11 +9,11 @@ agent. Papers are scored by the official MLR-Judge overall review
 (``src/mlr_bench/task-template/tests/judge.py``), so both columns share one
 scoring and failure policy:
 
-* the pipeline raises (API/infrastructure failure): ``None``, excluded from
-  the mean and counted as an error (Harbor records a trial exception);
+* the pipeline raises (API/infrastructure failure): ``None``, counted as an error
+  and the run mean is withheld (Harbor records a trial exception);
 * the pipeline finishes but the paper is missing or empty: ``0.0``;
 * the judge cannot return a complete review after upstream's 3 attempts:
-  ``None``, excluded and counted as a judge error (Harbor records a verifier
+  ``None``, counted as a judge error (Harbor records a verifier
   error). Incomplete reviews are never filled with minimum scores.
 
 Experiment stage note
@@ -46,6 +46,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -69,7 +70,6 @@ RUNS_DIR = _ADAPTER_DIR / "parity_runs"
 # Model used for the agent pipeline (must be reachable via the parity API).
 # Upstream's AVAILABLE_LLMS list is patched at runtime to include this name.
 MODEL = os.environ.get("MLR_PARITY_MODEL", "gpt-5-mini")
-JUDGE_MODEL = os.environ.get("MLR_PARITY_JUDGE", "anthropic/claude-haiku-4-5")
 # Per-request timeout (seconds) for upstream LLM calls and the judge.
 REQUEST_TIMEOUT_SEC = 300.0
 
@@ -114,6 +114,7 @@ def _load_judge():  # type: ignore[no-untyped-def]
 
 
 judge = _load_judge()
+JUDGE_MODEL = os.environ.get("MLR_PARITY_JUDGE") or judge.DEFAULT_JUDGE_MODEL
 # Cached rewards are reused only if they were produced under this protocol,
 # so results from the earlier 9-dimension rubric are never mixed in.
 JUDGE_PROTOCOL = f"mlrbench-overall-review@{judge.UPSTREAM_COMMIT[:7]}"
@@ -230,8 +231,7 @@ def patch_upstream_model_list(model_name: str) -> None:
 
         def _init(self, *args, _orig=original_init, **kwargs):  # type: ignore[no-untyped-def]
             _orig(self, *args, **kwargs)
-            # Upstream's client has no request timeout, so a dropped connection
-            # hangs forever; fail fast and let the client's retries take over.
+            # Match the Harbor agent’s request timeout and SDK retries.
             self.client = self.client.with_options(
                 timeout=REQUEST_TIMEOUT_SEC, max_retries=3
             )
@@ -305,9 +305,7 @@ def write_experimental_plan(task_path: Path, model_name: str) -> None:
 
     topic = read_text(str(task_path / "task.md"))
     proposal = read_text(str(task_path / "proposal.md"))
-    # Truncate proposal to keep the prompt bounded (mirrors Harbor agent).
-    proposal_trunc = proposal[:2000] + ("..." if len(proposal) > 2000 else "")
-    prompt = _fill(EXP_PLAN_PROMPT, topic=topic, proposal=proposal_trunc)
+    prompt = _fill(EXP_PLAN_PROMPT, topic=topic, proposal=proposal)
     client = create_client(model_name=model_name, max_tokens=8192)
     result = client.generate(prompt)
     # Upstream OpenAILLM.generate returns (text, token_usage).
@@ -324,32 +322,73 @@ def write_experimental_plan(task_path: Path, model_name: str) -> None:
 
 
 def check_vendored_rubric() -> None:
-    """Fail fast if judge.py's rubric drifted from the upstream checkout."""
+    """Check the complete text-only review prompt against the pinned evaluator."""
     if judge.UPSTREAM_COMMIT != UPSTREAM_COMMIT:
         raise SystemExit(
             f"judge.py vendors upstream {judge.UPSTREAM_COMMIT}, but the runner "
             f"pins {UPSTREAM_COMMIT}; keep them in sync."
         )
-    from mlrbench.evals.overall_review import OVERALL_RUBRIC
+    from unittest.mock import Mock
+
+    from mlrbench.evals.overall_review import OVERALL_RUBRIC, overall_review
 
     if OVERALL_RUBRIC != judge.OVERALL_RUBRIC:
         raise SystemExit(
             "judge.py OVERALL_RUBRIC differs from upstream "
             "mlrbench/evals/overall_review.py; re-vendor it."
         )
-    print(
-        f"Verified vendored overall-review rubric against upstream {UPSTREAM_COMMIT[:7]}"
+    # Capture the actual prompt without a network call, including the context
+    # and closing instructions that are outside OVERALL_RUBRIC.
+    client = Mock()
+    client.generate.return_value = (
+        json.dumps(dict.fromkeys([*judge.ASPECTS, "Confidence"], 1)),
+        {},
     )
+    with tempfile.TemporaryDirectory() as temp:
+        topic = Path(temp) / "topic.md"
+        paper = Path(temp) / "paper.md"
+        topic.write_text("Topic with {paper}")
+        paper.write_text("Paper with {code_content}")
+        overall_review(str(paper), client, str(topic), max_retries=1)
+        expected = judge.build_prompt(topic.read_text(), paper.read_text())
+    if (
+        client.generate.call_args is None
+        or client.generate.call_args.kwargs["prompt"] != expected
+    ):
+        raise SystemExit(
+            "judge.py review prompt differs from upstream overall_review()."
+        )
+    print(f"Verified full review prompt against upstream {UPSTREAM_COMMIT[:7]}")
+
+
+def archive_attempt(directory: Path, *names: str) -> None:
+    """Keep previous evidence together, including failed and legacy grades."""
+    files = [directory / name for name in names if (directory / name).is_file()]
+    if files:
+        history = directory / "attempts"
+        history.mkdir(exist_ok=True)
+        attempt = Path(tempfile.mkdtemp(dir=history))
+        for path in files:
+            path.rename(attempt / path.name)
 
 
 def score_and_save(out_dir: Path, topic: str, paper: str | None) -> float | None:
     """Score one paper and cache the result; None means a judge error."""
+    archive_attempt(out_dir, "reward.json", "review.json", "reward.txt")
     try:
         reward, review = judge.score_paper(topic, paper, JUDGE_MODEL)
     except judge.JudgeError as exc:
         print(f"  JUDGE ERROR: {exc}")
         (out_dir / "review.json").write_text(
-            json.dumps({"status": "judge_error", "error": str(exc)}, indent=2)
+            json.dumps(
+                {
+                    "status": "judge_error",
+                    "error": str(exc),
+                    "judge": JUDGE_MODEL,
+                    "protocol": JUDGE_PROTOCOL,
+                },
+                indent=2,
+            )
         )
         return None
     if review is None:
@@ -366,14 +405,38 @@ def score_and_save(out_dir: Path, topic: str, paper: str | None) -> float | None
 
 
 def cached_reward(out_dir: Path) -> float | None:
-    """Reward cached under the current protocol, else None."""
-    path = out_dir / "reward.json"
-    if not path.exists():
+    """Only reuse a valid score from this judge and rubric."""
+    try:
+        data = json.loads((out_dir / "reward.json").read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
         return None
-    data = json.loads(path.read_text())
-    if data.get("protocol") != JUDGE_PROTOCOL:
+    if (
+        not isinstance(data, dict)
+        or data.get("protocol") != JUDGE_PROTOCOL
+        or data.get("judge") != JUDGE_MODEL
+    ):
         return None
-    return float(data["reward"])
+    reward = data.get("reward")
+    if type(reward) not in (int, float) or not 0 <= reward <= 1:
+        return None
+    return float(reward)
+
+
+def saved_submission(out_dir: Path) -> bool:
+    return (out_dir / "paper.md").is_file() and (out_dir / "topic.md").is_file()
+
+
+def judge_submission(out_dir: Path) -> float | None:
+    if not saved_submission(out_dir):
+        print(f"{out_dir.name}: no saved paper/topic — run the generation pass first.")
+        return None
+    cached = cached_reward(out_dir)
+    if cached is not None:
+        return cached
+    print(f"Judging {out_dir.name} ...")
+    return score_and_save(
+        out_dir, (out_dir / "topic.md").read_text(), (out_dir / "paper.md").read_text()
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -442,49 +505,44 @@ def run_upstream_task(
     return score_and_save(out_dir, topic, paper)
 
 
-def judge_saved_papers() -> dict[str, float | None]:
-    """Score every saved paper lacking a reward under the current protocol."""
-    rewards: dict[str, float | None] = {}
-    for out_dir in sorted(p for p in OUTPUT_DIR.iterdir() if p.is_dir()):
-        slug = out_dir.name
-        cached = cached_reward(out_dir)
-        if cached is not None:
-            rewards[slug] = cached
-            continue
-        paper_file = out_dir / "paper.md"
-        topic_file = out_dir / "topic.md"
-        if not (paper_file.exists() and topic_file.exists()):
-            print(f"{slug}: no saved paper/topic — run the generation pass first.")
-            rewards[slug] = None
-            continue
-        print(f"Judging {slug} ...")
-        rewards[slug] = score_and_save(
-            out_dir, topic_file.read_text(), paper_file.read_text()
-        )
-    return rewards
+def judge_saved_papers(slugs: list[str]) -> dict[str, float | None]:
+    """Grade exactly the generation selection, including absent directories."""
+    return {slug: judge_submission(OUTPUT_DIR / slug) for slug in slugs}
 
 
-def summarize(rewards: dict[str, float | None], header: str) -> None:
-    """Print per-task rewards and the mean over scored tasks, and save them."""
-    valid = [r for r in rewards.values() if r is not None]
-    errors = sorted(slug for slug, r in rewards.items() if r is None)
+def summarize(slugs: list[str], rewards: dict[str, float | None], header: str) -> None:
+    """Publish a run mean only once every selected task has a score."""
+    unexpected = rewards.keys() - set(slugs)
+    if unexpected:
+        raise ValueError(f"Unexpected task scores: {sorted(unexpected)}")
+    rewards = {slug: rewards.get(slug) for slug in slugs}
+    scored = [slug for slug, reward in rewards.items() if reward is not None]
+    errors = [slug for slug, reward in rewards.items() if reward is None]
+    missing = [slug for slug in errors if not saved_submission(OUTPUT_DIR / slug)]
     print(f"\n{'=' * 60}\n{header}")
     for tid, r in rewards.items():
         print(f"  {tid}: {r}")
-    if valid:
-        print(
-            f"\nMean: {sum(valid) / len(valid):.4f}  ({len(valid)}/{len(rewards)} scored)"
-        )
+    mean = None
     if errors:
-        print(f"Excluded (pipeline or judge error): {len(errors)}: {errors}")
+        print(
+            f"Incomplete run ({len(scored)}/{len(slugs)} scored). Missing submissions: {missing}. Unscored: {errors}"
+        )
+    else:
+        mean = sum(r for r in rewards.values() if r is not None) / len(slugs)
+        print(f"\nMean: {mean:.4f}  ({len(scored)}/{len(slugs)} scored)")
     out_json = OUTPUT_DIR / "parity_rewards.json"
+    archive_attempt(OUTPUT_DIR, out_json.name)
     out_json.write_text(
         json.dumps(
             {
                 "protocol": JUDGE_PROTOCOL,
                 "judge": JUDGE_MODEL,
-                "scored": len(valid),
+                "selected_ids": slugs,
+                "scored_ids": scored,
+                "missing_ids": missing,
+                "scored": len(scored),
                 "errors": errors,
+                "mean": mean,
                 "rewards": rewards,
             },
             indent=2,
@@ -506,7 +564,8 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Only run the first N upstream tasks (for sanity checks).",
     )
-    p.add_argument(
+    selection = p.add_mutually_exclusive_group()
+    selection.add_argument(
         "--task-ids",
         type=str,
         default=None,
@@ -523,19 +582,20 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Always use experimental-plan fallback (skip coding-agent CLI).",
     )
-    p.add_argument(
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument(
         "--skip-judge",
         action="store_true",
         help="Run generation stages and save papers, but defer scoring "
         "(useful when the judge model is not yet reachable).",
     )
-    p.add_argument(
+    mode.add_argument(
         "--judge-only",
         action="store_true",
         help="Score previously saved parity_results/<slug>/paper.md files "
         "and write rewards; no generation.",
     )
-    p.add_argument(
+    selection.add_argument(
         "--task-ids-file",
         type=Path,
         default=None,
@@ -550,6 +610,71 @@ def parse_args() -> argparse.Namespace:
         "reused from other runs.",
     )
     return p.parse_args()
+
+
+def select_tasks(
+    args: argparse.Namespace,
+    all_tasks: list[str],
+    coding_agent: str | None,
+    task_folder: Path,
+) -> list[str]:
+    """Freeze the ordered upstream IDs before any generation can fail."""
+    manifest = OUTPUT_DIR / "manifest.json"
+    record = json.loads(manifest.read_text()) if manifest.exists() else {}
+    saved = record.get("task_ids")
+    if args.task_ids_file is not None:
+        task_ids = [
+            t.strip() for t in args.task_ids_file.read_text().splitlines() if t.strip()
+        ]
+    elif args.task_ids is not None:
+        task_ids = [t.strip() for t in args.task_ids.split(",") if t.strip()]
+    elif saved is not None:
+        task_ids = saved
+    elif args.judge_only and args.limit is None:
+        raise SystemExit(
+            "No generation manifest. For legacy runs specify --task-ids-file, --task-ids or --limit."
+        )
+    else:
+        task_ids = all_tasks
+    if args.limit is not None:
+        if args.limit < 1:
+            raise SystemExit("--limit must be positive")
+        task_ids = task_ids[: args.limit]
+    if not task_ids or len(set(task_ids)) != len(task_ids):
+        raise SystemExit("Expected a non-empty selection of unique task IDs.")
+    unknown = sorted(set(task_ids) - set(all_tasks))
+    if unknown:
+        raise SystemExit(f"Unknown task ids (not in upstream tasks/): {unknown}")
+    if saved is not None and saved != task_ids:
+        raise SystemExit(
+            "Selection differs from the generation manifest. Use a new --run-tag."
+        )
+    if not args.judge_only:
+        # Upstream also reuses stage outputs from its own working directory.
+        # Neither source can establish the provenance of a legacy submission.
+        if saved is None and (
+            any(OUTPUT_DIR.glob("*/paper.md"))
+            or (task_folder.is_dir() and any(task_folder.iterdir()))
+        ):
+            raise SystemExit(
+                "Existing submissions or stage outputs have no generation manifest. "
+                "Use --judge-only with the original selection or a new --run-tag."
+            )
+        settings = {
+            "model": args.model,
+            "force_plan": args.force_plan,
+            "coding_agent": coding_agent,
+            "upstream": UPSTREAM_COMMIT,
+        }
+        if saved is not None and record.get("generation") != settings:
+            raise SystemExit(
+                "Generation settings differ or are unknown. Use a new --run-tag."
+            )
+        record["generation"] = settings
+    if saved is None:
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        manifest.write_text(json.dumps({**record, "task_ids": task_ids}, indent=2))
+    return task_ids
 
 
 def main() -> None:
@@ -567,63 +692,48 @@ def main() -> None:
     upstream = ensure_upstream()
     check_vendored_rubric()
 
+    all_tasks = list_upstream_tasks(upstream)
+    coding_agent = (
+        None if args.judge_only or args.force_plan else coding_agent_available()
+    )
+    folder_name = f"end2end_parity_{args.model.replace('/', '_').replace('-', '_')}"
+    if args.run_tag:
+        folder_name += f"_{args.run_tag}"
+    task_folder = upstream / folder_name
+    task_ids = select_tasks(args, all_tasks, coding_agent, task_folder)
+    slugs = [task_id.replace("_", "-") for task_id in task_ids]
     if args.judge_only:
-        summarize(judge_saved_papers(), f"JUDGE-ONLY RESULTS ({JUDGE_MODEL} judge):")
+        summarize(
+            slugs,
+            judge_saved_papers(slugs),
+            f"JUDGE-ONLY RESULTS ({JUDGE_MODEL} judge):",
+        )
         return
 
     patch_upstream_model_list(args.model)
-
-    all_tasks = list_upstream_tasks(upstream)
-    if args.task_ids_file:
-        task_ids = [
-            t.strip() for t in args.task_ids_file.read_text().splitlines() if t.strip()
-        ]
-    elif args.task_ids:
-        task_ids = [t.strip() for t in args.task_ids.split(",") if t.strip()]
-    else:
-        task_ids = None
-    if task_ids is not None:
-        missing = [t for t in task_ids if t not in all_tasks]
-        if missing:
-            raise SystemExit(f"Unknown task ids (not in upstream tasks/): {missing}")
-    else:
-        task_ids = all_tasks
-    if args.limit is not None:
-        task_ids = task_ids[: args.limit]
-
     print(f"Running upstream parity on {len(task_ids)} / {len(all_tasks)} tasks")
     print(f"Model: {args.model}  Judge: {JUDGE_MODEL}")
 
-    coding_agent = None if args.force_plan else coding_agent_available()
     if coding_agent:
         print(f"Coding agent CLI detected: {coding_agent}")
     else:
         print("No coding-agent CLI — will use experimental-plan fallback.")
 
-    folder_name = f"end2end_parity_{args.model.replace('/', '_').replace('-', '_')}"
-    if args.run_tag:
-        folder_name += f"_{args.run_tag}"
     prepare_task_folder(upstream, task_ids, folder_name)
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     rewards: dict[str, float | None] = {}
-
-    for task_id in task_ids:
+    for task_id, harbor_slug in zip(task_ids, slugs, strict=True):
         print(f"\n{'=' * 60}\nTask: {task_id}")
-        # Harbor slugs use hyphens; upstream stems use underscores.
-        harbor_slug = task_id.replace("_", "-")
-        cached = cached_reward(OUTPUT_DIR / harbor_slug)
-        if cached is not None:
-            rewards[harbor_slug] = cached
-            print(f"  Cached reward = {cached}")
-            continue
-        if args.skip_judge and (OUTPUT_DIR / harbor_slug / "paper.md").exists():
-            print("  Cached paper (unscored) — skipping generation.")
-            rewards[harbor_slug] = None
+        out_dir = OUTPUT_DIR / harbor_slug
+        if saved_submission(out_dir):
+            print("  Using saved submission — skipping generation.")
+            rewards[harbor_slug] = (
+                None if args.skip_judge else judge_submission(out_dir)
+            )
             continue
         try:
             reward = run_upstream_task(
-                upstream / folder_name / task_id,
+                task_folder / task_id,
                 args.model,
                 coding_agent,
                 harbor_slug,
@@ -631,12 +741,12 @@ def main() -> None:
             )
             rewards[harbor_slug] = reward
             print(f"  → reward = {reward}")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - record each upstream task failure
             print(f"  ERROR: {e}")
             rewards[harbor_slug] = None
 
     if args.skip_judge:
-        papers = sum(1 for slug in rewards if (OUTPUT_DIR / slug / "paper.md").exists())
+        papers = sum(saved_submission(OUTPUT_DIR / slug) for slug in rewards)
         print(f"\n{'=' * 60}")
         print(
             f"GENERATION PASS DONE ({args.model}): {papers}/{len(task_ids)} papers "
@@ -645,6 +755,7 @@ def main() -> None:
         return
 
     summarize(
+        slugs,
         rewards,
         f"PARITY RESULTS (upstream mlrbench @ {UPSTREAM_COMMIT[:7]}, "
         f"{args.model}, {JUDGE_MODEL} judge):",
