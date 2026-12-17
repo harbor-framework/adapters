@@ -94,7 +94,7 @@ Once published, replace `<org>` with the registry organization.
 harbor run -d "<org>/mlr-bench" -a oracle
 
 # Use a specific agent and model
-harbor run -d "<org>/mlr-bench" -a claude-code -m "anthropic/claude-sonnet-4-5"
+harbor run -d "<org>/mlr-bench" -a claude-code -m "anthropic/claude-sonnet-4-5-20250929"
 ```
 
 ### Using the Custom MLR-Agent
@@ -186,7 +186,7 @@ Full 201-task run, one per task per side, agent `openai/gpt-5.2`, judge `anthrop
 |-------|-------|--------|----------------|--------------|----------------------|--------------------|
 | mlr-agent | openai/gpt-5.2 | mean llm_judge_reward (superseded 9-dim rubric) | 1 | 201 (100%) | 0.6274 | 0.6417 |
 
-Under the same old rubric, `claude-code` + `claude-haiku-4-5` scored a mean of 0.6944 on a 10-task subset, and the static oracle papers scored a mean of 0.7507 across all 201 tasks. The original column came from `parity_runner.py`, which clones and calls upstream's official `mlrbench.agent.*` stage functions (see [theap06/mlrbench@harbor-parity](https://github.com/theap06/mlrbench/tree/harbor-parity)).
+Under the same old rubric, `claude-code` + `claude-haiku-4-5` scored a mean of 0.6944 on a 10-task subset, and the static oracle papers scored a mean of 0.7507 across all 201 tasks. The original column came from `parity_runner.py`, which clones and calls upstream's official `mlrbench.agent.*` stage functions (see [historical runner at 0cd6795](https://github.com/theap06/mlrbench/tree/0cd67952d99ac998b6dbc721438fa9b420396e66)).
 
 ### Reproduction
 
@@ -200,7 +200,7 @@ uv run --project src/mlr-bench --extra harbor harbor run \
   -c src/mlr-bench/mlr-bench_parity.yaml --job-name mlr-bench-parity-run1
 ```
 
-For the original side, use the runner in this PR. The [reproduction fork](https://github.com/theap06/mlrbench/tree/harbor-parity) documents the historical experiment.
+For the original side, use the commands below or the [pinned reproduction fork at e70c1c4](https://github.com/theap06/mlrbench/tree/e70c1c4981f1636d0720c196d997d29dcc07c7a4). Both copies use the same runner, judge and 50-task selection. Both the runner and Harbor agent default to `gpt-5.2-2025-12-11`.
 
 ```bash
 cd src/mlr-bench
@@ -254,10 +254,10 @@ uv sync --extra harbor   # also installs harbor==0.28.0 for the custom MlrBenchA
 Required environment variables (standard provider APIs):
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-... # for judge (claude-haiku-4-5)
+export ANTHROPIC_API_KEY=sk-ant-... # for judge (claude-haiku-4-5-20251001)
 ```
 
-Use Harbor 0.28.0 with Docker running. Harbor builds the agent image from `environment/Dockerfile` and the separate verifier from `tests/Dockerfile`. Run the offline tests with `uv run python -m unittest test_parity_runner test_submission`.
+Both the agent and separate verifier request 10,240 MB of storage each. Use Harbor 0.28.0 with Docker running. Harbor builds the agent image from `environment/Dockerfile` and the separate verifier from `tests/Dockerfile`. Run the offline tests with `uv run python -m unittest test_parity_runner test_submission`.
 
 ## Troubleshooting
 

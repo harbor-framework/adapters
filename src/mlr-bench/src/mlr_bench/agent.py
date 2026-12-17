@@ -262,7 +262,7 @@ class MlrBenchAgent(BaseAgent):
         environment: BaseEnvironment,
         context: AgentContext,
     ) -> None:
-        model = self.model_name or "openai/gpt-5-mini"
+        model = self.model_name or "openai/gpt-5.2-2025-12-11"
         self.logger.debug("MLR-Agent starting with model=%s", model)
 
         # Read workshop topic from container

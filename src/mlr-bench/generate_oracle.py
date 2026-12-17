@@ -32,9 +32,8 @@ sys.path.insert(0, str(_ADAPTER_DIR / "src"))
 
 ORACLE_PAPERS_DIR = _ADAPTER_DIR / "oracle_papers"
 
-# Generation model — chosen with reviewers (stronger than the gpt-5-mini used
-# for parity, and a different family from the claude-haiku-4-5 judge).
-MODEL = os.environ.get("MLR_ORACLE_MODEL", "gpt-5.2")
+# Applies only to newly generated papers. Existing static papers are preserved.
+MODEL = os.environ.get("MLR_ORACLE_MODEL", "gpt-5.2-2025-12-11")
 
 # Prompts match the previous runtime oracle so scoring stays comparable.
 SYSTEM_PROMPT = """\

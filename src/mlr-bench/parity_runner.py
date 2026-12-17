@@ -69,7 +69,7 @@ RUNS_DIR = _ADAPTER_DIR / "parity_runs"
 
 # Model used for the agent pipeline (must be reachable via the parity API).
 # Upstream's AVAILABLE_LLMS list is patched at runtime to include this name.
-MODEL = os.environ.get("MLR_PARITY_MODEL", "gpt-5-mini")
+MODEL = os.environ.get("MLR_PARITY_MODEL", "gpt-5.2-2025-12-11")
 # Per-request timeout (seconds) for upstream LLM calls and the judge.
 REQUEST_TIMEOUT_SEC = 300.0
 
