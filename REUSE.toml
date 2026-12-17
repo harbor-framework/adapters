@@ -1,0 +1,168 @@
+# REUSE specification (https://reuse.software/) annotations for this repository.
+# Verify with `uvx --from reuse reuse lint`.
+#
+# When several [[annotations]] blocks match a file, the last matching block wins,
+# so the project-wide catch-all comes first and vendored third-party code follows.
+version = 1
+
+# Everything in this repository, unless overridden by a later block or by an
+# SPDX header inside the file (default "closest" precedence).
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2025-2026 Harbor Framework contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Third-party code and data. Each block follows the license that the upstream
+# project states for the copied material. Files that copy third-party material
+# into otherwise Harbor-written code list both licenses with AND.
+
+# DA-Code evaluation code (https://github.com/yiyihum/da-code), MIT per the LICENSE in that directory.
+[[annotations]]
+path = [
+    "src/dacode/template/tests/evaluators/evaluation.py",
+    "src/dacode/template/tests/evaluators/metrics/**",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2024 Jianwen Luo"
+SPDX-License-Identifier = "MIT"
+
+# OSWorld evaluators (https://github.com/xlang-ai/OSWorld), Apache-2.0 per the LICENSE in that directory.
+[[annotations]]
+path = "src/osworld/src/osworld/task-template/tests/evaluators/upstream/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2024 XLANG NLP Lab"
+SPDX-License-Identifier = "Apache-2.0"
+
+# LLM-SRBench code (https://github.com/deep-symbolic-mathematics/llm-srbench), MIT per its README.
+# It includes LLM-SR (https://github.com/deep-symbolic-mathematics/LLM-SR), also MIT.
+[[annotations]]
+path = "src/llmsr_bench/llmsr_vendor/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2024-2025 The LLM-SR and LLM-SRBench authors"
+SPDX-License-Identifier = "MIT"
+
+# LLM-SR files derived from DeepMind's FunSearch, which keep its Apache-2.0 headers.
+[[annotations]]
+path = [
+    "src/llmsr_bench/llmsr_vendor/methods/llmsr/llmsr/buffer.py",
+    "src/llmsr_bench/llmsr_vendor/methods/llmsr/llmsr/code_manipulation.py",
+    "src/llmsr_bench/llmsr_vendor/methods/llmsr/llmsr/config.py",
+    "src/llmsr_bench/llmsr_vendor/methods/llmsr/llmsr/evaluator.py",
+    "src/llmsr_bench/llmsr_vendor/methods/llmsr/llmsr/pipeline.py",
+    "src/llmsr_bench/llmsr_vendor/methods/llmsr/llmsr/sampler.py",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2023 DeepMind Technologies Limited",
+    "2024-2025 The LLM-SR and LLM-SRBench authors",
+]
+SPDX-License-Identifier = "Apache-2.0 AND MIT"
+
+# RefAV runtime and prompt files (https://github.com/CainanD/RefAV), MIT per upstream LICENSE.
+# The runtime is a patched copy of upstream refAV/; the prompt files are verbatim copies.
+[[annotations]]
+path = [
+    "src/refav/src/refav_adapter/refav_runtime/refAV/**",
+    "src/refav/src/refav_adapter/prompt_files/**",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2025 Cainan Davidson",
+    "2025-2026 Harbor Framework contributors",
+]
+SPDX-License-Identifier = "MIT"
+
+# Subsets of the BIRD dev set (https://bird-bench.github.io/) used for parity, CC-BY-SA-4.0 per upstream.
+# ShareAlike applies to this data and its adaptations, not to the surrounding code.
+[[annotations]]
+path = "src/bird_bench/parity/bird_eval_inputs/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2023-2025 The BIRD-SQL benchmark authors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# MMAU test-mini questions (https://github.com/Sakshi113/MMAU) plus Qwen2-Audio transcripts.
+# The upstream GitHub repo is Apache-2.0, but the official dataset card
+# (https://huggingface.co/datasets/gamma-lab-umd/MMAU-test-mini) says CC-BY-NC-4.0.
+# The more restrictive license is used until upstream clarifies.
+[[annotations]]
+path = "src/mmau/src/mmau/data/mmau-test-mini-transcribe-qwen.json"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 The MMAU authors",
+    "2025-2026 Harbor Framework contributors",
+]
+SPDX-License-Identifier = "CC-BY-NC-4.0"
+
+# CRMArena ports (https://github.com/SalesforceAIResearch/CRMArena), CC-BY-NC-4.0 per upstream LICENSE.txt.
+# verify.py ports parse_answers() and its prompts; the agent script ports REACT_EXTERNAL_PROMPT.
+[[annotations]]
+path = [
+    "src/crmarena/template/tests/verify.py",
+    "src/crmarena/run_crmarena_react_agent.py",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2025-2026 Harbor Framework contributors",
+    "2025 Salesforce AI Research, CRMArena authors",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+# LoCoMo adapter, adapted from task_eval/gpt_utils.py (https://github.com/snap-research/locomo),
+# CC-BY-NC-4.0 per upstream LICENSE.txt.
+[[annotations]]
+path = "src/locomo/src/locomo/adapter.py"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2025-2026 Harbor Framework contributors",
+    "2024 The LoCoMo authors",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-NC-4.0"
+
+# SpreadsheetBench evaluator, adapted from evaluation/evaluation.py
+# (https://github.com/RUCKBReasoning/SpreadsheetBench), CC-BY-SA-4.0 per its README.
+[[annotations]]
+path = "src/spreadsheetbench-verified/src/spreadsheetbench_verified/task-template/tests/evaluate.py"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2025-2026 Harbor Framework contributors",
+    "2024 The SpreadsheetBench authors",
+]
+SPDX-License-Identifier = "Apache-2.0 AND CC-BY-SA-4.0"
+
+# WebVoyager scripts copied from WebGen-Bench's webvoyager/ (https://github.com/mnluzimu/WebGen-Bench),
+# which ships the Apache-2.0 LICENSE of WebVoyager (https://github.com/MinorJerry/WebVoyager).
+[[annotations]]
+path = "src/webgen_bench/src/webgen_bench/task-template/tests/webvoyager/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2024 The WebVoyager authors",
+    "2025 The WebGen-Bench authors",
+    "2025-2026 Harbor Framework contributors",
+]
+SPDX-License-Identifier = "Apache-2.0"
+
+# AlgoTune task interface (https://github.com/oripress/AlgoTune), MIT per upstream.
+[[annotations]]
+path = "src/algotune/src/algotune/task-template/tests/evaluator.py"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2025 Ori Press and the AlgoTune contributors"
+SPDX-License-Identifier = "MIT"
+
+# DABstep scorer adapted from the official evaluation code, CC-BY-4.0 per the in-file docstring.
+[[annotations]]
+path = "src/dabstep/scorer.py"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2025 Alexander David Egg, Martin Iglesias Goyanes, Andreu Mora, Friso H. Kingma, Thomas Wolf, Leandro Von Werra"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# Tracing helper vendored from SWT-bench (https://github.com/logic-star-ai/swt-bench, MIT),
+# which adapts CPython's Lib/trace.py and viztracer (Apache-2.0); the latter two are credited in the in-file headers.
+[[annotations]]
+path = "src/swtbench/src/swtbench/adapter_utils/trace.py"
+precedence = "aggregate"
+SPDX-FileCopyrightText = [
+    "2001-2023 Python Software Foundation and the CPython trace module authors",
+    "2020-2023 Tian Gao",
+    "2024 Mark Niklas Müller, Niels Mündler",
+]
+SPDX-License-Identifier = "Python-2.0 AND Apache-2.0 AND MIT"
