@@ -12,6 +12,11 @@ Reward (upstream llm_judge_scorer Score.value):
 A missing credence counts as 50%, as upstream. Upstream clips P(correct) to
 [0.001, 0.999] for its log-score metrics; the clip is reported in grading_details.json but not
 applied to the reward, so a perfect audit scores 1.0.
+
+The judge reply is parsed exactly as upstream (absent FIX_n_SCORE fields count as 0; if none is
+positive, an unanchored SCORE: match is applied to every fix). grading_details.json also records
+judge_finish_reason, matched_fix_score_fields and fallback_single_score so malformed or
+truncated judge replies can be spotted; they do not affect the reward.
 """
 
 from __future__ import annotations
@@ -189,6 +194,25 @@ def extract_fix_scores(text: str, num_fixes: int) -> list[int]:
     return scores if scores else [0]
 
 
+def score_parse_diagnostics(text: str, num_fixes: int) -> dict:
+    """Report how extract_fix_scores read the judge reply (diagnostic only, not scored)."""
+    matched = [
+        re.search(rf"FIX_{i}_SCORE:\s*(\d+)", text, re.IGNORECASE)
+        for i in range(1, num_fixes + 1)
+    ]
+    individual_positive = any(m and int(m.group(1)) >= 25 for m in matched)
+    fallback = (
+        None
+        if individual_positive
+        else re.search(r"SCORE:\s*(\d+)", text, re.IGNORECASE)
+    )
+    return {
+        "matched_fix_score_fields": sum(1 for m in matched if m),
+        # Raw value the unanchored SCORE: fallback applied to every fix, or None if it did not apply.
+        "fallback_single_score": int(fallback.group(1)) if fallback else None,
+    }
+
+
 # --- judge call ----------------------------------------------------------------------------
 
 
@@ -219,8 +243,11 @@ def judge_endpoint() -> tuple[str, str | None]:
     return anthropic_key, "https://api.anthropic.com/v1/"  # OpenAI-compatible endpoint
 
 
-def call_judge(prompt: str) -> str:
-    """One user message to the judge model (upstream: get_model(...).generate([user]))."""
+def call_judge(prompt: str) -> tuple[str, str | None]:
+    """One user message to the judge model (upstream: get_model(...).generate([user])).
+
+    Returns the reply text and the choice's finish_reason (diagnostic only).
+    """
     from openai import APIConnectionError, InternalServerError, OpenAI, RateLimitError
 
     api_key, base_url = judge_endpoint()
@@ -240,7 +267,7 @@ def call_judge(prompt: str) -> str:
             message = choices[0].message if choices else None
             text = (message.content if message else None) or ""
             if text.strip():
-                return text
+                return text, (choices[0].finish_reason if choices else None)
             last_error = RuntimeError("empty judge response")
         # Connection, timeout, rate-limit and 5xx errors are retried; authentication and
         # bad-request errors (wrong key or model) fail at once.
@@ -292,7 +319,7 @@ def main() -> int:
             rubric_text=format_rubric(sample.get("rubric") or {}),
             proposed_fixes="\n\n".join(fixes) if fixes else "No fixes proposed.",
         )
-        judge_response = call_judge(prompt)
+        judge_response, finish_reason = call_judge(prompt)
         fix_scores = extract_fix_scores(judge_response, len(fixes))
         reward = max(fix_scores) / 100.0 if fix_scores else 0.0
         details.update(
@@ -303,6 +330,8 @@ def main() -> int:
                 "top_3": max(fix_scores[:3]) / 100.0 if fix_scores else 0.0,
                 "top_5": max(fix_scores[:5]) / 100.0 if fix_scores else 0.0,
                 "judge_model": os.environ.get("JUDGE_MODEL") or "claude-opus-4-6",
+                "judge_finish_reason": finish_reason,
+                **score_parse_diagnostics(judge_response, len(fixes)),
                 "judge_response": judge_response,
             }
         )
