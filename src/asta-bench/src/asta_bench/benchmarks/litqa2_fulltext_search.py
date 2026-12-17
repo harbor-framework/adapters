@@ -60,7 +60,7 @@ def _load_search_data() -> dict:
 
 
 TASK_TOML_TEMPLATE = """\
-schema_version = "1.0"
+version = "1.0"
 
 [task]
 name = "{task_name}"
@@ -85,8 +85,11 @@ timeout_sec = 300
 # The shared paper_finder scorer makes upstream's anthropic/claude-haiku-4-5
 # JSON-repair call when the answer is not strict JSON.
 [verifier.env]
+OPENAI_API_KEY = "${{OPENAI_API_KEY:-}}"
+OPENAI_BASE_URL = "${{OPENAI_BASE_URL:-}}"
 ANTHROPIC_API_KEY = "${{ANTHROPIC_API_KEY:-}}"
 ANTHROPIC_BASE_URL = "${{ANTHROPIC_BASE_URL:-}}"
+JUDGE_MODEL = "${{JUDGE_MODEL:-anthropic/claude-haiku-4-5}}"
 
 [environment]
 build_timeout_sec = 600.0

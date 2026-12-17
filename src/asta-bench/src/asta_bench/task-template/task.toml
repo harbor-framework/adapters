@@ -1,6 +1,6 @@
 # Refer to https://harborframework.com/docs/task-format for more details.
 
-schema_version = "1.0"
+version = "1.0"
 
 # Skeleton only: each family builder under `asta_bench.benchmarks` emits the
 # real task.toml (including per-family timeouts); nothing here ships.

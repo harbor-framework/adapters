@@ -65,7 +65,7 @@ Write your final answer to `/app/answer.txt`: that JSON object and nothing else.
 
 
 TASK_TOML_TEMPLATE = """\
-schema_version = "1.0"
+version = "1.0"
 
 [task]
 name = "{task_name}"

@@ -43,7 +43,7 @@ _BRIDGE_EVAL_ARGS = INSPECT_DEFAULT_EVAL_ARGS + ["--sandbox", "local"]
 
 
 TASK_TOML_TEMPLATE = """\
-schema_version = "1.0"
+version = "1.0"
 
 [task]
 name = "{task_name}"

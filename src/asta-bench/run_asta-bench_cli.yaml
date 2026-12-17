@@ -7,7 +7,7 @@
 # MCP proxy inherits it.
 #
 # From the repository root:
-#   uv run --project src/asta-bench --with harbor==0.26.0 harbor run \
+#   uv run --project src/asta-bench --with harbor==0.26.0 --with 'supabase<3' harbor run \
 #     -c src/asta-bench/run_asta-bench_cli.yaml
 #
 # Required env vars:

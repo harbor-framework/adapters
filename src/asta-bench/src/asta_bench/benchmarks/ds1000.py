@@ -20,6 +20,7 @@ AstaBench's ds1000 rather than the standalone adapter's:
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import shutil
@@ -94,6 +95,16 @@ _DS1000_ADAPTER_CANDIDATES = (
     _HARBOR_DS1000_DIR / "src" / "ds1000" / "adapter.py",
 )
 _SPLITS_FILE = _THIS_DIR / "ds1000_splits.json"
+# Sibling files that shape the generated tasks.  A change there must be
+# reviewed (and these hashes updated) before it can alter AstaBench's tasks.
+_DS1000_SHA256 = {
+    "adapter.py": (
+        "5017287174664e486d5e7b2ba630506b17368d6fd4833f86b37a0f4e3a7236a0"
+    ),
+    "template/environment/Dockerfile": (
+        "672214cf1ad324f5a29c0b2bd5488d6a719020d6932d669c6b3719fcfef13057"
+    ),
+}
 
 
 def _load_ds1000_adapter_class():
@@ -109,6 +120,14 @@ def _load_ds1000_adapter_class():
             "This builder depends on it; ensure you're running from a full "
             "harbor-framework/adapters checkout."
         )
+    for rel, expected in _DS1000_SHA256.items():
+        actual = hashlib.sha256((module_path.parent / rel).read_bytes()).hexdigest()
+        if actual != expected:
+            raise RuntimeError(
+                f"{module_path.parent / rel} changed (sha256 {actual}). Check that "
+                "the AstaBench ds1000 tasks are still correct, then update "
+                "_DS1000_SHA256."
+            )
     spec = importlib.util.spec_from_file_location("harbor_ds1000_adapter", module_path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Cannot load spec for {module_path}")
@@ -149,7 +168,7 @@ def _patch_task_toml(
     agent_timeout = int(timeout_match.group(1)) if timeout_match else 900
 
     rewritten = f"""\
-schema_version = "1.0"
+version = "1.0"
 
 [task]
 name = "{task_name}"

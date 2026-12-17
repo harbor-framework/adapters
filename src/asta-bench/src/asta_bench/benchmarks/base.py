@@ -273,7 +273,7 @@ def with_separate_verifier(task_toml: str, artifacts: Iterable[str]) -> str:
     copies ``artifacts`` over from the agent's container at the same paths.
     Nothing else the agent did to its container reaches the verifier.
     """
-    head = 'schema_version = "1.0"\n'
+    head = 'version = "1.0"\n'
     verifier = "[verifier]\n"
     if not task_toml.startswith(head) or task_toml.count(verifier) != 1:
         raise ValueError("unexpected task.toml layout")

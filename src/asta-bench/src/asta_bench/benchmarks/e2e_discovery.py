@@ -51,7 +51,7 @@ _BRIDGE_EVAL_ARGS = INSPECT_DEFAULT_EVAL_ARGS + ["--sandbox", "local"]
 
 
 TASK_TOML_TEMPLATE = """\
-schema_version = "1.0"
+version = "1.0"
 
 [task]
 name = "{task_name}"
@@ -75,6 +75,8 @@ timeout_sec = 7200
 timeout_sec = 2400
 
 [verifier.env]
+OPENAI_API_KEY = "${{OPENAI_API_KEY:-}}"
+OPENAI_BASE_URL = "${{OPENAI_BASE_URL:-}}"
 ANTHROPIC_API_KEY = "${{ANTHROPIC_API_KEY:-}}"
 ANTHROPIC_BASE_URL = "${{ANTHROPIC_BASE_URL:-}}"
 JUDGE_MODEL = "${{JUDGE_MODEL:-{judge_model}}}"

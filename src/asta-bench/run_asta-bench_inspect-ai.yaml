@@ -4,13 +4,13 @@
 # runs inside the adapter's env (`--project`). From the repository root:
 #
 #   cd src/asta-bench && uv run asta-bench --output-dir ../../datasets/asta-bench/asta-bench-inspect-ai
-#   cd ../.. && uv run --project src/asta-bench --with harbor==0.26.0 harbor run -c src/asta-bench/run_asta-bench_inspect-ai.yaml
+#   cd ../.. && uv run --project src/asta-bench --with harbor==0.26.0 --with 'supabase<3' harbor run -c src/asta-bench/run_asta-bench_inspect-ai.yaml
 #
-# Parity ran on Daytona: `--with 'harbor[daytona]==0.26.0'` and
+# Parity ran on Daytona: `--with 'harbor[daytona]==0.26.0' --with 'daytona==0.232.0' --with 'supabase<3'` and
 #   -e daytona --override-memory-mb 8192 --override-storage-mb 10240 -n 20
 #
 # Or without a config file:
-#   uv run --project src/asta-bench --with harbor==0.26.0 harbor run -p datasets/asta-bench/asta-bench-inspect-ai \
+#   uv run --project src/asta-bench --with harbor==0.26.0 --with 'supabase<3' harbor run -p datasets/asta-bench/asta-bench-inspect-ai \
 #     --agent-import-path asta_bench.inspect_solver:InspectSolver \
 #     -m anthropic/claude-haiku-4-5
 #
