@@ -1,0 +1,38 @@
+[
+  {
+    "adapter_name": "vissearch-bench",
+    "adapter_builders": [
+      "Yuexi Pan (242panjose@gmail.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "test",
+        "size": 204,
+        "harness": "agent",
+        "supported_agents": [
+          "vissearch-react-parity-agent@0.1.0"
+        ],
+        "adaptable": true,
+        "notes": "Full English test split at Hugging Face revision a01927d6a0aa03552b607fd1f8b55558b2a84834."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 204,
+        "parity_benchmark_size": 15,
+        "parity_sampling_rate": 0.07352941176470588,
+        "registry_benchmark_size": 204,
+        "added_agents": [
+          "vissearch-react-parity-agent@0.1.0"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [
+          "vissearch-react-parity-agent@0.1.0"
+        ],
+        "parity_costs": null,
+        "notes": "Parity experiments have not yet run and require team agreement and API credentials."
+      }
+    ]
+  }
+]

@@ -1,0 +1,17 @@
+{
+  "model_profile": "profile.json",
+  "judge_profile": "judge-profile.json",
+  "agent_profile": "direct",
+  "category_name": "",
+  "domain": "",
+  "question_en": "",
+  "image_paths": [],
+  "agent_max_turns": 30,
+  "agent_max_tool_calls": 60,
+  "agent_max_tool_calls_per_turn": 4,
+  "search_requires_credentials": true,
+  "answer": "",
+  "accuracy_prompt": "",
+  "process_score_prompt": "",
+  "task_id": 0
+}
