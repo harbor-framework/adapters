@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "planbench",
+    "adapter_builders": [
+      "Yuxi Cheng (363165801+Yuxi-Cheng@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 15568,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "All checked-in plan-bench prompt records; documented upstream repairs required."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 15568,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": null,
+        "notes": "Not published; formal parity in progress on 1563 tasks with three runs per side planned. Original-side Codex integration and full Harbor oracle validation are complete; all 15568 oracle tasks passed with zero exceptions."
+      }
+    ]
+  }
+]
