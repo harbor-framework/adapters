@@ -236,10 +236,10 @@ class SciCodeVerifiedAdapter:
         if self._records is None:
             jsonl_path = self.data_dir / JSONL_FILENAME
             self._check_jsonl(jsonl_path)
-            self._records = {
-                r["problem_id"]: r
-                for r in (json.loads(line) for line in jsonl_path.open())
-            }
+            with jsonl_path.open(encoding="utf-8") as records:
+                self._records = {
+                    r["problem_id"]: r for r in map(json.loads, records)
+                }
         return self._records
 
     def _check_jsonl(self, jsonl_path: Path) -> None:
@@ -545,15 +545,21 @@ class SciCodeVerifiedAdapter:
             "RUN chmod 0755 /tests/test.sh\n"
         )
 
-    def _write_task_toml(self, task_dir: Path, record: dict) -> None:
-        template = (TEMPLATE_DIR / "task.toml").read_text()
+    @staticmethod
+    def _write_task_toml(task_dir: Path, record: dict) -> None:
+        template = (TEMPLATE_DIR / "task.toml").read_text(encoding="utf-8")
+        description = (
+            "Science problem converted from the SciCode-Verified corrected benchmark: "
+            + str(record.get("problem_name", ""))
+            + "."
+        )
         content = (
             template.replace("{task_id}", f"scicode-verified-{record['problem_id']}")
             .replace("{scicode_problem_id}", str(record["problem_id"]))
-            .replace("{problem_name}", str(record.get("problem_name", "")))
+            .replace("{problem_description_toml}", json.dumps(description, ensure_ascii=False))
             .replace("{scicode_num_steps}", str(len(record["sub_steps"])))
         )
-        (task_dir / "task.toml").write_text(content)
+        (task_dir / "task.toml").write_text(content, encoding="utf-8")
 
     def _gold_for(self, record: dict) -> dict[tuple[str, int], str]:
         """Return {(pid, idx): stripped gold code} for this problem's skip steps."""

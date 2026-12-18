@@ -10,7 +10,7 @@ artifacts = ["/app/solution.py"]
 # Stable per-task name, e.g. "scicode-bench/scicode-verified__scicode-verified-5".
 name = "scicode-bench/scicode-verified__{task_id}"
 version = "1.0"
-description = "Science problem converted from the SciCode-Verified corrected benchmark: {problem_name}."
+description = {problem_description_toml}
 authors = [
     { name = "Minyang Tian" },
     { name = "Luyu Gao" },
