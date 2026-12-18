@@ -1,0 +1,25 @@
+# One Harbor-only round with stock Claude Code. No continuation or restart wrapper.
+#   uv run --project src/inferencebench --with harbor==0.29.0 harbor run \
+#       -c src/inferencebench/inferencebench_stock.yaml --job-name ib-stock
+jobs_dir: jobs
+n_samples: 1
+timeout_multiplier: 1.0
+n_concurrent_trials: 1
+quiet: false
+retry:
+  max_retries: 0
+environment:
+  type: docker
+  delete: true
+agents:
+  - name: claude-code
+    model_name: anthropic/claude-sonnet-4-6
+    kwargs:
+      version: 2.1.258
+datasets:
+  - path: datasets/inferencebench-parity
+    task_names:
+      - inferencebench-a-mistral-7b-21-1337
+      - inferencebench-b-mistral-7b-21-1337
+      - inferencebench-c-mistral-7b-21-1337
+      - inferencebench-d-mistral-7b-21-1337

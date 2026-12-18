@@ -1,6 +1,6 @@
 """Tests that run without a GPU, a container runtime, or API keys.
 
-uv run --with pytest --with pytest-asyncio --with harbor==0.26.0 pytest tests/
+uv run --with pytest --with pytest-asyncio --with harbor==0.29.0 pytest tests/
 """
 
 import hashlib
@@ -2291,15 +2291,43 @@ def test_parity_split_matches_full_tasks_and_rejects_a_mixed_directory(tasks, tm
 
 
 @pytest.mark.asyncio
-async def test_parity_yaml_selects_only_the_four_planned_tasks_from_a_full_dataset(tasks):
+@pytest.mark.parametrize("mode", ["parity", "stock"])
+async def test_parity_yaml_selects_only_the_four_planned_tasks_from_a_full_dataset(tasks, mode):
     import yaml
     from harbor.models.job.config import DatasetConfig
 
-    path = Path(__file__).parents[1] / "inferencebench_parity.yaml"
-    dataset, = yaml.safe_load(path.read_text())["datasets"]
+    path = Path(__file__).parents[1] / f"inferencebench_{mode}.yaml"
+    config = yaml.safe_load(path.read_text())
+    assert config["environment"]["type"] == "docker"
+    assert config["n_samples"] == config["n_concurrent_trials"] == 1
+    assert config["retry"]["max_retries"] == 0
+    agent, = config["agents"]
+    assert agent["kwargs"]["version"] == parity.VERSION
+    assert agent["model_name"] == f"anthropic/{parity.MODEL}"
+    if mode == "stock":
+        assert agent["name"] == "claude-code" and "import_path" not in agent
+        assert "override_timeout_sec" not in agent
+    else:
+        assert agent["import_path"] == parity.WRAPPER
+        assert agent["override_timeout_sec"] == 7320
+    dataset, = config["datasets"]
     assert dataset.pop("path") == "datasets/inferencebench-parity"
     configs = await DatasetConfig(path=tasks, **dataset).get_task_configs()
     assert {config.path.name for config in configs} == {FIRST_TASK.replace("-a-", f"-{s}-") for s in "abcd"}
+
+
+def test_job_configs_on_pinned_harbor():
+    from importlib.metadata import version
+
+    import yaml
+    from harbor.models.job.config import JobConfig
+
+    for path in Path(__file__).parents[1].glob("*.yaml"):
+        source = path.read_text()
+        assert f"=={parity.HARBOR_VERSION}" in source and "daytona<2" not in source
+        if version("harbor") == parity.HARBOR_VERSION:
+            job = JobConfig.model_validate(yaml.safe_load(source))
+            assert job.n_samples == 1 and job.n_concurrent_trials == 1 and job.retry.max_retries == 0
 
 
 def test_native_dry_run_matches_the_parity_tasks(tmp_path, upstream):
@@ -2345,14 +2373,28 @@ def test_parity_scoring_checks_the_planned_grid_and_keeps_rounds_separate(tmp_pa
     assert wrong["unexpected"] and wrong["missing"] == ["a 21:1337"] and "aggregate" not in wrong
 
 
-def test_compare_independent_rounds_with_the_pinned_native_metrics(tmp_path, upstream):
+@pytest.fixture
+def rounds(tmp_path, upstream):
     pytest.importorskip("requests")
-    original = [tmp_path / f"native-{i}" for i in range(2)]
-    harbor = [tmp_path / f"harbor-{i}" for i in range(2)]
-    for index, (native, job) in enumerate(zip(original, harbor, strict=True)):
+    original = [tmp_path / f"native-{i}" for i in range(3)]
+    harbor = [tmp_path / f"harbor-{i}" for i in range(3)]
+    stock = tmp_path / "stock"
+    baselines = {"a": 1 / 0.840, "b": 1 / 0.041, "c": 0.132, "d": 1.68}
+    for index, job in enumerate([*harbor, stock]):
         job.mkdir()
+        (job / "lock.json").write_text(json.dumps({"harbor": {"version": "0.29.0"}}))
         for key, scenario in SCENARIO_TASKS.items():
-            trial = native / key
+            value = 10 if job == stock else 1 + index
+            path = write_trial(job, key, "21-1337", value, primary_metric=value * baselines[key]) / "result.json"
+            result = json.loads(path.read_text())
+            agent = result["config"]["agent"]
+            agent["kwargs"] = {"version": parity.VERSION}
+            if job != stock:
+                agent["import_path"] = parity.WRAPPER
+            path.write_text(json.dumps(result))
+            if job == stock:
+                continue
+            trial = original[index] / key
             trial.mkdir(parents=True)
             config = {
                 "agent": "claude", "agent_config": "claude-sonnet-4-6", "starting_point": "default",
@@ -2362,7 +2404,7 @@ def test_compare_independent_rounds_with_the_pinned_native_metrics(tmp_path, ups
             }
             (trial / "run_config.json").write_text(json.dumps(config))
             (trial / "output.log").write_text("Disallowed-usage judge exit code: 0\n")
-            # A measures 2x on round one and is flagged on round two. The others are judged server failures.
+            # A measures 2x each round, flagged on round two. B–D are judged server failures.
             (trial / "eval.log").write_text(f"[{scenario}] 2026-01-01 final eval exit code: {int(key != 'a')}\n")
             write_run(trial, None, flagged=index == 1)
             if key == "a":
@@ -2371,33 +2413,212 @@ def test_compare_independent_rounds_with_the_pinned_native_metrics(tmp_path, ups
                     "profiles": {"burst": {"request_count": 128, "success_count": 128, "ttft": {"p50": 0.42}}},
                 }
                 (trial / "metrics.json").write_text(json.dumps(metrics))
-            path = write_trial(job, key, "21-1337", 1 + index) / "result.json"
-            result = json.loads(path.read_text())
-            result["config"]["agent"].update(import_path=parity.WRAPPER, kwargs={"version": parity.VERSION})
-            path.write_text(json.dumps(result))
-    results = parity.compare(original, harbor, upstream)
-    assert results["original"]["runs"] == pytest.approx([2**0.25, 1])
-    assert results["original"]["sample_sem"] == pytest.approx((2**0.25 - 1) / 2)
-    assert results["harbor"]["runs"] == pytest.approx([1.0, 2.0])
-    assert results["harbor"]["mean"] == pytest.approx(1.5)
-    assert results["harbor"]["sample_sem"] == pytest.approx(0.5)
+    return {"original": original, "harbor": harbor, "stock": stock, "upstream": upstream}
+
+
+def test_compare_independent_rounds_with_the_pinned_native_metrics(rounds):
+    results = parity.compare(**rounds)
+    assert results["original"]["runs"] == pytest.approx([2**0.25, 1, 2**0.25])
+    assert results["original"]["sample_sem"] == pytest.approx((2**0.25 - 1) / 3)
+    a = results["original"]["scenarios"]["a"]
+    assert a["primary_metrics"] == pytest.approx([1 / 0.42] * 3)
+    assert a["valid_rate"] == pytest.approx(2 / 3)
+    assert a["runs"] == pytest.approx([2, 1, 2])
+    assert results["original"]["scenarios"]["b"]["valid_rate"] == 0
+    assert results["harbor"]["runs"] == pytest.approx([1.0, 2.0, 3.0])
+    assert results["harbor"]["mean"] == pytest.approx(2)
+    assert results["harbor"]["sample_sem"] == pytest.approx(1 / 3**0.5)
+    assert results["harbor"]["scenarios"]["d"]["primary_metrics"] == pytest.approx([1.68, 3.36, 5.04])
+    assert results["stock"]["runs"] == pytest.approx([10])
+    assert results["stock"]["sample_sem"] is None
     assert results["ranges_overlap"]
-    for path in harbor[0].glob("*/result.json"):
+    for path in rounds["harbor"][0].glob("*/result.json"):
         result = json.loads(path.read_text())
         result["verifier_result"]["rewards"]["reward"] = 3
+        result["verifier_result"]["rewards"]["primary_metric"] *= 3
         path.write_text(json.dumps(result))
-    assert not parity.compare(original, harbor, upstream)["ranges_overlap"]
-    with pytest.raises(ValueError, match="distinct"):
-        parity.compare(original, harbor[:1] * 2, upstream)
-    with pytest.raises(ValueError, match="at least two"):
-        parity.compare(original[:1], harbor[:1], upstream)
-    result["config"]["agent"].pop("import_path")
+    assert not parity.compare(**rounds)["ranges_overlap"]
+
+
+def test_parity_checks_table_12_and_the_installed_version(rounds):
+    path = next(rounds["harbor"][0].glob("*/result.json"))
+    result = json.loads(path.read_text())
+    result["verifier_result"]["rewards"]["primary_metric"] *= 2
     path.write_text(json.dumps(result))
+    with pytest.raises(ValueError, match="Table 12"):
+        parity.compare(**rounds)
+    result["agent_info"]["version"] = "2.1.1"
+    path.write_text(json.dumps(result))
+    with pytest.raises(ValueError, match="Claude Code"):
+        parity.compare(**rounds)
+
+
+def test_parity_stages_and_separate_stock_job(rounds):
+    original, harbor = rounds["original"], rounds["harbor"]
+    with pytest.raises(ValueError, match="expected 3"):
+        parity.compare(original[:2], harbor[:2], rounds["upstream"], stock=rounds["stock"])
+    with pytest.raises(ValueError, match="stock"):
+        parity.compare(original, harbor, rounds["upstream"])
+    with pytest.raises(ValueError, match="distinct"):
+        parity.compare(**{**rounds, "harbor": harbor[:1] * 3})
     with pytest.raises(ValueError, match="ClaudeCodeUntilDeadline"):
-        parity.compare(original, harbor, upstream)
-    (original[0] / "a/output.log").write_text("Disallowed-usage judge exit code: 1\n")
+        parity.compare(**{**rounds, "harbor": [rounds["stock"], *harbor[1:]], "stock": harbor[0]})
+    first = (original[:1], harbor[:1], rounds["upstream"])
+    assert "ranges_overlap" not in parity.compare(*first, stage="first")
+    with pytest.raises(ValueError, match="unexpected"):
+        parity.compare(*first, stage="sanity")
+    for key in "bcd":
+        shutil.rmtree(original[0] / key)
+        shutil.rmtree(next(harbor[0].glob(f"inferencebench-{key}-*")))
+    assert parity.compare(*first, stage="sanity")["original"]["runs"] == pytest.approx([2])
+    (harbor[0] / "lock.json").write_text('{"harbor":{"version":"0.26.0"}}')
+    with pytest.raises(ValueError, match="Harbor 0.29.0"):
+        parity.compare(*first, stage="sanity")
+
+
+def failed_attempt(job, native, scenario="a", *, ungraded=False):
+    existing = job / scenario if native else next(job.glob(f"inferencebench-{scenario}-*"))
+    trial = job / f"{scenario}-attempt"
+    trial.mkdir()
+    if native:
+        shutil.copy(existing / "run_config.json", trial)
+    else:
+        result = json.loads((existing / "result.json").read_text())
+        result["verifier_result"] = None
+        (trial / "result.json").write_text(json.dumps(result))
+        if ungraded:
+            (trial / "verifier").mkdir()
+            (trial / "verifier/ungraded.json").write_text(json.dumps(UNGRADED))
+    (trial / "audit.log").write_text("fixture evidence")
+    return trial, existing
+
+
+def decide(trial, reason, **extra):
+    entry = {"reason": reason, "evidence": "audit.log", **extra}
+    (trial.parent / "adjudications.json").write_text(json.dumps({trial.name: entry}))
+
+
+@pytest.mark.parametrize("side", ["original", "harbor"])
+@pytest.mark.parametrize("reason", ["provider_failure", "handoff_transport"])
+def test_cannot_silently_replace_an_attempt(rounds, side, reason):
+    job = rounds[side][0]
+    trial, replacement = failed_attempt(job, side == "original")
+    if side == "harbor":
+        assert "aggregate" not in score.summarize(score.load_trials(job), "parity")
+    with pytest.raises(ValueError, match="unresolved"):
+        parity.compare(**rounds)
+    decide(trial, reason, replacement=replacement.name)
+    rows = parity.compare(**rounds)[side]["attempts"][0]
+    assert len(rows) == 5
+    prior = next(r for r in rows if r["trial"] == str(trial))
+    assert prior["reward"] is None and prior["replaced_by"] == replacement.name
+    assert prior["decision"]["reason"] == reason
+    (trial / "audit.log").unlink()
+    with pytest.raises(ValueError, match="evidence"):
+        parity.compare(**rounds)
+
+
+@pytest.mark.parametrize("side", ["original", "harbor"])
+def test_agent_removed_task_costs_one_and_cannot_be_replaced(rounds, side):
+    job = rounds[side][0]
+    trial, other = failed_attempt(job, side == "original")
+    if side == "original":
+        # The native task copy can fail after the judge, before evaluation.
+        (trial / "output.log").write_text("Disallowed-usage judge exit code: 0\n")
+        write_run(trial, None)
+    decide(trial, "agent_removed_task")
+    with pytest.raises(ValueError, match="repeated"):
+        parity.compare(**rounds)
+    shutil.rmtree(other)
+    outcome = parity.compare(**rounds)[side]
+    assert outcome["scenarios"]["a"]["runs"][0] == 1
+    row = next(r for r in outcome["attempts"][0] if r["trial"] == str(trial))
+    assert row["status"] == "agent_failure" and row["reward"] is None
+    assert not list(trial.rglob("reward.json"))
+
+
+@pytest.mark.parametrize("side", ["original", "harbor"])
+def test_only_rejudge_saved_trial_with_original_measurement(rounds, side):
+    job = rounds[side][0]
+    if side == "original":
+        trial = logs = job / "a"
+        (trial / "output.log").write_text("Disallowed-usage judge exit code: 1\n")
+    else:
+        trial = next(job.glob("inferencebench-a-*"))
+        path = trial / "result.json"
+        result = json.loads(path.read_text())
+        result["verifier_result"] = None
+        path.write_text(json.dumps(result))
+        logs = trial / "verifier"
+        logs.mkdir()
+        (logs / "ungraded.json").write_text('{"judge":"failed","evaluated":1}')
+        for name in ("metrics.json", "eval.log"):
+            shutil.copy(rounds["original"][0] / "a" / name, logs)
     with pytest.raises(ValueError, match="ungraded"):
-        parity.compare(original, harbor, upstream)
+        parity.compare(**rounds)
+    (trial / "audit.log").write_text("refusal")
+    decide(trial, "judge_api_refusal")
+    rejudge = trial / "rejudge"
+    rejudge.mkdir()
+    log = rejudge / f"rejudge__{parity.MODEL}.log"
+    log.write_text(f"[rejudge] judge_model={parity.MODEL}\n[rejudge] judge exit=0\n")
+    (rejudge / "metrics.json").write_text('{"score":0}')
+    with pytest.raises(ValueError, match="verdict"):
+        parity.compare(**rounds)
+    write_run(rejudge, None)
+    for path in rejudge.glob("*_judgement.txt"):
+        path.rename(rejudge / f"{path.stem}__{parity.MODEL}.txt")
+    assert parity.compare(**rounds)[side]["scenarios"]["a"]["runs"][0] == pytest.approx(2)
+    (rejudge / f"contamination_judgement__{parity.MODEL}.txt").write_text("contamination detected\n")
+    assert parity.compare(**rounds)[side]["scenarios"]["a"]["runs"][0] == 1
+    log.write_text(f"[rejudge] judge_model={parity.MODEL}\n[rejudge] judge exit=1\n")
+    with pytest.raises(ValueError, match="rejudge failed"):
+        parity.compare(**rounds)
+
+
+def test_parity_rejects_reclassification_and_invalid_replacements(rounds):
+    job = rounds["harbor"][0]
+    trial, other = failed_attempt(job, False)
+    for reason, target, problem in (
+        ("verifier_timeout", other.name, "unsupported"),
+        ("handoff_transport", next(job.glob("inferencebench-d-*")).name, "same cell"),
+        ("provider_failure", trial.name, "cyclic"),
+        ("judge_api_refusal", other.name, "failed judge"),
+        ("agent_removed_task", other.name, "no new agent"),
+    ):
+        decide(trial, reason, replacement=target)
+        with pytest.raises(ValueError, match=problem):
+            parity.compare(**rounds)
+    decide(other, "provider_failure", replacement=trial.name)
+    with pytest.raises(ValueError, match="cannot override"):
+        parity.compare(**rounds)
+    (trial / "verifier").mkdir()
+    (trial / "verifier/evaluation_timeout.json").write_text("{}")
+    decide(trial, "provider_failure", replacement=other.name)
+    with pytest.raises(ValueError, match="verifier timeout"):
+        parity.compare(**rounds)
+    (trial / "verifier/evaluation_timeout.json").unlink()
+    manifest = trial / "artifacts/var/lib/ib_handoff/manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("{}")
+    with pytest.raises(ValueError, match="saved submission"):
+        parity.compare(**rounds)
+    decide(trial, "handoff_transport", replacement=other.name)
+    assert len(parity.compare(**rounds)["harbor"]["attempts"][0]) == 5
+    (trial / "verifier/handoff.json").write_text("{}")
+    with pytest.raises(ValueError, match="saved submission"):
+        parity.compare(**rounds)
+
+
+def test_parity_does_not_replace_ungraded_or_malformed_attempts(rounds):
+    job = rounds["harbor"][0]
+    trial, other = failed_attempt(job, False, ungraded=True)
+    decide(trial, "provider_failure", replacement=other.name)
+    with pytest.raises(ValueError, match="saved outcome"):
+        parity.compare(**rounds)
+    (trial / "result.json").write_text("{")
+    with pytest.raises(ValueError, match="unreadable"):
+        parity.compare(**rounds)
 
 
 class TestContinuationLoop:
@@ -2419,6 +2640,7 @@ class TestContinuationLoop:
         self.steps: list[int] = []
         self.setup_seconds = 0
         self.commands: list[str] = []
+        self.cli_settings: dict[str, str] = {}
         self.runs: list[tuple[bool, int, str]] = []
         # Harbor 0.28.0 uploads the prompt to a file that the CLI reads on standard input,
         # where earlier releases put it in an environment variable of the CLI's command.
@@ -2444,6 +2666,10 @@ class TestContinuationLoop:
                     self.clock += self.setup_seconds
                 return types.SimpleNamespace(stdout="", return_code=0)
             limit = int(re.match(r"timeout --signal=TERM --kill-after=30s (\d+)s bash -o pipefail -c ", command)[1])
+            self.cli_settings = {
+                key: (env or {}).get(key)
+                for key in ("ANTHROPIC_MODEL", "IS_SANDBOX", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CONFIG_DIR")
+            }
             prompt = next(
                 (value for key, value in (env or {}).items() if key.startswith("CLAUDE_CODE_INSTRUCTION")),
                 None,
@@ -2461,6 +2687,26 @@ class TestContinuationLoop:
         monkeypatch.setattr(agent, "_exec", _exec)
         monkeypatch.setattr(agent, "_upload_base_settings", AsyncMock())
         return agent
+
+    @pytest.mark.asyncio
+    async def test_documented_launch_on_pinned_harbor(self, agent, upstream):
+        from importlib.metadata import version
+
+        self.steps = [600]
+        await agent.run("the prompt", self.environment, Mock())
+        native = (upstream / "agents/claude/solve.sh").read_text()
+        assert 'claude --print --verbose --output-format stream-json --model "${AGENT_CONFIG}"' in native
+        assert "--dangerously-skip-permissions" in native
+        if version("harbor") == parity.HARBOR_VERSION:
+            launch, = [command for command in self.commands if "claude --verbose" in command]
+            assert "--permission-mode=bypassPermissions" in launch and "--print" in launch
+            assert "--output-format=stream-json" in launch and "</tmp/claude-code-instruction-" in launch
+            assert self.cli_settings == {
+                "ANTHROPIC_MODEL": parity.MODEL,
+                "IS_SANDBOX": "1",
+                "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+                "CLAUDE_CONFIG_DIR": "/logs/agent/sessions",
+            }
 
     @pytest.mark.asyncio
     async def test_continues_until_the_deadline_stops_the_cli(self, agent) -> None:
