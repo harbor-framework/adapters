@@ -120,7 +120,7 @@ Not yet run. This will be discussed with the Harbor team.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|
-| \<agent\>@\<agent_version\> | \<model\> | accuracy / F1 / MAD | \<n\> | 16,820 tasks | \<x% ± y%\> | \<x% ± y%\> |
+| \<agent\>@\<agent_version\> | \<model\> | Accuracy / MAD / F1 | \<n\> | 16,820 tasks | \<x% ± y%\> | \<x% ± y%\> |
 
 ## Oracle Verification
 
