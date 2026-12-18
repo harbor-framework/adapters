@@ -92,21 +92,21 @@ Available flags:
 
 ## Comparison with Original Benchmark (Parity)
 
-> **Important Distinction (Reference-Solution Differential Validation vs. Model Parity)**: The 100% pass rate across 25 tasks reported below represents **reference-solution differential validation** (confirming verifier correctness and reference implementation agreement against test fuzzer outputs). Independent model parity (e.g. running an agent like Claude Code or Codex) and valid artifact upload to Hugging Face will be coordinated with the Harbor maintainers per their onboarding guidance.
+**Matched agent parity has not been run.** The historical 25-task
+reference-solution checks are not model evaluations and do not establish
+oracle acceptance of the current 157-task dataset. The earlier stored
+reference-only records are available in [the historical revision](https://github.com/harbor-framework/adapters/blob/4c2903d94b32af8c6ed225332daf7b30b176dfc3/src/biocoder/parity_experiment.json), not used as parity.
 
-| Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
-|---|---|---|---|---|---|---|
-| oracle | reference | Pass Rate | 3 | 25 | 1.0 ± 0.0 | 1.0 ± 0.0 |
-
-Parity is established by verifying that the author reference implementation achieves 100% pass rate under differential testing against the fuzzer test suite, reproducing upstream ground-truth performance.
-
-To reproduce the adapter parity run:
-```bash
-uv run harbor run -c src/biocoder/run_biocoder_oracle.yaml
-```
+The scope, upstream revision, environment and evidence requirements for a
+registry submission remain under review. No full-set oracle pass is claimed.
 
 ## Notes & Caveats
 
+- **Known verifier limitations**: The current task template runs grading
+  in the task environment. Recent review also found that a reference
+  execution failure can be reported as zero. A failed reference or an
+  invalid environment is not evidence that the submitted answer is wrong.
+  Do not use this revision's scores for registry acceptance or parity.
 - **Network Mode**: Tasks run with `network_mode = "public"` matching standard Harbor Docker environment execution. All required bioinformatics packages are pre-installed inside the container image.
 - **Resource Requirements**: Standard tasks require 1 CPU core and 4GB RAM. Verifier timeout is set to 300 seconds.
 

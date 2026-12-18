@@ -18,16 +18,14 @@
       {
         "split": "test",
         "adapted_benchmark_size": 157,
-        "parity_benchmark_size": 25,
-        "parity_sampling_rate": 0.1592,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
         "registry_benchmark_size": 157,
         "added_agents": [],
-        "parity_matching_agents": [
-          "oracle@1.0+reference"
-        ],
+        "parity_matching_agents": [],
         "parity_unmatching_agents": null,
-        "parity_costs": "$0",
-        "notes": "Evaluated using randomized differential testing fuzzer against author reference solutions with 100% oracle pass rate."
+        "parity_costs": null,
+        "notes": "Historical 25-task reference-only records are not matched agent parity or a current full-set oracle result. Registry acceptance is pending."
       }
     ]
   }
