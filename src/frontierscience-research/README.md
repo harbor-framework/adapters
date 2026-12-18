@@ -1,6 +1,6 @@
 # FrontierScience-Research → Harbor Adapter
 
-**Status.** The oracle passes on all 60 tasks in Harbor 0.26.0 with a separate verifier. Parity has not been run yet; see [Comparison with Original Benchmark](#comparison-with-original-benchmark-parity).
+**Status.** The oracle passes on all 60 tasks in Harbor 0.29.0 with a separate verifier. Parity has not been run yet; see [Comparison with Original Benchmark](#comparison-with-original-benchmark-parity).
 
 ## Overview
 
@@ -139,34 +139,38 @@ uv run --with pytest --with anthropic==2.8.0 pytest tests -q
 
 ## Comparison with Original Benchmark (Parity)
 
-Parity has not been run. The plan below is still to be agreed with the Harbor team:
+Parity has not been run. The proposed plan below is waiting for the Harbor team's confirmation:
 
-- **Original side:** `inspect_evals/frontierscience` with `format=research`, on a fork that runs the same agent as the Harbor side with the same instruction text (Scenario 2), unless the team prefers another setup.
-- **Judge:** the same judge model and settings on both sides (`grader_model` in inspect_evals, `JUDGE_MODEL` / `JUDGE_EFFORT` / `JUDGE_MAX_TOKENS` here). Which judge to use is an open question; the paper used GPT-5 with high reasoning.
+- **Agent and model:** Claude Code with DeepSeek's `deepseek-flash` model (served by DeepSeek-V4.1-Flash-1214), called through DeepSeek's Anthropic-compatible API (`https://api.deepseek.com/anthropic`). Both sides use the same Claude Code version. Claude Code's WebSearch and WebFetch tools are disabled on both sides (in Harbor, the agent's `disable_web_search` option), on top of the instruction's no-internet rule. The runs are self-funded.
+- **Original side:** a fork of `inspect_evals/frontierscience` (`format=research`) that runs the same agent and model with the same instruction text (Scenario 2).
+- **Judge:** `claude-sonnet-5-5` with effort `high` and `max_tokens` 64000 on both sides (`grader_model` in inspect_evals; `JUDGE_MODEL` / `JUDGE_EFFORT` / `JUDGE_MAX_TOKENS` here). The paper used GPT-5 with high reasoning.
 - **Unfinished judge replies:** both sides use the same rule. inspect_evals' research scorer parses whatever text the grader returns and does not check its stop reason, so the parity fork adds the check used here: a grader reply that stops for `max_tokens` (or any reason other than a finished turn) is retried, and if it still does not finish, the sample is left unscored and rerun instead of being scored. The grader's `max_tokens` is set to the same value on both sides.
-- **Tasks:** all 60. The benchmark is small, so no parity subset is needed.
+- **Tasks and runs:** all 60 tasks, 3 runs per side. The benchmark is small, so no parity subset is needed.
 - **Metrics:** the headline is the success rate, the share of tasks with at least 7 of 10 points, as in the paper. Mean score (points / 10) is reported as a secondary metric. Both are given as mean ± sample SEM over runs. On the original side, inspect_evals' built-in metric is the mean score, so the success rate is computed from each sample's `raw_points` in the inspect log (a pass is `raw_points >= 7`).
+- **Artifacts:** every trial's answer, agent logs and `grading.json` are uploaded to Hugging Face, so the trials can be regraded without rerunning the agent.
 
-Commands, to be finalized with the plan (one invocation per run):
+Harbor-side command, to be checked in a 5-task pilot before the full runs (one invocation per run). The DeepSeek URL and key go to the agent only (`--ae`), so the verifier keeps calling the Anthropic API for the judge:
 
 ```bash
-# Harbor side, from the repository root
-export JUDGE_MODEL=<judge model> JUDGE_EFFORT=<effort>
-harbor run -p datasets/frontierscience-research -a <agent> -m "<model>"
-
-# Original side: inspect_evals research format with the same judge
-# (the agent and the instruction paragraph are added on the parity fork)
-inspect eval inspect_evals/frontierscience -T format=research -T grader_model=<judge model> --model <model>
+# from the repository root; ANTHROPIC_API_KEY (judge) in .env
+export JUDGE_MODEL=claude-sonnet-5-5 JUDGE_EFFORT=high JUDGE_MAX_TOKENS=64000
+harbor run -p datasets/frontierscience-research --env-file .env \
+  -a claude-code -m deepseek/deepseek-flash \
+  --ae ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic \
+  --ae ANTHROPIC_AUTH_TOKEN="$DEEPSEEK_API_KEY" \
+  --ak disable_web_search=true
 ```
+
+The original-side command will be added with the parity fork.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|
-| TBD | TBD | Success rate, points ≥ 7 (headline) | TBD | 60 | pending | pending |
-| TBD | TBD | Mean score (points / 10) | TBD | 60 | pending | pending |
+| claude-code (planned) | deepseek-flash (planned) | Success rate, points ≥ 7 (headline) | 3 (planned) | 60 | pending | pending |
+| claude-code (planned) | deepseek-flash (planned) | Mean score (points / 10) | 3 (planned) | 60 | pending | pending |
 
-**Oracle check (not parity).** Harbor 0.26.0, separate verifier, Docker 28.3.2 on macOS arm64, 8 concurrent trials, judge `claude-sonnet-5-5` with effort `high`: 60 trials, 0 exceptions, `reward` 1.000 and mean `score` 0.9996. 59 tasks scored 10/10 and one scored 9.75 (see Notes & Caveats). The judge refused none of the 60 tasks, including the 20 biology tasks. An earlier run on Harbor 0.25.0, with grading in the agent's container, gave the same `reward` of 1.000 and a mean `score` of 0.999.
+**Oracle check (not parity).** Harbor 0.29.0, separate verifier, Docker 28.3.2 on macOS arm64, 8 concurrent trials, judge `claude-sonnet-5-5` with effort `high`: 60 trials, 0 exceptions, `reward` 1.000 and mean `score` 0.997. 56 tasks scored 10/10 and four scored 9.5 or 9.75, all well above the pass mark of 7 (see Notes & Caveats). The judge refused none of the 60 tasks, including the 20 biology tasks, and every judge reply finished normally. Earlier full runs gave the same `reward` of 1.000: on Harbor 0.26.0 with the separate verifier (mean `score` 0.9996) and on Harbor 0.25.0 with grading in the agent's container (0.999).
 
-To check that the separate verifier can also fail a submission, one task (`biology-824508b0`) was graded three ways:
+To check that the separate verifier can also fail a submission, one task (`biology-824508b0`) was graded three ways on Harbor 0.29.0 (the same results as on 0.26.0):
 
 | Submission | Judge points | `reward` | `score` |
 |---|---|---|---|
@@ -190,12 +194,14 @@ The rule is enforced only by the prompt, so trajectories should be checked for w
 
 **Judge.** The paper's judge is GPT-5 with high reasoning effort. inspect_evals grades with the model under test unless `grader_model` is set. This adapter defaults to `claude-sonnet-5-5` with effort `high`, which was used to validate the oracle. Scores are comparable only under the same judge. The grader supports only the Anthropic API.
 
-**Judge refusals and cut-off replies.** A refusal, or a reply cut off at `max_tokens`, is retried twice. If all three attempts are unfinished, the trial ends in a verifier error and is not scored, so these cases stay visible instead of becoming silent zeros or passes. For the same reason the API's server-side refusal fallback, which would silently switch to another model, is not enabled. In the verification runs so far (122 judge calls, including both full oracle runs) every reply finished normally; the longest used 4,007 of the 64,000 output tokens.
+**Judge refusals and cut-off replies.** A refusal, or a reply cut off at `max_tokens`, is retried twice. If all three attempts are unfinished, the trial ends in a verifier error and is not scored, so these cases stay visible instead of becoming silent zeros or passes. For the same reason the API's server-side refusal fallback, which would silently switch to another model, is not enabled. In the verification runs so far (184 judge calls across three full oracle runs and the single-task checks, not counting a deliberate truncation test) every reply finished normally; the longest used 4,755 of the 64,000 output tokens.
 
-**Oracle answers.** The release has no reference solutions. The 59 answers in `oracle_solutions/` were written for this adapter with AI assistance against each task's rubric. Each answer was then reviewed item by item against its rubric and revised where needed. Where a rubric item asks for a specific expression or value, the answer states it as the rubric does, even where the rubric looks wrong (see below), because the judge prompt treats the rubric as the gold standard. The answers are therefore an answer key for the rubrics, not a vetted set of scientific solutions. Across the oracle runs, two tasks have scored below 10:
+**Oracle answers.** The release has no reference solutions. The 59 answers in `oracle_solutions/` were written for this adapter with AI assistance against each task's rubric. Each answer was then reviewed item by item against its rubric and revised where needed. Where a rubric item asks for a specific expression or value, the answer states it as the rubric does, even where the rubric looks wrong (see below), because the judge prompt treats the rubric as the gold standard. The answers are therefore an answer key for the rubrics, not a vetted set of scientific solutions. Across the three full oracle runs (Harbor 0.25.0, 0.26.0, 0.29.0), four tasks have scored below 10, none below 9.5:
 
-- `chemistry-845a3693`: the rubric's carbon numbering is ambiguous. The same answer has scored both 10 and 9.75, so the difference is judge variance.
-- `physics-bc82c611` (9.75 in every full run): the answer gives a physically consistent τ(Ψ), while the rubric's expression omits the 1/Γ term.
+- `physics-bc82c611` (9.75, 9.75, 9.5): the answer gives a physically consistent τ(Ψ), while the rubric's expression omits the 1/Γ term.
+- `chemistry-845a3693` (9.75, 10, 9.75): the rubric's carbon numbering is ambiguous, and the judge varies on the bead assignment.
+- `physics-7fbca2d0` (10, 10, 9.5): in the last run the judge marked down the excited-state values as unverifiable. This is judge variance on the same answer.
+- `physics-bf7d23f3` (10, 10, 9.5): in the last run the judge noted that the answer states the real-part equations without deriving them and defines the phase difference with the opposite sign to the problem.
 
 **Rubric defects.** Rubrics are used exactly as released. They are not patched for two reasons: the judge prompt treats the rubric as the gold standard, and a patched rubric would no longer match the original benchmark or the parity side. While the oracle answers were being written, the issues below were flagged in 33 problems or rubrics. They have not been confirmed with the authors and have not been reported upstream yet.
 
@@ -244,7 +250,7 @@ The rule is enforced only by the prompt, so trajectories should be checked for w
 
 ## Installation / Prerequisites
 
-- Docker, and Harbor 0.25.0 or later for separate verification and artifact transfer (tested with 0.26.0).
+- Docker, and Harbor 0.25.0 or later for separate verification and artifact transfer (tested with 0.26.0 and 0.29.0).
 - [uv](https://docs.astral.sh/uv/) for the adapter package: `cd src/frontierscience-research && uv sync`. The adapter itself uses only the standard library.
 - Network access to Hugging Face when generating tasks, to PyPI when building the task image, and to the judge API at verification time.
 - An Anthropic API key with access to the judge model in `ANTHROPIC_API_KEY`. `ANTHROPIC_BASE_URL`, `JUDGE_MODEL`, `JUDGE_EFFORT` and `JUDGE_MAX_TOKENS` are optional.

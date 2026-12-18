@@ -2,7 +2,7 @@
 # The verifier calls an LLM judge (default claude-sonnet-5-5), so ANTHROPIC_API_KEY
 # must be set in the shell that runs `harbor run` (see README).
 jobs_dir: jobs
-n_attempts: 1
+n_samples: 1
 timeout_multiplier: 1.0
 orchestrator:
   type: local
