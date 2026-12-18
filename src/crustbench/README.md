@@ -149,6 +149,7 @@ ls ../../datasets/crustbench/
 
 ```bash
 # Generate specific projects by source ID (case-sensitive project names from CBench)
+# Exits with status 1 if any requested ID is unknown or fails to generate
 python run_adapter.py \
   --no-clone-crustbench \
   --crustbench-root /tmp/crustbench \

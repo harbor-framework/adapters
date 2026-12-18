@@ -173,6 +173,10 @@ class CRUSTBenchAdapter:
             if not h_files:
                 h_files = list(project_dir.glob("*.h"))
 
+            # Sort by relative POSIX path so output doesn't depend on filesystem order.
+            c_files.sort(key=lambda f: f.relative_to(project_dir).as_posix())
+            h_files.sort(key=lambda f: f.relative_to(project_dir).as_posix())
+
             # Find corresponding RBench files (directory names differ slightly across datasets)
             rbench_project = _find_rbench_project(project_name)
             interface_files = []
@@ -181,11 +185,13 @@ class CRUSTBenchAdapter:
             if rbench_project and rbench_project.exists():
                 interface_dir = rbench_project / "src" / "interfaces"
                 if interface_dir.exists():
-                    interface_files = list(interface_dir.glob("*.rs"))
+                    interface_files = sorted(
+                        interface_dir.glob("*.rs"), key=lambda f: f.name
+                    )
 
                 test_bin_dir = rbench_project / "src" / "bin"
                 if test_bin_dir.exists():
-                    test_files = list(test_bin_dir.glob("*.rs"))
+                    test_files = sorted(test_bin_dir.glob("*.rs"), key=lambda f: f.name)
 
             self._records[source_id] = {
                 "id": source_id,
@@ -452,7 +458,10 @@ class CRUSTBenchAdapter:
 
                     # Re-export from interfaces for convenience
                     new_content += "\n\n// Re-export interfaces for convenience\n"
-                    for iface_file in (rbench_dest / "src" / "interfaces").glob("*.rs"):
+                    for iface_file in sorted(
+                        (rbench_dest / "src" / "interfaces").glob("*.rs"),
+                        key=lambda f: f.name,
+                    ):
                         if iface_file.stem != "mod":
                             new_content += f"pub use interfaces::{iface_file.stem};\n"
 
@@ -465,7 +474,9 @@ class CRUSTBenchAdapter:
                     if not mod_rs.exists():
                         # Create mod.rs that declares all modules in interfaces/
                         modules = []
-                        for rs_file in interfaces_dir.glob("*.rs"):
+                        for rs_file in sorted(
+                            interfaces_dir.glob("*.rs"), key=lambda f: f.name
+                        ):
                             if rs_file.stem != "mod":
                                 modules.append(f"pub mod {rs_file.stem};")
                         if modules:

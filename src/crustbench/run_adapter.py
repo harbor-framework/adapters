@@ -156,6 +156,7 @@ def _process_benchmark(
         logger.info(f"Limiting to {len(task_ids)} tasks")
 
     known_ids = set(adapter.list_source_ids())
+    failed: list[str] = []
     logger.info(f"Processing {len(task_ids)} tasks...")
     for source_id in task_ids:
         if benchmark_root is not None and source_id not in known_ids:
@@ -163,6 +164,7 @@ def _process_benchmark(
                 f"Unknown CRUST-bench project id {source_id!r} (ids are CBench "
                 "directory names); skipping instead of generating a demo task"
             )
+            failed.append(source_id)
             continue
         try:
             # Convert source benchmark ID to Harbor task ID
@@ -171,8 +173,14 @@ def _process_benchmark(
             adapter.generate_task(source_id, local_task_id)
         except Exception as e:
             logger.error(f"Failed to generate task {source_id}: {e}", exc_info=True)
+            failed.append(source_id)
 
     logger.info(f"All tasks written under: {output_dir}")
+    if failed:
+        raise RuntimeError(
+            f"{len(failed)} of {len(task_ids)} requested tasks were not generated: "
+            + ", ".join(failed)
+        )
 
 
 def main() -> None:
