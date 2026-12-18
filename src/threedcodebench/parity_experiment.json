@@ -1,0 +1,50 @@
+[
+  {
+    "adapter_name": "threedcodebench",
+    "agent": "codex@0.171.0",
+    "model": "gpt-5.4-mini",
+    "date": "2026-12-17",
+    "adapted_benchmark_size": 212,
+    "parity_benchmark_size": 50,
+    "number_of_runs": 5,
+    "notes": "Text-to-3D, coding-agent setting. Parity subset: 50 of the 212 tasks drawn at random (random.Random(0) for the first 20, random.Random(1) for 30 more from the rest; `--split parity`, listed in src/threedcodebench/parity.py). Both sides ran Codex CLI 0.171.0 with gpt-5.4-mini (model-default reasoning) through the same OpenAI-compatible endpoint, with the upstream prompt and a 600 s agent budget; the original side ran upstream's tasks/coding_agent/run_codex_agent.sh unchanged except for the Blender path. Metrics are the four Table 2 metrics: executability over all tasks, and SigLIP-2 text-image (tasks with all 4 renders), Uni3D 3D-3D and Chamfer distance (cd_yawmin, lower is better) as conditional means over tasks with a value. Five runs per side: runs 1-3 on 2026-11-23 (each as two jobs, 20 + 30 tasks) and runs 4-5 on 2026-12-17 (one 50-task job each). Runs 4-5 were added after review because SigLIP-2 ranges did not overlap over three runs (original 0.1406-0.1418, Harbor 0.1438-0.1476 as executed). Over five runs all four metrics' run-score ranges overlap; the paired per-task SigLIP-2 difference is -0.0015 (95% CI [-0.0083, +0.0054]). The README keeps the investigation of the three-run gap: the two scorers give the same SigLIP-2 on the same scripts, and Codex sends identical API requests on both sides apart from the working-directory path. All Harbor runs are scored with the current grader, which isolates the agent's script from the hidden reference: runs 4-5 ran with it and runs 1-3 were re-scored with it. As executed, Harbor runs 1-3 scored SigLIP-2 0.145508/0.147564/0.143787, Uni3D 0.387988/0.38769/0.394522 and CD 0.071184/0.069167/0.074493; with those values all four metrics still overlap. Harbor run 4 is the lowest run on SigLIP-2 and Uni3D and run 5 the highest on Uni3D; re-scoring both runs' scripts reproduces them (mean absolute difference at most 0.003). Harbor run 4's LeafHeart_seed0 script does not finish rendering within 600 s (also when re-scored), hence that run's executability of 0.98. During runs 4-5 the endpoint answered about a third of requests with a spurious HTTP 403 while the same key worked for the rest, and Codex does not retry a 403. Both sides' API traffic therefore went through a pass-through proxy that resends only those 403s and changes nothing else: 29 of 571 Harbor and 25 of 592 original-side model requests needed a retry, none was given up, and the Codex logs show no API errors. Two Harbor trials failed before the agent started and were re-run with `harbor jobs resume`: run 2 leafheart-seed0 (AgentSetupTimeoutError) and run 5 fruitpineapple-seed0 (NonZeroAgentExitCodeError, the nvm installer download failed). Parity and oracle artifacts (all attempts, aggregation scripts, re-scores, proxy records) are in a personal HF dataset while the shared parity-experiments repo is over its file limit (adapters#129), pinned at commit aa595e11629a07cd2a38b26b99480f484c7c4915; its SHA256SUMS (22,566 files) has SHA-256 805a602df04735746257c03aa5345ecd8259e03e82204297de70c14ae3a291ef.",
+    "original_parity_repo": "https://github.com/ZhenbangDu/3dcodebench/tree/c77ca22bf4429a31e64f13c71e8aa6e06c547306",
+    "adapter_pr": ["https://github.com/harbor-framework/adapters/pull/99"],
+    "dataset_pr": ["https://github.com/harbor-framework/harbor-datasets/pull/297"],
+    "parity_pr": ["https://huggingface.co/datasets/ZhenbangDu/threedcodebench-parity/tree/aa595e11629a07cd2a38b26b99480f484c7c4915/adapters/threedcodebench"],
+    "metrics": [
+      {
+        "benchmark_name": "3DCodeBench",
+        "metric": "executability",
+        "original": "1.0000 ± 0.0000",
+        "harbor": "0.9960 ± 0.0040",
+        "original_runs": [1.0, 1.0, 1.0, 1.0, 1.0],
+        "harbor_runs": [1.0, 1.0, 1.0, 0.98, 1.0]
+      },
+      {
+        "benchmark_name": "3DCodeBench",
+        "metric": "siglip2_text_image (conditional mean)",
+        "original": "0.1441 ± 0.0021",
+        "harbor": "0.1433 ± 0.0024",
+        "original_runs": [0.140558, 0.141131, 0.141762, 0.145409, 0.151685],
+        "harbor_runs": [0.14523, 0.147486, 0.143782, 0.133982, 0.14614]
+      },
+      {
+        "benchmark_name": "3DCodeBench",
+        "metric": "uni3d_3d_3d (conditional mean)",
+        "original": "0.4002 ± 0.0036",
+        "harbor": "0.3900 ± 0.0147",
+        "original_runs": [0.405502, 0.400438, 0.394028, 0.390812, 0.410314],
+        "harbor_runs": [0.389407, 0.387617, 0.39151, 0.3442, 0.437039]
+      },
+      {
+        "benchmark_name": "3DCodeBench",
+        "metric": "chamfer_distance cd_yawmin (conditional mean, lower is better)",
+        "original": "0.0723 ± 0.0032",
+        "harbor": "0.0713 ± 0.0009",
+        "original_runs": [0.077246, 0.06908, 0.082229, 0.06891, 0.064162],
+        "harbor_runs": [0.070392, 0.070243, 0.074472, 0.069508, 0.071803]
+      }
+    ]
+  }
+]
