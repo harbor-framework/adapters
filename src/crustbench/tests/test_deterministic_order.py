@@ -12,8 +12,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from adapter import CRUSTBenchAdapter
 
 
-def _reversed(method):
-    return lambda *args, **kwargs: iter(sorted(method(*args, **kwargs), reverse=True))
+def _ordered(method, reverse):
+    return lambda *a, **kw: iter(sorted(method(*a, **kw), reverse=reverse))
+
+
+def _generate_in_order(
+    benchmark_root: Path, out: Path, reverse: bool
+) -> dict[str, str]:
+    # Force both runs to a known order; native order is arbitrary on Linux.
+    with (
+        patch.object(Path, "glob", _ordered(Path.glob, reverse)),
+        patch.object(Path, "rglob", _ordered(Path.rglob, reverse)),
+        patch.object(Path, "iterdir", _ordered(Path.iterdir, reverse)),
+    ):
+        return _generate(benchmark_root, out)
 
 
 def _write(path: Path, text: str) -> None:
@@ -49,13 +61,8 @@ class DeterministicOrderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _make_benchmark(root / "bench")
-            forward = _generate(root / "bench", root / "forward")
-            with (
-                patch.object(Path, "glob", _reversed(Path.glob)),
-                patch.object(Path, "rglob", _reversed(Path.rglob)),
-                patch.object(Path, "iterdir", _reversed(Path.iterdir)),
-            ):
-                backward = _generate(root / "bench", root / "backward")
+            forward = _generate_in_order(root / "bench", root / "forward", False)
+            backward = _generate_in_order(root / "bench", root / "backward", True)
 
         self.assertTrue(forward)
         self.assertEqual(forward, backward)

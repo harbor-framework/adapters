@@ -126,8 +126,8 @@ def _process_benchmark(
     output_dir: Path,
     task_ids: list[str] | None,
     limit: int | None = None,
-) -> None:
-    """Process benchmark repository with the adapter.
+) -> list[str]:
+    """Process benchmark repository with the adapter and return failed ids.
 
     When ``task_ids`` is None, all projects found in ``benchmark_root`` are used
     (or demo ids when there is no benchmark root).
@@ -176,11 +176,7 @@ def _process_benchmark(
             failed.append(source_id)
 
     logger.info(f"All tasks written under: {output_dir}")
-    if failed:
-        raise RuntimeError(
-            f"{len(failed)} of {len(task_ids)} requested tasks were not generated: "
-            + ", ".join(failed)
-        )
+    return failed
 
 
 def main() -> None:
@@ -221,7 +217,9 @@ def main() -> None:
             logger.info(f"Using temporary directory for cloning: {temp_path}")
             try:
                 cloned_repo_root = _clone_repo(temp_path)
-                _process_benchmark(cloned_repo_root, output_dir, all_ids, args.limit)
+                failed = _process_benchmark(
+                    cloned_repo_root, output_dir, all_ids, args.limit
+                )
             except Exception as e:
                 logger.error(
                     f"Error during processing with cloned repo: {e}", exc_info=True
@@ -238,12 +236,16 @@ def main() -> None:
         else:
             logger.info(f"Using existing crustbench repository at: {benchmark_root}")
         try:
-            _process_benchmark(benchmark_root, output_dir, all_ids, args.limit)
+            failed = _process_benchmark(benchmark_root, output_dir, all_ids, args.limit)
         except Exception as e:
             logger.error(
                 f"Error during processing with existing repo: {e}", exc_info=True
             )
             sys.exit(1)
+
+    if failed:
+        logger.error(f"{len(failed)} task(s) were not generated: {', '.join(failed)}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
