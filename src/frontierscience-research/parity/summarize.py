@@ -21,7 +21,7 @@ found in any file.
 
 Usage::
 
-    uv run --with harbor==0.29.0 python parity/summarize.py \\
+    uv run --python 3.12 --with harbor==0.29.0 python parity/summarize.py \\
         --harbor-job jobs/parity-h1 --harbor-job jobs/parity-h2 ... \\
         --original-run ../inspect_evals/parity_runs/o1 ... \\
         --out parity_report.json

@@ -175,7 +175,7 @@ harbor trial regrade jobs/parity-h1/<trial> -p datasets/frontierscience-research
 The original side runs the inspect_evals fork (`frontierscience_parity` task, branch `frontierscience-harbor-parity`), with the same Claude Code version and 8 concurrent samples. Judge failures there are regraded with the fork's `regrade` module. `parity/summarize.py` then reads the Harbor jobs and the fork runs and writes the report: per-run success rate and mean score, mean ± SEM per side, web-access tool calls, answers containing `VERDICT:`, prompt-hash mismatches for identical answers, and a scan of every file for the DeepSeek key. It exits non-zero while any run has a missing task, an infrastructure failure or a judge failure:
 
 ```bash
-uv run --with harbor==0.29.0 python src/frontierscience-research/parity/summarize.py \
+uv run --python 3.12 --with harbor==0.29.0 python src/frontierscience-research/parity/summarize.py \
   --harbor-job jobs/parity-h1 --harbor-job jobs/parity-h2 --harbor-job jobs/parity-h3 \
   --original-run <fork artifacts>/o1 --original-run <fork artifacts>/o2 --original-run <fork artifacts>/o3 \
   --out parity_report.json
