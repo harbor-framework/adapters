@@ -1,0 +1,17 @@
+[project]
+name = "harbor-spreadsheetbench-2-adapter"
+version = "0.1.0"
+description = "Generate Harbor tasks for spreadsheetbench-2"
+requires-python = ">=3.11"
+dependencies = ["filelock>=3.12", "huggingface-hub>=0.32,<2"]
+readme = "README.md"
+
+[project.scripts]
+spreadsheetbench-2 = "spreadsheetbench_2.main:main"
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spreadsheetbench_2"]
