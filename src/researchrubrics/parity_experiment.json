@@ -1,0 +1,41 @@
+[
+  {
+    "adapter_name": "researchrubrics",
+    "agent": "codex@0.118.0",
+    "model": "deepseek-v4-1-flash-261017",
+    "date": "2026-12-13",
+    "adapted_benchmark_size": 101,
+    "parity_benchmark_size": 10,
+    "number_of_runs": 3,
+    "notes": "Matched 10-task seed-42 stratified subset (one task per domain), 3 runs per side (60 formal trials). Agent: Codex 0.118.0 with DeepSeek V4.1 Flash (served as deepseek-v4-1-flash-261017), high reasoning effort, 7200s timeout, shared web search/fetch guard (80 requests / 45 min), 1 CPU / 2 GB RAM. Judge: upstream default Gemini 2.5 Pro (served as gemini-2.5-pro, max_tokens=50000, json_object, upstream prompts verbatim) on both arms, using scaleapi/researchrubrics @ 2dc80e2 on the original arm and this adapter's separate verifier on the Harbor arm. Original 3-run range 72.70%-74.25% is contained within Harbor 3-run range 70.49%-74.51% (ranges overlap, per-task mean MSE 0.00179, 0 agent timeouts, 0 judge errors, 0 retries or recoveries needed).",
+    "original_parity_repo": "https://github.com/CatherineYin1213/researchrubrics/tree/89531f584e4704b426da18c9f0854ce74e630ed6/harbor_parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/5"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/366"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/362",
+      "https://huggingface.co/datasets/Catherine1213/researchrubrics-parity-experiments/tree/b42e051c2a1cb0cce2d15b8b835583ca143a0dcd/adapters/researchrubrics"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "ResearchRubrics",
+        "metric": "rubric_compliance_score (%)",
+        "original": "73.36 ± 0.46",
+        "harbor": "72.49 ± 1.16",
+        "original_runs": [
+          74.25,
+          73.13,
+          72.70
+        ],
+        "harbor_runs": [
+          74.51,
+          70.49,
+          72.48
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,32 @@
+[
+  {
+    "adapter_name": "researchrubrics",
+    "adapter_builders": [
+      "Jianing Yin (jianingyin@alumni.upenn.edu)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 101,
+        "harness": "None",
+        "supported_agents": ["None"],
+        "adaptable": true,
+        "notes": "101 deep-research prompts with 2,593 weighted expert rubrics. Upstream ships only the grading pipeline (LLM judge, Gemini 2.5 Pro via LiteLLM); reports were produced by external DR systems outside any harness."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 101,
+        "parity_benchmark_size": 10,
+        "parity_sampling_rate": 0.09900990099009901,
+        "registry_benchmark_size": 101,
+        "added_agents": ["None"],
+        "parity_matching_agents": ["codex@0.118.0+deepseek-v4-1-flash-261017"],
+        "parity_unmatching_agents": ["None"],
+        "parity_costs": "$60",
+        "notes": "Matched 10-task seed-42 stratified parity completed 2026-12-13 (3 runs per side, Codex 0.118.0 + DeepSeek V4.1 Flash, upstream Gemini 2.5 Pro judge): original 73.36% ± 0.46% vs Harbor 72.49% ± 1.16% (ranges overlap, MSE 0.00179, 60/60 clean trials). Verifier is a port of the upstream evaluator with verbatim prompts; reward is the unclamped upstream compliance score."
+      }
+    ]
+  }
+]
