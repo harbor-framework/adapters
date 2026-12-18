@@ -7,7 +7,7 @@
     "adapted_benchmark_size": 60,
     "parity_benchmark_size": 60,
     "number_of_runs": null,
-    "notes": "Parity not run yet. Proposed plan, pending the Harbor team's confirmation: claude-code with deepseek-flash (DeepSeek-V4.1-Flash-1214) through DeepSeek's Anthropic-compatible API, web tools disabled, 3 runs per side on all 60 tasks; original side is an inspect_evals fork running the same agent (Scenario 2). Judge on both sides: claude-sonnet-5-5, effort high, max_tokens 64000; unfinished judge replies are retried and otherwise left unscored on both sides. Headline metric: success rate (points >= 7 of 10), as in the FrontierScience paper; mean score is secondary.",
+    "notes": "Parity not run yet. Plan agreed with the Harbor team: claude-code with deepseek-flash (DeepSeek-V4.1-Flash-1214) through DeepSeek's Anthropic-compatible API, web tools disabled, 3 runs per side on all 60 tasks; original side is an inspect_evals fork running the same agent (Scenario 2). Judge on both sides: claude-sonnet-5-5, effort high, max_tokens 64000; unfinished judge replies are retried and otherwise left unscored on both sides. Headline metric: success rate (points >= 7 of 10), as in the FrontierScience paper; mean score is secondary.",
     "original_parity_repo": null,
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/88"

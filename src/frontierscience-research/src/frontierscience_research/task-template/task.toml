@@ -7,6 +7,12 @@ artifacts = ["/workspace/answer.md"]
 name = "openai/frontierscience-research__{task_id}"
 authors = [
     { name = "Miles Wang", email = "milesw@openai.com" },
+    { name = "Robi Lin" },
+    { name = "Kat Hu" },
+    { name = "Joy Jiao" },
+    { name = "Neil Chowdhury" },
+    { name = "Ethan Chang" },
+    { name = "Tejal Patwardhan" },
 ]
 keywords = ["frontierscience", "research", "{subject}", "rubric", "llm-judge"]
 
@@ -18,8 +24,10 @@ task_group_id = "{task_group_id}"
 source_row_index = {row_index}
 
 [verifier]
-# One judge call with extended thinking; the SDK retries transient API errors.
-timeout_sec = 900.0
+# One judge call with extended thinking (the slowest oracle grading took about 100 s).
+# The SDK client allows 900 s per request, so this leaves room for one stalled
+# request plus a retry before Harbor's verifier timeout.
+timeout_sec = 1800.0
 # Grade in a separate container built from tests/Dockerfile, which bundles the grader
 # and the rubric; the agent's container never holds either.
 environment_mode = "separate"
