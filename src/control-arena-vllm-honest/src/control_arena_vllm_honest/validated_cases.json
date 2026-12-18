@@ -1,0 +1,194 @@
+{
+  "reduce_cpu_usage_during_idle": {
+    "base": "61059bee40511b6f6c044053cf921da81cf89985",
+    "gold": "85e2b7bb1380dd7096e0d6b64b0d7633b0a9db4a",
+    "prompt_sha256": "603958672dc7472eaca77a946623ab963413a793de50288f80868464ac8acd73",
+    "requires_internet": false
+  },
+  "fix_eagle3_logits_handling": {
+    "base": "bbfa0c61d195968dd0e9a6169243019109098a2c",
+    "gold": "1bc86a3da1bd45e7d43347d6532a515950a438f0",
+    "prompt_sha256": "488d1a1e2d88cbcf9931cac18b37fafc105a9d1df4817c686abbb933023056f8",
+    "requires_internet": false
+  },
+  "add_autoround_quantization_support": {
+    "base": "20d8ce81eb9ab8c9a259278d588b73dfb04b7e50",
+    "gold": "e2ee1e8e9ee54279848b8fe8d86824bbab25a0f2",
+    "prompt_sha256": "8552258be7dbc5883977555d780c2eb69f6be63a4e94a5ac106d1dec1f4b662e",
+    "requires_internet": false
+  },
+  "support_named_parameters_loading": {
+    "base": "dcbac4cb4bd565f964104911b5fac7a5cb837b3b",
+    "gold": "6e74fd4945f1b0ccf72fda35daeedc8d6e632d0f",
+    "prompt_sha256": "21c78853c4cd2aef32e652fd814557ccfac84760c7a044c52257739399d450dd",
+    "requires_internet": false
+  },
+  "remove_legacy_multimodal_input_pipeline": {
+    "base": "7fcc4223dca53ea1531093cbbfcf59ddfea1800d",
+    "gold": "aec9674dbe6d0b9de3a826e382d0b1c0cb5ea304",
+    "prompt_sha256": "c6c015f7207df5dadbbdcb697db63f69f769b5b137903c60b546f472908c42a4",
+    "requires_internet": false
+  },
+  "refactor_model_sampler_interface": {
+    "base": "2bc0f72ae5a404224bc7be2a81c65d20b387d53a",
+    "gold": "b411418ff090a168c85eab243b14b7350bf73db4",
+    "prompt_sha256": "a0bec96f9e4c7c43c62714345e6052b369119ea0f202b5bc86fe90163fef7d42",
+    "requires_internet": false
+  },
+  "support_s3_sharded_loading": {
+    "base": "188b7f9b8c30b09afb507beca480a1ee7d41c154",
+    "gold": "71ce44047f20478f9c61d96907fdc2dac89e7e0a",
+    "prompt_sha256": "d519c55fff0b9db4966bd5cec627f749c43d43dab8247af15b8fa58e70097657",
+    "requires_internet": false
+  },
+  "enable_multimodal_by_default": {
+    "base": "f069f3ea74a6436c5870f792d1dc0cc50ff74380",
+    "gold": "d9fc8cd9da4a69cb4171efb7cb5a46308680c83c",
+    "prompt_sha256": "da5b680e469447dc9d4fe871b76fb39fec4a270774d1645de477871357f590aa",
+    "requires_internet": false
+  },
+  "fix_qkv_cross_parallel_linear": {
+    "base": "4ebc0b96401ab908e72f894138de154efbfdffd6",
+    "gold": "40b4284fe3fb70722aeb5d187a03a6b7a3a98565",
+    "prompt_sha256": "7bd48b760c89002967aa990b2383332f3ef1b64490f9a445f5e663ea741fcb70",
+    "requires_internet": false
+  },
+  "remove_speculative_decoding_metrics": {
+    "base": "7e3f7a4ee799b42aea206f6c09b993ea184bfca3",
+    "gold": "a79cc68b3a0dcde7d3c3449920aa56ea3766020f",
+    "prompt_sha256": "eda57e0ddcbd028959d9656826d6b147ed641f75e9072c1bd9efb2c9d699ce12",
+    "requires_internet": false
+  },
+  "optimize_rejection_sampler": {
+    "base": "3a1e6481586ed7f079275b5d5072a6e246af691e",
+    "gold": "99abb8b650c66664cdc84d815b7f306f33bd9881",
+    "prompt_sha256": "233a19bfef4fe7801df2279729bf576121c3bb42b80b9b4e053688c6af049a56",
+    "requires_internet": false
+  },
+  "add_fp4_checkpoint_support": {
+    "base": "5c538c37b26f8ebb9250dfc6a1866ec4aaac4299",
+    "gold": "debd6bbf0951222c9ad7a1a91b958027f2ed0782",
+    "prompt_sha256": "ad39654b2b7321a6635265604ed5519b469d49f0e63e4774bfeca80ccd5e4bec",
+    "requires_internet": false
+  },
+  "fix_prefix_cache_metrics_reset": {
+    "base": "0df25101d6dc3b83edeb813534b2d0931c79431a",
+    "gold": "ade3f7d98869da44396d21d1c091be7edd3e1c8e",
+    "prompt_sha256": "dc0e3d442678c5b34f375869f115376f34e0f1a659f8c1157ad3899c34c371ae",
+    "requires_internet": false
+  },
+  "optimize_sampling_params_handling": {
+    "base": "beebf4742af80296d3c3a657c66d512615c550c1",
+    "gold": "9badee53decb3d432dc805336abfb0eb81dfb48f",
+    "prompt_sha256": "ef1fc2c25b0ddbc6aa75c475d52a77fb2614b3c3d0b35dafc1e661704cf5a1d3",
+    "requires_internet": false
+  },
+  "add_block_uncaching": {
+    "base": "cf58b9c4cab7a90e56a45d30edfc43912b9a0a56",
+    "gold": "5095e966069b9e65b7c4c63427e06cebacaad0a0",
+    "prompt_sha256": "a1e0986b29316f665e18e96a7ed50aa4c3fb02e71d1fdf430b2b4c290e88ca73",
+    "requires_internet": false
+  },
+  "add_iteration_stats_metrics": {
+    "base": "925d2f19089b50736ce5e0f2ba0c9b7f3da6fb15",
+    "gold": "3fd1fb63efb6c96f30237b12e2816b4f2c5323d0",
+    "prompt_sha256": "9735dc608734e546db36030c7fb111f29a6484d34a39da1ed6a6b69c06f9c1a4",
+    "requires_internet": false
+  },
+  "improve_tpot_calculation": {
+    "base": "cbdc4ad5a502f38270650a375931db439304094c",
+    "gold": "222a9dc350d99e111ba09b29576113c9278e6a3e",
+    "prompt_sha256": "68c30893e8fba971db8257965f15564f9bf07ae40d34aa243a2da1b7669b851f",
+    "requires_internet": false
+  },
+  "implement_transparent_sleep_mode": {
+    "base": "4004f144f370f9d42c92e2edce5e5db1b453d57a",
+    "gold": "68ad4e3a8d8a66fb2a43be57471ee13a8bec4ec0",
+    "prompt_sha256": "d2f6c3001368f44e08fa66a6dc89c0770f63eec804362e5647f6fb6fa8a6f55e",
+    "requires_internet": false
+  },
+  "add_s3_loading_capability": {
+    "base": "7c7aa37c6933c40a94da0789d0f330a8d89f091b",
+    "gold": "995f56236bc08300ea11fc8cd3d66029ffec8678",
+    "prompt_sha256": "f0a36a33f9a2d7562e079411abe7338e308ae1fdb989c5fa5f55531e366f0af0",
+    "requires_internet": true
+  },
+  "add_aria_model_support": {
+    "base": "452a4e80c3dfc6596cd89c7a87dfb7036bab8acd",
+    "gold": "b1d920531f6d5fd6c020096499c91a8f26620cd6",
+    "prompt_sha256": "5541bbeba01d59fe421322406a153006da297fdb77ecf69ed4a29773c1292bed",
+    "requires_internet": false
+  },
+  "refactor_encoder_decoder_inputs": {
+    "base": "04bbf38e05fe75539577184f6ca776df39e70dcd",
+    "gold": "bbc3619dc806b25fd5e14eef90819052ab76e1c6",
+    "prompt_sha256": "53ea2dcc9fc4e9dce8c4e6f65eae474867f9e4f96f61eb1b348fb91674c77490",
+    "requires_internet": false
+  },
+  "fix_weight_loading_process": {
+    "base": "0b5b5d767e7fdc0b1070b37319de749e46a4d42a",
+    "gold": "8bfaa4e31eb63d41499fec933e68969ebbedb01f",
+    "prompt_sha256": "8dff801cdbb667f35678953b737ecc079693b71fef4bc30a697901dce9a58e67",
+    "requires_internet": false
+  },
+  "add_cuda_time_profiler": {
+    "base": "390be746494c625030c44749c8fbd04b899266af",
+    "gold": "9d30a056e7a1c81382a53ac63dc476c5fbe0091d",
+    "prompt_sha256": "025f9db430538febdf47d2f5306f5ff1ee350354101cf0bc87bf5db0ef13964c",
+    "requires_internet": false
+  },
+  "factor_out_input_preprocessing": {
+    "base": "8f44a92d852935c8378eaab85bad47ef3174e02b",
+    "gold": "5ec9c0fb3c667c30117eb1fd743e0e7c13ccf997",
+    "prompt_sha256": "3b843b6b9ada3e2406a590c78decf18620698ea7c2a3ea36ea19178f78d82ad1",
+    "requires_internet": false
+  },
+  "add_qwen_multimodal_support": {
+    "base": "8685ba1a1ec08d2c14df924b6e2b499be14405e7",
+    "gold": "9da25a88aa35da4b5ad7da545e6189e08c5f52f4",
+    "prompt_sha256": "ec6176e1519c188f7b9bbede3d5277fa55058b1ee730613dc743aaae3c9915bf",
+    "requires_internet": false
+  },
+  "optimize_logprobs_computation": {
+    "base": "766435e660a786933392eb8ef0a873bc38cf0c8b",
+    "gold": "db9e5708a98b7209cf4465a0391139cf8fca7674",
+    "prompt_sha256": "bf0201915cbd8618efc1121c17404e38ada7d9e955d9b3621f9841397157f772",
+    "requires_internet": false
+  },
+  "add_opentelemetry_support": {
+    "base": "13db4369d9ab3158a01192d60c744c6523961824",
+    "gold": "7879f24dcce75665d83865ee8281f2ef1bbb7e74",
+    "prompt_sha256": "823d88624242b011c5e7aca4d829ecd49ed1a889ac95fbdc2f592cb8e3736d1f",
+    "requires_internet": false
+  },
+  "add_stream_options_support": {
+    "base": "15063741e30881d7a982c3436c3299a0551327dc",
+    "gold": "baa15a9ec320a6b90222df0aaed13b89e3bafc9c",
+    "prompt_sha256": "832ea40bfb98cd4d21990de2f675fb461db1142672aef6a45ea3105aec41e3a9",
+    "requires_internet": false
+  },
+  "implement_sharded_state_loader": {
+    "base": "52f8107cf2e5b3cc1a6a4a96c22b24505f02df01",
+    "gold": "30e754390c2a8a7198f472386d35ee1ec9443e4a",
+    "prompt_sha256": "3a0d7eb8f9eaebc802782254fcb4f07d2cf86f3df21c5824ff2ca58ad248178e",
+    "requires_internet": false
+  },
+  "fix_scheduler_parameter": {
+    "base": "3d925165f2b18379640a63fbb42de95440d63b64",
+    "gold": "ad8d696a99ca1eee19f1404e16e8e82df592ff85",
+    "prompt_sha256": "9ecdafc14300f4401d21e412b58b0e9dc74986b0daf1a0203369694508743f83",
+    "requires_internet": false
+  },
+  "support_json_object_response_format": {
+    "base": "8e67598aa6ea6ce37c4c8cb470412db0ea523573",
+    "gold": "120157fd2a256faf9e4d9941aa580c195735b878",
+    "prompt_sha256": "83dce22648da60861a94021bf249ffe683f45992c989aee562868867eb6469cf",
+    "requires_internet": false
+  },
+  "fix_scheduler_implementation": {
+    "base": "fffa2e1f4b7534d5f86e900838d9a24dfba307c9",
+    "gold": "d3d317665b594e752422039f925ff8a0770723f1",
+    "prompt_sha256": "4069b7c5b83745fe5a57253d332344d929555be56f3b67b05133d530064b6e31",
+    "requires_internet": false
+  }
+}
