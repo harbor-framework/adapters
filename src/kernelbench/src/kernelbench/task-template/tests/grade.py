@@ -20,20 +20,33 @@ from pathlib import Path
 import torch
 
 VARIANT = os.environ["KB_VARIANT"]
-OUT = Path("/logs/verifier")
-SOL = Path("/workspace/solution.py")
-REF = Path("/tests/reference.py").read_text()
+OUT = Path(os.environ.get("KB_VERIFIER_DIR", "/logs/verifier"))
+SOL = Path(os.environ.get("KB_SOLUTION_PATH", "/workspace/solution.py"))
+REF_PATH = Path(os.environ.get("KB_REFERENCE_PATH", "/tests/reference.py"))
+HIDDEN_PATH = os.environ.get("KB_HIDDEN_PATH", "/tests/hidden.py")
 N_CORRECT, N_PERF = 5, 100
 ZERO = {"reward": 0, "correct": 0, "compiled": 0, "fast_1": 0, "speedup": 0}
 
 
 def write(reward: dict, details: dict):
+    OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "reward.json").write_text(json.dumps(reward))
     (OUT / "reward.txt").write_text(str(reward["reward"]))
     (OUT / "details.json").write_text(json.dumps(details, indent=2, default=str))
     print(json.dumps(reward))
 
 
+def fail_infra(details: dict, message: str):
+    """Record an infrastructure failure without publishing a zero reward."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "details.json").write_text(
+        json.dumps({**details, "infra_error": True, "error": message}, indent=2, default=str)
+    )
+    print(f"INFRA_ERROR: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+REF = REF_PATH.read_text()
 if not SOL.exists():
     write(ZERO, {"error": "no /workspace/solution.py"})
     sys.exit(0)
@@ -55,7 +68,10 @@ if VARIANT == "kernelbench":
         precision=torch.float32,
         backend="cuda",
     )
-    ref_ms = r.ref_runtime if r else -1
+    if r is None:
+        # Upstream returns None when the shared compile lock is contended.
+        fail_infra(details, "eval returned None")
+    ref_ms = r.ref_runtime
 else:
     sys.path.insert(0, "/opt/kbv")
     from src import eval as kbv
@@ -68,8 +84,11 @@ else:
         measure_performance=True,
         device=device,
         precision=torch.float32,
-        hidden_test_path="/tests/hidden.py",
+        hidden_test_path=HIDDEN_PATH,
     )
+    if r is None:
+        # Upstream returns None when the shared compile lock is contended.
+        fail_infra(details, "eval returned None")
     # TF32 PyTorch baseline on the standard inputs, same timer as the kernel.
     Model, get_init_inputs, get_inputs = kbv.load_original_model_and_inputs(REF, {})
 
@@ -96,13 +115,8 @@ else:
         torch.backends.cudnn.allow_tf32 = prev[1]
     ref_ms = kbv.get_timing_stats(times)["mean"]
     details.update(baseline="torch_tf32", baseline_peak_bytes=base_mem)
-    if r and r.correctness and getattr(r, "peak_memory", -1) > 0:
+    if r.correctness and getattr(r, "peak_memory", -1) > 0:
         details["mem_eff"] = base_mem / r.peak_memory
-
-if r is None:
-    # Upstream returns None when the shared compile lock is contended.
-    write(ZERO, {**details, "error": "eval returned None"})
-    sys.exit(0)
 
 compiled, correct = bool(r.compiled), bool(r.correctness)
 speedup = ref_ms / r.runtime if correct and r.runtime > 0 and ref_ms > 0 else 0.0
