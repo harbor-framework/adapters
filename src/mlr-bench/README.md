@@ -176,7 +176,9 @@ For agreement with the maintainers before any spend:
 
 The subset uses seed 42 and proportional sampling by venue and year. Run 5–10 tasks on both sides, then one full subset on both sides, then extend to three runs per side. Use a new tag and Harbor job name for every repetition, including pilots. Confirm gateway support for the dated models before starting.
 
-Both sides call the same `score_paper()`. This compares the agents and does not independently validate the vendored grader. A completed pipeline with an empty paper scores 0. A missing saved submission or failed judge leaves the run incomplete.
+Both sides call the same `score_paper()`. This compares the agents and does not independently validate the vendored grader.
+
+A completed pipeline with an empty paper scores 0. The Harbor parity config excludes `ValueError` (including empty model completions) and `APITimeoutError` from the job mean, even if collection produces an empty paper. A missing saved submission or failed judge leaves the run incomplete. Check that all 50 tasks have valid rewards before reporting a run.
 
 ### Historical results (superseded rubric)
 
@@ -187,6 +189,8 @@ Full 201-task run, one per task per side, agent `openai/gpt-5.2`, judge `anthrop
 | mlr-agent | openai/gpt-5.2 | mean llm_judge_reward (superseded 9-dim rubric) | 1 | 201 (100%) | 0.6274 | 0.6417 |
 
 Under the same old rubric, `claude-code` + `claude-haiku-4-5` scored a mean of 0.6944 on a 10-task subset, and the static oracle papers scored a mean of 0.7507 across all 201 tasks. The original column came from `parity_runner.py`, which clones and calls upstream's official `mlrbench.agent.*` stage functions (see [historical runner at 0cd6795](https://github.com/theap06/mlrbench/tree/0cd67952d99ac998b6dbc721438fa9b420396e66)).
+
+The historical Hugging Face upload contains a [10-task `gpt-5-mini` Harbor run](https://huggingface.co/datasets/harborframework/parity-experiments/blob/87dcf1393bfa66eaba8fb5f0b7fb20f8e1115f62/adapters/mlr-bench/harbor_parity/2026-06-10__00-23-15/result.json) and an [oracle run averaging 0.7022](https://huggingface.co/datasets/harborframework/parity-experiments/blob/87dcf1393bfa66eaba8fb5f0b7fb20f8e1115f62/adapters/mlr-bench/oracle/2026-05-22__10-18-15/result.json). Those files cannot substantiate the 201-task Harbor and oracle scores above. Updated artifacts are pending the new runs.
 
 ### Reproduction
 
@@ -230,6 +234,7 @@ A cache hit requires the same protocol and exact judge ID. Changing `MLR_PARITY_
 
 ## Notes & Caveats
 
+- **Literature review** — Upstream defaults to `gpt-4o-search-preview-2025-03-11` for web search. Both `MlrBenchAgent` and `parity_runner.py` use the selected agent model without web search, so neither retrieves sources during this stage.
 - The Hub revision `f1a9a989d4925ff8145e70810e144130be3f8a11` matches all 201 workshop files at upstream `fdf1fc5` byte for byte.
 - The verifier receives only the submitted Markdown file in a separate container. Upstream can pass images to its reviewer. Here, both sides review text only and require integer scores within the rubric ranges in addition to upstream's required keys.
 - Every generated task needs a committed oracle paper. Generation fails if the paper is missing.
@@ -255,9 +260,12 @@ Required environment variables (standard provider APIs):
 
 ```bash
 export ANTHROPIC_API_KEY=sk-ant-... # for judge (claude-haiku-4-5-20251001)
+export OPENAI_API_KEY=sk-...        # only for the GPT-5.2 agent
 ```
 
-Both the agent and separate verifier request 10,240 MB of storage each. Use Harbor 0.28.0 with Docker running. Harbor builds the agent image from `environment/Dockerfile` and the separate verifier from `tests/Dockerfile`. Run the offline tests with `uv run python -m unittest test_parity_runner test_submission`.
+For oracle runs, only `ANTHROPIC_API_KEY` is required. Leave `ANTHROPIC_BASE_URL` unset to use Anthropic directly, or set it to your gateway URL.
+
+Both the agent and separate verifier request 10,240 MB of storage each. Use Harbor 0.28.0 with Docker running. Harbor builds the agent image from `environment/Dockerfile` and the separate verifier from `tests/Dockerfile`. Run the offline tests with `uv run --extra harbor python -m unittest test_parity_runner test_submission`.
 
 ## Troubleshooting
 
