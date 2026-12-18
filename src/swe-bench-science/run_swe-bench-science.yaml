@@ -1,0 +1,22 @@
+jobs_dir: jobs
+n_attempts: 1
+orchestrator:
+  type: local
+  n_concurrent_trials: 1
+environment:
+  type: docker
+  delete: true
+agents:
+  - name: oracle
+# For an unchanged-baseline run, replace the agent with nop.
+# For model benchmarking or parity, replace the agent block with one of
+# these alternatives and switch the dataset to datasets/swe-bench-science.
+# Prepare the hosted-model network allowlists as described in README.md.
+# agents:
+#   - name: codex
+#     model_name: gpt-5.6-luna
+# agents:
+#   - name: claude-code
+#     model_name: claude-sonnet-4-5-20250929
+datasets:
+  - path: datasets/swe-bench-science-oracle
