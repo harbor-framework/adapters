@@ -87,14 +87,14 @@ Harbor Registry & Datasets makes running adapter evaluation easy and flexible.
 
 ### Running with Datasets Registry
 
-Once published, replace `<org>` with the registry organization.
+Once the dataset is published, use the name from `dataset.toml`.
 
 ```bash
 # Use oracle agent (reference solution)
-harbor run -d "<org>/mlr-bench" -a oracle
+harbor run -d mlr-bench/mlr-bench -a oracle
 
 # Use a specific agent and model
-harbor run -d "<org>/mlr-bench" -a claude-code -m "anthropic/claude-sonnet-4-5-20250929"
+harbor run -d mlr-bench/mlr-bench -a claude-code -m "anthropic/claude-sonnet-4-5-20250929"
 ```
 
 ### Using the Custom MLR-Agent
@@ -178,7 +178,7 @@ The subset uses seed 42 and proportional sampling by venue and year. Run 5–10 
 
 Both sides call the same `score_paper()`. This compares the agents and does not independently validate the vendored grader.
 
-A completed pipeline with an empty paper scores 0. The Harbor parity config excludes `ValueError` (including empty model completions) and `APITimeoutError` from the job mean, even if collection produces an empty paper. A missing saved submission or failed judge leaves the run incomplete. Check that all 50 tasks have valid rewards before reporting a run.
+A completed pipeline with an empty paper scores 0. The Harbor parity config excludes failed pipelines and agent timeouts from the job mean, even if collection produces an empty paper. This includes malformed model responses such as an empty list of choices. A missing saved submission or failed judge leaves the run incomplete. Report a run only when all 50 selected tasks have valid rewards and no trial exceptions.
 
 ### Historical results (superseded rubric)
 

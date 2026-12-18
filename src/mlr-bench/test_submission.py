@@ -1,5 +1,6 @@
 """Offline tests for oracle generation and the separate verifier."""
 
+import asyncio
 import os
 import subprocess
 import sys
@@ -9,7 +10,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import generate_oracle
 from mlr_bench.adapter import TEMPLATE_DIR
@@ -29,29 +30,53 @@ class HarborConfigTests(unittest.TestCase):
                 resolve_env_vars(env)["ANTHROPIC_BASE_URL"], "https://gateway.example"
             )
 
-    def test_parity_excludes_failed_calls_but_counts_empty_submissions(self):
-        import httpx
+    def _reward_valid(self, error=None):
         import yaml
         from harbor.models.job.config import JobConfig
         from harbor.models.trial.result import ExceptionInfo, TrialResult
         from harbor.models.verifier.result import VerifierResult
-        from openai import APITimeoutError
 
         path = Path(__file__).with_name("mlr-bench_parity.yaml")
         job = JobConfig.model_validate(yaml.safe_load(path.read_text()))
         trial = TrialResult.model_construct(
             verifier_result=VerifierResult(rewards={"reward": 0.0})
         )
-        self.assertTrue(trial.reward_valid)
+        if error is not None:
+            trial.exception_info = ExceptionInfo.from_exception(
+                error, override_error_policy=job.override_error_policy
+            )
+        return trial.reward_valid
+
+    def test_parity_excludes_failed_calls_but_counts_empty_submissions(self):
+        import httpx
+        from harbor.trial.errors import AgentTimeoutError
+        from openai import APITimeoutError
+
+        self.assertTrue(self._reward_valid())
         for error in (
             ValueError("LLM returned empty content"),
             APITimeoutError(request=httpx.Request("POST", "https://api.example")),
+            AgentTimeoutError("Agent execution timed out"),
         ):
             with self.subTest(error=type(error).__name__):
-                trial.exception_info = ExceptionInfo.from_exception(
-                    error, override_error_policy=job.override_error_policy
-                )
-                self.assertFalse(trial.reward_valid)
+                self.assertFalse(self._reward_valid(error))
+
+    def test_agent_excludes_malformed_completions(self):
+        from harbor.models.agent.context import AgentContext
+
+        from mlr_bench.agent import MlrBenchAgent, MlrBenchPipelineError
+
+        agent = MlrBenchAgent(logs_dir=Path(self.enterContext(TemporaryDirectory())))
+        environment = AsyncMock()
+        environment.exec.return_value = SimpleNamespace(stdout="workshop topic")
+        with patch("openai.OpenAI") as client:
+            create = client.return_value.chat.completions.create
+            create.return_value = SimpleNamespace(choices=[])
+            with self.assertRaises(MlrBenchPipelineError) as caught:
+                asyncio.run(agent.run("task", environment, AgentContext()))
+        self.assertIsInstance(caught.exception.__cause__, IndexError)
+        self.assertFalse(self._reward_valid(caught.exception))
+        environment.upload_file.assert_not_awaited()
 
 
 class SubmissionTests(unittest.TestCase):

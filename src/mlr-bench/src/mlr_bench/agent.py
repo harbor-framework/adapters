@@ -21,6 +21,7 @@ from textwrap import indent
 from harbor.agents.base import BaseAgent
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
+from harbor.models.trial.error_policy import policy_for
 
 
 def _upstream_prompt(template: str) -> str:
@@ -243,6 +244,10 @@ def _call_llm(prompt: str, model: str, max_tokens: int, attempts: int = 1) -> st
 # ---------------------------------------------------------------------------
 
 
+class MlrBenchPipelineError(RuntimeError):
+    """Generation failed before the agent could submit a paper."""
+
+
 class MlrBenchAgent(BaseAgent):
     """5-stage MLR-Agent reproducing the original pipeline from Chen et al. (2025)."""
 
@@ -257,6 +262,21 @@ class MlrBenchAgent(BaseAgent):
         self._environment = environment
 
     async def run(
+        self,
+        instruction: str,
+        environment: BaseEnvironment,
+        context: AgentContext,
+    ) -> None:
+        try:
+            await self._run_pipeline(instruction, environment, context)
+        except Exception as exc:
+            # Preserve Harbor's existing retry and grading rules for known
+            # failures. Other exceptions would count as valid submissions.
+            if not policy_for(type(exc).__name__).has_valid_reward:
+                raise
+            raise MlrBenchPipelineError(f"{type(exc).__name__}: {exc}") from exc
+
+    async def _run_pipeline(
         self,
         instruction: str,
         environment: BaseEnvironment,

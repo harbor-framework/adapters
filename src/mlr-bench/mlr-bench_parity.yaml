@@ -62,9 +62,13 @@ agents:
   - import_path: mlr_bench:MlrBenchAgent
     model_name: openai/gpt-5.2-2025-12-11
 
-# Collection can produce an empty paper after an agent call fails. Exclude
-# that zero from parity just as the original runner excludes failed calls.
+# A failed pipeline can leave an empty paper. Harbor raises AgentTimeoutError
+# outside the agent, so it needs its own override.
 override_error_policy:
+  MlrBenchPipelineError:
+    has_valid_reward: false
+  AgentTimeoutError:
+    has_valid_reward: false
   ValueError:
     has_valid_reward: false
   APITimeoutError:
