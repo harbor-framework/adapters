@@ -31,7 +31,7 @@ network_mode = "no-network"
 timeout_sec = 1800.0
 
 [[verifier.collect]]
-command = """bash -ec 'mkdir -p /tmp/harbor-submission; rm -f /tmp/harbor-submission/model.patch; cd /testbed; git -c safe.directory=/testbed add -N -- . ":!problem_assets"; git -c safe.directory=/testbed diff --binary {base_commit} -- . ":!problem_assets" > /tmp/harbor-submission/model.patch.tmp; mv /tmp/harbor-submission/model.patch.tmp /tmp/harbor-submission/model.patch'"""
+command = "bash /usr/local/libexec/harbor-snapshot-and-collect.sh collect /testbed /usr/local/share/harbor-image-baseline {base_commit}"
 timeout_sec = 60.0
 
 [agent]

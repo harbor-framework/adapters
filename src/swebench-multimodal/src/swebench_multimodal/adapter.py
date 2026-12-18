@@ -39,7 +39,6 @@ LIGHTHOUSE_1549_IMAGE = "swebench/sweb.eval.x86_64.googlechrome_1776_lighthouse-
 LIGHTHOUSE_1549_PIN = (
     LIGHTHOUSE_1549_IMAGE + "@sha256:3612d5a8a0a4c78f24fa22b672619f18565cac40cdc4fdb0e50dfdb5e7ce5347"
 )
-LIGHTHOUSE_1549_COLLECTOR = "/usr/local/libexec/harbor-lighthouse1549-collector.sh"
 
 DEFAULT_SOURCE_DIR = Path(
     os.environ.get(
@@ -130,6 +129,10 @@ class SWEBenchMultimodalAdapter:
                 "Specify a valid path via --source-dir or set SWEBENCH_MULTIMODAL_SOURCE_DIR."
             )
 
+        # Accept the pinned upstream checkout root as well as its tasks directory.
+        if (self.source_dir / "tasks").is_dir():
+            self.source_dir = self.source_dir / "tasks"
+
         # Index tasks by instance_id
         self.tasks_by_id: dict[str, Path] = {}
         self.task_metadata: dict[str, dict[str, Any]] = {}
@@ -151,6 +154,9 @@ class SWEBenchMultimodalAdapter:
                     )
                 self.tasks_by_id[iid] = folder
                 self.task_metadata[iid] = meta
+
+        if not self.tasks_by_id:
+            raise ValueError(f"No upstream task manifests found in {self.source_dir}")
 
         self.all_task_ids = sorted(self.tasks_by_id.keys())
         names = [self._task_name(iid) for iid in self.all_task_ids]
@@ -243,36 +249,6 @@ class SWEBenchMultimodalAdapter:
         with _file_lock(self.output_dir / ".adapter_install.lock"):
             self._recover_backups_locked()
 
-    @staticmethod
-    def _install_lighthouse_image_baseline(staging_dir: Path) -> None:
-        environment = staging_dir / "environment"
-        helper = environment / "snapshot-and-collect.sh"
-        shutil.copy2(TEMPLATE_DIR / "environment" / "lighthouse1549-collector.sh", helper)
-        dockerfile = environment / "Dockerfile"
-        with dockerfile.open("a", encoding="utf-8") as stream:
-            stream.write(
-                f"\nCOPY {helper.name} {LIGHTHOUSE_1549_COLLECTOR}\n"
-                f"RUN bash {LIGHTHOUSE_1549_COLLECTOR} freeze\n"
-            )
-
-        launcher = staging_dir / "tests" / "test.sh"
-        command = "python3 -I /tests/apply_submission.py"
-        text = launcher.read_text(encoding="utf-8")
-        if text.count(command) != 1:
-            raise ValueError("Unexpected Lighthouse #1549 verifier launcher")
-        launcher.write_text(
-            text.replace(command, f"bash {LIGHTHOUSE_1549_COLLECTOR} verify\n{command}", 1),
-            encoding="utf-8",
-        )
-
-        config = staging_dir / "task.toml"
-        lines = config.read_text(encoding="utf-8").splitlines(keepends=True)
-        collect = [i for i, line in enumerate(lines) if line.startswith("command = ")]
-        if len(collect) != 1 or LIGHTHOUSE_1549_BASE not in lines[collect[0]]:
-            raise ValueError("Unexpected Lighthouse #1549 collector configuration")
-        lines[collect[0]] = f'command = "bash {LIGHTHOUSE_1549_COLLECTOR} collect"\n'
-        config.write_text("".join(lines), encoding="utf-8")
-
     def generate_task(self, instance_id: str, overwrite: bool | None = None) -> Path:
         """Generate a single Harbor task directory."""
         instance_id = self._normalize_instance_id(instance_id)
@@ -346,7 +322,13 @@ class SWEBenchMultimodalAdapter:
                 encoding="utf-8"
             )
             (env_dir / "Dockerfile").write_text(
-                dockerfile_tpl.replace("{image}", image_name), encoding="utf-8"
+                dockerfile_tpl.replace("{image}", image_name).replace("{base_commit}", meta["base_commit"]),
+                encoding="utf-8",
+            )
+
+            shutil.copy2(
+                TEMPLATE_DIR / "environment" / "snapshot-and-collect.sh",
+                env_dir / "snapshot-and-collect.sh",
             )
 
             # Copy solve.sh & gold.patch into solution/
@@ -377,7 +359,7 @@ class SWEBenchMultimodalAdapter:
                 raise ValueError("Upstream grading test lists are both empty")
             shutil.copy2(src_folder / "tests.json", tests_dir / "tests.json")
             (tests_dir / "task_metadata.json").write_text(
-                json.dumps(meta, default=str), encoding="utf-8"
+                json.dumps({**meta, "image": image_name}, default=str), encoding="utf-8"
             )
 
             eval_sh_file = src_folder / "eval.sh"
@@ -435,8 +417,6 @@ class SWEBenchMultimodalAdapter:
                 .replace("{base_commit}", meta["base_commit"])
             )
             (staging_dir / "task.toml").write_text(task_toml_content, encoding="utf-8")
-            if instance_id == LIGHTHOUSE_1549_ID:
-                self._install_lighthouse_image_baseline(staging_dir)
 
             # Atomically move staging_dir to task_dir with backup restoration on failure
             lock_file = self.output_dir / ".adapter_install.lock"

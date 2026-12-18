@@ -2,6 +2,10 @@ import json
 import sys
 from pathlib import Path
 
+if __name__ == '__main__':
+    # The separate verifier owns this directory. -I excludes agent paths.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from upstream import (
     EvalType,
     ResolvedStatus,

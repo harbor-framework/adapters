@@ -3,8 +3,8 @@ set -euo pipefail
 
 mode=${1:?expected freeze, collect or verify}
 repo=${2:-/testbed}
-state=${3:-/usr/local/share/harbor-lighthouse1549}
-base=${4:-e5fdadd8272ca456afb5dcd4b52c8e67f7d9e73c}
+state=${3:-/usr/local/share/harbor-image-baseline}
+base=${4:?expected upstream base commit}
 output=${5:-/tmp/harbor-submission/model.patch}
 [[ "$repo" = /* && "$state" = /* && "$output" = /* ]]
 [[ "$base" =~ ^[0-9a-f]{40}$ ]]

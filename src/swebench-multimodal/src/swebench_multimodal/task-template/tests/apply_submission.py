@@ -1,6 +1,7 @@
 import hashlib
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -19,5 +20,9 @@ def apply_submission(repository, patch, metadata):
 
 
 if __name__ == '__main__':
-    evidence = apply_submission(Path('/testbed'), Path('/tmp/harbor-submission/model.patch'), json.loads(Path('/tests/task_metadata.json').read_text()))
+    metadata = json.loads(Path(__file__).resolve().with_name('task_metadata.json').read_text())
+    if sys.argv[1:] == ['--base-commit']:
+        print(metadata['base_commit'])
+        raise SystemExit(0)
+    evidence = apply_submission(Path('/testbed'), Path('/tmp/harbor-submission/model.patch'), metadata)
     Path('/logs/verifier/submission.json').write_text(json.dumps(evidence))

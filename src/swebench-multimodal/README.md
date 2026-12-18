@@ -30,12 +30,14 @@ swebench-multimodal/
 │   ├── instruction.md            # Problem description, repo metadata, and asset instructions
 │   ├── problem_assets/           # Screenshots, diagrams, and visual mockups
 │   ├── environment/
-│   │   └── Dockerfile            # Container definition based on the task image
+│   │   ├── Dockerfile            # Container definition based on the task image
+│   │   └── snapshot-and-collect.sh  # Capture and compare the image baseline
 │   ├── solution/
 │   │   ├── solve.sh              # Oracle patch application script
 │   │   └── gold.patch            # Author reference diff
 │   └── tests/
 │       ├── test.sh               # Harbor verifier test runner
+│       ├── apply_submission.py   # Apply the collected patch in the separate verifier
 │       ├── eval.sh               # Upstream test execution script
 │       ├── task_metadata.json    # Upstream parser, version, and evaluation type
 │       ├── tests.json            # Upstream FAIL_TO_PASS / PASS_TO_PASS lists
@@ -110,6 +112,7 @@ uv run harbor run -c src/swebench-multimodal/run_swebench_multimodal_oracle.yaml
 
 ## Notes & Caveats
 
+- **Patch transport**: Generated images record their working-tree baseline at build time. The collector compares against that baseline, and the separate verifier checks its baseline before applying the submission. A baseline mismatch invalidates the trial rather than assigning a reward. This does not establish that every upstream image builds or grades successfully.
 - **Network policy**: The template requests no verifier networking and public agent networking. These are not equivalent to enforcing network isolation in every runtime; check actual runtime policy before model evaluation.
 - **Container Images**: Tasks utilize official prebuilt Docker images hosted on Docker Hub (`swebench/sweb.eval.x86_64.*`).
 - **Resource Requirements**: Tasks require 2 CPU cores, 8GB RAM, and 20GB storage. Verifier timeout is set to 1800 seconds.
