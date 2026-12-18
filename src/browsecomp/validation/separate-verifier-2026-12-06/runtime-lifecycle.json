@@ -1,0 +1,74 @@
+[
+  {
+    "time_unix_nanoseconds": 1796564693101402301,
+    "action": "start",
+    "project": "browsecomp-001-gold-20261206__env",
+    "container": "browsecomp-001-gold-20261206__env-main-1"
+  },
+  {
+    "time_unix_nanoseconds": 1796564695765527094,
+    "action": "die",
+    "project": "browsecomp-001-gold-20261206__env",
+    "container": "browsecomp-001-gold-20261206__env-main-1"
+  },
+  {
+    "time_unix_nanoseconds": 1796564695800691177,
+    "action": "destroy",
+    "project": "browsecomp-001-gold-20261206__env",
+    "container": "browsecomp-001-gold-20261206__env-main-1"
+  },
+  {
+    "time_unix_nanoseconds": 1796564699154278929,
+    "action": "start",
+    "project": "browsecomp-001-gold-20261206__verifier__trial",
+    "container": "browsecomp-001-gold-20261206__verifier__trial-main-1"
+  },
+  {
+    "time_unix_nanoseconds": 1796564701917325514,
+    "action": "die",
+    "project": "browsecomp-001-gold-20261206__verifier__trial",
+    "container": "browsecomp-001-gold-20261206__verifier__trial-main-1"
+  },
+  {
+    "time_unix_nanoseconds": 1796564701950140597,
+    "action": "destroy",
+    "project": "browsecomp-001-gold-20261206__verifier__trial",
+    "container": "browsecomp-001-gold-20261206__verifier__trial-main-1"
+  },
+  {
+    "time_unix_nanoseconds": 1796564705670297418,
+    "action": "start",
+    "project": "browsecomp-001-wrong-20261206__env",
+    "container": "browsecomp-001-wrong-20261206__env-main-1"
+  },
+  {
+    "time_unix_nanoseconds": 1796564708324615419,
+    "action": "die",
+    "project": "browsecomp-001-wrong-20261206__env",
+    "container": "browsecomp-001-wrong-20261206__env-main-1"
+  },
+  {
+    "time_unix_nanoseconds": 1796564708352139336,
+    "action": "destroy",
+    "project": "browsecomp-001-wrong-20261206__env",
+    "container": "browsecomp-001-wrong-20261206__env-main-1"
+  },
+  {
+    "time_unix_nanoseconds": 1796564711170530462,
+    "action": "start",
+    "project": "browsecomp-001-wrong-20261206__verifier__trial",
+    "container": "browsecomp-001-wrong-20261206__verifier__trial-main-1"
+  },
+  {
+    "time_unix_nanoseconds": 1796564713910393922,
+    "action": "die",
+    "project": "browsecomp-001-wrong-20261206__verifier__trial",
+    "container": "browsecomp-001-wrong-20261206__verifier__trial-main-1"
+  },
+  {
+    "time_unix_nanoseconds": 1796564713947447713,
+    "action": "destroy",
+    "project": "browsecomp-001-wrong-20261206__verifier__trial",
+    "container": "browsecomp-001-wrong-20261206__verifier__trial-main-1"
+  }
+]
