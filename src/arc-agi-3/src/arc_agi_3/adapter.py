@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 HF_REPO_ID = "nullcolonelkernel/arc-agi-3-public"
 HF_REPO_TYPE = "dataset"
-HF_REVISION = "18013895ae00f6242a2c895951d46714967e5d6c"
+HF_REVISION = "0e0cfda05208530c56a773e21335c783526d0844"
 
 DEFAULT_DATASET_CACHE_DIR = Path.home() / ".cache" / "harbor" / "arc-agi-3"
 
@@ -143,7 +143,7 @@ class ARCAGI3Adapter:
             self._generate_task(game_dir)
 
     def _task_id(self, game_dir: Path) -> str | None:
-        """Return a game's task_id (e.g., `ar25-e3c63847`)."""
+        """Return a game's task_id (e.g., `ar25-0c556536`)."""
         metadata_file = next(game_dir.glob("*/metadata.json"), None)
         if metadata_file is None:
             logger.debug(f"Skipping {game_dir.name}: missing metadata.json")
@@ -155,7 +155,7 @@ class ARCAGI3Adapter:
         return task_id
 
     def _generate_task(self, game_dir: Path) -> None:
-        """Generate one Harbor task from a single game's directory (e.g., `environment_files/ar25-e3c63847`)."""
+        """Generate one Harbor task from a single game's directory (e.g., `environment_files/ar25-0c556536`)."""
         module = game_dir.name
         game_file = next(game_dir.glob(f"*/{module}.py"), None)
         metadata_file = next(game_dir.glob("*/metadata.json"), None)
