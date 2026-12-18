@@ -14,6 +14,7 @@ from swebench_multimodal.adapter import SWEBenchMultimodalAdapter  # noqa: E402
 TEMPLATE = ROOT / "src/swebench_multimodal/task-template/tests"
 sys.path.insert(0, str(TEMPLATE))
 from grade import grade  # noqa: E402
+from test_transport import collect, git, run_verifier  # noqa: E402
 
 
 @pytest.mark.parametrize("task_number", ["10176", "10295"])
@@ -28,6 +29,16 @@ def test_lighthouse_reward_after_successful_cleanup(tmp_path, task_number, statu
     (task_source / "problem_statement.md").write_text("Synthetic grading control")
     (task_source / "problem_assets").mkdir(exist_ok=True)
     metadata = yaml.safe_load((task_source / "task.yaml").read_text())
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init")
+    (repo / "sample.txt").write_text("base\n")
+    git(repo, "add", ".")
+    git(repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.org",
+        "commit", "-m", "fixture")
+    base = git(repo, "rev-parse", "HEAD")
+    metadata["base_commit"] = base
+    (task_source / "task.yaml").write_text(yaml.safe_dump(metadata))
     gold = json.loads((task_source / "tests.json").read_text())
     case = gold["FAIL_TO_PASS"][0]
     (task_source / "eval.sh").write_text(
@@ -50,10 +61,12 @@ def test_lighthouse_reward_after_successful_cleanup(tmp_path, task_number, statu
     log_dir.mkdir()
     (log_dir / "reward.txt").write_text("1")
     (log_dir / "reward.json").write_text('{"reward": 1}')
-    script = (tests_dir / "test.sh").read_text()
-    script = script.replace("/logs/verifier", str(log_dir))
-    script = script.replace("/tests", str(tests_dir)).replace("/testbed", str(tmp_path))
-    verifier = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+    helper = task / "environment" / "snapshot-and-collect.sh"
+    state = tmp_path / "state"
+    patch = tmp_path / "artifact" / "model.patch"
+    subprocess.run(["bash", str(helper), "freeze", str(repo), str(state), base], check=True)
+    collect(helper, repo, state, base, patch)
+    verifier, _ = run_verifier(task, helper, state, patch, repo, tmp_path)
     assert verifier.returncode == 0, verifier.stderr
     assert (log_dir / "reward.txt").read_text().strip() == reward
     assert not (log_dir / "reward.json").exists()

@@ -8,4 +8,4 @@
 
 ## Instructions
 Please resolve this issue by inspecting the codebase at `/testbed` and making the necessary code modifications.
-Problem assets and visual context (such as screenshots and diagrams) are available in the task environment under `problem_assets/`.
+Problem assets and visual context (such as screenshots and diagrams) are available in the task environment at `/testbed/problem_assets/`, in the order they appear in the problem statement.

@@ -37,7 +37,7 @@ def mock_swebench_source(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pyte
             f"problem_statement: Sample problem description\n"
             f"log_parser: parse_log_lighthouse\n"
             f"eval_type: pass_and_fail\n"
-            f"version: '5.6'\n"
+            f"version: '5.6'\nbase_commit: '0000000000000000000000000000000000000000'\n"
         )
         (folder / "task.yaml").write_text(yaml_content, encoding="utf-8")
         (folder / "problem_assets").mkdir()
@@ -60,7 +60,7 @@ def mock_swebench_source(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pyte
             f"problem_statement: Dev problem description\n"
             f"log_parser: parse_log_lighthouse\n"
             f"eval_type: pass_and_fail\n"
-            f"version: '5.6'\n"
+            f"version: '5.6'\nbase_commit: '0000000000000000000000000000000000000000'\n"
         )
         (folder / "task.yaml").write_text(yaml_content, encoding="utf-8")
         (folder / "problem_assets").mkdir()

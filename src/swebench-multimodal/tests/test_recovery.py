@@ -20,7 +20,7 @@ def adapter(tmp_path):
         "instance_id": "task", "repo": "example/project", "split": "test",
         "image": "swebench/sweb.eval.x86_64.example:latest",
         "log_parser": "parse_log_lighthouse", "eval_type": "pass_and_fail",
-        "version": "1.4",
+        "version": "1.4", "base_commit": "0" * 40,
     }))
     for name, value in {"gold.patch": "ordinary fixture", "eval.sh": "exit 0\n",
                         "problem_statement.md": "Fix the ordinary display issue.",
