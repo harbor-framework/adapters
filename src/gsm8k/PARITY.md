@@ -28,4 +28,13 @@ uv run --project src/gsm8k --locked python -m gsm8k.parity \
 uv run --project src/gsm8k --locked harbor run -c src/gsm8k/parity-config.example.yaml
 ```
 
+The original runner writes an append-only JSONL ledger on POSIX. Each request has a durable
+`started` row followed by `scored` or an exception type in `failed`. On failure the command
+stops. Inspect the last attempt and reconcile any in-flight request with the provider.
+For a confirmed missing response, repeat the original command with the same inputs and
+`--resume`. This validates existing request and source hashes and recomputes recorded scores
+before sending anything. A new attempt increments the attempt number. Only count `scored`
+rows, including zeros. A refusal or malformed text is a scored response. Keep a separate
+ledger for each repetition. A truncated line requires manual reconciliation.
+
 For the full test cohort, generate with `--split test` and omit `--task-ids` from the original runner. Point the Harbor config at the complete test directory. Compare prompt hashes and match source rows before scoring. Calculate each run from the full cohort. Keep model errors and verifier errors separately from scored responses. Compute mean ± sample SEM and compare the two raw score ranges. Fill in the official parity JSON and README table after scores and real PR URLs exist.

@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import fcntl
 from hashlib import sha256
 import json
 import os
@@ -83,18 +84,72 @@ class PairedParityAgent(BaseAgent):
             raise RuntimeError("Unable to write a fresh answer in the non-root agent environment")
 
 
+def identity(example, profile):
+    payload = json.dumps(request_payload(example.question, profile), sort_keys=True).encode()
+    return {"task_name": example.task_name, "source_line_sha256": example.line_sha256,
+            "request_sha256": sha256(payload).hexdigest()}
+
+
+def read_history(output, examples, profile, is_correct):
+    latest = {}
+    for line in output:
+        row = json.loads(line)
+        name = row["task_name"]
+        example = examples.get(name)
+        if not line.endswith("\n") or not example or not identity(example, profile).items() <= row.items():
+            raise ValueError(f"Incomplete or mismatched record for {name}")
+        previous = latest.get(name, {})
+        if previous.get("status") == "scored":
+            raise ValueError(f"Unexpected attempt after scoring {name}")
+        expected = previous.get("attempt", 0) + int(row["status"] == "started")
+        if row["attempt"] != expected or (row["status"] != "started" and previous.get("status") != "started"):
+            raise ValueError(f"Invalid attempt sequence for {name}")
+        if row["status"] == "scored":
+            reward = int(is_correct(row["completion"], {"answer": example.upstream_answer}))
+            if row["reward"] != reward or row["model"] != profile["model"]:
+                raise ValueError(f"Invalid score or model for {name}")
+        elif row["status"] not in {"started", "failed"} or "completion" in row:
+            raise ValueError(f"Invalid attempt for {name}")
+        latest[name] = row
+    return latest
+
+
+def append_event(output, event):
+    output.write(json.dumps(event, ensure_ascii=False) + "\n")
+    output.flush()
+    os.fsync(output.fileno())
+
+
+def attempt(output, example, profile, is_correct, number):
+    event = identity(example, profile) | {"attempt": number}
+    append_event(output, event | {"status": "started"})
+    try:
+        record = complete(example.question, profile)
+    except Exception as error:
+        append_event(output, event | {"status": "failed", "error": type(error).__name__})
+        raise
+    try:
+        reward = int(is_correct(record["completion"], {"answer": example.upstream_answer}))
+    except Exception as error:
+        append_event(output, event | record | {"status": "scoring_error", "error": type(error).__name__})
+        raise
+    append_event(output, event | record | {"status": "scored", "reward": reward})
+
+
 def original_side(args):
     examples = read_source(args.source.read_bytes())
     task_ids = args.task_ids.split(",") if args.task_ids else ()
     profile = load_profile(args.profile)
     _, is_correct = load_reference(args.scorer)
-    with args.output.open("x", encoding="utf-8") as output:
-        for example in select_examples(examples, task_ids):
-            record = complete(example.question, profile)
-            record.update(task_name=example.task_name, source_line_sha256=example.line_sha256,
-                          reward=int(is_correct(record["completion"], {"answer": example.upstream_answer})))
-            output.write(json.dumps(record, ensure_ascii=False) + "\n")
-            output.flush()
+    selected = {e.task_name: e for e in select_examples(examples, task_ids)}
+    with args.output.open("r+" if args.resume else "x+", encoding="utf-8") as output:
+        fcntl.flock(output, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        history = read_history(output, selected, profile, is_correct)
+        output.seek(0, os.SEEK_END)
+        for name, example in selected.items():
+            last = history.get(name, {})
+            if last.get("status") != "scored":
+                attempt(output, example, profile, is_correct, last.get("attempt", 0) + 1)
 
 
 def main():
@@ -102,6 +157,7 @@ def main():
     for name in ("source", "scorer", "profile", "output"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--task-ids", help="Comma-separated pinned test IDs. Defaults to the full test split.")
+    parser.add_argument("--resume", action="store_true", help="Append only missing scores after inspecting failures")
     original_side(parser.parse_args())
 
 
