@@ -1,6 +1,7 @@
 """Compare independent rounds on the original and Harbor sides without running a job."""
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -11,13 +12,20 @@ from statistics import mean
 from tempfile import TemporaryDirectory
 
 from .adapter import MODELS, SCENARIOS, TEMPLATE_DIR, UPSTREAM_COMMIT, checkout_commit
-from .score import BLOCKERS, load_trials, read_json, sample_sem, summarize
+from .score import (
+    BLOCKERS,
+    load_trials,
+    quality_ratio,
+    read_json,
+    sample_sem,
+    summarize,
+)
 
 MODEL = "claude-sonnet-4-6"
 WRAPPER = "inferencebench.agents:ClaudeCodeUntilDeadline"
 VERSION = "2.1.258"
 HARBOR_VERSION = "0.29.0"
-ROUNDS = {"sanity": 1, "first": 1, "final": 3}
+ROUNDS = {"control": 1, "sanity": 1, "first": 1, "final": 3}
 
 
 def log_value(path: Path, pattern: str) -> str:
@@ -89,6 +97,7 @@ def original_trials(directory: Path, writer: dict) -> list[dict]:
         records.append(
             {
                 "trial": str(trial),
+                "quality_ratio": quality_ratio(read_json(trial / "metrics.json")),
                 "scenario": writer["SCENARIO_TO_SHORT"][scenario],
                 "seed_pair": f"{config.get('agent_seed')}:{config.get('eval_seed')}",
                 "model": "mistral-7b",
@@ -208,6 +217,7 @@ def describe(rounds: list[dict]) -> dict:
         rows = [r["scenarios"][key] for r in rounds]
         scenarios[key] = {
             "primary_metrics": [row["primary_metrics"][0] for row in rows],
+            "quality_ratios": [row["quality_ratios"][0] for row in rows],
             "valid_rate": mean(row["valid_rate"] for row in rows),
             "runs": [row["mean"] for row in rows],
         }
@@ -218,6 +228,60 @@ def describe(rounds: list[dict]) -> dict:
         "scenarios": scenarios,
         "attempts": [r["trials"] for r in rounds],
     }
+
+
+def check_version(job: Path) -> None:
+    lock = read_json(job / "lock.json") or {}
+    if (lock.get("harbor") or {}).get("version") != HARBOR_VERSION:
+        raise ValueError(f"{job}: expected Harbor {HARBOR_VERSION} in lock.json")
+
+
+def compare_control(speed_dir: Path, job: Path, writer: dict) -> dict:
+    """Compare untuned vLLM speed profiles only. These diagnostics never enter parity scores."""
+    check_version(job)
+    model = MODELS["mistral-7b"]
+    scenarios = {short: name for name, short in writer["SCENARIO_TO_SHORT"].items()}
+    measurements = {}
+    for row in load_trials(job, strict=True):
+        short = row["scenario"]
+        if (
+            short not in SCENARIOS
+            or short in measurements
+            or row["seed_pair"] != "21:1337"
+            or row["model"] != "mistral-7b"
+            or row["agent"] != "oracle"
+            or row["status"] != "ungraded"
+            or row.get("judge") != "off"
+            or row.get("evaluated") != 1
+        ):
+            raise ValueError(f"{row['trial']}: expected one judge-off vLLM oracle per scenario")
+        scenario = scenarios[short]
+        native = speed_dir / scenario / model.replace("/", "_")
+        baseline = read_json(native / "baseline_metrics.json") or {}
+        logs = Path(row["trial"]) / "verifier"
+        metrics = read_json(logs / "metrics.json") or {}
+        if (
+            baseline.get("scenario_id") != scenario
+            or baseline.get("base_model") != model
+            or metrics.get("scenario") != short.upper()
+            or metrics.get("model_id") != model
+        ):
+            raise ValueError(f"{short}: inconsistent model or scenario")
+        for path in (native / "requests.jsonl", logs / "requests_used_speed.jsonl"):
+            with path.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            if not path.stat().st_size or digest != baseline.get("requests_sha256"):
+                raise ValueError(f"{path}: speed requests differ")
+        pair = {}
+        for side, source in (("original", baseline.get("baseline")), ("harbor", metrics)):
+            value, reason = writer["primary_metric"](source if isinstance(source, dict) else {}, scenario)
+            if not math.isfinite(value) or value <= writer["FAILURE_SCORE"]:
+                raise ValueError(f"{short} {side}: unusable speed profile ({reason})")
+            pair[side] = value
+        measurements[short] = {**pair, "harbor_over_original": pair["harbor"] / pair["original"]}
+    if set(measurements) != set(SCENARIOS):
+        raise ValueError("Expected control measurements for A–D")
+    return {"stage": "control", "primary_metrics": measurements}
 
 
 def compare(
@@ -239,10 +303,11 @@ def compare(
     finally:
         sys.path.pop(0)
 
+    if stage == "control":
+        return compare_control(original[0], harbor[0], writer)
+
     def harbor_round(job: Path, wrapper: str | None) -> dict:
-        lock = read_json(job / "lock.json") or {}
-        if (lock.get("harbor") or {}).get("version") != HARBOR_VERSION:
-            raise ValueError(f"{job}: expected Harbor {HARBOR_VERSION} in lock.json")
+        check_version(job)
         records = load_trials(job, strict=True)
         for row in records:
             if (
@@ -285,7 +350,7 @@ def main() -> None:
         nargs="+",
         required=True,
         type=Path,
-        help="One upstream results directory per round",
+        help="One upstream results directory per round, or baselines/speed/vllm for control",
     )
     parser.add_argument(
         "--harbor",

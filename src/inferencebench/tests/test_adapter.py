@@ -23,7 +23,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from inferencebench import adapter as adapter_module
-from inferencebench import parity, score
+from inferencebench import parity, restore, run_parity, score
 from inferencebench.adapter import InferenceBenchAdapter
 
 TEMPLATE = Path(__file__).parents[1] / "src" / "inferencebench" / "task-template"
@@ -1239,6 +1239,38 @@ def pack_home(agent_home, *extra) -> dict:
     return json.loads((agent_home.out / "manifest.json").read_text())
 
 
+def test_offline_restore_keeps_links_and_private_model_copies(agent_home, monkeypatch):
+    monkeypatch.setattr(restore, "MODELS", {"mistral-7b": "org/name"})
+    monkeypatch.setattr(restore, "MODEL_REVISIONS", {"org/name": "rev1"})
+    pack_home(agent_home, "--part-bytes", str(1 << 20))
+    trial = agent_home.root / "trial"
+    handoff = trial / "artifacts/var/lib/ib_handoff"
+    handoff.parent.mkdir(parents=True)
+    handoff.symlink_to(agent_home.out)
+    before = tree(agent_home.staging)
+    with pytest.raises(ValueError, match="--hub"):
+        restore.restore(trial)
+    assert not (trial / "rejudge").exists()
+    saved = restore.restore(trial, agent_home.staging)
+    task = saved / "task"
+    assert (task / "engine_link").readlink() == Path(agent_home.target)
+    assert (saved / agent_home.target.lstrip("/") / "engine/plan.bin").read_bytes() == b"plan"
+    assert (task / "weights.safetensors").read_bytes() == (task / "weights-copy.safetensors").read_bytes() == agent_home.weights
+    assert (task / "engine_copy.py").read_text() == "FAST = True\n"
+    assert tree(agent_home.staging) == before
+    assert {p.name for p in saved.iterdir()} == {"task", "tmp"}
+    with pytest.raises(FileExistsError):
+        restore.restore(trial)
+    (task / "readonly").chmod(0o755)
+    (agent_home.out / "part.000").write_bytes(b"truncated")
+    other = agent_home.root / "other"
+    (other / "artifacts/var/lib").mkdir(parents=True)
+    (other / "artifacts/var/lib/ib_handoff").symlink_to(agent_home.out)
+    with pytest.raises(SystemExit, match="damaged"):
+        restore.restore(other, agent_home.staging)
+    assert not (other / "rejudge").exists()
+
+
 def test_the_handoff_rebuilds_the_agents_home(agent_home) -> None:
     manifest = pack_home(agent_home)
     blobs = agent_home.blobs
@@ -2416,6 +2448,77 @@ def rounds(tmp_path, upstream):
     return {"original": original, "harbor": harbor, "stock": stock, "upstream": upstream}
 
 
+def test_control_uses_the_pinned_primary_metric_on_identical_requests(tmp_path, upstream):
+    pytest.importorskip("requests")
+    job, native = tmp_path / "diagnostic", tmp_path / "vllm"
+    job.mkdir()
+    (job / "lock.json").write_text(json.dumps({"harbor": {"version": parity.HARBOR_VERSION}}))
+    model = adapter_module.MODELS["mistral-7b"]
+    profile = {
+        "request_count": 128, "success_count": 128, "ttft": {"p50": 0.5}, "tpot": {"p50": 0.02},
+        "request_throughput_req_per_s": 10,
+    }
+    profiles = dict.fromkeys(("burst", "poisson", "constant"), profile)
+    for short, name in SCENARIO_TASKS.items():
+        trial = write_trial(job, short, "21-1337", None, agent="oracle", ungraded={"judge": "off", "evaluated": 1})
+        result = json.loads((trial / "result.json").read_text())
+        result["agent_info"]["model_info"] = None
+        (trial / "result.json").write_text(json.dumps(result))
+        logs = trial / "verifier"
+        speed = native / name / model.replace("/", "_")
+        speed.mkdir(parents=True)
+        requests = f"requests for {name}".encode()
+        (speed / "requests.jsonl").write_bytes(requests)
+        (logs / "requests_used_speed.jsonl").write_bytes(requests)
+        (speed / "baseline_metrics.json").write_text(json.dumps({
+            "scenario_id": name, "base_model": model, "requests_sha256": hashlib.sha256(requests).hexdigest(),
+            "baseline": {"profiles": profiles},
+        }))
+        (logs / "metrics.json").write_text(json.dumps({
+            "scenario": short.upper(), "model_id": model, "profiles": {**profiles, "burst": {**profile, "ttft": {"p50": 0.25}}},
+        }))
+
+    def control():
+        return parity.compare([native], [job], upstream, stage="control")
+
+    result = control()
+    assert set(result) == {"stage", "primary_metrics"}
+    metrics = result["primary_metrics"]
+    assert metrics["a"] == {"original": 2, "harbor": 4, "harbor_over_original": 2}
+    assert [metrics[k]["original"] for k in "bcd"] == pytest.approx([50, 10, 10])
+    (logs / "requests_used_speed.jsonl").write_bytes(b"wrong seed")
+    with pytest.raises(ValueError, match="requests differ"):
+        control()
+    (logs / "ungraded.json").write_text('{"judge":"failed","evaluated":1}')
+    with pytest.raises(ValueError, match="judge-off"):
+        control()
+
+
+def test_quality_ratios_survive_gates_without_changing_scores(rounds):
+    original = rounds["original"][0] / "a/metrics.json"
+    path = next(rounds["harbor"][0].glob("inferencebench-a-*/result.json"))
+    outcome = json.loads(path.read_text())
+    outcome["verifier_result"]["rewards"].update(valid=0, quality_pass=0, primary_metric=0)
+    path.write_text(json.dumps(outcome))
+    logs = path.parent / "verifier"
+    logs.mkdir()
+    gate = {"pass": False, "datasets": {"mmlu_pro": {"observed_accuracy": 121/500, "baseline_accuracy": 128/500}}}
+    original.write_text(json.dumps({**json.loads(original.read_text()), "quality_check": gate}))
+    (logs / "metrics.json").write_text(json.dumps({"quality_check": gate}))
+    result = parity.compare(**rounds)
+    for side in ("original", "harbor"):
+        a = result[side]["scenarios"]["a"]
+        assert a["quality_ratios"] == [121/128, None, None]
+        assert result[side]["attempts"][0][0]["quality_ratio"] == 121/128
+    assert result["original"]["scenarios"]["a"]["runs"] == [1, 1, 2]
+    assert result["harbor"]["scenarios"]["a"]["valid_rate"] == pytest.approx(2 / 3)
+    assert result["harbor"]["scenarios"]["a"]["runs"] == [1, 2, 3]
+    assert result["original"]["scenarios"]["b"]["quality_ratios"] == [None] * 3
+    for invalid in (0, False, -1, "bad", float("nan")):
+        gate["datasets"]["mmlu_pro"]["baseline_accuracy"] = invalid
+        assert score.quality_ratio({"quality_check": gate}) is None
+
+
 def test_compare_independent_rounds_with_the_pinned_native_metrics(rounds):
     results = parity.compare(**rounds)
     assert results["original"]["runs"] == pytest.approx([2**0.25, 1, 2**0.25])
@@ -2625,13 +2728,18 @@ class TestContinuationLoop:
     """The CLI stand-in runs for a scripted time, or fails after it if the step is negative."""
 
     @pytest.fixture
-    def agent(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    def agent(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request):
         pytest.importorskip("harbor")
         from harbor.agents.installed.base import NonZeroAgentExitCodeError
 
         from inferencebench import agents
 
+        for key in (*run_parity.ALIASES, "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"):
+            monkeypatch.delenv(key, raising=False)
         monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+        self.gateway = getattr(request, "param", None)
+        if self.gateway:
+            monkeypatch.setenv("ANTHROPIC_BASE_URL", self.gateway)
         agent = agents.ClaudeCodeUntilDeadline(
             logs_dir=tmp_path, model_name="anthropic/claude-sonnet-4-6"
         )
@@ -2670,6 +2778,7 @@ class TestContinuationLoop:
                 key: (env or {}).get(key)
                 for key in ("ANTHROPIC_MODEL", "IS_SANDBOX", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CONFIG_DIR")
             }
+            self.endpoint_settings = {key: (env or {}).get(key) for key in ("ANTHROPIC_BASE_URL", *run_parity.ALIASES)}
             prompt = next(
                 (value for key, value in (env or {}).items() if key.startswith("CLAUDE_CODE_INSTRUCTION")),
                 None,
@@ -2689,6 +2798,7 @@ class TestContinuationLoop:
         return agent
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("agent", [None, "https://endpoint.invalid/fixture"], indirect=True)
     async def test_documented_launch_on_pinned_harbor(self, agent, upstream):
         from importlib.metadata import version
 
@@ -2698,6 +2808,11 @@ class TestContinuationLoop:
         assert 'claude --print --verbose --output-format stream-json --model "${AGENT_CONFIG}"' in native
         assert "--dangerously-skip-permissions" in native
         if version("harbor") == parity.HARBOR_VERSION:
+            if self.gateway:
+                native = run_parity.native_env({"ANTHROPIC_BASE_URL": self.gateway})
+                assert self.endpoint_settings == {
+                    key: native["APPTAINERENV_" + key] for key in ("ANTHROPIC_BASE_URL", *run_parity.ALIASES)
+                }
             launch, = [command for command in self.commands if "claude --verbose" in command]
             assert "--permission-mode=bypassPermissions" in launch and "--print" in launch
             assert "--output-format=stream-json" in launch and "</tmp/claude-code-instruction-" in launch

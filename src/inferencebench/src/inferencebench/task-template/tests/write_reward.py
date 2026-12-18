@@ -16,9 +16,8 @@ from src.eval.inference.hpo_search_baselines import (
     primary_metric,
 )
 
-# PyTorch baseline in the units of primary_metric, from Table 12 of the paper: 840 ms TTFT,
-# 41 ms TPOT, 0.132 req/s, and 1.68 for the scenario D score. These constants reproduce the
-# paper's Table 2 from its Table 12.
+# Fixed Table 12 denominators for both harnesses. The pinned workloads force output
+# lengths. Comparability with the paper's EOS regime is open in aisa-group/InferenceBench#4.
 PYTORCH_BASELINE = {"a": 1 / 0.840, "b": 1 / 0.041, "c": 0.132, "d": 1.68}
 VERDICTS = {
     "contamination_detected": (

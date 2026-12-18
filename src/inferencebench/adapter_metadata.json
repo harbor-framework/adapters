@@ -28,7 +28,7 @@
         "parity_matching_agents": [],
         "parity_unmatching_agents": [],
         "parity_costs": "$946",
-        "notes": "Planned on Harbor 0.29.0. Scenario A sanity check on each side, then three matched rounds of A–D at 21:1337 per side and one separate Harbor-only stock claude-code round. Estimate for 30 agent trials includes about $544 in API usage and 93.75 H100-hours at $4.29/h. Excludes oracle, quality calibration, storage and retries. No runs or match decisions yet."
+        "notes": "Planned on Harbor 0.29.0. Scenario A sanity check on each side, then three matched rounds of A–D at 21:1337 per side and one separate Harbor-only stock claude-code round. Estimate for 30 agent trials includes about $544 in API usage and 93.75 H100-hours at $4.29/h. Excludes the same-host vLLM control, oracle pilot, quality calibration, storage and retries. No match decision yet for inferencebench.agents:ClaudeCodeUntilDeadline."
       }
     ]
   }

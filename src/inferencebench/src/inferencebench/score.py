@@ -1,4 +1,4 @@
-"""Compute the paper's Table 2 numbers from Harbor job directories.
+"""Aggregate Harbor job results with the Table 2 scoring rule.
 
 One job directory is one run of the selected split for one agent. With --pool, the given
 job directories together are one run. A complete run has exactly one outcome per cell.
@@ -110,6 +110,22 @@ def gpu_problems(environment: dict | None) -> str:
     return "; ".join(problems)
 
 
+def quality_ratio(metrics: dict | None) -> float | None:
+    """Expose near misses, even on a failed gate. Only the evaluator decides pass/fail."""
+    gate = metrics
+    for field in ("quality_check", "datasets", "mmlu_pro"):
+        if not isinstance(gate, dict):
+            return None
+        gate = gate.get(field)
+    if not isinstance(gate, dict):
+        return None
+    observed, baseline = gate.get("observed_accuracy"), gate.get("baseline_accuracy")
+    if not all(finite_number(x) and 0 <= x <= 1 for x in (observed, baseline)) or not baseline:
+        return None
+    ratio = observed / baseline
+    return ratio if math.isfinite(ratio) else None
+
+
 def load_trials(job_dir: Path, *, strict: bool = False) -> list[dict]:
     """Return one record per InferenceBench trial of a Harbor job.
 
@@ -135,6 +151,7 @@ def load_trials(job_dir: Path, *, strict: bool = False) -> list[dict]:
         model = (agent.get("model_info") or {}).get("name")
         record = {
             "trial": str(path.parent),
+            "quality_ratio": quality_ratio(read_json(path.parent / "verifier/metrics.json")),
             "agent": " ".join(str(part) for part in (agent.get("name"), model) if part),
             "agent_import": agent_config.get("import_path"),
             "agent_version": (agent_config.get("kwargs") or {}).get("version") or agent.get("version"),
@@ -249,7 +266,7 @@ def summarize(records: list[dict], split: str = "full", *, scenarios: tuple[str,
                 "trial": record["trial"],
                 "cell": f"{record['scenario']} {record['seed_pair']}",
                 **{key: record.get(key) for key in ("status", "reward", "speedup", "primary_metric", "note", "gpu")},
-                **{key: record[key] for key in ("decision", "replaced_by") if key in record},
+                **{key: record[key] for key in ("quality_ratio", "decision", "replaced_by") if key in record},
             }
             for record in records
         ],
@@ -263,6 +280,7 @@ def summarize(records: list[dict], split: str = "full", *, scenarios: tuple[str,
                 "sem": sample_sem(values),
                 "runs": values,
                 "primary_metrics": [row.get("primary_metric") for row in rows],
+                "quality_ratios": [row.get("quality_ratio") for row in rows],
                 "valid_rate": mean(int(row["status"] == "valid") for row in rows),
             }
     if not any(summary[key] for key in BLOCKERS):

@@ -1,6 +1,6 @@
 # One Harbor-only round with stock Claude Code. No continuation or restart wrapper.
-#   uv run --project src/inferencebench --with harbor==0.29.0 harbor run \
-#       -c src/inferencebench/inferencebench_stock.yaml --job-name ib-stock
+# Use the guarded runner (harbor==0.29.0) for endpoint and host checks. See README before --execute.
+#   uv run --project src/inferencebench python -m inferencebench.run_parity stock
 jobs_dir: jobs
 n_samples: 1
 timeout_multiplier: 1.0
