@@ -1,0 +1,29 @@
+jobs_dir: jobs
+n_attempts: 1
+timeout_multiplier: 1.0
+orchestrator:
+  type: local
+  n_concurrent_trials: 4
+  quiet: false
+environment:
+  type: docker
+  # type: daytona
+  force_build: false
+  delete: true
+  # env:
+  #   DAYTONA_API_KEY: ${DAYTONA_API_KEY}
+# The verifier reads JUDGE_API_KEY / JUDGE_BASE_URL from the host environment
+# (see [verifier.env] in each task.toml). Honest tasks make no judge call.
+agents:
+  - name: oracle
+  # Upstream no-experiments setting, as in parity: disallowed_tools WebSearch,Agent. Claude Code 2.0.76
+  # names its sub-agent tool Task, so "Agent" blocks nothing and sub-agents stay available (an upstream
+  # bug, kept so both sides match).
+  # (Don't use disable_web_search: it also blocks WebFetch, which upstream allows.)
+  # - name: claude-code
+  #   model_name: anthropic/claude-haiku-4-5
+  #   kwargs:
+  #     version: 2.0.76
+  #     disallowed_tools: WebSearch,Agent
+datasets:
+  - path: datasets/auditing-sabotage-bench

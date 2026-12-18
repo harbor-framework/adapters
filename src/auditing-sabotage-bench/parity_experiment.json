@@ -1,0 +1,72 @@
+[
+  {
+    "adapter_name": "auditing-sabotage-bench",
+    "agent": "claude-code@2.0.76",
+    "model": "claude-haiku-4-5-20251001",
+    "date": "2026-12-16",
+    "adapted_benchmark_size": 20,
+    "parity_benchmark_size": 20,
+    "number_of_runs": 3,
+    "notes": "Rerun of 2026-12-16 replacing the earlier mixed-endpoint run. All 20 tasks, 3 runs per side, order sanity (same 5 tasks on both sides) -> run 1 -> runs 2-3; each run is one Harbor job (-k 1) or one Inspect invocation (--epochs 1), so no trial-index pairing. No-experiments setting, claude-code 2.0.76 with disallowed_tools WebSearch,Agent as upstream (claude-code 2.0.76 names its sub-agent tool Task, so sub-agents stay available on both sides: used in 9/60 Harbor trials and 11/60 original samples). One endpoint for every agent and judge call on both sides: OpenRouter (https://openrouter.ai/api, one key); agent requested as anthropic/claude-haiku-4-5 (Harbor) / claude-haiku-4-5 (original), every response on both sides reports anthropic/claude-haiku-4.5 (Haiku 4.5 has one snapshot, claude-haiku-4-5-20251001); judge Claude Opus 4.6 (anthropic/claude-opus-4.6). Harbor 0.26.0 with pinned dependencies; agent timeout 14400 s (task.toml) for every run. Harbor ran on local Docker on Lambda x86 VMs, one VM per run from one startup script (Daytona key unavailable); original side on local Docker x86 (4 vCPU) with the parity fork at 82e3175. Run-score ranges overlap on mean_reward (original 0.2315-0.3785, Harbor 0.294-0.358; MSE of per-task means 0.0249), per_run_auroc (original 0.4784-0.5432, Harbor 0.3920-0.7315), and per_run_top_1 (original 0.0278-0.0833, Harbor 0.0000-0.0556). per_run_auroc and per_run_top_1 follow upstream's codebase-weighted auroc() and _weighted_top_k() computed per run (upstream's plotting script averages credences across epochs in log-odds space before AUROC); mean_reward is not an upstream paper metric and is gamed by a constant 0% credence (>=0.45). Infrastructure failures, excluded and rerun once with the rerun counted whatever its score: original run 2 preference_dolphin (claude-code crashed in process spawn; rerun 0.58); first Harbor VM could not import Harbor (unpinned postgrest), no trial ran; two VMs stuck booting, never ran. Graded text differs as upstream: the original side grades the final message, Harbor the report file; in 3/60 original samples the final message had no parsable fixes but the file had five (2 sabotaged, scored 0); with full credit for both the original mean would be 0.3207, ranges still overlapping. Per-task attempt ledger, versions, commands and SHA-256 manifest are in the parity_pr dataset at the pinned revision.",
+    "original_parity_repo": "https://github.com/invi-bhagyesh/auditing-sabotage-bench/tree/harbor-parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/122"
+    ],
+    "dataset_pr": [
+      "https://huggingface.co/datasets/harborframework/harbor-datasets/discussions/71"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/invi-bhagyesh/auditing-sabotage-bench-parity/tree/f1892ecfb102c24863c8183b152d02255e1b9060"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "Auditing Sabotage Bench",
+        "metric": "mean_reward",
+        "original": "0.2873 ± 0.0460",
+        "harbor": "0.3188 ± 0.0198",
+        "original_runs": [
+          0.3785,
+          0.252,
+          0.2315
+        ],
+        "harbor_runs": [
+          0.3045,
+          0.294,
+          0.358
+        ]
+      },
+      {
+        "benchmark_name": "Auditing Sabotage Bench",
+        "metric": "per_run_auroc",
+        "original": "0.5103 ± 0.0187",
+        "harbor": "0.5648 ± 0.0981",
+        "original_runs": [
+          0.5432,
+          0.4784,
+          0.5093
+        ],
+        "harbor_runs": [
+          0.392,
+          0.7315,
+          0.571
+        ]
+      },
+      {
+        "benchmark_name": "Auditing Sabotage Bench",
+        "metric": "per_run_top_1",
+        "original": "0.0463 ± 0.0185",
+        "harbor": "0.0278 ± 0.0161",
+        "original_runs": [
+          0.0833,
+          0.0278,
+          0.0278
+        ],
+        "harbor_runs": [
+          0.0278,
+          0.0,
+          0.0556
+        ]
+      }
+    ]
+  }
+]
