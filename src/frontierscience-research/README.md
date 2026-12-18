@@ -162,11 +162,18 @@ harbor run -p datasets/frontierscience-research --env-file .env -n 8 \
   --ak version=<version> --ak disable_web_search=true \
   --ae ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic \
   --ae 'ANTHROPIC_AUTH_TOKEN=${DEEPSEEK_API_KEY}' \
-  --max-retries 3 --retry-include AgentAuthenticationError AgentVersionTooOldError ApiConnectionClosedError ApiInternalServerError ApiOverloadedError ApiProviderResourceNotFoundError ApiRateLimitError ApiResponseStalledError ApiUsageLimitError ModelNotFoundError NetworkConnectionError UnknownApiError UnsupportedModelParametersError \
+  --max-retries 3 \
+  --retry-include AgentAuthenticationError --retry-include AgentVersionTooOldError \
+  --retry-include ApiConnectionClosedError --retry-include ApiInternalServerError \
+  --retry-include ApiOverloadedError --retry-include ApiProviderResourceNotFoundError \
+  --retry-include ApiRateLimitError --retry-include ApiResponseStalledError \
+  --retry-include ApiUsageLimitError --retry-include ModelNotFoundError \
+  --retry-include NetworkConnectionError --retry-include UnknownApiError \
+  --retry-include UnsupportedModelParametersError \
   --job-name parity-h1
 ```
 
-`--retry-include` lists the errors whose Harbor policy gives no valid reward (API, auth and network failures). Both sides rerun exactly these; every other failure, including an agent timeout, is graded. A trial whose verifier failed (a judge refusal, an unfinished reply or an API error) is regraded from its saved answer without rerunning the agent, with the new trial written into the same job directory:
+The `--retry-include` flags (one name each) list the errors whose Harbor policy gives no valid reward (API, auth and network failures). Both sides rerun exactly these; every other failure, including an agent timeout, is graded. A trial whose verifier failed (a judge refusal, an unfinished reply or an API error) is regraded from its saved answer without rerunning the agent, with the new trial written into the same job directory:
 
 ```bash
 harbor trial regrade jobs/parity-h1/<trial> -p datasets/frontierscience-research -o jobs/parity-h1
