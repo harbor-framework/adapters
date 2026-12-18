@@ -1,0 +1,152 @@
+[
+  {
+    "adapter_name": "musique",
+    "agent": "musique-one-call@1.0.0",
+    "model": "deepseek-v4-1-flash-261017",
+    "date": "2026-12-09",
+    "adapted_benchmark_size": 7251,
+    "parity_benchmark_size": 72,
+    "number_of_runs": 3,
+    "notes": "Dev only. Seed musique-pr79-dev-v1 selected eight IDs per hop count (2, 3, 4), each with one Ans and two Full records. Both sides showed the original ID, including the hop count and decomposition IDs. Scores use the upstream 0–1 scale. The original-side runner lives in the adapters fork and uses the unmodified MuSiQue evaluator at 922ac98f. Harbor 0.28.0 (88861296dea0a2271f063ccf2fb219b94c2fe284), adapter 1787e1e19f0dd1d4e7b689899fa833bed49c6ceb. Both sides requested deepseek-v4.1-flash via 2077AI with temperature 0, max_tokens 65536, one turn, no tools, a 480-second timeout and thinking: {\"type\": \"disabled\"}. All 432 formal responses included reasoning. The model field records the returned snapshot. The shared Hugging Face repository hit its file limit. The upstream PR links to the public mirror at dd6f26504ee911ab7ffbbb5ca0e13ce6712d4907. The snapshot was identified retrospectively.",
+    "original_parity_repo": "https://github.com/YK-YoungK/adapters/tree/0b8e0185bbf1bd50f1782c4dd3467e688b889278/src/musique/parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/79"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/376"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/378"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "MuSiQue-Ans v1.0 dev",
+        "metric": "answer_f1",
+        "original": "0.716667 ± 0.002848",
+        "harbor": "0.731000 ± 0.010149",
+        "original_runs": [
+          0.72,
+          0.719,
+          0.711
+        ],
+        "harbor_runs": [
+          0.744,
+          0.738,
+          0.711
+        ]
+      },
+      {
+        "benchmark_name": "MuSiQue-Ans v1.0 dev",
+        "metric": "answer_em",
+        "original": "0.667000 ± 0.000000",
+        "harbor": "0.625000 ± 0.024249",
+        "original_runs": [
+          0.667,
+          0.667,
+          0.667
+        ],
+        "harbor_runs": [
+          0.625,
+          0.667,
+          0.583
+        ]
+      },
+      {
+        "benchmark_name": "MuSiQue-Ans v1.0 dev",
+        "metric": "support_f1",
+        "original": "0.923667 ± 0.006960",
+        "harbor": "0.920667 ± 0.008090",
+        "original_runs": [
+          0.935,
+          0.925,
+          0.911
+        ],
+        "harbor_runs": [
+          0.905,
+          0.932,
+          0.925
+        ]
+      },
+      {
+        "benchmark_name": "MuSiQue-Full v1.0 dev",
+        "metric": "answer_f1",
+        "original": "0.615000 ± 0.045508",
+        "harbor": "0.633333 ± 0.024037",
+        "original_runs": [
+          0.704,
+          0.587,
+          0.554
+        ],
+        "harbor_runs": [
+          0.62,
+          0.6,
+          0.68
+        ]
+      },
+      {
+        "benchmark_name": "MuSiQue-Full v1.0 dev",
+        "metric": "answer_em",
+        "original": "0.569667 ± 0.050154",
+        "harbor": "0.597000 ± 0.014000",
+        "original_runs": [
+          0.667,
+          0.542,
+          0.5
+        ],
+        "harbor_runs": [
+          0.583,
+          0.583,
+          0.625
+        ]
+      },
+      {
+        "benchmark_name": "MuSiQue-Full v1.0 dev",
+        "metric": "support_f1",
+        "original": "0.831667 ± 0.010525",
+        "harbor": "0.863667 ± 0.018003",
+        "original_runs": [
+          0.848,
+          0.812,
+          0.835
+        ],
+        "harbor_runs": [
+          0.852,
+          0.84,
+          0.899
+        ]
+      },
+      {
+        "benchmark_name": "MuSiQue-Full v1.0 dev",
+        "metric": "group_answer_sufficiency_f1",
+        "original": "0.511000 ± 0.023643",
+        "harbor": "0.515333 ± 0.042678",
+        "original_runs": [
+          0.558,
+          0.483,
+          0.492
+        ],
+        "harbor_runs": [
+          0.537,
+          0.433,
+          0.576
+        ]
+      },
+      {
+        "benchmark_name": "MuSiQue-Full v1.0 dev",
+        "metric": "group_support_sufficiency_f1",
+        "original": "0.616000 ± 0.038850",
+        "harbor": "0.618000 ± 0.043016",
+        "original_runs": [
+          0.668,
+          0.54,
+          0.64
+        ],
+        "harbor_runs": [
+          0.608,
+          0.549,
+          0.697
+        ]
+      }
+    ]
+  }
+]
