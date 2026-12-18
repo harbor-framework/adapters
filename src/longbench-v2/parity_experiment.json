@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "longbench-v2",
+    "agent": "claude-code@2.1.333",
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-18",
+    "adapted_benchmark_size": 503,
+    "parity_benchmark_size": 50,
+    "number_of_runs": 3,
+    "notes": "Agreed setting (PR #77): claude-code 2.1.333 + claude-haiku-5-5 on both sides via the Harbor team's parity gateway, 50-task length-stratified subset (18 short / 21 medium / 11 long; --split parity; task ids in README), 3 runs per side, run 2026-12-17/18 under the final task configuration on both sides: agent egress limited to the inference host and WebSearch/WebFetch disabled (Harbor [agent] network_mode = allowlist; fork: /etc/hosts pin + --dns 127.0.0.1 and --disallowedTools WebSearch,WebFetch), Claude Code pinned to 2.1.333 on both sides, per-task tests/expected-<id>.json. Original side: fork JLzhang0426/LongBench@harbor-parity (upstream 2e00731f + pred_agent.py), the file-reading agent protocol with the identical instruction, context file, answer file and upstream extract_answer(); python:3.12-slim container with Claude Code installed as Harbor installs it. Harbor side: run_longbench-v2-parity.yaml (separate verifier, Harbor 0.27.0). Accuracy = fraction of the 50 tasks answered correctly; missing/unparseable answers count as wrong (upstream result.py default). All 300 trials valid (no exception, no invalid reward, no API error, no timeout); one Harbor trial without an answer file (6719ef50bb02136c067d4911) scored 0. Cost ~$23 for the six runs. An earlier experiment on 2026-11-30 (before the network policy, web tools enabled on both sides) gave original 54.00 +/- 3.06 (50/60/52) vs Harbor 54.00 +/- 0.00 (54/54/54) at ~$0.30/run; the model's behaviour through the gateway changed identically on both sides between the two dates (2.5x turns, 10x thinking tokens). Unmodified pred.py single-call numbers are not a parity row (needs a model tokenizer unavailable for Claude). Parity artifacts: HF PR harborframework/parity-experiments#339; because that repository exceeds the Hub's 1,000,000-file limit (adapters issue #129), the bundle is mirrored at https://huggingface.co/datasets/NeuromancerJialin/longbench-v2-parity-experiments (December runs at adapters/longbench-v2/, November runs at adapters/longbench-v2/2026-11-30/).",
+    "original_parity_repo": "https://github.com/JLzhang0426/LongBench/tree/harbor-parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/77"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/330"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/339"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "LongBench v2",
+        "metric": "Accuracy",
+        "original": "62.00 +/- 1.15",
+        "harbor": "61.33 +/- 2.67",
+        "original_runs": [
+          60.0,
+          64.0,
+          62.0
+        ],
+        "harbor_runs": [
+          56.0,
+          64.0,
+          64.0
+        ]
+      }
+    ]
+  }
+]
