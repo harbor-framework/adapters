@@ -80,9 +80,13 @@ The original [MMLU evaluator](https://github.com/hendrycks/test/blob/4450500f923
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Performance | Harbor Performance |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| Single-turn chat with Harbor answer replay | `gpt-4.1-mini-2025-04-14` | Accuracy | 3 | 554 paired tasks in all rounds | 77.56% ± 0.32 pp | 78.28% ± 0.42 pp |
+| Single-turn chat with Harbor answer replay | `gpt-4.1-mini-2025-04-14` | Accuracy | 3 | 570 paired tasks per round | 77.84% ± 0.31 pp | 78.54% ± 0.41 pp |
 
-The 570-task panel takes the first ten IDs per subject ordered by SHA-256 of `mmlu-parity-panel-v1/<task ID>`. Rounds scored 559, 570, and 565 pairs. The table uses the 554 tasks common to all three rounds and reports the sample standard error. Generate the planned panel with:
+The 570-task panel takes the first ten IDs per subject ordered by SHA-256 of `mmlu-parity-panel-v1/<task ID>`. The original side scored 441, 443 and 447 correct. Harbor scored 443, 450 and 450. Each denominator is 570. Uncertainty is the sample standard deviation of the three percentages divided by √3.
+
+The [paired inference log](evidence/inference.csv) records both requests separately. The [native verifier receipts](evidence/native.csv) cover the Harbor answer replay only. See the [recovery audit](evidence/README.md) for the original gaps and verification command. The [protocol question](https://github.com/harbor-framework/adapters/pull/163) remains open. These results describe matched zero-shot generation.
+
+Generate the frozen panel with:
 
 ```bash
 uv run --project src/mmlu --locked mmlu --source "$MMLU_SOURCE" --split parity \

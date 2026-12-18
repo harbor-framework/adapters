@@ -5,7 +5,7 @@ from pathlib import Path
 
 from runpy import run_path
 
-from adapters.mmlu.src.mmlu.adapter import TEMPLATE, build, dataset_digest, read_source
+from mmlu.adapter import TEMPLATE, build, dataset_digest, read_source
 
 grader = run_path(TEMPLATE / "tests" / "grade.py")
 read_submission, score = grader["read_submission"], grader["score"]
