@@ -256,7 +256,12 @@ class LongBenchV2Adapter:
             "dataset_sha256": DATA_SHA256,
             "upstream_code_revision": f"{UPSTREAM_CODE_REPO}@{UPSTREAM_CODE_REVISION}",
         }
-        (task_dir / "tests" / "expected.json").write_text(
+        # Per-task file name on purpose: Harbor's publisher zeroes mtimes when it
+        # packs a task, and BuildKit reuses a previously uploaded build-context file
+        # whose path, size and mtime match (harbor-framework/harbor#3827). Nearly
+        # every gold file here has the same size as another one, so a shared name
+        # `expected.json` could be graded with another task's gold letter.
+        (task_dir / "tests" / f"expected-{item.source_id}.json").write_text(
             json.dumps(expected, indent=2, ensure_ascii=False), encoding="utf-8"
         )
         (task_dir / "tests" / "test.sh").chmod(0o755)

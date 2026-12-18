@@ -26,7 +26,7 @@ words) with **503 human-written, expert-reviewed multiple-choice questions**
   (`data.json` sha256 `15d61c22d92c96900b3c4948b6aeea218d3214b676a65df48e7b8555604c7fe2`,
   465,490,535 bytes); prompt + scorer `THUDM/LongBench@2e00731f8d0bff23dc4325161044d0ed8af94c1e`
   (`prompts/0shot.txt`, `pred.py::extract_answer`, `result.py`). Both are
-  recorded in every task's `task.toml` `[metadata]` and `tests/expected.json`.
+  recorded in every task's `task.toml` `[metadata]` and `tests/expected-<id>.json`.
 - **License:** MIT.
 - **Original metric:** accuracy (overall and by difficulty/length), from the
   model's single response to a zero-shot prompt containing the full context.
@@ -55,25 +55,29 @@ metric is zero-shot accuracy.
   `LONGBENCH_V2_DATA` / `--data-path`); the file's sha256 is verified against
   the pin before any task is written, so task ids, content and the parity
   subset cannot drift (`--skip-checksum` opts out, for experiments only).
-- Each task image is `python:3.12-slim` plus the context file; no services,
-  no network, no model calls in the verifier.
+- Each task image is `python:3.12-slim` plus the context file; no services.
+  The verifier has no network and makes no model calls (the task image itself
+  is built under Harbor's public baseline; see **Network policy** below).
 - **Separate verifier** (Harbor ≥ 0.27 default for new tasks): grading runs in
   a dedicated container built from `tests/Dockerfile`, with `grade.py` and the
-  gold `expected.json` baked in. The only agent-produced input is the
+  gold `expected-<id>.json` baked in (the task id is in the file name on
+  purpose: see Notes & Caveats on harbor#3827). The only agent-produced input is the
   `/app/answer.txt` artifact that Harbor collects after the agent phase, so
   nothing in the agent's container can affect grading, and finished trials can
   be regraded (`harbor regrade`) without rerunning the agent.
 - **Network policy** (Harbor ≥ 0.27 egress control): the gold answers are in
   the public dataset, so `task.toml` sets `[agent] network_mode = "allowlist"`
   (Harbor adds the agent's own inference host automatically; nothing else is
-  reachable) and `[verifier] network_mode = "no-network"`. Agent installation
-  runs beforehand under the public `[environment]` baseline. See the controls
+  reachable, and Harbor also disables the agent's provider-hosted web tools,
+  e.g. `--disallowedTools WebSearch,WebFetch` for `claude-code`) and
+  `[verifier] network_mode = "no-network"`. Agent installation runs beforehand
+  under the public `[environment]` baseline. See the controls
   in "How It Is Graded".
 - Deterministic verifier: `extract_answer` is a verbatim port of the official
   `pred.py::extract_answer` (same two regexes, nothing more), and reward
   follows `result.py`'s default accuracy (unparseable / missing answer = 0).
 - `task.toml` metadata carries `domain`, `difficulty` (easy/hard) and `length`
-  (short/medium/long) for per-split reporting; `tests/expected.json` carries
+  (short/medium/long) for per-split reporting; `tests/expected-<id>.json` carries
   the same plus `sub_domain`.
 - `--split parity`: the 50-task parity subset — 18 short / 21 medium / 11 long
   (proportional to the full set), evenly spaced in pinned dataset order within
@@ -99,7 +103,7 @@ datasets/longbench-v2/
 │   │   └── solve.sh              # writes "The correct answer is (X)" to /app/answer.txt
 │   └── tests/
 │       ├── Dockerfile            # verifier image: python:3.12-slim + this directory at /tests/
-│       ├── expected.json         # gold letter + metadata
+│       ├── expected-<_id>.json   # gold letter + metadata (per-task name, see Notes & Caveats)
 │       ├── grade.py              # official extract_answer logic
 │       └── test.sh
 └── ...
@@ -128,12 +132,14 @@ src/longbench-v2/
 ### Running with Datasets Registry
 
 ```bash
-uv run harbor run -d longbench-v2                      # oracle
-uv run harbor run -d longbench-v2 -a <agent> -m "<model>"
-uv run harbor run -d longbench-v2@parity -a <agent> -m "<model>"   # once the parity tag is published
+uv run harbor run -d thudm/longbench-v2                      # oracle, all 503 tasks
+uv run harbor run -d thudm/longbench-v2 -a <agent> -m "<model>"
+uv run harbor run -d thudm/longbench-v2-parity -a <agent> -m "<model>"   # 50-task parity subset
 ```
 
-(Available once the dataset is registered in `harbor-datasets` / the registry.)
+(Available once [harbor-framework/harbor-datasets#330](https://github.com/harbor-framework/harbor-datasets/pull/330)
+is merged; it registers `thudm/longbench-v2` (503 tasks) and the separate
+dataset `thudm/longbench-v2-parity` (50 tasks).)
 
 ### Using Job Configurations
 
@@ -167,121 +173,6 @@ dataset `_id`s, or dataset indices), `--split {full,parity}`, `--data-path`,
 relative to the working directory. The generated dataset is ~440 MB (contexts
 dominate).
 
-## How It Is Graded
-
-`tests/grade.py` reads `/app/answer.txt` and applies `extract_answer`, a
-verbatim port of the official `pred.py::extract_answer` at the pinned
-revision: strip `*`, then match `The correct answer is \(([A-D])\)`, then
-`The correct answer is ([A-D])`. There are no extensions — a bare letter
-(`D`, `(D)`, `d.`) or a lowercase sentence scores 0, exactly as upstream.
-Reward is 1.0 iff the extracted letter equals the gold letter; a missing or
-unparseable answer scores 0 — the same as the default (uncompensated) accuracy
-in the official `result.py`. Per-task `domain`/`difficulty`/`length`, the
-parse `status` (`answered` / `unparseable_answer` / `missing_answer_file`) and
-the pinned revisions are written to `/logs/verifier/result.json` so per-split
-accuracy can be aggregated from a job directory.
-
-The verifier runs in its own container (`[verifier] environment_mode =
-"separate"`, image from `tests/Dockerfile`). `/app/answer.txt` is declared as a
-task artifact, so Harbor copies it out of the agent's container after the agent
-phase and restores it at the same path in the verifier container before
-`test.sh` runs; if the agent never wrote it, the artifact is recorded as missing
-and `grade.py` scores `missing_answer_file` = 0. The agent never has access to
-`/tests/` (grader or gold answer) in either container.
-
-**Network policy (answer-lookup protection).** The pinned dataset, gold
-answers included, is publicly downloadable, so an agent with open egress could
-fetch it instead of reading `/app/context.txt`. Generated tasks therefore
-restrict egress with Harbor's network policy: `[agent] network_mode =
-"allowlist"` with no hosts of its own — Harbor allowlists the agent's inference
-endpoint automatically (or `--allow-agent-host <host>` for an endpoint Harbor
-cannot infer) — and `[verifier] network_mode = "no-network"`. Agent
-installation (`apt`, Claude Code bootstrap, …) happens before the agent phase
-under the `[environment]` baseline, which stays `public`, so no install mirrors
-need listing. Controls run on Harbor 0.27.0 (local Docker, 2026-12-15) with a
-probe `solve.sh` that tries to fetch the dataset page, the gold `data.json`
-(`huggingface.co/datasets/zai-org/LongBench-v2/resolve/2b48e494/data.json`),
-the upstream GitHub repo and `example.com` from the agent container, plus
-`example.com` from the verifier container:
-
-| Policy in `task.toml`            | Agent → HF page / gold `data.json` / GitHub / example.com | Verifier → example.com |
-|----------------------------------|------------------------------------------------------------|------------------------|
-| none (Harbor default `public`)   | all reachable, HTTP 200                                    | reachable, HTTP 200    |
-| generated tasks (allowlist / no-network) | all blocked (TLS handshake cut by the egress sidecar; DNS still resolves) | blocked |
-
-Positive control under the same policy: `claude-code` + `claude-haiku-5-5`
-through the parity gateway (`ANTHROPIC_BASE_URL`) solved a parity task
-normally (reward 1.0, 7 turns), i.e. the inference host was allowlisted
-without any task-side configuration. The 50-task parity split also re-passed
-the oracle under the policy (50/50). The parity runs reported below predate
-the policy (both sides ran with Harbor's default public egress); scanning all
-1,726 tool calls in the 300 agent logs found no network use (no `curl`,
-`wget`, `pip`, `apt`, `git clone`, or URL in any command), so the restriction
-does not change the parity setting in practice.
-
-Grader controls on a generated task (gold = D): official format → 1; wrong
-letter → 0; missing file → 0; prose without the sentence → 0; `D`, `(D)`,
-`d.` → 0; `The correct answer is D` → 1; `**The correct answer is (D)**` → 1.
-
-## Oracle Verification
-
-`solve.sh` writes `The correct answer is (<gold>)` to `/app/answer.txt`. A
-`nop` run (no answer written) scores 0 on every task, confirming the grader is
-not vacuous.
-
-Oracle run over all 503 tasks with the separate verifier (`[verifier]
-environment_mode = "separate"`, grading in a container built from
-`tests/Dockerfile` with `/app/answer.txt` collected as an artifact), the final
-(verbatim-upstream) parser and pinned dataset (local Docker, 2026-11-30, Harbor
-0.27.0, 8 concurrent trials):
-
-```text
-longbench-v2 • oracle
-┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
-┃ Trials ┃ Exceptions ┃  Mean ┃
-┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
-│    503 │          0 │ 1.000 │
-└────────┴────────────┴───────┘
-Total runtime: 2h 9m 21s
-```
-
-`scripts/summarize.py` on the job directory:
-
-```text
-attempted trials : 503
-scored trials    : 503
-failed trials    : 0  (trial exceptions: 0, verifier without reward: 0)
-
-accuracy (scored)                            n= 503  acc=100.00%
-accuracy (attempted, failures = 0)           n= 503  acc=100.00%
-  difficulty=easy / hard                     n= 192 / 311   acc=100.00%
-  length=short / medium / long               n= 180 / 215 / 108   acc=100.00%
-  (all six domains)                                         acc=100.00%
-
-scored trials with unparseable/missing answers: 0
-```
-
-Separate-verifier controls on one representative task,
-`longbench-v2-66ead7bd5a08c7b9b35dca7a` (gold answer D), Harbor 0.27.0:
-
-| Submission                                   | Reward | `result.json` status  |
-|----------------------------------------------|-------:|-----------------------|
-| Reference solution (`solve.sh`, writes D)    |    1.0 | `answered`            |
-| Known-wrong submission (writes A)            |    0.0 | `answered`            |
-| No `/app/answer.txt` written (`nop` agent)   |    0.0 | `missing_answer_file` |
-
-Inspecting the kept images (`--no-delete`) confirms the split: the agent image
-contains only `/app/context.txt` and no `/tests`, while the verifier image
-contains `/tests/{test.sh,grade.py,expected.json}` and an empty `/app` until the
-artifact is restored. The artifact manifest lists `/app/answer.txt` as `ok` in the
-oracle case; in the missing case the download is best-effort (status `failed`,
-warning logged, trial continues and grades 0).
-
-(Earlier runs under the in-container verifier scored 503/503 as well: 2026-11-09
-on Harbor 0.25.0 in 47m 33s, and 2026-11-06 with the previous parser in 24m 30s.
-The longer runtime now is the per-trial verifier image build and artifact
-transfer, not grading.)
-
 ## Comparison with Original Benchmark (Parity)
 
 Scenario 2 (the original harness is a direct LLM call): `THUDM/LongBench` was
@@ -291,43 +182,68 @@ CLI agent was added — https://github.com/JLzhang0426/LongBench/tree/harbor-par
 `agent/Dockerfile`, `parity_ids.txt`; nothing else modified). Setting agreed
 with the Harbor team in PR #77: `claude-code` 2.1.333 + `claude-haiku-5-5` on
 both sides through the team's parity gateway, the 50-task `parity` split below,
-3 runs per side. Runs: 2026-11-30 (local Docker; Harbor 0.27.0 with the separate
-verifier, 4 concurrent trials; fork runner 2 concurrent containers).
+3 runs per side. Runs: 2026-12-17/18 under the final task configuration on
+both sides — agent egress limited to the inference host and Claude Code's
+`WebSearch`/`WebFetch` disabled (Harbor: `[agent] network_mode = "allowlist"`;
+fork: `/etc/hosts` pin + `--dns 127.0.0.1` and the same `--disallowedTools`),
+Claude Code pinned to 2.1.333 on both sides (`kwargs: {version: "2.1.333"}` /
+`CLAUDE_CODE_VERSION=2.1.333`), per-task `expected-<id>.json`. Local Docker;
+Harbor 0.27.0 with the separate verifier, 4 concurrent trials; fork runner 2
+concurrent containers.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|
-| claude-code 2.1.333 (file-reading agent protocol, both sides) | claude-haiku-5-5 | Accuracy (%) | 3 | 50 | 54.00 ± 3.06 (50.0 / 60.0 / 52.0) | 54.00 ± 0.00 (54.0 / 54.0 / 54.0) |
+| claude-code 2.1.333 (file-reading agent protocol, both sides) | claude-haiku-5-5 | Accuracy (%) | 3 | 50 | 62.00 ± 1.15 (60.0 / 64.0 / 62.0) | 61.33 ± 2.67 (56.0 / 64.0 / 64.0) |
 
 Mean ± sample SEM over the 3 runs. Per-bucket accuracy, averaged over runs
 (correct / total per run in parentheses for run 1, 2, 3):
 
 | Bucket | Original (fork `pred_agent.py`) | Harbor |
 |--------|------------------------------|--------|
-| short (18)  | 42.6 (6, 9, 8)   | 48.1 (8, 9, 9)   |
-| medium (21) | 60.3 (14, 13, 11) | 55.6 (12, 12, 11) |
-| long (11)   | 60.6 (5, 8, 7)   | 60.6 (7, 6, 7)   |
-| easy (17)   | 60.8 (10, 11, 10) | 64.7 (10, 12, 11) |
-| hard (33)   | 50.5 (15, 19, 16) | 48.5 (17, 15, 16) |
+| short (18)  | 46.3 (9, 8, 8)    | 50.0 (8, 10, 9)   |
+| medium (21) | 69.8 (13, 16, 15) | 63.5 (12, 14, 14) |
+| long (11)   | 72.7 (8, 8, 8)    | 75.8 (8, 8, 9)    |
+| easy (17)   | 74.5 (12, 14, 12) | 76.5 (12, 14, 13) |
+| hard (33)   | 55.6 (18, 18, 19) | 53.5 (16, 18, 19) |
 
 Notes on the runs:
 
-- All 300 trials produced a verdict; no trial errored out on the Harbor side
-  except one safety refusal (below), and no agent run timed out on either side.
-  Per run the agent spent about $0.30 (Haiku 5.5 list price, from Claude Code's
-  own cost accounting); Harbor jobs took 35–42 minutes each including image
-  builds.
-- Two trials ended without an answer file, scored 0 on both sides exactly as
-  upstream `result.py` scores a missing prediction: fork run 3 on
-  `6719ef50bb02136c067d4911` (the agent reported it could not locate the passage
-  and declined to answer) and Harbor run 3 on `66f950acbb02136c067c5021`, where
-  the model API returned a safety refusal (`stop_reason: refusal`; Harbor records
-  it as `AgentSafetyRefusalError`, the trial still grades 0). The latter task was
-  answered incorrectly in all five other runs, so neither event changes the
-  accuracy.
+- All 300 trials produced a verdict: no trial exception, no invalid reward
+  (`reward_valid = true` everywhere), no API error on the fork side
+  (`failures.jsonl` empty), no timeout on either side. All 300 agent sessions
+  report Claude Code 2.1.333, model `claude-haiku-5-5` and the same 20-tool
+  list (no `WebSearch`/`WebFetch`).
+- One trial ended without an answer file and scored 0, as upstream `result.py`
+  scores a missing prediction: Harbor run 1 on `6719ef50bb02136c067d4911`
+  (the agent reported it could not locate the passage; the same task produced
+  the fork's only no-answer trial in the November runs).
+- Cost: the agent spent $3.98–4.45 per 50-task run on the fork side and
+  $3.03–4.31 per run on the Harbor side (Haiku 5.5 list price from Claude Code's
+  own accounting), about $23 for the six runs. Harbor jobs took 58–68 minutes
+  each (with the fork side running concurrently on the same 4-CPU VM).
+- **Earlier parity (2026-11-30, before the network policy; both sides with
+  Harbor's default public egress and the web tools enabled):** original
+  54.00 ± 3.06 (50.0 / 60.0 / 52.0), Harbor 54.00 ± 0.00 (54.0 / 54.0 / 54.0);
+  about $0.30 per run per side. Between the two experiments the model's
+  behaviour through the gateway changed on *both* sides in the same way (same
+  Claude Code version and model id): roughly 2.5× the turns and 10× the
+  thinking tokens per task, higher accuracy and about 10× the cost. The
+  November bundle is kept alongside the December one (see below); the
+  table above reports the December runs because they match the shipped
+  configuration.
 - Complete job directories (Harbor: trial logs, `artifacts/app/answer.txt`,
   verifier output, regradable with `harbor regrade`; fork: pred.py-format JSONL
-  plus per-question Claude Code stream logs, session files and answer files) are
-  retained for all six runs and can be shared on request.
+  plus per-question Claude Code stream logs, session files and answer files) for
+  all six runs, the 503-task oracle run and the per-run result collections are
+  published as the parity bundle (`adapters/longbench-v2/`; the November runs
+  are under `adapters/longbench-v2/2026-11-30/`): Hugging Face PR
+  [harborframework/parity-experiments#339](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/339)
+  (the shared repo currently rejects pushes, see
+  [adapters#129](https://github.com/harbor-framework/adapters/issues/129); the
+  same bundle is mirrored at
+  [NeuromancerJialin/longbench-v2-parity-experiments](https://huggingface.co/datasets/NeuromancerJialin/longbench-v2-parity-experiments)).
+  The registered datasets are in
+  [harbor-datasets#330](https://github.com/harbor-framework/harbor-datasets/pull/330).
 
 **Why the file-reading protocol on both sides.** Upstream LongBench v2 is a
 *single-call, truncated-context* setting: `pred.py` places the whole context in
@@ -381,7 +297,7 @@ Reproduction requirements and steps:
 git clone -b harbor-parity https://github.com/JLzhang0426/LongBench.git && cd LongBench
 docker build --build-arg CLAUDE_CODE_VERSION=2.1.333 -t longbench-v2-claude-code:2.1.333 agent/
 export ANTHROPIC_API_KEY=... ANTHROPIC_BASE_URL=...   # parity gateway credentials
-for i in 1 2 3; do python pred_agent.py --model claude-haiku-5-5 --ids parity_ids.txt --tag run$i; done   # file-reading agent protocol
+for i in 1 2 3; do python pred_agent.py --model claude-haiku-5-5 --ids parity_ids.txt --tag run$i -n 2; done   # file-reading agent protocol; only the inference host is reachable
 python result.py
 # Harbor side (from the adapters repository root)
 uv run --project src/longbench-v2 longbench-v2 --output-dir datasets/longbench-v2-parity --split parity
@@ -395,7 +311,9 @@ Accuracy = fraction of tasks with reward 1.0; per-split numbers come from
 
 - **Egress is restricted in generated tasks.** Agents can reach only their own
   model endpoint during the agent phase (allowlist) and the verifier has no
-  network. Agents whose inference endpoint Harbor cannot infer need
+  network. Harbor also disables provider-hosted web tools for agents that have
+  them (Claude Code runs with `--disallowedTools WebSearch,WebFetch`); the fork
+  runner used for parity does the same. Agents whose inference endpoint Harbor cannot infer need
   `--allow-agent-host <hostname>`; to run with open egress deliberately,
   regenerate with a modified template. Docker egress control needs the
   `docker buildx` plugin (see Troubleshooting).
@@ -403,9 +321,29 @@ Accuracy = fraction of tasks with reward 1.0; per-split numbers come from
   context into one prompt and truncates the middle if it exceeds the model's
   window. Harbor agents read `/app/context.txt` with tools and may read
   selectively; this is an inherent protocol difference, which is why the parity
-  section reports the file-reading agent protocol and the upstream single-call
-  protocol as separate rows and uses the same agent on both sides for the
-  former.
+  section runs the same file-reading agent on both sides (fork runner vs.
+  Harbor) and does not report the upstream single-call protocol as a row (see
+  the parity section for why it was not produced).
+- **Prompt additions relative to `prompts/0shot.txt`.** Besides pointing at the
+  context file instead of inlining it, `instruction.md` (1) tells the agent the
+  context's size and domain label — `(<n> words, <domain>)` — and (2) ends with
+  a paragraph that says where to write the answer (`/app/answer.txt`) and that
+  only that file is graded. The question, choices and the required
+  `The correct answer is (X)` sentence are the official wording. The fork
+  runner (`prompts/0shot_agent.txt`) applies exactly the same text, so both
+  parity sides see byte-identical instructions.
+- **Per-task gold file name (`tests/expected-<id>.json`).** Harbor's publisher
+  sets every file's mtime to 0 when it packs a task for the registry, and
+  BuildKit reuses a previously uploaded build-context file whose path, size and
+  mtime match without comparing content
+  ([harbor#3827](https://github.com/harbor-framework/harbor/issues/3827)).
+  502 of the 503 gold files share their size with another one, so with a shared
+  name a packed task's verifier image could receive another task's gold letter
+  (a reviewer observed 4/50 such mis-grades on packed parity tasks). The id in
+  the file name makes every path unique; `test.sh` and `grade.py` are identical
+  in all tasks, and the agent image's `context.txt` is unaffected because the
+  only same-size contexts are byte-identical shared documents (55 tasks in 14
+  groups, verified).
 - **Pinned data.** The adapter refuses to build from a `data.json` whose
   sha256 differs from the pin (the HF repo was renamed from `THUDM` to
   `zai-org`; the old URL redirects, and the pinned commit is unaffected). The
@@ -423,6 +361,129 @@ Accuracy = fraction of tasks with reward 1.0; per-split numbers come from
   are not separate tasks (agents may reason however they like).
 - Some contexts contain non-English text (e.g. a Kalamang grammar) and code
   repositories flattened to text, as in the original.
+
+### How It Is Graded
+
+`tests/grade.py` reads `/app/answer.txt` and applies `extract_answer`, a
+verbatim port of the official `pred.py::extract_answer` at the pinned
+revision: strip `*`, then match `The correct answer is \(([A-D])\)`, then
+`The correct answer is ([A-D])`. There are no extensions — a bare letter
+(`D`, `(D)`, `d.`) or a lowercase sentence scores 0, exactly as upstream.
+Reward is 1.0 iff the extracted letter equals the gold letter; a missing or
+unparseable answer scores 0 — the same as the default (uncompensated) accuracy
+in the official `result.py`. Per-task `domain`/`difficulty`/`length`, the
+parse `status` (`answered` / `unparseable_answer` / `missing_answer_file`) and
+the pinned revisions are written to `/logs/verifier/result.json` so per-split
+accuracy can be aggregated from a job directory.
+
+The verifier runs in its own container (`[verifier] environment_mode =
+"separate"`, image from `tests/Dockerfile`). `/app/answer.txt` is declared as a
+task artifact, so Harbor copies it out of the agent's container after the agent
+phase and restores it at the same path in the verifier container before
+`test.sh` runs; if the agent never wrote it, the artifact is recorded as missing
+and `grade.py` scores `missing_answer_file` = 0. The agent never has access to
+`/tests/` (grader or gold answer) in either container.
+
+**Network policy (answer-lookup protection).** The pinned dataset, gold
+answers included, is publicly downloadable, so an agent with open egress could
+fetch it instead of reading `/app/context.txt`. Generated tasks therefore
+restrict egress with Harbor's network policy: `[agent] network_mode =
+"allowlist"` with no hosts of its own — Harbor allowlists the agent's inference
+endpoint automatically (or `--allow-agent-host <host>` for an endpoint Harbor
+cannot infer) — and `[verifier] network_mode = "no-network"`. Agent
+installation (`apt`, Claude Code bootstrap, …) happens before the agent phase
+under the `[environment]` baseline, which stays `public`, so no install mirrors
+need listing. Controls run on Harbor 0.27.0 (local Docker, 2026-12-15) with a
+probe `solve.sh` that tries to fetch the dataset page, the gold `data.json`
+(`huggingface.co/datasets/zai-org/LongBench-v2/resolve/2b48e494/data.json`),
+the upstream GitHub repo and `example.com` from the agent container, plus
+`example.com` from the verifier container:
+
+| Policy in `task.toml`            | Agent → HF page / gold `data.json` / GitHub / example.com | Verifier → example.com |
+|----------------------------------|------------------------------------------------------------|------------------------|
+| none (Harbor default `public`)   | all reachable, HTTP 200                                    | reachable, HTTP 200    |
+| generated tasks (allowlist / no-network) | all blocked (TLS handshake cut by the egress sidecar; DNS still resolves) | blocked |
+
+Positive control under the same policy: `claude-code` + `claude-haiku-5-5`
+through the parity gateway (`ANTHROPIC_BASE_URL`) solved a parity task
+normally (reward 1.0, 7 turns), i.e. the inference host was allowlisted
+without any task-side configuration. The 50-task parity split also re-passed
+the oracle under the policy (50/50), and the full 503-task oracle passed under
+it on 2026-12-18 (see Oracle Verification). The parity runs in the parity
+section were run under this policy on both sides (the fork runner pins the
+inference host and passes the same `--disallowedTools WebSearch,WebFetch`).
+
+Grader controls on a generated task (gold = D): official format → 1; wrong
+letter → 0; missing file → 0; prose without the sentence → 0; `D`, `(D)`,
+`d.` → 0; `The correct answer is D` → 1; `**The correct answer is (D)**` → 1.
+
+### Oracle Verification
+
+`solve.sh` writes `The correct answer is (<gold>)` to `/app/answer.txt`. A
+`nop` run (no answer written) scores 0 on every task, confirming the grader is
+not vacuous.
+
+Oracle run over all 503 tasks with the final task template — separate
+verifier (`[verifier] environment_mode = "separate"`, grading in a container
+built from `tests/Dockerfile` with `/app/answer.txt` collected as an artifact),
+network policy (agent allowlist, verifier no-network), per-task
+`expected-<id>.json`, the verbatim-upstream parser and the pinned dataset
+(local Docker, 2026-12-18, Harbor 0.27.0, 8 concurrent trials,
+`run_longbench-v2.yaml`):
+
+```text
+longbench-v2 • oracle
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│    503 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+Total runtime: 37m 41s
+```
+
+`scripts/summarize.py` on the job directory:
+
+```text
+attempted trials : 503
+scored trials    : 503
+failed trials    : 0  (trial exceptions: 0, verifier without reward: 0, reward invalid: 0)
+
+accuracy (scored)                            n= 503  acc=100.00%
+accuracy (attempted, failures = 0)           n= 503  acc=100.00%
+  difficulty=easy / hard                     n= 192 / 311   acc=100.00%
+  length=short / medium / long               n= 180 / 215 / 108   acc=100.00%
+  (all six domains)                                         acc=100.00%
+
+scored trials with unparseable/missing answers: 0
+```
+
+Separate-verifier controls on one representative task,
+`longbench-v2-66ead7bd5a08c7b9b35dca7a` (gold answer D), Harbor 0.27.0:
+
+| Submission                                   | Reward | `result.json` status  |
+|----------------------------------------------|-------:|-----------------------|
+| Reference solution (`solve.sh`, writes D)    |    1.0 | `answered`            |
+| Known-wrong submission (writes A)            |    0.0 | `answered`            |
+| No `/app/answer.txt` written (`nop` agent)   |    0.0 | `missing_answer_file` |
+| `/app/answer.txt` is a directory (contains a file with the gold sentence) | 0.0 | `invalid_answer_file` |
+
+The last row (2026-12-17, task `longbench-v2-66ebd0ea5a08c7b9b35dff57`) checks
+the artifact transfer as well: Harbor restores the collected artifact with its
+real type, so the verifier sees a directory, and `grade.py` scores it 0 instead
+of raising and leaving the trial without a reward.
+
+Inspecting the kept images (`--no-delete`) confirms the split: the agent image
+contains only `/app/context.txt` and no `/tests`, while the verifier image
+contains `/tests/{test.sh,grade.py,expected-<id>.json}` and an empty `/app` until the
+artifact is restored. The artifact manifest lists `/app/answer.txt` as `ok` in the
+oracle case; in the missing case the download is best-effort (status `failed`,
+warning logged, trial continues and grades 0).
+
+(Earlier 503/503 runs: 2026-11-30 with the separate verifier before the network
+policy and the per-task gold file name, Harbor 0.27.0, 2h 9m 21s; 2026-11-09
+under the in-container verifier on Harbor 0.25.0, 47m 33s; 2026-11-06 with the
+previous parser, 24m 30s. Runtime is dominated by image builds and artifact
+transfer, not grading; the 2026-12-18 run reused cached layers.)
 
 ## Installation / Prerequisites
 
@@ -452,6 +513,11 @@ Accuracy = fraction of tasks with reward 1.0; per-split numbers come from
 - Agent cannot reach its model endpoint: Harbor infers the inference host from
   the agent's base URL; if it warns that it could not, pass
   `--allow-agent-host <hostname>` to `harbor run`.
+- `expected exactly one /tests/expected-<id>.json`: the task's `tests/`
+  directory was edited by hand; regenerate it with the adapter (there must be
+  exactly one gold file, named after the task id).
+- `invalid_answer_file` in `result.json`: `/app/answer.txt` existed but was not
+  a regular file (e.g. the agent created a directory there); scored 0.
 - `missing_answer_file` although the agent wrote an answer: the answer must be
   at exactly `/app/answer.txt` — it is the only artifact carried from the
   agent's container into the separate verifier container.
@@ -477,5 +543,6 @@ This adapter is developed and maintained by [Jialin Zhang](mailto:jiz297@berkele
 
 ## Acknowledgement
 
-Parity API acknowledgement to be added once experiments are run with
-team-provided keys.
+The parity experiments were run with API credits provided by the Harbor team
+through their parity gateway. Thanks to the LongBench authors for the dataset
+and the official scorer that this adapter ports verbatim.

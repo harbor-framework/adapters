@@ -17,5 +17,8 @@ environment:
 agents:
   - name: claude-code
     model_name: anthropic/claude-haiku-5-5
+    # Pinned on both sides (fork image is built with CLAUDE_CODE_VERSION=2.1.333).
+    kwargs:
+      version: "2.1.333"
 datasets:
   - path: datasets/longbench-v2-parity

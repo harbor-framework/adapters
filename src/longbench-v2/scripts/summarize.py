@@ -8,10 +8,14 @@ Unlike a naive mean over verifier outputs, this reports the trial accounting
 explicitly:
 
   attempted  = trial directories in the job (one per task x attempt)
-  scored     = trials whose verifier produced a reward
+  scored     = trials with a reward that Harbor considers valid
   failed     = attempted - scored, split into
                - trial exception (environment/agent/verifier crashed)
                - verifier ran but wrote no reward
+               - graded, but Harbor marked the reward invalid (reward_valid =
+                 false: an API/transport error such as a rate limit or a
+                 connection failure happened before grading; Harbor leaves these
+                 out of the job mean, and so does this script)
 
 Accuracy is reported two ways: over *scored* trials (what result.py would
 compute from the predictions it was given) and over *attempted* trials with
@@ -41,12 +45,21 @@ def collect(job_dirs: list[Path]) -> tuple[list[dict], list[dict]]:
     scored: list[dict] = []
     failed: list[dict] = []
     for job_dir in job_dirs:
-        # A trial directory is one that holds a trial-level result.json next to a
-        # config.json (Harbor's layout); rglob also covers a parent of several jobs.
-        trial_dirs = sorted(
-            {p.parent for p in job_dir.rglob("result.json") if (p.parent / "config.json").is_file() and p.parent != job_dir}
-        )
-        for trial_dir in trial_dirs:
+        # A trial directory holds a *trial-level* result.json (it names its task:
+        # `task_name` / `trial_name`) next to a config.json. Job directories also
+        # have result.json + config.json, but a job result has `stats` /
+        # `n_total_trials` and no `task_name`, so they are skipped; this lets a
+        # parent directory of several jobs be passed without the job summaries
+        # being counted as trials.
+        trial_dirs = []
+        for p in job_dir.rglob("result.json"):
+            d = p.parent
+            if d == job_dir or not (d / "config.json").is_file():
+                continue
+            r = _load_json(p) or {}
+            if "task_name" in r or "trial_name" in r:
+                trial_dirs.append(d)
+        for trial_dir in sorted(set(trial_dirs)):
             trial = _load_json(trial_dir / "result.json") or {}
             verifier = _load_json(trial_dir / "verifier" / "result.json")
             reward = None
@@ -56,6 +69,8 @@ def collect(job_dirs: list[Path]) -> tuple[list[dict], list[dict]]:
                 rewards = (trial.get("verifier_result") or {}).get("rewards") or {}
                 if "reward" in rewards and rewards["reward"] is not None:
                     reward = float(rewards["reward"])
+            exc = trial.get("exception_info") or {}
+            exc_type = exc.get("exception_type") or exc.get("type") if exc else None
             meta = {
                 "trial": trial_dir.name,
                 "task_name": trial.get("task_name"),
@@ -64,13 +79,18 @@ def collect(job_dirs: list[Path]) -> tuple[list[dict], list[dict]]:
                 "length": (verifier or {}).get("length"),
                 "status": (verifier or {}).get("status"),
             }
+            if exc_type:
+                meta["exception"] = exc_type
             if reward is None:
-                exc = trial.get("exception_info") or {}
                 meta["failure"] = (
-                    f"exception: {exc.get('exception_type') or exc.get('type') or 'unknown'}"
-                    if exc
-                    else "verifier produced no reward"
+                    f"exception: {exc_type or 'unknown'}" if exc else "verifier produced no reward"
                 )
+                failed.append(meta)
+            elif trial.get("reward_valid") is False:
+                # Harbor graded the trial but an error with has_valid_reward=False
+                # (API rate limit / connection error / ...) makes the reward invalid.
+                meta["reward"] = reward
+                meta["failure"] = f"reward invalid: {exc_type or 'unknown'}"
                 failed.append(meta)
             else:
                 meta["reward"] = reward
@@ -88,13 +108,24 @@ def main() -> None:
         raise SystemExit("No trials found (expected <job>/<trial>/result.json).")
 
     n_exc = sum(1 for f in failed if f["failure"].startswith("exception"))
+    n_invalid = sum(1 for f in failed if f["failure"].startswith("reward invalid"))
     print(f"attempted trials : {attempted}")
     print(f"scored trials    : {len(scored)}")
-    print(f"failed trials    : {len(failed)}  (trial exceptions: {n_exc}, verifier without reward: {len(failed) - n_exc})")
+    print(
+        f"failed trials    : {len(failed)}  (trial exceptions: {n_exc}, "
+        f"verifier without reward: {len(failed) - n_exc - n_invalid}, reward invalid: {n_invalid})"
+    )
     if failed:
         print("  failed:")
         for f in failed:
             print(f"    {f['trial']:<48s} {f['failure']}")
+    with_exc = [r for r in scored if r.get("exception")]
+    if with_exc:
+        # Scored with a valid reward although an exception was recorded (e.g. a
+        # safety refusal, which Harbor grades as a normal 0).
+        print("  scored trials with a recorded exception:")
+        for r in with_exc:
+            print(f"    {r['trial']:<48s} {r['exception']} (reward {r['reward']})")
     print()
 
     def acc(group: list[dict]) -> float:
