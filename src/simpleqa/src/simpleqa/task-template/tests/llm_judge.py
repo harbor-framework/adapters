@@ -166,8 +166,10 @@ def grade_answer(
 
 def main():
     """Main entry point for the SimpleQA grader."""
-    # Ensure log directory exists
+    # Ensure log directory exists and clear any stale reward files
     Path("/logs/verifier").mkdir(parents=True, exist_ok=True)
+    for stale in ("reward.txt", "reward.json"):
+        Path(f"/logs/verifier/{stale}").unlink(missing_ok=True)
 
     # Load and validate ground truth (fixture errors must raise, not score 0)
     ground_truth = json.loads(Path("/tests/ground_truth.json").read_text())
