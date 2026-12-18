@@ -18,16 +18,14 @@
       {
         "split": "test",
         "adapted_benchmark_size": 64,
-        "parity_benchmark_size": 20,
-        "parity_sampling_rate": 0.3125,
+        "parity_benchmark_size": null,
+        "parity_sampling_rate": null,
         "registry_benchmark_size": 64,
         "added_agents": [],
-        "parity_matching_agents": [
-          "oracle@1.0+reference"
-        ],
+        "parity_matching_agents": [],
         "parity_unmatching_agents": null,
-        "parity_costs": "$0",
-        "notes": "Parity evaluated on the 20 problems with verified authored reference solutions (63 scored sub-steps) across 3 runs with the oracle agent. Full benchmark consists of 64 problems."
+        "parity_costs": null,
+        "notes": "No matched-agent parity measured. Historical oracle-only evidence covered 20 of 64 problems on a pre-migration verifier; a current full-set oracle has not been run."
       }
     ]
   }

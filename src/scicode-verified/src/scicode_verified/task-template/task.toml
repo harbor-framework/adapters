@@ -20,7 +20,10 @@ authors = [
     { name = "Joan Bruna" },
     { name = "Yixin Chen" },
     { name = "Song Han" },
-    { name = "SciCode-Verified maintainers" },
+    { name = "Sihan Hu" },
+    { name = "Lyuhan Huang" },
+    { name = "Youjin Deng" },
+    { name = "Kun Chen" },
 ]
 keywords = ["scicode", "scicode-verified", "scientific-computing", "python", "hdf5", "physics", "mathematics"]
 

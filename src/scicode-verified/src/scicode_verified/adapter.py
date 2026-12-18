@@ -2,14 +2,12 @@
 Harbor adapter for the corrected SciCode-Verified benchmark.
 
 Converts the 64 verifiable test problems (287 scored sub-steps) of the
-SciCode-Verified v2 release into Harbor tasks with TRUE oracles. Unlike the
-original ``adapters/scicode`` adapter (whose 65 test-split problems have
-``ground_truth_code=None`` upstream and no real oracle), every task here ships a
-corrected reference ``solution.py`` authored against the corrected HDF5 targets,
-so a perfect agent scores reward 1.0.
+SciCode-Verified v2 release into Harbor tasks. Twenty tasks ship authored
+reference solutions; the other 44 do not have an authored oracle.
 
 Data source (immutable, md5-pinned):
-    https://github.com/flyingwagner/scicode-verified  (release tag "data")
+    https://github.com/flyingwagner/scicode-verified/tree/f9b1b421ec06977f8412eda5fae47d843deb1046
+    (v2 source; the GitHub "data" release supplies matching targets)
 
     scicode_verified/problems_test.jsonl
     scicode_verified/test_data_cleaned.h5   (~1.1 GB, downloaded, never baked into an image)
@@ -120,6 +118,13 @@ BENCHMARK_DIR_ENV_VAR = "HARBOR_SCICODE_VERIFIED_BENCHMARK_DIR"
 TEST_DATA_FILENAME = "test_data_cleaned.h5"
 JSONL_FILENAME = "problems_test.jsonl"
 MANIFEST_FILENAME = "manifest.json"
+UPSTREAM_REVISION = "f9b1b421ec06977f8412eda5fae47d843deb1046"
+PINNED_MANIFEST_FIELDS = {
+    "version": "v2",
+    "problems_test_jsonl_md5": "5c604d8dbf52642bd94e13b92c8f52eb",
+    "h5_md5": "2b41a7df40ddc23ce651ec05b8ecb6f8",
+    "targets_set_md5": "bb3efd2782252c201b507fa89c0ada89",
+}
 DEFAULT_CACHE = (
     Path.home() / ".cache" / "harbor" / "scicode-verified" / TEST_DATA_FILENAME
 )
@@ -217,7 +222,13 @@ class SciCodeVerifiedAdapter:
     @property
     def manifest(self) -> dict:
         if self._manifest is None:
-            self._manifest = json.loads((self.data_dir / MANIFEST_FILENAME).read_text())
+            manifest = json.loads((self.data_dir / MANIFEST_FILENAME).read_text())
+            if any(manifest.get(key) != expected for key, expected in PINNED_MANIFEST_FIELDS.items()):
+                raise RuntimeError(
+                    "Unsupported SciCode-Verified dataset manifest. This adapter expects "
+                    f"upstream revision {UPSTREAM_REVISION} (v2); v2.2 inputs are not interchangeable."
+                )
+            self._manifest = manifest
         return self._manifest
 
     @property

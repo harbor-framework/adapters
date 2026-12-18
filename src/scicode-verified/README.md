@@ -54,10 +54,11 @@ datasets/scicode-verified/
 The adapter itself is structured as a standard uv Python package:
 
 ```text
-adapters/scicode-verified/
+src/scicode-verified/
 ├── README.md
 ├── adapter_metadata.json
-├── parity_experiment.json
+├── parity_experiment.json    # No matched-agent results recorded yet
+├── historical_oracle_runs.json
 ├── pyproject.toml
 ├── run_scicode-verified.yaml
 ├── run_scicode-verified_oracle.yaml
@@ -85,15 +86,9 @@ adapters/scicode-verified/
 
 ### Running with Datasets Registry
 
-Once the dataset is registered in Harbor, evaluate directly via:
-
-```bash
-# Evaluate with oracle agent on the registered dataset
-uv run harbor run -d scicode-verified
-
-# Evaluate with a specific agent and model
-uv run harbor run -d scicode-verified -a claude-code -m "anthropic/claude-haiku-4-5"
-```
+The regenerated dataset has not been accepted into the registry. Use the local
+commands below until the registered revision and supported verifier environments
+are confirmed.
 
 ### Using Job Configurations
 
@@ -147,13 +142,15 @@ Available flags:
 
 ## Comparison with Original Benchmark (Parity)
 
-> **Important Distinction (Authored-Oracle Validation vs. Independent Agent Parity)**: The 100% pass rates on 20 problems reported below represent **authored-oracle validation** (confirming verifier agreement, task packaging, and author reference solution correctness across both harnesses). This dataset is distinct from the unverified SciCode benchmark. Matched model parity on an independent agent (e.g. Claude Code / Codex) will be coordinated with the Harbor maintainers per their onboarding guidance.
-
-Historical results were reported from running the verified reference solutions on both the upstream SciCode-Verified harness (`eval_clean/run_deepseek_eval.py`) and within Harbor using the `oracle` agent on the 20 tasks that have authored oracle reference solutions (covering 63 scored sub-steps across varying step counts).
+Matched independent agent/model parity has not been run. The historical 20-task
+authored-oracle comparison involved reference solutions only (not independent
+agent runs), predates the separate verifier, and is not current validation.
+The other 44 tasks have no authored oracle. The 20/64 result must not be treated
+as a full-set oracle or a representative matched-agent cohort.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|
-| oracle@1.0 | reference | Mean Sub-step Accuracy (macro) | 3 | 20 tasks (31.3% of full set) | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 |
+| Not run | Not agreed | Pending protocol | 0 | Not agreed | Not measured | Not measured |
 
 ### Reproduction Commands
 
@@ -172,17 +169,9 @@ cd ../..
 uv run harbor run -c src/scicode-verified/run_scicode-verified_oracle.yaml
 ```
 
-To reproduce on the upstream repository side:
-
-```bash
-git clone https://github.com/flyingwagner/scicode-verified.git
-cd scicode-verified
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python eval_clean/regrade_multienv.py --dataset cleaned --envs 2024:/opt/scicode-verified/envs/2024/bin/python 2025:/opt/scicode-verified/envs/2025/bin/python
-```
-
-The reported results apply only to the 20 authored oracles on the historical grading setup. This separate-verifier migration has not rerun those 20 tasks or measured matched-model parity.
+The separate-verifier migration has not rerun the 20 authored oracles. Before
+collecting comparable upstream results, agree the exact source/data revision,
+background condition, aggregation, agent, model and trial plan with Harbor.
 
 ## Notes & Caveats
 
@@ -190,7 +179,8 @@ The reported results apply only to the 20 authored oracles on the historical gra
 2. **Dual-Environment Docker Image:** The Docker environment builds two isolated virtual environments (`/opt/scicode-verified/envs/2024` and `/opt/scicode-verified/envs/2025`). The initial Docker image build requires ~5-10 minutes depending on network bandwidth and is subsequently cached.
 3. **Excluded Tasks:** Upstream SciCode-Verified v2 excluded Problem 2 due to irremediable specification issues, leaving exactly 64 problems.
 4. **Skip Steps:** Problems 13, 62, and 76 have official skip steps (13.6, 62.1, 76.3). These steps are not scored; their gold implementation is injected into the evaluation script so downstream steps execute successfully.
-5. **Solution File Contract:** Agents must place all implemented functions sequentially in `/app/solution.py`.
+5. **Solution File Contract:** Agents implement all functions in a single `/app/solution.py`; upstream requests one step at a time and evaluates its cumulative prefix. The adapter exposes step background text; that condition needs to be matched and recorded separately for parity. The verifier currently requires an explicit success signal in addition to the subprocess exit status.
+6. **Deployment Limits:** Only local Docker bind mounting has been exercised; cloud support is not established. The 20-task `--split parity` alias is historical and does not identify an agreed independent-agent comparison.
 
 ## Installation / Prerequisites
 
@@ -202,12 +192,22 @@ Prerequisites:
 Setup:
 ```bash
 # Sync dependencies in the adapter directory
-cd adapters/scicode-verified
+cd src/scicode-verified
 uv sync
 
+# The historical v2 reference and data must be used together.
+git clone https://github.com/flyingwagner/scicode-verified.git /absolute/path/to/scicode-verified
+git -C /absolute/path/to/scicode-verified checkout f9b1b421ec06977f8412eda5fae47d843deb1046
+export HARBOR_SCICODE_VERIFIED_BENCHMARK_DIR=/absolute/path/to/scicode-verified
+
 # Set environment variable pointing to the cleaned test dataset
-export HARBOR_SCICODE_VERIFIED_TEST_DATA_PATH="$HOME/workspace/idc-work/scicode-verified/scicode_verified/test_data_cleaned.h5"
+export HARBOR_SCICODE_VERIFIED_TEST_DATA_PATH="/absolute/path/to/scicode-verified/scicode_verified/test_data_cleaned.h5"
 ```
+
+The historical GitHub `data` release contains v2 HDF5 targets
+(`2b41a7df40ddc23ce651ec05b8ecb6f8`); the generator verifies them against the
+pinned v2 manifest and can fetch them when not available locally. Do not pair
+these targets with the v2.2 manifest or evaluator.
 
 ## Troubleshooting
 
@@ -216,16 +216,16 @@ export HARBOR_SCICODE_VERIFIED_TEST_DATA_PATH="$HOME/workspace/idc-work/scicode-
 - **Docker Base Image Pull Timeout**:
   If pulling `python:3.11-slim` fails due to network restrictions or proxy issues, pull from an alternate mirror (e.g. `public.ecr.aws/docker/library/python:3.11-slim`) and re-tag it as `python:3.11-slim`.
 - **Verifier Timeout on Long Computations**:
-  Some scientific simulation steps involve numeric integration or Monte Carlo loops that take up to 2-3 minutes. Verifier timeouts are configured to 5400s in `task.toml` to prevent premature cancellation.
+  Some scientific simulation steps involve numeric integration or Monte Carlo loops that take up to 2-3 minutes. The current 5400 s verifier timeout can be shorter than the worst case for multiple sub-steps and environments; timeout is not parity evidence.
 - **Reward File Verification**:
-  The grading harness writes reward metrics to both `/logs/verifier/reward.json` and `/logs/verifier/reward.txt`. If `/app/solution.py` is absent or unparseable, reward 0.0 is written.
+  The grading harness writes reward metrics to both `/logs/verifier/reward.json` and `/logs/verifier/reward.txt`. With valid verifier inputs, an absent submission is scored 0.0. A missing or mismatched data artifact, unavailable grading environment, or verifier crash is an error with no reward.
 
 ## Citation
 
 ```bibtex
 @article{hu2026scicodeverified,
-  title={SciCode-Verified: A Human-Verified Benchmark for Scientific Code Generation},
-  author={Hu, Sheng and Wagner, Flying and Tian, Minyang and Gao, Luyu and Zhang, Shizhuo Dylan and Chen, Shian and Wang, Cunxiang and Bruna, Joan and Chen, Yixin and Han, Song},
+  title={{SciCode-Verified}: How Benchmark Defects Underestimated the Scientific-Coding Ability of Language Models},
+  author={Hu, Sihan and Huang, Lyuhan and Deng, Youjin and Chen, Kun},
   journal={arXiv preprint arXiv:2608.04975},
   year={2026},
   url={https://arxiv.org/abs/2608.04975}
@@ -243,7 +243,3 @@ export HARBOR_SCICODE_VERIFIED_TEST_DATA_PATH="$HOME/workspace/idc-work/scicode-
 ## Authors & Contributions
 
 This adapter was developed and is maintained by [Chengfeng Zhou](mailto:joe1chief1993@gmail.com) in collaboration with the Harbor team.
-
-## Acknowledgement
-
-> API inference compute for running parity tests is generously supported by [2077AI](https://www.2077ai.com/) (https://www.2077ai.com/).

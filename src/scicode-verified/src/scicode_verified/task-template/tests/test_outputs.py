@@ -11,7 +11,7 @@ Grading, faithful to upstream eval_clean/run_deepseek_eval.py score_step:
 
   1. Hard-gate on the released data checksums. manifest.json pins the MD5 of
      problems_test.jsonl and test_data.h5; if the mounted (or shipped) data does
-     not match, evaluation fails hard with reward 0.0.
+     not match, verification errors without emitting a reward.
   2. For every scored sub-step, assemble a cumulative script:
          deps + gold(skip steps) + /app/solution.py + parse import + target loads
          + the step's test cases
@@ -122,7 +122,7 @@ def write_reward(total_correct: int, effective_total: int, steps, md5_ok: bool) 
 
 
 def verify_data() -> bool:
-    """Fail hard (reward 0.0) unless the released data matches manifest.json.
+    """Reject grading unless the released data matches manifest.json.
 
     Returns True when the checksums match, in which case grading may proceed.
     """
@@ -325,15 +325,13 @@ def evaluate() -> None:
     sub_steps = problem_data["sub_steps"]
     print(f"Evaluating SciCode-Verified problem {problem_id}")
 
+    if not verify_data():
+        raise RuntimeError("Verifier data or grading environment failed validation")
+
     if not SOLUTION_PATH.exists():
         print("ERROR: /app/solution.py not found")
         effective = sum(1 for s in sub_steps if not s.get("skipped"))
-        write_reward(0, effective, [], md5_ok=False)
-        return
-
-    if not verify_data():
-        effective = sum(1 for s in sub_steps if not s.get("skipped"))
-        write_reward(0, effective, [], md5_ok=False)
+        write_reward(0, effective, [], md5_ok=True)
         return
 
     solution = SOLUTION_PATH.read_text()
@@ -376,9 +374,5 @@ if __name__ == "__main__":
     try:
         evaluate()
     except Exception as exc:
-        print(f"Verifier crashed with unhandled exception: {exc}")
-        try:
-            write_reward(0, 1, [], md5_ok=False)
-        except Exception:
-            pass
+        print(f"Verifier failed: {exc}", file=sys.stderr)
         sys.exit(1)
