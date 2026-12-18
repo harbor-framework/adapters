@@ -23,8 +23,8 @@ This adapter turns the Research split of OpenAI's FrontierScience benchmark into
 - **Separate verifier.** Grading runs in its own container, built from `tests/Dockerfile`, which bundles the grader, the Anthropic SDK and the rubric (`[verifier] environment_mode = "separate"`). The agent's container never holds the rubric or the grader. The answer is handed over as an artifact (`artifacts = ["/workspace/answer.md"]`) and restored at the same path in the verifier, after Harbor's artifact sanitization (no setuid bits, no symlinks out of the artifact). Saved trials can therefore be regraded without rerunning the agent. A unit test generates tasks from a sentinel rubric and checks that the rubric appears only under `tests/`.
 - **Grading as in inspect_evals.** `tests/grader.py` uses the inspect_evals research judge prompt verbatim, which is the paper's Appendix B prompt. It takes the first `VERDICT:` number in the reply, clamps it to [0, 10], and scores an empty or missing answer as 0 without calling the judge.
 - **Two rewards.** `reward.json` holds `reward`, which is 1 when the answer earns at least 7 points, and `score`, which is points / 10. The headline metric is the mean of `reward`, the success rate the paper reports. The mean of `score` is inspect_evals' built-in metric and is kept as a secondary number.
-- **Judge failures are not zeros.** If the judge refuses (`stop_reason == "refusal"`) on all three attempts, or the API call fails after the SDK's retries, the verifier exits non-zero without writing a reward, and Harbor reports a verifier error. `grading.json` keeps the judge's reply, the model that answered, token usage and any refusal details.
-- **Configurable judge.** `JUDGE_MODEL` (default `claude-sonnet-5-5`), `JUDGE_EFFORT` (default `high`) and `ANTHROPIC_BASE_URL` are passed to the verifier from the host environment.
+- **Judge failures are not zeros.** A judge reply counts only if the judge finished it (`stop_reason` is `end_turn`). A refusal or a reply cut off at `max_tokens` is retried twice. If all three attempts are unfinished, or the API call fails after the SDK's retries, the verifier exits non-zero without writing a reward, and Harbor reports a verifier error, so the trial is unscored and can be rerun. A cut-off reply is never parsed, even if it already contains a `VERDICT:`. `grading.json` keeps the judge's reply, the model that answered, token usage and every unfinished attempt (`failed_attempts`).
+- **Configurable judge.** `JUDGE_MODEL` (default `claude-sonnet-5-5`), `JUDGE_EFFORT` (default `high`), `JUDGE_MAX_TOKENS` (default `64000`) and `ANTHROPIC_BASE_URL` are passed to the verifier from the host environment.
 - **Oracle answers.** `oracle_solutions/` holds an answer for each of the 59 distinct problems; see [Notes & Caveats](#notes--caveats).
 
 ## Generated Task Structure
@@ -78,7 +78,8 @@ The verifier calls the judge through the Anthropic Messages API, so `ANTHROPIC_A
 
 ```bash
 export ANTHROPIC_API_KEY=...
-# optional: JUDGE_MODEL (default claude-sonnet-5-5), JUDGE_EFFORT (default high), ANTHROPIC_BASE_URL
+# optional: JUDGE_MODEL (default claude-sonnet-5-5), JUDGE_EFFORT (default high),
+#           JUDGE_MAX_TOKENS (default 64000), ANTHROPIC_BASE_URL
 ```
 
 ### Running with Datasets Registry
@@ -141,7 +142,8 @@ uv run --with pytest --with anthropic==2.8.0 pytest tests -q
 Parity has not been run. The plan below is still to be agreed with the Harbor team:
 
 - **Original side:** `inspect_evals/frontierscience` with `format=research`, on a fork that runs the same agent as the Harbor side with the same instruction text (Scenario 2), unless the team prefers another setup.
-- **Judge:** the same judge model and settings on both sides (`grader_model` in inspect_evals, `JUDGE_MODEL` / `JUDGE_EFFORT` here). Which judge to use is an open question; the paper used GPT-5 with high reasoning.
+- **Judge:** the same judge model and settings on both sides (`grader_model` in inspect_evals, `JUDGE_MODEL` / `JUDGE_EFFORT` / `JUDGE_MAX_TOKENS` here). Which judge to use is an open question; the paper used GPT-5 with high reasoning.
+- **Unfinished judge replies:** both sides use the same rule. inspect_evals' research scorer parses whatever text the grader returns and does not check its stop reason, so the parity fork adds the check used here: a grader reply that stops for `max_tokens` (or any reason other than a finished turn) is retried, and if it still does not finish, the sample is left unscored and rerun instead of being scored. The grader's `max_tokens` is set to the same value on both sides.
 - **Tasks:** all 60. The benchmark is small, so no parity subset is needed.
 - **Metrics:** the headline is the success rate, the share of tasks with at least 7 of 10 points, as in the paper. Mean score (points / 10) is reported as a secondary metric. Both are given as mean ± sample SEM over runs. On the original side, inspect_evals' built-in metric is the mean score, so the success rate is computed from each sample's `raw_points` in the inspect log (a pass is `raw_points >= 7`).
 
@@ -188,7 +190,7 @@ The rule is enforced only by the prompt, so trajectories should be checked for w
 
 **Judge.** The paper's judge is GPT-5 with high reasoning effort. inspect_evals grades with the model under test unless `grader_model` is set. This adapter defaults to `claude-sonnet-5-5` with effort `high`, which was used to validate the oracle. Scores are comparable only under the same judge. The grader supports only the Anthropic API.
 
-**Judge refusals.** A refusal is retried twice. If all three attempts are refused, the trial ends in a verifier error and is not scored 0, so refusals stay visible. For the same reason the API's server-side refusal fallback, which would silently switch to another model, is not enabled.
+**Judge refusals and cut-off replies.** A refusal, or a reply cut off at `max_tokens`, is retried twice. If all three attempts are unfinished, the trial ends in a verifier error and is not scored, so these cases stay visible instead of becoming silent zeros or passes. For the same reason the API's server-side refusal fallback, which would silently switch to another model, is not enabled. In the verification runs so far (122 judge calls, including both full oracle runs) every reply finished normally; the longest used 4,007 of the 64,000 output tokens.
 
 **Oracle answers.** The release has no reference solutions. The 59 answers in `oracle_solutions/` were written for this adapter with AI assistance against each task's rubric. Each answer was then reviewed item by item against its rubric and revised where needed. Where a rubric item asks for a specific expression or value, the answer states it as the rubric does, even where the rubric looks wrong (see below), because the judge prompt treats the rubric as the gold standard. The answers are therefore an answer key for the rubrics, not a vetted set of scientific solutions. Across the oracle runs, two tasks have scored below 10:
 
@@ -245,7 +247,7 @@ The rule is enforced only by the prompt, so trajectories should be checked for w
 - Docker, and Harbor 0.25.0 or later for separate verification and artifact transfer (tested with 0.26.0).
 - [uv](https://docs.astral.sh/uv/) for the adapter package: `cd src/frontierscience-research && uv sync`. The adapter itself uses only the standard library.
 - Network access to Hugging Face when generating tasks, to PyPI when building the task image, and to the judge API at verification time.
-- An Anthropic API key with access to the judge model in `ANTHROPIC_API_KEY`. `ANTHROPIC_BASE_URL`, `JUDGE_MODEL` and `JUDGE_EFFORT` are optional.
+- An Anthropic API key with access to the judge model in `ANTHROPIC_API_KEY`. `ANTHROPIC_BASE_URL`, `JUDGE_MODEL`, `JUDGE_EFFORT` and `JUDGE_MAX_TOKENS` are optional.
 
 ## Troubleshooting
 
@@ -254,7 +256,8 @@ The rule is enforced only by the prompt, so trajectories should be checked for w
 - **Verifier error before any `grading.json` is written:** usually `ANTHROPIC_API_KEY` was not set in the shell or `--env-file` that ran Harbor.
 - **Reward 0 with status `no_answer`:** the agent did not write `/workspace/answer.md`, so there was no artifact to hand to the verifier.
 - **Verifier error, status `judge_refused`:** the judge refused all three attempts. `grading.json` records the refusal category and request ids. Rerun the trial or use another `JUDGE_MODEL`.
-- **Reward 0 with status `unparsed_verdict`:** the judge's reply had no `VERDICT:` line. inspect_evals also scores this as 0.
+- **Verifier error, status `judge_truncated`:** the judge's reply did not finish on any of the three attempts (`stop_reason` such as `max_tokens`), so the trial was left unscored. `failed_attempts` in `grading.json` lists each stop reason and its output tokens. Rerun the trial, or raise `JUDGE_MAX_TOKENS` if replies hit the limit.
+- **Reward 0 with status `unparsed_verdict`:** the judge finished its reply but wrote no `VERDICT:` line. inspect_evals also scores this as 0.
 - **Oracle `solve.sh` exits 1 ("No oracle answer was generated"):** the task was generated with an `--oracle-dir` that has no file for it. The generator prints a warning listing such tasks.
 
 ## Citation

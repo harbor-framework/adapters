@@ -29,6 +29,7 @@ ANTHROPIC_API_KEY = "${ANTHROPIC_API_KEY}"
 ANTHROPIC_BASE_URL = "${ANTHROPIC_BASE_URL:-https://api.anthropic.com}"
 JUDGE_MODEL = "${JUDGE_MODEL:-claude-sonnet-5-5}"
 JUDGE_EFFORT = "${JUDGE_EFFORT:-high}"
+JUDGE_MAX_TOKENS = "${JUDGE_MAX_TOKENS:-64000}"
 
 [agent]
 timeout_sec = 3600.0

@@ -14,9 +14,12 @@ It writes two rewards to /logs/verifier/reward.json:
 * ``reward``: 1.0 if points >= 7 else 0.0 (the paper's success criterion);
 * ``score``: points / 10 (the continuous metric reported by inspect_evals).
 
-A judge refusal (``stop_reason == "refusal"``) or an API failure is not scored as 0:
-the grader records it in grading.json and exits non-zero without a reward file, so
-Harbor reports a verifier error for the trial.
+A judge reply counts only if the judge finished it (``stop_reason`` is ``end_turn`` or
+``stop_sequence``). A refusal, a reply cut off at ``max_tokens`` (or any other
+unfinished stop) is retried. If every attempt is unfinished, or the API call fails,
+the trial is not scored: the grader records it in grading.json and exits non-zero
+without a reward file, so Harbor reports a verifier error and the trial can be rerun.
+A truncated reply is never parsed, even if it already contains a ``VERDICT:``.
 """
 
 from __future__ import annotations
@@ -38,7 +41,11 @@ VERIFIER_DIR = Path(os.environ.get("FS_VERIFIER_DIR", "/logs/verifier"))
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL") or "claude-sonnet-5-5"
 JUDGE_EFFORT = os.environ.get("JUDGE_EFFORT", "high").strip()
 JUDGE_MAX_TOKENS = int(os.environ.get("JUDGE_MAX_TOKENS", "64000"))
-JUDGE_REFUSAL_RETRIES = int(os.environ.get("JUDGE_REFUSAL_RETRIES", "2"))
+JUDGE_RETRIES = int(os.environ.get("JUDGE_RETRIES", "2"))
+
+# Only these stop reasons mean the judge finished its reply. Anything else (refusal,
+# max_tokens, model_context_window_exceeded, ...) leaves the grading incomplete.
+FINISHED_STOP_REASONS = frozenset({"end_turn", "stop_sequence"})
 
 MAX_POINTS = 10.0
 PASS_THRESHOLD = 7.0
@@ -90,7 +97,10 @@ def write_rewards(points: float) -> dict[str, float]:
 
 
 def call_judge(prompt: str) -> tuple[anthropic.types.Message, list[dict]]:
-    """Run the judge; retry refusals a few times. Returns the last message and refusals."""
+    """Run the judge, retrying unfinished replies (refusals, truncation) a few times.
+
+    Returns the last message and one record per unfinished attempt.
+    """
     client = anthropic.Anthropic(max_retries=6, timeout=900.0)
     params: dict = {
         "model": JUDGE_MODEL,
@@ -100,23 +110,26 @@ def call_judge(prompt: str) -> tuple[anthropic.types.Message, list[dict]]:
     if JUDGE_EFFORT:
         params["output_config"] = {"effort": JUDGE_EFFORT}
 
-    refusals: list[dict] = []
-    for attempt in range(1 + JUDGE_REFUSAL_RETRIES):
+    failed_attempts: list[dict] = []
+    for attempt in range(1 + JUDGE_RETRIES):
         with client.messages.stream(**params) as stream:
             message = stream.get_final_message()
-        if message.stop_reason != "refusal":
-            return message, refusals
+        if message.stop_reason in FINISHED_STOP_REASONS:
+            return message, failed_attempts
         details = getattr(message, "stop_details", None)
-        refusals.append(
+        failed_attempts.append(
             {
                 "attempt": attempt + 1,
+                "stop_reason": message.stop_reason,
+                "output_tokens": message.usage.output_tokens,
                 "category": getattr(details, "category", None),
                 "explanation": getattr(details, "explanation", None),
                 "request_id": getattr(message, "_request_id", None),
             }
         )
-        time.sleep(2 * (attempt + 1))
-    return message, refusals
+        if attempt < JUDGE_RETRIES:
+            time.sleep(2 * (attempt + 1))
+    return message, failed_attempts
 
 
 def main() -> int:
@@ -141,15 +154,16 @@ def main() -> int:
         problem=task["problem"], rubric=task["rubric"], answer=answer
     )
 
+    grading["judge_max_tokens"] = JUDGE_MAX_TOKENS
     try:
-        message, refusals = call_judge(prompt)
+        message, failed_attempts = call_judge(prompt)
     except anthropic.APIError as exc:
         grading.update(status="judge_error", error=f"{type(exc).__name__}: {exc}")
         write_json(VERIFIER_DIR / "grading.json", grading)
         print(f"Judge API error: {exc}", file=sys.stderr)
         return 3
 
-    grading["refusals"] = refusals
+    grading["failed_attempts"] = failed_attempts
     grading["served_model"] = message.model
     grading["stop_reason"] = message.stop_reason
     grading["usage"] = {
@@ -163,11 +177,23 @@ def main() -> int:
         grading["status"] = "judge_refused"
         write_json(VERIFIER_DIR / "grading.json", grading)
         print(
-            f"Judge refused on all {len(refusals)} attempt(s): "
-            f"{[r['category'] for r in refusals]}",
+            f"Judge refused on all {len(failed_attempts)} attempt(s): "
+            f"{[a['category'] for a in failed_attempts]}",
             file=sys.stderr,
         )
         return 2
+
+    if message.stop_reason not in FINISHED_STOP_REASONS:
+        # Cut off (e.g. max_tokens): the judge may not have finished grading, so even a
+        # VERDICT already in the partial text is not trusted. Leave the trial unscored.
+        grading["status"] = "judge_truncated"
+        write_json(VERIFIER_DIR / "grading.json", grading)
+        print(
+            f"Judge reply unfinished on all {len(failed_attempts)} attempt(s): "
+            f"{[a['stop_reason'] for a in failed_attempts]}; not scored.",
+            file=sys.stderr,
+        )
+        return 4
 
     raw = parse_points(judge_text)
     points = 0.0 if raw is None else raw
@@ -181,7 +207,7 @@ def main() -> int:
     print(
         f"{task.get('task_id')}: {points:g}/10 -> reward={rewards['reward']:g} "
         f"score={rewards['score']:.3f} (judge={message.model}, stop={message.stop_reason}"
-        f"{', refusals=' + str(len(refusals)) if refusals else ''})"
+        f"{', retried=' + str(len(failed_attempts)) if failed_attempts else ''})"
     )
     return 0
 

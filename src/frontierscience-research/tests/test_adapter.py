@@ -10,6 +10,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -179,3 +180,118 @@ def test_reward_threshold_and_empty_answer(tmp_path, monkeypatch):
         json.loads((tmp_path / "verifier" / "grading.json").read_text())["status"]
         == "no_answer"
     )
+
+
+def _judge_message(stop_reason: str, text: str) -> SimpleNamespace:
+    """A stand-in for an anthropic.types.Message returned by the judge."""
+    return SimpleNamespace(
+        stop_reason=stop_reason,
+        stop_details=None,
+        model="judge-model",
+        content=[SimpleNamespace(type="text", text=text)],
+        usage=SimpleNamespace(input_tokens=100, output_tokens=50),
+        _request_id="req_test",
+    )
+
+
+def _run_grader_with_judge(tmp_path, monkeypatch, replies):
+    """Run grader.main() with a fake Anthropic client that returns `replies` in order."""
+    task_file = tmp_path / "task.json"
+    task_file.write_text(json.dumps({"task_id": "t", "problem": "p", "rubric": "r"}))
+    answer_file = tmp_path / "answer.md"
+    answer_file.write_text("an answer")
+    verifier_dir = tmp_path / "verifier"
+    monkeypatch.setenv("FS_TASK_FILE", str(task_file))
+    monkeypatch.setenv("FS_ANSWER_FILE", str(answer_file))
+    monkeypatch.setenv("FS_VERIFIER_DIR", str(verifier_dir))
+    grader = _load_grader()
+
+    calls = []
+    pending = list(replies)
+
+    class FakeStream:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def get_final_message(self):
+            return pending.pop(0)
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.messages = SimpleNamespace(stream=self._stream)
+
+        def _stream(self, **params):
+            calls.append(params)
+            return FakeStream()
+
+    monkeypatch.setattr(grader.anthropic, "Anthropic", FakeClient)
+    monkeypatch.setattr(grader.time, "sleep", lambda _s: None)
+
+    exit_code = grader.main()
+    reward_file = verifier_dir / "reward.json"
+    rewards = json.loads(reward_file.read_text()) if reward_file.exists() else None
+    grading = json.loads((verifier_dir / "grading.json").read_text())
+    return exit_code, rewards, grading, calls
+
+
+@pytest.mark.parametrize(
+    "stop_reason, text",
+    [
+        ("max_tokens", "item 1: 2 points ... VERDICT: 8"),  # verdict in a cut-off reply
+        ("max_tokens", "item 1: 2 points, item 2:"),  # cut off before any verdict
+        ("model_context_window_exceeded", "VERDICT: 8"),
+    ],
+)
+def test_unfinished_judge_reply_is_retried_then_left_unscored(
+    tmp_path, monkeypatch, stop_reason, text
+):
+    replies = [_judge_message(stop_reason, text)] * 3
+    exit_code, rewards, grading, calls = _run_grader_with_judge(
+        tmp_path, monkeypatch, replies
+    )
+    assert exit_code != 0
+    assert rewards is None  # no reward.json, so Harbor reports a verifier error
+    assert grading["status"] == "judge_truncated"
+    assert grading["stop_reason"] == stop_reason
+    assert len(calls) == 3  # first attempt + 2 retries
+    assert [a["stop_reason"] for a in grading["failed_attempts"]] == [stop_reason] * 3
+
+
+def test_truncated_reply_then_finished_retry_is_scored(tmp_path, monkeypatch):
+    replies = [
+        _judge_message("max_tokens", "VERDICT: 3"),
+        _judge_message("end_turn", "item 1 ok\nVERDICT: 8"),
+    ]
+    exit_code, rewards, grading, calls = _run_grader_with_judge(
+        tmp_path, monkeypatch, replies
+    )
+    assert exit_code == 0
+    assert rewards == {"reward": 1.0, "score": 0.8}
+    assert grading["status"] == "graded"
+    assert len(calls) == 2
+    assert grading["failed_attempts"][0]["stop_reason"] == "max_tokens"
+    assert calls[0]["max_tokens"] == grading["judge_max_tokens"]
+
+
+def test_finished_reply_without_verdict_scores_zero(tmp_path, monkeypatch):
+    # A finished reply with no VERDICT line scores 0, as in inspect_evals.
+    exit_code, rewards, grading, calls = _run_grader_with_judge(
+        tmp_path, monkeypatch, [_judge_message("end_turn", "no verdict here")]
+    )
+    assert exit_code == 0
+    assert rewards == {"reward": 0.0, "score": 0.0}
+    assert grading["status"] == "unparsed_verdict"
+    assert len(calls) == 1
+
+
+def test_refusal_on_every_attempt_is_left_unscored(tmp_path, monkeypatch):
+    exit_code, rewards, grading, calls = _run_grader_with_judge(
+        tmp_path, monkeypatch, [_judge_message("refusal", "")] * 3
+    )
+    assert exit_code == 2
+    assert rewards is None
+    assert grading["status"] == "judge_refused"
+    assert len(calls) == 3
