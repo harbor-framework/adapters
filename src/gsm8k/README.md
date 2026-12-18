@@ -59,7 +59,16 @@ Using two independent requests per task with `gpt-4.1-mini-2025-04-14` and ident
 
 The sanity run separated the two model requests from the Harbor verifier execution. The formal paired runs await maintainer agreement on the agent, model, cohort, and run count.
 
-See the paired harness and reproduction commands in [the proposed parity protocol](PARITY.md).
+### Preliminary full test run
+
+| Agent | Model | Metric | Number of Runs | Dataset Size | Original Performance | Harbor Performance |
+| --- | --- | --- | ---: | ---: | --- | --- |
+| Single-turn chat with answer replay | `gpt-4.1-mini-2025-04-14` | Accuracy | 1 | 1,319 | 1,233/1,319 (93.48%) | 1,235/1,319 (93.63%) |
+
+This run used independent no-tools requests at temperature 0 with a 768-token limit.
+The native verifier agreed with the pinned scorer on all 1,319 Harbor responses.
+A single run cannot estimate sample SEM. Formal acceptance of this protocol remains open.
+See the [proposed parity protocol and recovery instructions](PARITY.md).
 
 ## Notes & Caveats
 
