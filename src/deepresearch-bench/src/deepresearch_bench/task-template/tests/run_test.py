@@ -210,8 +210,10 @@ def main():
     # Only the markdown report is graded: instruction.md asks for
     # /workspace/output.md, so any other file the agent writes is ignored.
     agent_output_md = Path("/workspace/output.md")
-    if not agent_output_md.exists():
-        agent_output_zero("/workspace/output.md not found")
+    # is_file(): Harbor may upload a directory at this path; that is an agent
+    # failure (no report), not a verifier error.
+    if not agent_output_md.is_file():
+        agent_output_zero("/workspace/output.md missing or not a regular file")
     print(f"Reading markdown report: {agent_output_md}")
     paper_content = agent_output_md.read_text(encoding="utf-8", errors="ignore")
 

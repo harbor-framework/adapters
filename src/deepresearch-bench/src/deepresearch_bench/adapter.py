@@ -4,6 +4,7 @@ import hashlib
 import json
 import secrets
 import shutil
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -14,6 +15,9 @@ UPSTREAM_COMMIT = "ffdff6153ed1b76d87ff46ee371f3e061268aec6"
 REPORTS_REVISION = "73c8b0010f6c63a13df52250561dd8c5a68d9612"
 
 TEMPLATE_DIR = Path(__file__).parent / "task-template"
+
+# Upstream has no reference report PDF for these tasks (HTTP 404).
+KNOWN_MISSING_REPORTS = {"idx-79", "idx-104"}
 
 # The parity split is the deterministic subset of cases with idx % 4 == 1
 # (33 of 132 cases, evenly spaced across the idx-ordered dataset).
@@ -138,10 +142,23 @@ class DeepResearchBenchAdapter:
         print(f"Downloading reference report for task {sanitized_id} from {pdf_url}...")
         oracle_token_sha256 = None
         try:
-            urllib.request.urlretrieve(pdf_url, pdf_dest)
+            with urllib.request.urlopen(pdf_url, timeout=60) as resp:
+                pdf_dest.write_bytes(resp.read())
+        except urllib.error.HTTPError as e:
+            # Only the known-missing upstream reports may be absent; any other
+            # failure (5xx, timeout, DNS, 404 on another task) must not
+            # silently produce a task without an oracle.
+            if e.code == 404 and sanitized_id in KNOWN_MISSING_REPORTS:
+                print(f"Warning: no reference report upstream for {sanitized_id}")
+                self.missing_reports.append(sanitized_id)
+            else:
+                raise RuntimeError(
+                    f"Failed to download reference report {pdf_url}: {e}"
+                ) from e
         except Exception as e:
-            print(f"Warning: Failed to download reference report from {pdf_url}: {e}")
-            self.missing_reports.append(sanitized_id)
+            raise RuntimeError(
+                f"Failed to download reference report {pdf_url}: {e}"
+            ) from e
         else:
             # Random per-task token, stored only in solution/. The verifier keeps
             # just its hash, so the oracle can be recognised without the judge,
