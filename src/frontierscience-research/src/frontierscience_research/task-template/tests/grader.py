@@ -24,6 +24,7 @@ A truncated reply is never parsed, even if it already contains a ``VERDICT:``.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -153,6 +154,8 @@ def main() -> int:
     prompt = RESEARCH_GRADING_TEMPLATE.format(
         problem=task["problem"], rubric=task["rubric"], answer=answer
     )
+    # Lets the parity summary check that both sides sent the judge the same prompt.
+    grading["judge_prompt_sha256"] = hashlib.sha256(prompt.encode()).hexdigest()
 
     grading["judge_max_tokens"] = JUDGE_MAX_TOKENS
     try:

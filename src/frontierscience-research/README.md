@@ -148,22 +148,38 @@ Parity has not been run yet. The Harbor team has agreed to the plan below:
 - **Unfinished judge replies:** both sides use the same rule. inspect_evals' research scorer parses whatever text the grader returns and does not check its stop reason, so the parity fork adds the check used here: a grader reply that stops for `max_tokens` (or any reason other than a finished turn) is retried, and if it still does not finish, the sample is left unscored and rerun instead of being scored. The grader's `max_tokens` is set to the same value on both sides.
 - **Web-access check:** every trajectory on both sides is scanned for network commands (`curl`, `wget`, `huggingface`, `pip install` and similar), and any hits are reported with the parity results. The fork's sandbox gets the same network access as the Harbor container. Trials whose `answer.md` contains `VERDICT` are flagged too (see Notes & Caveats).
 - **Tasks and runs:** all 60 tasks, 3 runs per side. The benchmark is small, so no parity subset is needed.
-- **Metrics:** the headline is the success rate, the share of tasks with at least 7 of 10 points, as in the paper. Mean score (points / 10) is reported as a secondary metric. Both are given as mean ± sample SEM over runs. On the original side, inspect_evals' built-in metric is the mean score, so the success rate is computed from each sample's `raw_points` in the inspect log (a pass is `raw_points >= 7`).
+- **Metrics:** the headline is the success rate, the share of tasks with at least 7 of 10 points, as in the paper. Mean score (points / 10) is reported as a secondary metric. Both are given as mean ± sample SEM over runs. The fork's scorer reports both metrics (`reward` and `score`) from the same grading rules as this adapter's grader.
 - **Artifacts:** every trial's answer, agent logs and `grading.json` are uploaded to Hugging Face, so the trials can be regraded without rerunning the agent.
 
-Harbor-side command, to be checked in a 5-task pilot before the full runs (one invocation per run). The DeepSeek URL and key go to the agent only (`--ae`), so the verifier keeps calling the Anthropic API for the judge:
+Harbor-side command, to be checked in a 5-task pilot before the full runs (one invocation per run, with `<version>` the Claude Code version pinned for parity). The DeepSeek URL and key go to the agent only (`--ae`), so the verifier keeps calling the Anthropic API for the judge. The key is passed as a `${DEEPSEEK_API_KEY}` template in single quotes, so Harbor resolves it at run time and its saved job config holds the template, not the key:
 
 ```bash
-# from the repository root; ANTHROPIC_API_KEY (judge) in .env
+# from the repository root; ANTHROPIC_API_KEY (judge) and DEEPSEEK_API_KEY (agent) in .env
+set -a; source .env; set +a
 export JUDGE_MODEL=claude-sonnet-5-5 JUDGE_EFFORT=high JUDGE_MAX_TOKENS=64000
-harbor run -p datasets/frontierscience-research --env-file .env \
+harbor run -p datasets/frontierscience-research --env-file .env -n 8 \
   -a claude-code -m deepseek/deepseek-flash \
+  --ak version=<version> --ak disable_web_search=true \
   --ae ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic \
-  --ae ANTHROPIC_AUTH_TOKEN="$DEEPSEEK_API_KEY" \
-  --ak disable_web_search=true
+  --ae 'ANTHROPIC_AUTH_TOKEN=${DEEPSEEK_API_KEY}' \
+  --max-retries 3 --retry-include AgentAuthenticationError AgentVersionTooOldError ApiConnectionClosedError ApiInternalServerError ApiOverloadedError ApiProviderResourceNotFoundError ApiRateLimitError ApiResponseStalledError ApiUsageLimitError ModelNotFoundError NetworkConnectionError UnknownApiError UnsupportedModelParametersError \
+  --job-name parity-h1
 ```
 
-The original-side command will be added with the parity fork.
+`--retry-include` lists the errors whose Harbor policy gives no valid reward (API, auth and network failures). Both sides rerun exactly these; every other failure, including an agent timeout, is graded. A trial whose verifier failed (a judge refusal, an unfinished reply or an API error) is regraded from its saved answer without rerunning the agent, with the new trial written into the same job directory:
+
+```bash
+harbor trial regrade jobs/parity-h1/<trial> -p datasets/frontierscience-research -o jobs/parity-h1
+```
+
+The original side runs the inspect_evals fork (`frontierscience_parity` task, branch `frontierscience-harbor-parity`), with the same Claude Code version and 8 concurrent samples. Judge failures there are regraded with the fork's `regrade` module. `parity/summarize.py` then reads the Harbor jobs and the fork runs and writes the report: per-run success rate and mean score, mean ± SEM per side, web-access tool calls, answers containing `VERDICT:`, prompt-hash mismatches for identical answers, and a scan of every file for the DeepSeek key. It exits non-zero while any run has a missing task, an infrastructure failure or a judge failure:
+
+```bash
+uv run --with harbor==0.29.0 python src/frontierscience-research/parity/summarize.py \
+  --harbor-job jobs/parity-h1 --harbor-job jobs/parity-h2 --harbor-job jobs/parity-h3 \
+  --original-run <fork artifacts>/o1 --original-run <fork artifacts>/o2 --original-run <fork artifacts>/o3 \
+  --out parity_report.json
+```
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|

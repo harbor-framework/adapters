@@ -295,3 +295,19 @@ def test_refusal_on_every_attempt_is_left_unscored(tmp_path, monkeypatch):
     assert rewards is None
     assert grading["status"] == "judge_refused"
     assert len(calls) == 3
+
+
+def test_grading_json_has_prompt_hash(tmp_path, monkeypatch):
+    # The parity summary compares this hash with the fork's for the same answer.
+    import hashlib
+
+    exit_code, _rewards, grading, calls = _run_grader_with_judge(
+        tmp_path, monkeypatch, [_judge_message("end_turn", "VERDICT: 9")]
+    )
+    grader = _load_grader()
+    prompt = grader.RESEARCH_GRADING_TEMPLATE.format(
+        problem="p", rubric="r", answer="an answer"
+    )
+    assert exit_code == 0
+    assert calls[0]["messages"][0]["content"] == prompt
+    assert grading["judge_prompt_sha256"] == hashlib.sha256(prompt.encode()).hexdigest()
