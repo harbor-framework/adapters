@@ -635,6 +635,9 @@ def test_toolchain_bin_dirs_skips_missing_paths(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
     evaluator = load_evaluator()
+    system_go_root = tmp_path / "system-go"
+    system_go_root.mkdir()
+    monkeypatch.setattr(evaluator, "_SYSTEM_GO_BIN_ROOT", system_go_root)
     present = tmp_path / "go"
     present.mkdir()
     missing = tmp_path / "missing"
@@ -647,12 +650,32 @@ def test_toolchain_bin_dirs_skips_missing_paths(
     assert evaluator.toolchain_bin_dirs() == [str(present)]
 
 
+def test_toolchain_bin_dirs_discovers_system_go_bin_directories(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    evaluator = load_evaluator()
+    system_go_root = tmp_path / "usr" / "lib"
+    go_121_bin = system_go_root / "go-1.21" / "bin"
+    go_122_bin = system_go_root / "go-1.22" / "bin"
+    go_123_source = system_go_root / "go-1.23" / "src"
+    go_121_bin.mkdir(parents=True)
+    go_122_bin.mkdir(parents=True)
+    go_123_source.mkdir(parents=True)
+    monkeypatch.setattr(evaluator, "_SYSTEM_GO_BIN_ROOT", system_go_root)
+    monkeypatch.setattr(evaluator, "_TOOLCHAIN_BIN_DIR_CANDIDATES", ())
+
+    assert evaluator.toolchain_bin_dirs() == [str(go_121_bin), str(go_122_bin)]
+
+
 def test_toolchain_bin_dirs_tolerates_unreadable_parents(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
     if os.geteuid() == 0:
         pytest.skip("simulating an unreadable parent requires a non-root user")
     evaluator = load_evaluator()
+    system_go_root = tmp_path / "system-go"
+    system_go_root.mkdir()
+    monkeypatch.setattr(evaluator, "_SYSTEM_GO_BIN_ROOT", system_go_root)
     present = tmp_path / "go"
     present.mkdir()
     locked_parent = tmp_path / "locked"
@@ -675,6 +698,9 @@ def test_bootstrap_toolchain_path_prepends_existing_dirs(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
     evaluator = load_evaluator()
+    system_go_root = tmp_path / "system-go"
+    system_go_root.mkdir()
+    monkeypatch.setattr(evaluator, "_SYSTEM_GO_BIN_ROOT", system_go_root)
     go_bin = tmp_path / "go_bin"
     go_bin.mkdir()
     monkeypatch.setattr(evaluator, "_TOOLCHAIN_BIN_DIR_CANDIDATES", (str(go_bin),))
