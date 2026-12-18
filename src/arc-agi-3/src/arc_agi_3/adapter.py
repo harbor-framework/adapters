@@ -21,6 +21,7 @@ HF_REVISION = "18013895ae00f6242a2c895951d46714967e5d6c"
 DEFAULT_DATASET_CACHE_DIR = Path.home() / ".cache" / "harbor" / "arc-agi-3"
 
 TASK_TEMPLATE_DIR = Path(__file__).parent / "task-template"
+ORACLES_DIR = Path(__file__).parent / "oracles"
 
 # Used for [agent].timeout_sec
 MIN_AGENT_TIMEOUT_SEC = 600
@@ -110,7 +111,8 @@ class ARCAGI3Adapter:
         │   │   ├── play.py
         │   │   └── <module>.py
         │   ├── solution/
-        │   │   └── solve.sh
+        │   │   ├── solve.sh
+        │   │   └── actions.jsonl
         │   ├── tests/
         │   │   ├── Dockerfile
         │   │   ├── grade.py
@@ -185,6 +187,12 @@ class ARCAGI3Adapter:
         shutil.copy2(game_file, out_dir / "environment" / game_file.name)
         shutil.copy2(game_file, out_dir / "tests" / game_file.name)
         shutil.copy2(metadata_file, out_dir / "tests" / "metadata.json")
+
+        oracle_file = ORACLES_DIR / f"{task_id}.jsonl"
+        if oracle_file.exists():
+            shutil.copy2(oracle_file, out_dir / "solution" / "actions.jsonl")
+        else:
+            logger.debug(f"No oracle solution available for {task_id}")
 
         source = game_file.read_text()
         class_match = _GAME_CLASS_PATTERN.search(source)
