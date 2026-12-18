@@ -74,6 +74,7 @@ _TOOLCHAIN_BIN_DIR_CANDIDATES = (
     "/root/.cargo/bin",
     "/root/.ghcup/bin",
 )
+_SYSTEM_GO_BIN_ROOT = Path("/usr/lib")
 
 
 def toolchain_bin_dirs() -> list[str]:
@@ -83,7 +84,7 @@ def toolchain_bin_dirs() -> list[str]:
         # os.path.isdir never raises on unreadable parents (Path.is_dir
         # propagates PermissionError), so non-root runs don't crash here.
         str(path)
-        for path in sorted(Path("/usr/lib").glob("go-*/bin"))
+        for path in sorted(_SYSTEM_GO_BIN_ROOT.glob("go-*/bin"))
         if os.path.isdir(path)
     )
     seen: set[str] = set()
