@@ -179,12 +179,14 @@ The `--retry-include` flags (one name each) list the errors whose Harbor policy 
 harbor trial regrade jobs/parity-h1/<trial> -p datasets/frontierscience-research -o jobs/parity-h1
 ```
 
-The original side runs the inspect_evals fork (`frontierscience_parity` task, branch `frontierscience-harbor-parity`), with the same Claude Code version and 8 concurrent samples. Judge failures there are regraded with the fork's `regrade` module. `parity/summarize.py` then reads the Harbor jobs and the fork runs and writes the report: per-run success rate and mean score, mean ± SEM per side, web-access tool calls, answers containing `VERDICT:`, prompt-hash mismatches for identical answers, and a scan of every file for the DeepSeek key. It exits non-zero while any run has a missing task, an infrastructure failure or a judge failure:
+The original side runs the inspect_evals fork (`frontierscience_parity` task, branch `frontierscience-harbor-parity`), with the same Claude Code version and 8 concurrent samples. Judge failures there are regraded with the fork's `regrade` module. `parity/summarize.py` then reads the Harbor jobs and the fork runs and writes the report: per-run success rate, mean score and counts of scored, rerun and regraded trials; mean ± SEM per side; the served model; web-access tool calls; and answers containing `VERDICT:`. It also recomputes every trial's judge prompt hash from the task's problem and rubric and the saved answer, checks that both sides hold the same problem and rubric, runs Harbor's error patterns over each final Claude Code stream, and scans every file, including the members of the fork's `.eval` logs, for the DeepSeek key. It exits non-zero while any run has a missing task or a trial without a valid reward (rerun or regrade it first), or when any of these checks fails:
 
 ```bash
-uv run --python 3.12 --with harbor==0.29.0 python src/frontierscience-research/parity/summarize.py \
+uv run --python 3.12 --with harbor==0.29.0 --with zstandard python \
+  src/frontierscience-research/parity/summarize.py \
   --harbor-job jobs/parity-h1 --harbor-job jobs/parity-h2 --harbor-job jobs/parity-h3 \
   --original-run <fork artifacts>/o1 --original-run <fork artifacts>/o2 --original-run <fork artifacts>/o3 \
+  --scan-dir <fork artifacts>/logs \
   --out parity_report.json
 ```
 
