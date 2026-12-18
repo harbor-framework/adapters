@@ -76,13 +76,15 @@ if grep -r "unimplemented!()" src/ 2>/dev/null; then
     echo "⚠ Warning: Found unimplemented!() macros - agent needs to implement these"
 fi
 
-# Clean and remove old lock file
-cargo clean 2>/dev/null || true
-rm -f Cargo.lock
+# Rebuild the project crate from source; keep the prebuilt dependencies
+if ! cargo clean --release --offline -p "$(cargo pkgid --offline)"; then
+    echo "Targeted clean failed; running full cargo clean"
+    cargo clean || rm -rf target
+fi
 
 # Build the project - capture output and status separately
 echo "Building Rust project..."
-if ! cargo build --release > /tmp/cargo_build.log 2>&1; then
+if ! cargo build --release --offline > /tmp/cargo_build.log 2>&1; then
     cat /tmp/cargo_build.log || true
     fail "Build failed"
 fi
@@ -94,7 +96,7 @@ echo ""
 
 # Run tests - capture output and status separately
 echo "Running cargo test..."
-if ! cargo test --release > /tmp/cargo_test.log 2>&1; then
+if ! cargo test --release --offline > /tmp/cargo_test.log 2>&1; then
     cat /tmp/cargo_test.log || true
     fail "Tests failed"
 fi

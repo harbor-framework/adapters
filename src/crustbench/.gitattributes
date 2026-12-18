@@ -1,0 +1,3 @@
+# Generated task files run in Linux containers; keep LF on every OS.
+template/** text eol=lf
+cargo_lock_overrides/** text eol=lf

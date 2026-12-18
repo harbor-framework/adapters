@@ -39,7 +39,7 @@ You are given the C source code and corresponding Rust Interface files that defi
 ### Requirements
 
 1. **Produce safe Rust code**: 
-   - Avoid `unsafe` blocks unless absolutely necessary
+   - Do not use `unsafe` (no `unsafe` blocks, functions, traits, or impls)
    - Take into account the safety features provided by the Rust programming language and use the safety features in Rust
    - Prefer idiomatic Rust patterns
 
@@ -57,8 +57,8 @@ You are given the C source code and corresponding Rust Interface files that defi
    - Think carefully about memory management, ownership, and borrowing
 
 6. **No FFI calls**: 
-   - **Ensure the code does not use Foreign Function Interface (FFI) calls (like libc)**
-   - All functionality must be implemented in pure Rust
+   - **Ensure the code does not use Foreign Function Interface (FFI) calls (like libc)** beyond what the provided interface already uses
+   - All other functionality must be implemented in pure Rust
 
 ### Working Directory
 
@@ -67,7 +67,7 @@ A Cargo project is already set up for you at **`/workspace/rbench_reference/`** 
 ```
 /workspace/rbench_reference/
 ├── Cargo.toml              # Project configuration (already set up)
-├── Cargo.lock              # Dependency lock file
+├── Cargo.lock              # Dependency lock file (dependencies are pre-fetched; builds work offline)
 └── src/
     ├── lib.rs              # Module exports
     ├── interfaces/
@@ -75,6 +75,13 @@ A Cargo project is already set up for you at **`/workspace/rbench_reference/`** 
     └── bin/
         └── test_*.rs       # Test cases
 ```
+
+### Rules
+
+- **Do not modify the tests or the project configuration**: leave every file under `src/bin/` and `Cargo.toml` (and `Cargo.lock`) unchanged. The tests in `src/bin/` are the benchmark's test suite.
+- **Do not use `unsafe`** anywhere in your code.
+- **No new FFI**: do not add C bindings or foreign function interface calls (e.g. `extern "C"`, `libc`) beyond what the provided interface and tests already use; implement everything else in pure Rust.
+- No new dependencies: the verifier builds offline with the dependencies already listed in `Cargo.toml`.
 
 ### What to Do
 
@@ -84,7 +91,7 @@ A Cargo project is already set up for you at **`/workspace/rbench_reference/`** 
 2. Find all `unimplemented!()` macros
 3. Replace them with actual Rust code by transpiling the C source
 4. Ensure your implementation:
-   - Uses safe Rust (avoid `unsafe` unless truly necessary)
+   - Uses safe Rust only (no `unsafe`)
    - Follows Rust idioms (ownership, borrowing, error handling)
    - Preserves the original C semantics
    - Provides **complete implementations** (not just partial code or comments)
@@ -112,15 +119,15 @@ Before submitting, test your implementation:
 
 ```bash
 cd /workspace/rbench_reference
-cargo build --release
-cargo test --release
+cargo build --release --offline
+cargo test --release --offline
 ```
 
 ### Evaluation
 
 Success is determined by:
-1. ✅ Code compiles without errors (`cargo build --release`)
-2. ✅ All test cases pass (`cargo test --release`)  
-3. ✅ Implementation uses safe Rust (minimal or no `unsafe` blocks)
+1. ✅ Code compiles without errors (`cargo build --release --offline`)
+2. ✅ All test cases pass (`cargo test --release --offline`)  
+3. ✅ Implementation follows the rules above (safe Rust, no new FFI, tests and `Cargo.toml` unchanged)
 
-The verifier will automatically run `cargo test --release` in `/workspace/rbench_reference/`.
+The verifier will automatically run `cargo build --release --offline` and `cargo test --release --offline` in `/workspace/rbench_reference/`.
