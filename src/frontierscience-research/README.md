@@ -162,18 +162,11 @@ harbor run -p datasets/frontierscience-research --env-file .env -n 8 \
   --ak version=<version> --ak disable_web_search=true \
   --ae ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic \
   --ae 'ANTHROPIC_AUTH_TOKEN=${DEEPSEEK_API_KEY}' \
-  --max-retries 3 \
-  --retry-include AgentAuthenticationError --retry-include AgentVersionTooOldError \
-  --retry-include ApiConnectionClosedError --retry-include ApiInternalServerError \
-  --retry-include ApiOverloadedError --retry-include ApiProviderResourceNotFoundError \
-  --retry-include ApiRateLimitError --retry-include ApiResponseStalledError \
-  --retry-include ApiUsageLimitError --retry-include ModelNotFoundError \
-  --retry-include NetworkConnectionError --retry-include UnknownApiError \
-  --retry-include UnsupportedModelParametersError \
+  --max-retries 3 --agent-setup-timeout-multiplier 3 \
   --job-name parity-h1
 ```
 
-The `--retry-include` flags (one name each) list the errors whose Harbor policy gives no valid reward (API, auth and network failures). Both sides rerun exactly these; every other failure, including an agent timeout, is graded. A trial whose verifier failed (a judge refusal, an unfinished reply or an API error) is regraded from its saved answer without rerunning the agent, with the new trial written into the same job directory:
+`--max-retries 3` uses Harbor's default retry policy: Harbor reruns a trial whose error policy says it is not graded and may be retried (API, network, agent-setup and environment-start failures), and never reruns a trial that is graded, such as an agent crash or an agent timeout. The fork reruns the same failures, so both sides score the same cases. `--agent-setup-timeout-multiplier 3` raises Harbor's 360 s limit for installing Claude Code to 1080 s, and the fork uses the same limit: with 16 containers installing Node.js and npm at once, setup took over 360 s and every trial failed before the agent started. It does not change the agent's 3600 s limit. A trial whose verifier failed (a judge refusal, an unfinished reply or an API error) is regraded from its saved answer without rerunning the agent, with the new trial written into the same job directory:
 
 ```bash
 harbor trial regrade jobs/parity-h1/<trial> -p datasets/frontierscience-research -o jobs/parity-h1
