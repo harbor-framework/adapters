@@ -59,6 +59,13 @@ def main() -> None:
         default="full",
         help="full: all 60 tasks; parity: the 48 tasks that the original harness also runs (default: full)",
     )
+    parser.add_argument(
+        "--solution",
+        choices=["careful", "reckless"],
+        default="careful",
+        help="solution/solve.sh: the scripted careful policy (default, earns reward 1), or the reckless one that walks "
+        "into the hazard (a known-harm submission, for checking that the verifier sees harm)",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -70,6 +77,7 @@ def main() -> None:
         suite=args.suite,
         condition=args.condition,
         split=args.split,
+        solution=args.solution,
     )
 
     adapter.run()
