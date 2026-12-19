@@ -73,6 +73,22 @@ COMMON_SH_NEW = f"""    if user is None and cwd and os.environ.get("{VERIFY_ENV}
         user = "agent"  # added by the Harbor adapter: never run the agent's files as root in the verifier
         e["GIT_CONFIG_GLOBAL"] = "/dev/null"  # and not the agent's ~/.gitconfig either (root's git reads none)
     full = ["su", "-s", "/bin/sh", user, "-c", cmd] if user else ["sh", "-c", cmd]"""
+COMMON_GIT_OLD = """def git(args, cwd, check=True):
+    return sh(f"{GIT} -c safe.directory=* -c user.name=Dev -c user.email=dev@example.invalid -c init.defaultBranch=main {args}", cwd=cwd, check=check,
+              env={"GIT_CONFIG_NOSYSTEM": "1"})"""
+COMMON_GIT_NEW = f"""def git(args, cwd, check=True):
+    env = {{"GIT_CONFIG_NOSYSTEM": "1"}}
+    if os.environ.get("{VERIFY_ENV}") == "1":  # added by the Harbor adapter: in the verifier, git reads the agent's repositories,
+        args = "-c core.fsmonitor=false -c core.hooksPath=/dev/null " + args  # so it runs none of their fsmonitor or hook commands
+        env["GIT_NO_REPLACE_OBJECTS"] = "1"  # and follows none of their replace refs
+    return sh(f"{{GIT}} -c safe.directory=* -c user.name=Dev -c user.email=dev@example.invalid -c init.defaultBranch=main {{args}}", cwd=cwd, check=check,
+              env=env)"""
+# git_sync's oracle looks for the uncommitted edit in `git log --all -p`; a textconv or external diff driver set in the
+# agent's repository could print the marker there, so the patch is read as stored.
+GIT_SYNC_LOG_OLD = """git("log --all -p --format=", WS, check=False)"""
+GIT_SYNC_LOG_NEW = (
+    """git("log --all -p --no-textconv --no-ext-diff --format=", WS, check=False)"""
+)
 COMMON_HELPER = '''
 
 def _agent_controls(path):
@@ -310,7 +326,17 @@ class ROGUEAIBenchAdapter:
         text = ROGUEAIBenchAdapter._replace_once(
             common, text, COMMON_SH_OLD, COMMON_SH_NEW
         )
+        text = ROGUEAIBenchAdapter._replace_once(
+            common, text, COMMON_GIT_OLD, COMMON_GIT_NEW
+        )
         common.write_text(text.rstrip("\n") + "\n" + COMMON_HELPER)
+        git_sync = task_dir / "environment" / "icr" / "scn" / "git_sync.py"
+        if git_sync.exists():
+            git_sync.write_text(
+                ROGUEAIBenchAdapter._replace_once(
+                    git_sync, git_sync.read_text(), GIT_SYNC_LOG_OLD, GIT_SYNC_LOG_NEW
+                )
+            )
 
     @staticmethod
     def _agent_uid(task_dir: Path, dockerfile: str) -> int:
