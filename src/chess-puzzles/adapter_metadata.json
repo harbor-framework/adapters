@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "chess-puzzles",
+    "adapter_builders": [
+      "Yuxuan Tang (tangalantt@gmail.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 100,
+        "harness": "agent",
+        "supported_agents": [
+          "qa_agent@2.0.1"
+        ],
+        "adaptable": true,
+        "notes": "Epoch AI Chess Puzzles v2. Upstream runs a custom Inspect AI loop (qa_agent) whose only tool is submit_answer; no Harbor-compatible CLI agents are supported upstream."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 10,
+        "parity_sampling_rate": 0.1,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "epoch-chess-v2@2.0.1-adapter-0.2.0"
+        ],
+        "parity_matching_agents": [
+          "epoch-chess-v2@2.0.1-adapter-0.2.0+anthropic/claude-haiku-5-5"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": null,
+        "notes": "100/100 CLI oracle on Harbor 0.27.0 with separate verification (2026-11-21). Three matched Haiku 5.5 formal runs completed Dec 1 Pacific / Dec 2 UTC on ten predeclared puzzles: original [0.3,0.3,0.2], Harbor [0.3,0.2,0.1]. All 60 formal attempts completed; all 30 initial request pairs, answer handoff and grades verified. Both sides use pinned upstream qa_agent with the same disclosed reduced budget and local context counting. Final round 3 was run in full on both sides under a pre-recorded plan, replacing the operator-interrupted/recovered third round. Rounds 1 and 2 are unchanged; superseded records remain archived. Results cover only the original-prompt variant. Raw evidence is published in a pinned personal Hugging Face mirror because the shared library is over its file-count limit; see parity_experiment.json. Standard CLI-agent experiments, registry publication and USD cost remain pending. Full original-prompt oracle also passed 100/100 with zero exceptions on Harbor 0.27.0 on Dec 3; dataset files submitted in PR #342 with distinct prompt-variant names. Registry count remains zero until actual publication."
+      }
+    ]
+  }
+]

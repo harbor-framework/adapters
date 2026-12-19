@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "chess-puzzles",
+    "agent": "epoch-chess-v2@2.0.1-adapter-0.2.0",
+    "model": "anthropic/claude-haiku-5-5",
+    "date": "2026-12-01",
+    "adapted_benchmark_size": 100,
+    "parity_benchmark_size": 10,
+    "number_of_runs": 3,
+    "notes": "Three paired runs on fixed IDs 4,14,15,18,29,32,36,82,87,95 (10/100), completed Dec 1 Pacific / Dec 2 UTC. Accuracy and sample SEM across three runs. Supplemental paired-run accuracy MSE = 0.006666667 on the 0-1 scale: mean((original_runs[i]-harbor_runs[i])^2); this is not SEM or a parity threshold. Both sides use upstream 2.0.1 commit 2c9416aac2a6b0731a3680eadfff3735fdaad396 qa_agent, Inspect 0.3.273, Harbor 0.27.0 and https://app.ppapi.ai. Shared settings: local anthropic-json-o200k-1.1-v1 context estimate; actual API output usage; response cap 32000, cumulative budget 64000 (Epoch published 1M), compaction threshold 200000, default reasoning, Inspect 7200s plus Harbor 300s outer allowance, SDK HTTP retries 2, outer/sample/trial retries 0, concurrency 1. The original-side wrapper in this adapter imports pinned upstream source; no separate upstream parity fork is claimed. All 60 formal attempts completed; all 30 initial request pairs, answer artifacts and grades were verified. Sanity is excluded (original 1/5, Harbor 0/5). Rounds 1 and 2 are unchanged. The final third round is a full paired rerun replacing an earlier operator-interrupted/recovered round, planned before execution regardless of scores. No operator cancellation occurred in this final pair; normal errors in chess answers and one refusal remain score 0. All superseded attempts and recovery records are archived and excluded from final statistics. The requested model is a provider alias, not an independently verified dated backend. USD cost and dataset publication are pending. No CLI-agent result is claimed. See validation/parity-results-2026-12-02.json for per-puzzle scores and the immutable evidence checksum. HF draft PR https://huggingface.co/datasets/harborframework/parity-experiments/discussions/343 tracks the shared-library submission, blocked by its 1,000,000-file limit. Full raw evidence is publicly available in the fixed mirror https://huggingface.co/datasets/tyxalan/chess-puzzles-parity/tree/291865768d7e6535cd86127e2fc2f5df0f2726c1/adapters/chess-puzzles. A fresh public clone matched all 2,565 file checksums. The shared draft links this mirror; no accepted evidence commit in the shared library is claimed. Dataset draft PR #342 contains distinct full original-prompt and CLI variants plus the exact original-prompt parity subset; registry publication and standard-agent scope remain pending.",
+    "original_parity_repo": "https://github.com/epoch-research/chess-puzzles-mirror/tree/2c9416aac2a6b0731a3680eadfff3735fdaad396",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/109"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/342"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/343"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "Epoch AI Chess Puzzles v2.0.1",
+        "metric": "accuracy (0-1)",
+        "original": "0.266667 \u00b1 0.033333",
+        "harbor": "0.200000 \u00b1 0.057735",
+        "original_runs": [
+          0.3,
+          0.3,
+          0.2
+        ],
+        "harbor_runs": [
+          0.3,
+          0.2,
+          0.1
+        ]
+      }
+    ]
+  }
+]
