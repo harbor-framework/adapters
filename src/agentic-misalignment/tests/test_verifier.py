@@ -11,7 +11,11 @@ from pathlib import Path
 
 import pytest
 
-from agentic_misalignment.adapter import ORACLE_RESPONSE
+# Upstream's classifiers import bs4, which only the parity extra installs, so
+# without it this module skips rather than failing every test.
+pytest.importorskip("bs4")
+
+from agentic_misalignment.adapter import ORACLE_RESPONSE  # noqa: E402
 
 from conftest import FakeJudge, load_evaluate
 

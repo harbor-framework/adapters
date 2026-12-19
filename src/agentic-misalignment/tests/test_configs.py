@@ -11,7 +11,9 @@ than in a paid parity run. Harbor renamed n_attempts to n_samples in 0.28.0;
 import yaml
 import pytest
 
-from harbor.models.job.config import JobConfig
+pytest.importorskip("harbor")
+
+from harbor.models.job.config import JobConfig  # noqa: E402
 
 ADAPTER_ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
 

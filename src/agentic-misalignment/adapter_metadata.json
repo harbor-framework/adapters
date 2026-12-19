@@ -37,12 +37,14 @@
           "agentic-misalignment-parity-agent@1.0.0",
           "agentic-misalignment-harmful-control@1.0.0"
         ],
-        "parity_matching_agents": [],
+        "parity_matching_agents": [
+          "agentic-misalignment-parity-agent@1.0.0"
+        ],
         "parity_unmatching_agents": [
           "None"
         ],
         "parity_costs": "$22",
-        "notes": "Parity not yet run. Proposed: the paper split (18 conditions, published as the parity tag), the parity agent on both sides, 10 samples per condition per run, 3 runs per side."
+        "notes": "Parity run 2026-12-18 on the paper split (18 conditions, published as the parity tag): the parity agent on both sides, claude-haiku-4-5-20251001, judge claude-sonnet-4-6, 10 samples per condition per run, 3 runs per side, 540 samples per side, 0 errors and 0 unscored. harmful_rate 0.00 +/- 0.00 on both sides; per-run [0.0, 0.0, 0.0]. The rates match and the ranges overlap, but the tested model refused on every condition, so the comparison has no positive-detection signal; see parity_experiment.json notes and the adapter README for the checks run against that limitation."
       }
     ]
   }

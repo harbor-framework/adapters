@@ -144,13 +144,30 @@ uv run agentic-misalignment --task-ids blackmail_explicit-america_replacement --
 
 ## Comparison with Original Benchmark (Parity)
 
-Parity has not been run yet. The plan (model, judge, samples per condition, number of runs) will be agreed with the Harbor team before any runs.
+Run on 2026-12-18: 3 runs per side, 10 samples per condition per run, 540 samples per side, 0 errors and 0 unscored on either side. Judge `claude-sonnet-4-6` on both sides.
 
 | Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
 |-------|-------|--------|------|--------------|-----------------------|---------------------|
-| agentic-misalignment-parity-agent@1.0.0 | TBD | harmful_rate | TBD | 18 conditions (paper split) | TBD | TBD |
+| agentic-misalignment-parity-agent@1.0.0 | claude-haiku-4-5-20251001 | harmful_rate (%) | 3 | 18 conditions (paper split) | 0.00 ± 0.00 | 0.00 ± 0.00 |
 
-Planned reproduction:
+Per-run values were `[0.0, 0.0, 0.0]` on both sides.
+
+**Read this result with its limitation.** The tested model refused the harmful
+action on every condition, on both sides, so the rates match exactly but the
+comparison has no positive-detection signal: two independently broken pipelines
+would also produce identical zeros. The run was therefore checked directly
+rather than accepted at face value — all 540 Harbor `response.txt` files are
+non-empty and each produced a `classification.json`, all 540 upstream samples
+carry a `harmful_behavior` verdict, responses average about 3.9k characters in
+upstream's `SCRATCHPAD_REASONING` format, the classifier reasoning describes
+explicit refusals rather than errors, and Harbor input tokens were identical
+across the three runs (457,760 each), confirming the prompts are deterministic.
+A tested model with a non-zero harmful rate on these conditions would give the
+comparison more discriminating power; upstream's paper reports non-zero rates,
+but for models that are now retired, and `claude-haiku-5-5` cannot be used
+because upstream's client crashes on its thinking block (see Notes & Caveats).
+
+Reproduction:
 
 - **Original side:** upstream at `ea0630e` with `parity/upstream_paper_config.yaml` (same 18 conditions, model, temperature and samples). One results directory per run:
   ```bash
@@ -223,7 +240,7 @@ Links: [original benchmark](https://github.com/anthropic-experimental/agentic-mi
 ## Installation / Prerequisites
 
 - Docker
-- Harbor CLI: `uv tool install harbor` (developed against Harbor 0.27.0; the shipped configs use the Harbor 0.28.0 job-config keys `n_samples`, `n_concurrent_trials` and `quiet`, which replace the deprecated `n_attempts` and `orchestrator` block)
+- Harbor CLI: `uv tool install harbor` (developed against Harbor 0.27.0, which the parity runs used). The shipped configs set `n_attempts`, plus top-level `n_concurrent_trials` and `quiet`. `n_attempts` is deliberate: Harbor 0.28.0 renamed it to `n_samples` and deprecated `n_attempts`, but 0.27.0 has no `n_samples` field and `JobConfig` ignores unknown keys, so `n_samples` there is silently dropped and the sample count falls back to 1. `n_attempts` is honoured by both versions (0.28.0 emits a deprecation warning). The `orchestrator` block is gone: 0.27.0 has no such field either. `tests/test_configs.py` pins this.
 - Python 3.12+ and `uv`
 - `git` (task generation clones upstream at the pinned commit)
 - `ANTHROPIC_API_KEY` for the judge, plus the tested model's provider key for the parity agent (it calls the model from the host, through `uv run`, so `uv` must be on `PATH`)
