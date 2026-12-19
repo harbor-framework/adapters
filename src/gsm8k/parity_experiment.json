@@ -1,0 +1,32 @@
+[
+  {
+    "adapter_name": "gsm8k",
+    "agent": "gsm8k-paired-chat@0.1.0",
+    "model": "gpt-4.1-mini-2025-04-14",
+    "date": "2026-11-29",
+    "adapted_benchmark_size": 8792,
+    "parity_benchmark_size": 1319,
+    "number_of_runs": 1,
+    "notes": "Preliminary full test run only. Independent calls with identical prompts, no tools, temperature 0 and a 768-token limit. Native Harbor verified the extracted second answer. This predates the recovery ledger. Sample SEM is undefined. Maintainer agreement on the no-calculator protocol and additional runs is pending. See REPRODUCE.md and verify_parity.py for exact request reconstruction and score checks.",
+    "original_parity_repo": "https://github.com/stein-wang0226/harbor-benchmark-adapters-source/tree/parity-20261219/src/gsm8k",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/150"
+    ],
+    "dataset_pr": null,
+    "parity_pr": null,
+    "metrics": [
+      {
+        "benchmark_name": "GSM8K test (matched no-tools generation)",
+        "metric": "accuracy_percent",
+        "original": "93.48",
+        "original_runs": [
+          93.47990902198634
+        ],
+        "harbor": "93.63",
+        "harbor_runs": [
+          93.63153904473086
+        ]
+      }
+    ]
+  }
+]
