@@ -22,7 +22,9 @@
         "parity_benchmark_size": 25,
         "parity_sampling_rate": 1.0,
         "registry_benchmark_size": 25,
-        "added_agents": ["None"],
+        "added_agents": [
+          "arc-agi-3-agent"
+        ],
         "parity_matching_agents": [],
         "parity_unmatching_agents": null,
         "parity_costs": null,

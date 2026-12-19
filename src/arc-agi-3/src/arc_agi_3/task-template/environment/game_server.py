@@ -10,11 +10,13 @@ the entire game and determine whether the agent won or not.
 
 Endpoints:
   GET  /health       - healthcheck
+  GET  /info         - static game info
   GET  /observation  - current frame data
   POST /action       - perform one action and returns frame data
 """
 
 import json
+import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -26,6 +28,8 @@ ACTIONS_LOG_PATH = Path("/app/actions.jsonl")
 
 MAX_ANIMATION_FRAMES = 7
 LEVEL_ACTION_BUDGETS = __LEVEL_ACTION_BUDGETS__
+
+SESSION_GUID = str(uuid.uuid4())
 
 _game = __CLASS_NAME__()
 _frame = _game.perform_action(ActionInput(id=0))  # RESET: establishes the first frame
@@ -59,11 +63,13 @@ def _choose_frames(frames):
 def _serialize(frame_data):
     return {
         "game_id": frame_data.game_id,
+        "guid": SESSION_GUID,
         "frame": _choose_frames(frame_data.frame),
         "state": frame_data.state.value,
         "levels_completed": frame_data.levels_completed,
         "win_levels": frame_data.win_levels,
         "available_actions": frame_data.available_actions,
+        "full_reset": bool(getattr(frame_data, "full_reset", False)),
     }
 
 
@@ -73,6 +79,12 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/health":
             self._json(200, { "ok": True })
+        elif path == "/info":
+            self._json(200, {
+                "game_id": _frame.game_id,
+                "guid": SESSION_GUID,
+                "win_levels": _frame.win_levels,
+            })
         elif path == "/observation":
             self._json(200, _serialize(_frame))
         else:
@@ -86,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if _level_action_budget_reached():
-            self._json(409, { "error": "Action budget for this level is used up, and the game is over." })
+            self._json(409, { "error": "Action budget for this level is used up, and the game is over.", "error_code": "action_budget_reached" })
             return
 
         length = int(self.headers.get("Content-Length", 0))

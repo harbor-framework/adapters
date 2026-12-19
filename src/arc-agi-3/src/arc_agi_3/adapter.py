@@ -238,6 +238,7 @@ class ArcAgi3Adapter:
             out_dir / "environment" / "game_server.py",
             {
                 **module_substitutions,
+                "__BASELINE_ACTIONS__": json.dumps(baseline_actions),
                 "__LEVEL_ACTION_BUDGETS__": json.dumps(level_action_budgets),
             },
         )
