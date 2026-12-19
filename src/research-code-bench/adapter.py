@@ -469,6 +469,8 @@ class ResearchCodeBenchAdapter:
         test_sh = test_sh.replace("{file_path}", problem_file.rel_path)
         test_sh = test_sh.replace("{code_lines}", str(code_lines))
         (tests_dir / "test.sh").write_text(test_sh)
+        for helper in ("check_swe_patch.sh", "run_checked_pytest.py"):
+            shutil.copyfile(TEMPLATE_DIR / "tests" / helper, tests_dir / helper)
 
         # Note: replace_snippet.py is no longer needed in v16 workflow (direct file editing)
 

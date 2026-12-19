@@ -165,6 +165,7 @@ fi
 # -------------------------------------------------------------------------
 # 4. Copy test patches to /patches/ for runner.sh
 # -------------------------------------------------------------------------
+bash /tests/check_swe_patch.sh --patch /patches/merged.patch
 cp /tests/tests1.patch /patches/tests1.patch
 cp /tests/tests2.patch /patches/tests2.patch
 

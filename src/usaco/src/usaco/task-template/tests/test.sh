@@ -12,6 +12,8 @@ curl -LsSf https://astral.sh/uv/0.7.13/install.sh | sh
 source "$HOME/.local/bin/env"
 
 set -e
+cd /tests
+bash /tests/check_swe_patch.sh --files /app/solution.py
 uv init
 uv add pytest==8.4.1 pytest-json-ctrf==0.3.5 numpy
 set +e

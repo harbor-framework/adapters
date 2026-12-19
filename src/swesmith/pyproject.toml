@@ -19,3 +19,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/swesmith_adapter"]
+
+# Ship a regular file instead of an out-of-tree symlink in the source archive.
+[tool.hatch.build.targets.sdist]
+exclude = ["/src/swesmith_adapter/task-template/tests/check_swe_patch.sh"]
+
+[tool.hatch.build.targets.sdist.force-include]
+"../../scripts/check_swe_patch.sh" = "src/swesmith_adapter/task-template/tests/check_swe_patch.sh"

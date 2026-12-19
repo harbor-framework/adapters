@@ -112,6 +112,9 @@ def get_test_commands(
     # Find all the files which contain tests. Ugly interface is due to swebench
     test_files = get_test_directives({"repo": repo, "test_patch": test_patch})
 
+    # pytest reports ordinary test failures as 1. Higher codes are not test results.
+    on_failure = '[[ $? -eq 1 ]] || exit 1' if "pytest" in test_command else "true"
+
     # Reset test files to the state they should be in before the patch.
     newline = "\n"
     eval_script = dedent(
@@ -139,8 +142,7 @@ def get_test_commands(
 
         #Then we apply the test patch given to us by swebench
         echo {shlex.quote(test_patch)} > /tmp/test_patch.diff
-        git apply --check /tmp/test_patch.diff
-        git apply /tmp/test_patch.diff
+        git apply /tmp/test_patch.diff || exit 1
 
         #Then we run all the tests in the repository
         #start recording terminal output in LOG_FILE
@@ -150,7 +152,7 @@ def get_test_commands(
         exec > >(tee "$LOG_FILE") 2>&1
 
         set +x
-        {test_command} {" ".join(test_files)} || true
+        {test_command} {" ".join(test_files)} || {on_failure}
         exec 1>&3 2>&4 # stop record
         exec 1>&3 2>&4 # stop record
         # And we reset the test files back to the base commit.

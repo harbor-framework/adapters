@@ -198,8 +198,14 @@ class SWEGymToHarbor:
             fail_to_pass=rec.FAIL_TO_PASS,
             pass_to_pass=rec.PASS_TO_PASS,
         )
-        test_sh = render_literal(test_sh_tpl, test_commands=test_commands)
+        test_sh = render_literal(
+            test_sh_tpl, base_commit=rec.base_commit, test_commands=test_commands
+        )
         paths.test_sh_path.write_text(test_sh)
+        shutil.copyfile(
+            self.t_test_sh.with_name("check_swe_patch.sh"),
+            paths.tests_dir / "check_swe_patch.sh",
+        )
         paths.test_sh_path.chmod(0o755)
 
         # environment/Dockerfile

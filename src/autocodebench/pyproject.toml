@@ -17,3 +17,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/autocodebench"]
+
+# Dereference the shared verifier script in source distributions.
+[tool.hatch.build.targets.sdist]
+exclude = ["/src/autocodebench/task-template/tests/check_swe_patch.sh"]
+
+[tool.hatch.build.targets.sdist.force-include]
+"../../scripts/check_swe_patch.sh" = "src/autocodebench/task-template/tests/check_swe_patch.sh"

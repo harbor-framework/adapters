@@ -71,6 +71,8 @@ echo "Project structure:"
 ls -la
 echo ""
 
+find . -name '*.rs' -type f -not -path './target/*' -exec bash /tests/check_swe_patch.sh --files {} +
+
 # Check for unimplemented code
 if grep -r "unimplemented!()" src/ 2>/dev/null; then
     echo "⚠ Warning: Found unimplemented!() macros - agent needs to implement these"
@@ -100,6 +102,7 @@ if ! cargo test --release > /tmp/cargo_test.log 2>&1; then
 fi
 
 cat /tmp/cargo_test.log || true
+grep -Eq '^test result: ok\. [1-9][0-9]* passed;' /tmp/cargo_test.log || fail "No Rust tests passed"
 
 echo ""
 echo "✓ All tests passed!"

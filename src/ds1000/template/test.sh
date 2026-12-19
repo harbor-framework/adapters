@@ -1,7 +1,10 @@
 #!/bin/sh
 set -eu
 
-# Run tests and record exit code.
+# Only the completed checker writes a positive result.
+mkdir -p /logs/verifier
+echo 0 > /logs/verifier/reward.txt
+
 set +e
 {test_commands}
 exit_code=$?
@@ -14,10 +17,7 @@ case "$exit_code" in
 esac
 
 # Write Harbor reward file.
-mkdir -p /logs/verifier
-if [ "$exit_code" -eq 0 ]; then
-  echo 1 > /logs/verifier/reward.txt
-else
+if [ "$exit_code" -ne 0 ]; then
   echo 0 > /logs/verifier/reward.txt
 fi
 

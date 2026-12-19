@@ -87,7 +87,7 @@ def get_test_commands(
     )
 
     # If we have FAIL_TO_PASS or PASS_TO_PASS tests, use those for precise targeting
-    test_command = repo_specs.get("test_cmd", "pytest")
+    test_command = repo_specs.get("test_cmd", "pytest -rA")
     if fail_to_pass or pass_to_pass:
         # When we have specific tests to run, use node IDs directly
         # For mypy-style commands ending with -k, remove the -k flag
@@ -155,6 +155,9 @@ def get_test_commands(
         # Use file paths from test patch
         test_files = test_files_from_patch
 
+    # pytest reports ordinary test failures as 1. Higher codes are not test results.
+    on_failure = '[[ $? -eq 1 ]] || exit 1' if "pytest" in test_command else "true"
+
     # Reset test files to the state they should be in before the patch.
     newline = "\n"
     eval_script = dedent(
@@ -185,8 +188,7 @@ def get_test_commands(
 
         #Then we apply the test patch given to us by swebench
         echo {shlex.quote(test_patch)} > /tmp/test_patch.diff
-        git apply --check /tmp/test_patch.diff
-        git apply /tmp/test_patch.diff
+        git apply /tmp/test_patch.diff || exit 1
 
         # Apply solution patch
         # Agent mode: /submission/solution.diff exists (agent uploads their solution)
@@ -194,12 +196,13 @@ def get_test_commands(
         # We apply patch HERE (after make init) to ensure it's not overwritten by reinstalls
         if [ -f /submission/solution.diff ]; then
             echo "Agent mode: Applying patch from /submission/solution.diff..."
-            git apply --check /submission/solution.diff || echo ">>>>> Patch Apply Failed"
-            git apply /submission/solution.diff && echo ">>>>> Applied Patch (pred)" || echo ">>>>> Patch Apply Failed"
+            git apply /submission/solution.diff || exit 1
+            echo ">>>>> Applied Patch (pred)"
         elif [ -f /solution/solution.diff ]; then
             echo "Oracle mode: Applying solution patch from /solution/solution.diff..."
             # Use patch with fuzz factor like solve.sh does
-            patch --fuzz=5 -p1 < /solution/solution.diff && echo ">>>>> Applied Patch (pred)" || echo ">>>>> Patch Apply Failed"
+            patch --fuzz=5 -p1 < /solution/solution.diff || exit 1
+            echo ">>>>> Applied Patch (pred)"
         else
             echo "Agent mode: code was modified directly (no diff file needed)"
             echo ">>>>> Applied Patch (pred)"
@@ -223,7 +226,7 @@ def get_test_commands(
                 BATCH=("${{TESTS[@]:i:BATCH_SIZE}}")
                 BATCH_NUM=$((BATCH_NUM + 1))
                 echo "Running batch $BATCH_NUM (tests $((i+1))-$((i+${{#BATCH[@]}})))..."
-                {test_command} "${{BATCH[@]}}" > "$TEST_OUTPUT_DIR/batch_$BATCH_NUM.txt" 2>&1 || true
+                {test_command} "${{BATCH[@]}}" > "$TEST_OUTPUT_DIR/batch_$BATCH_NUM.txt" 2>&1 || {on_failure}
             done
             
             # Combine all batch outputs
@@ -233,7 +236,7 @@ def get_test_commands(
             exec 1>&3 2>&4 # stop record
             exec 3>&- 4>&- # close file descriptors
         else
-            {test_command} {" ".join(shlex.quote(f) for f in test_files)} || true
+            {test_command} {" ".join(shlex.quote(f) for f in test_files)} || {on_failure}
             exec 1>&3 2>&4 # stop record
             exec 3>&- 4>&- # close file descriptors
         fi

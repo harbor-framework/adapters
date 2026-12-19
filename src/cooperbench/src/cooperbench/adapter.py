@@ -734,6 +734,10 @@ class CooperBenchAdapter:
         # test.sh is static — uses runner.sh from the pre-built image
         test_sh_path = paths.tests_dir / "test.sh"
         shutil.copy2(self.template_dir / "tests" / "test.sh", test_sh_path)
+        shutil.copyfile(
+            self.template_dir / "tests" / "check_swe_patch.sh",
+            paths.tests_dir / "check_swe_patch.sh",
+        )
         test_sh_path.chmod(0o755)
 
         # -- solution/ (apply human-written combined patch) -----------------

@@ -174,8 +174,17 @@ def run_functional_test_case(
         if isinstance(result, tuple):
             result = list(result)
 
-        # DIRECT PYTHON OBJECT COMPARISON (like the grading logic)
-        if result == expected_obj:
+        # Compare built-in data, including the contents of list/dict subclasses.
+        def plain(value):
+            if isinstance(value, list):
+                return [plain(item) for item in list.__iter__(value)]
+            if isinstance(value, dict):
+                return {plain(k): plain(v) for k, v in dict.items(value)}
+            if type(value) in (type(None), bool, int, float, str):
+                return value
+            raise TypeError("Expected a JSON value")
+
+        if plain(result) == expected_obj:
             print(
                 f"(functional test) PASSED {test_name} (test time: {end_time - start_time:.2f}s)",
                 flush=True,
@@ -188,7 +197,7 @@ def run_functional_test_case(
             )
             return False
 
-    except Exception as e:
+    except (Exception, SystemExit) as e:
         print(
             f"(functional test) FAILED {test_name}: Test execution error: {e}",
             flush=True,
@@ -445,6 +454,8 @@ def main():
     # Run tests
     passed = 0
     total = len(all_tests)
+    if not total:
+        sys.exit("No test cases loaded")
 
     for test_case in all_tests:
         test_name = test_case["test_name"]
@@ -487,6 +498,8 @@ def main():
 
     if passed == total:
         print(f"\n🎉 TASK PASSED: All {total} tests passed!")
+        if "COMPLETION_FILE" in os.environ:
+            Path(os.environ["COMPLETION_FILE"]).write_text("passed")
         sys.exit(0)
     else:
         print(f"\n❌ TASK FAILED: {total - passed} out of {total} tests failed!")

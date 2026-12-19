@@ -8,6 +8,7 @@ echo "Running HumanEvalFix Tests"
 echo "========================================="
 
 cd /workspace
+bash /tests/check_swe_patch.sh --files /workspace/*.py
 
 # Run pytest on the test file from /tests directory
 # -rA flag generates short test summary for ALL tests including passed

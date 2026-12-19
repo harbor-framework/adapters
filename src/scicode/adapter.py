@@ -307,6 +307,10 @@ class SciCodeAdapter:
             task_dir / "tests" / "test.sh",
         )
         (task_dir / "tests" / "test.sh").chmod(0o755)
+        shutil.copyfile(
+            self.template_dir / "tests/check_swe_patch.sh",
+            task_dir / "tests/check_swe_patch.sh",
+        )
 
         # 5. tests/scicode_utils.py + scicode/ compatibility package
         shutil.copy2(
@@ -602,6 +606,9 @@ def evaluate() -> None:
                 for line in test_case.split("\\n"):
                     f.write(line + "\\n")
 
+            # Require completion of the assertions, even for a zero exit status.
+            completed = os.urandom(16).hex()
+            f.write(f"\\nprint({{completed!r}})\\n")
             test_script = f.name
 
         # Execute the test script
@@ -613,7 +620,7 @@ def evaluate() -> None:
                 timeout=1800,
                 env={{**os.environ, "PYTHONPATH": "/tests:/app"}},
             )
-            if result.returncode == 0:
+            if result.returncode == 0 and result.stdout.rstrip().endswith(completed):
                 total_correct += 1
                 print(f"Step {{step_number}}: PASS")
             else:

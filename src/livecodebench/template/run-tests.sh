@@ -16,8 +16,12 @@ done
 
 echo ""
 cd /tests/
+bash /tests/check_swe_patch.sh --files /app/solution.py
 
 # Run tests and capture exit code (don't exit on failure due to set -e)
+COMPLETION_FILE=$(mktemp)
+export COMPLETION_FILE
+trap 'rm -f -- "$COMPLETION_FILE"' EXIT
 set +e
 export PYTHONUNBUFFERED=1
 python -u final_test.py 2>&1
@@ -25,9 +29,10 @@ TEST_EXIT_CODE=$?
 set -e
 
 # Always write reward file regardless of test outcome
-if [ $TEST_EXIT_CODE -eq 0 ]; then
+if [ $TEST_EXIT_CODE -eq 0 ] && grep -qx passed "$COMPLETION_FILE"; then
   echo 1 > /logs/verifier/reward.txt
 else
+  TEST_EXIT_CODE=1
   echo 0 > /logs/verifier/reward.txt
 fi
 

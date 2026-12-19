@@ -13,6 +13,8 @@ fi
 
 echo "Found /app/solution.py, running evaluation..."
 
+bash /tests/check_swe_patch.sh --files /app/solution.py
+
 # Run the Python test harness
 set +e
 python3 /tests/test_outputs.py
@@ -22,7 +24,7 @@ set -e
 echo "Test harness exited with code: $test_exit"
 
 # Fallback: if Python crashed without writing reward
-if [ ! -f /logs/verifier/reward.json ]; then
+if [ "$test_exit" -ne 0 ] || [ ! -f /logs/verifier/reward.json ]; then
     echo "WARNING: test_outputs.py did not write reward.json, writing zero reward"
     echo '{"reward": 0.0}' > /logs/verifier/reward.json
     echo '0.0' > /logs/verifier/reward.txt

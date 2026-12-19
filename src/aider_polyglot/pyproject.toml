@@ -19,3 +19,14 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/aider_polyglot"]
+
+# Dereference the shared verifier script in source distributions.
+[tool.hatch.build.targets.sdist]
+exclude = [
+    "/src/aider_polyglot/task-template/check_swe_patch.sh",
+    "/src/aider_polyglot/task-template/run_checked_pytest.py",
+]
+
+[tool.hatch.build.targets.sdist.force-include]
+"../../scripts/check_swe_patch.sh" = "src/aider_polyglot/task-template/check_swe_patch.sh"
+"../../scripts/run_checked_pytest.py" = "src/aider_polyglot/task-template/run_checked_pytest.py"

@@ -1,0 +1,1 @@
+../../../../../../../scripts/check_swe_patch.sh

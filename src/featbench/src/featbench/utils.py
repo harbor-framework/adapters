@@ -94,13 +94,13 @@ def _build_pytest_commands(
     estimated_length = len(base_cmd) + sum(len(f) + 1 for f in test_files)
 
     if estimated_length <= max_cmd_len:
-        return [f"{base_cmd} {' '.join(test_files)} || true"]
+        return [f"{base_cmd} {' '.join(test_files)} || [[ $? -eq 1 ]] || exit 1"]
 
     # Batch execution
     commands = []
     for i in range(0, len(test_files), batch_size):
         batch = test_files[i : i + batch_size]
-        commands.append(f"{base_cmd} {' '.join(batch)} || true")
+        commands.append(f"{base_cmd} {' '.join(batch)} || [[ $? -eq 1 ]] || exit 1")
     return commands
 
 
@@ -368,8 +368,7 @@ def get_test_commands(
 
         #Then we apply the test patch given to us by featbench
         echo {shlex.quote(test_patch)} > /tmp/test_patch.diff
-        git apply --check /tmp/test_patch.diff
-        git apply /tmp/test_patch.diff
+        git apply /tmp/test_patch.diff || exit 1
 
         #Then we run all the tests in the repository
         #start recording terminal output in LOG_FILE

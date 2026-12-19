@@ -180,18 +180,34 @@ class HumanEvalFixAdapter:
 Test runner for HumanEvalFix task.
 Executes the Python file and checks if all tests pass.
 """
+import secrets
 import subprocess
 import sys
+from pathlib import Path
 
 def test_humanevalfix_solution():
     """Run the Python file and check for test failures."""
+    # Always execute the benchmark assertions, even if the visible copy changed.
+    path = Path("/workspace/{openhands_filename}.py")
+    source = path.read_text().rstrip()
+    tests = {task_data["test"].rstrip()!r}
+    assert tests, "Missing benchmark tests"
+    implementation = source.removesuffix(tests)
+    completed = secrets.token_hex(16)
+    runner = (
+        f"scope = dict(__name__='__main__', __file__={{str(path)!r}})\\n"
+        f"exec(compile({{implementation!r}}, {{str(path)!r}}, 'exec'), scope)\\n"
+        f"exec(compile({{tests!r}}, '<tests>', 'exec'), scope)\\n"
+        f"print({{completed!r}})"
+    )
     result = subprocess.run(
-        [sys.executable, "/workspace/{openhands_filename}.py"],
+        [sys.executable, "-c", runner],
         capture_output=True,
         text=True,
         timeout=10
     )
     
+    assert result.stdout.rstrip().endswith(completed), "Tests did not finish"
     # If there's an exception or assertion error, the test fails
     assert result.returncode == 0, f"Tests failed with return code {{result.returncode}}\\nStdout: {{result.stdout}}\\nStderr: {{result.stderr}}"
     

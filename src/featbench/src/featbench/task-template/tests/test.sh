@@ -1,10 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 
+cd /testbed
+mkdir -p /logs/verifier
+echo 0 > /logs/verifier/reward.txt
+bash /tests/check_swe_patch.sh "{base_commit}"
+
 {test_commands}
 
 cd ..
-cat > parser.py <<EOF
+cat > parser.py <<'EOF'
 # /// script
 # requires-python = ">=3.11"
 # dependencies = ["swebench @ git+https://github.com/radinshayanfar/SWE-bench.git@ec4a42631acca692e56b168268d54296aa52ed24", "datasets==2.16.1", "fastcore<1.11"]
@@ -39,6 +44,8 @@ report_map[instance_id]["patch_exists"] = True
 test_log_path = os.environ["LOG_FILE"]
 with open(test_log_path, 'r+') as f:
     content = f.read()
+    if START_TEST_OUTPUT in content or END_TEST_OUTPUT in content:
+        sys.exit("Unexpected test output delimiter")
     f.seek(0)
     f.write(f'{START_TEST_OUTPUT}\n{content}\n{END_TEST_OUTPUT}')
     f.truncate()
@@ -90,6 +97,8 @@ if found:
         test_log_path,
     )
 
+    if not eval_status_map:
+        sys.exit("No test results")
     eval_ref = {
         KEY_INSTANCE_ID: test_spec.instance_id,
         FAIL_TO_PASS: test_spec.FAIL_TO_PASS,
@@ -118,7 +127,6 @@ sys.exit(0 if report_map[instance_id]["resolved"] else 1)
 EOF
 
 chmod +x parser.py
-mkdir -p /logs/verifier
 
 # Run parser and capture its exit code.
 set +e

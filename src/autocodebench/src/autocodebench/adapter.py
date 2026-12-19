@@ -208,6 +208,9 @@ class AutoCodeBenchAdapter:
         )
         (tests_dir / "test.sh").write_text(test_sh_tpl, encoding="utf-8")
         (tests_dir / "test.sh").chmod(0o755)
+        (tests_dir / "check_swe_patch.sh").write_text(
+            (self.templates_dir / "tests/check_swe_patch.sh").read_text()
+        )
 
         # test_outputs.py (pytest entry)
         import json as _json

@@ -329,8 +329,12 @@ class SWEBenchProAdapter:
 
         # tests/test.sh - Use the new wrapper that calls official scripts
         test_sh_tpl = read_text(self.t_test_sh)
-        test_sh = test_sh_tpl  # No template variables needed anymore
+        test_sh = render_literal(test_sh_tpl, base_commit=rec.base_commit)
         paths.test_sh_path.write_text(test_sh)
+        shutil.copyfile(
+            self.t_test_sh.with_name("check_swe_patch.sh"),
+            paths.tests_dir / "check_swe_patch.sh",
+        )
         paths.test_sh_path.chmod(0o755)
 
         # Copy official run_script.sh and parser.py from run_scripts directory
