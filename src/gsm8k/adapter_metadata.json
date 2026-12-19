@@ -5,8 +5,18 @@
       "stein-wang0226 (101868035+stein-wang0226@users.noreply.github.com)"
     ],
     "original_benchmark": [
-      {"split": "train", "size": 7473, "harness": "llm", "adaptable": true},
-      {"split": "test", "size": 1319, "harness": "llm", "adaptable": true}
+      {
+        "split": "train",
+        "size": 7473,
+        "harness": "llm",
+        "adaptable": true
+      },
+      {
+        "split": "test",
+        "size": 1319,
+        "harness": "llm",
+        "adaptable": true
+      }
     ],
     "harbor_adapter": [
       {
@@ -15,7 +25,9 @@
         "parity_benchmark_size": 1319,
         "parity_sampling_rate": 0.15002274795268425,
         "registry_benchmark_size": 0,
-        "added_agents": ["gsm8k-paired-chat@0.1.0"],
+        "added_agents": [
+          "gsm8k-paired-chat@0.1.0"
+        ],
         "parity_matching_agents": [],
         "parity_unmatching_agents": [],
         "parity_costs": "$0.6489824",
