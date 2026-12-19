@@ -203,7 +203,7 @@ scores below the single-call agent mainly because it answered `No Issue` on 13 o
 after inspecting the diff, and matched the reference type on 19 of 50.
 
 - Original benchmark: [SIMIAO515/SecureReviewer](https://github.com/SIMIAO515/SecureReviewer) (commit `86df98bf`)
-- Parity fork with the API runner: [YiDanielLu/SecureReviewer@harbor-parity](https://github.com/YiDanielLu/SecureReviewer/tree/harbor-parity)
+- Parity fork with the API runner: [YiDanielLu/SecureReviewer@68aedea](https://github.com/YiDanielLu/SecureReviewer/tree/68aedea672366f27574e3be7e5e1e20cb6e272d2) (pinned commit on branch `harbor-parity`; it includes the 2026-12-17 empty-type fix and reproduces both original runs byte for byte from their saved responses)
 - Adapter PR: [harbor-framework/adapters#97](https://github.com/harbor-framework/adapters/pull/97)
 - Dataset PR: [harbor-framework/harbor-datasets#285](https://github.com/harbor-framework/harbor-datasets/pull/285)
 - Parity results (Hugging Face): [harborframework/parity-experiments#287](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/287). The PR has no files yet because that dataset is over the Hub's file limit, so the full bundle is mirrored at [Daniellu88/securereviewer-parity-experiments](https://huggingface.co/datasets/Daniellu88/securereviewer-parity-experiments/tree/5a1641bd996be5b415efa265b8dcec65dada8944/adapters/securereviewer)
@@ -215,7 +215,7 @@ The Harbor side ran on Harbor 0.26.0 with its Daytona extra. It used Daytona SDK
 
 ```bash
 # Original side: the parity fork (upstream 86df98bf + infer/test_api.py)
-git clone -b harbor-parity https://github.com/YiDanielLu/SecureReviewer && cd SecureReviewer
+git clone https://github.com/YiDanielLu/SecureReviewer && cd SecureReviewer && git checkout 68aedea672366f27574e3be7e5e1e20cb6e272d2
 set -a; . /path/to/.env; set +a
 pip install nltk==3.9.1 && python -m nltk.downloader wordnet omw-1.4 averaged_perceptron_tagger_eng
 for r in 1 2; do
