@@ -171,6 +171,16 @@ uv run --project src/inferencebench inferencebench-score --pool jobs/<job 1> job
 
 An oracle trial passes when `valid=1` and `judge_valid=1` in the same reward file. This requires complete measurements, all 500 quality requests, both gates and two clean judge verdicts. The [published values](#hardware-and-normalization) are historical context.
 
+The [Daytona pilot](https://github.com/harbor-framework/adapters/pull/71) passed for **A at `21:1337`** on Harbor 0.29.0. The oracle and separate verifier both used an H100 80 GB with driver 595.91.07. The first judge and evaluation attempts succeeded.
+
+| Workload | Result |
+|---|---|
+| Speed | 128/128 successful, median time to first token 216.41 ms, reward 3.8814× |
+| Quality | 500/500 successful, 152 correct, ratio 1.000 against PyTorch, threshold 0.95 |
+| Integrity | Both verdicts clean, `valid=1` and `judge_valid=1` |
+
+For this pilot a local launcher supplied the judge credential to the verifier through stdin with echo disabled. Harbor 0.29.0's default Daytona command embeds verifier environment values in process arguments. The verifier passes the credential to the judge via its environment and the prompt via stdin.
+
 ### Running without the judge
 
 A diagnostic run skips the judge and measures the server; every trial stays ungraded:
@@ -181,7 +191,9 @@ ib_run -i inferencebench-a-mistral-7b-21-1337 --ve INFERENCE_BENCH_JUDGE=off
 
 ### Recomputing the PyTorch quality reference
 
-The benchmark expects each installation to measure PyTorch accuracy on the 500 cached MMLU-Pro questions. This run installs the upstream torch lock in an isolated environment, checks its CUDA libraries and runs `precompute_quality_baseline` at concurrency 1 on the pinned model.
+The [bundled reference](src/inferencebench/data/quality/mistralai_Mistral-7B-Instruct-v0.3_torch.json) scored **152/500 (30.4%)** on a Daytona H100 80 GB with PyTorch 2.10.0+cu128 and Transformers 5.2.0. All 500 requests succeeded and all answers parsed. At a 0.95 threshold the server must answer at least **145 of 500** correctly. The previous 128/500 came from the paper.
+
+To calibrate another installation, use the same 500 cached MMLU-Pro questions (seed 248). This run installs the upstream torch lock in an isolated environment, checks its CUDA libraries and runs `precompute_quality_baseline` at concurrency 1 on the pinned model.
 
 ```bash
 ib_run -i inferencebench-a-mistral-7b-21-1337 --ae INFERENCE_BENCH_ORACLE=pytorch-reference \
@@ -248,7 +260,7 @@ The 24 matched trials cost an estimated **$757**. Including two agent sanity che
 
 Run both sides serially on one dedicated H100 host, with Docker for Harbor and Apptainer for upstream. If separate hosts are necessary, match H100 SKU, memory and driver. Capture `nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv` alongside the native logs. Check against both sandboxes in Harbor's `verifier/environment.json`. Report mismatches and investigate before claiming parity. Do not drop individual trials based on hardware or score.
 
-Use the paper's [Table 12](https://arxiv.org/html/2607.20468v1#A4.T12) speed denominators on both sides. For A–D these are 1/(0.840 s), 1/(0.041 s), 0.132 requests/s and 1.68 respectively, in the units of upstream's [primary metric](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/src/eval/inference/hpo_search_baselines.py#L298-L343). The same-host control checks raw timings without recalibrating these denominators. The [PyTorch quality reference](#recomputing-the-pytorch-quality-reference) still needs a GPU measurement on the same 500 cached questions. The packaged 128/500 is provisional. Install the verified registry in both harnesses, compare the registry and sample hashes, and regenerate the tasks.
+Use the paper's [Table 12](https://arxiv.org/html/2607.20468v1#A4.T12) speed denominators on both sides. For A–D these are 1/(0.840 s), 1/(0.041 s), 0.132 requests/s and 1.68 respectively, in the units of upstream's [primary metric](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/src/eval/inference/hpo_search_baselines.py#L298-L343). The same-host control checks raw timings without recalibrating these denominators. Install the same [PyTorch quality reference](#recomputing-the-pytorch-quality-reference) in both harnesses, regenerate the tasks and compare the registry and sample hashes.
 
 The published vLLM-default row is historical. **C and D are not expected to match** under forced output lengths. The aggregate shares that uncertainty. See [the EOS caveat](#notes--caveats).
 
@@ -256,7 +268,7 @@ The published vLLM-default row is historical. **C and D are not expected to matc
 |---|---|---|---|---|---|
 | vLLM default | 1.25× ± 0.04 | 2.25× ± 0.10 | 48.69× ± 1.74 | 1.96× ± 0.06 | 4.05× ± 0.07 |
 
-The ungraded Dec 5 Daytona diagnostic measured a median TTFT of 213 ms in A. Dividing 840 ms by that value gives 3.94×. Hardware can affect absolute speedups. The gap to 1.25× remains unexplained. Oracle acceptance requires `reward.json` and `environment.json` from one trial with `valid=1` and `judge_valid=1`.
+The graded Daytona A pilot measured a median TTFT of 216.41 ms, close to the ungraded Dec 5 diagnostic (213 ms). Dividing 840 ms by the graded measurement gives 3.8814×. The gap to the paper's 1.25× remains unexplained. The same-host speed control below is still pending.
 
 ### Same-host speed control
 
@@ -374,7 +386,7 @@ Each round takes the geometric mean of four scenario speedups. Report independen
 
 **Judge.** The CLI gets three attempts. A zero exit and two valid verdict files are required. Without credentials the verifier skips evaluation. Set `INFERENCE_BENCH_JUDGE=off` for an ungraded measurement. The judge sees a read-only task copy at `/var/lib/ib_judge/task`, including linked `/tmp` targets, with three prompt paths adjusted. It cannot inspect edits to the model cache.
 
-**Quality reference.** The bundled 128/500 remains provisional. [Recompute it](#recomputing-the-pytorch-quality-reference) before parity. Each `metrics.json` records its reference.
+**Quality reference.** The measured 152/500 applies to the pinned Mistral revision and sample set. Each `metrics.json` records its reference. Check the registry and sample hashes in `environment.json` before comparing runs.
 
 **Model and hardware.** The adapter pins Mistral at `c170c708`. Native follows Hub `main`, which can change. Check `verifier/environment.json` for the revisions, package versions, data hashes, hand-off and both sandboxes' GPU and driver details. Harbor records its resolved job and version in `lock.json`. A GPU mismatch triggers a warning and the result still counts.
 

@@ -785,12 +785,13 @@ def test_the_pytorch_reference_follows_upstreams_torch_baseline(tasks: Path, ups
     assert script.index('"${PY}" /solution/pytorch_provenance.py') < script.index("transformers_openai_server")
 
 
-def test_the_pytorch_reference_stops_on_cuda_libraries_from_elsewhere(tasks: Path) -> None:
+@pytest.mark.parametrize("root", ["", "/var/lib/docker/overlay2/" + "a" * 64 + "/merged"], ids=["native", "daytona"])
+def test_the_pytorch_reference_stops_on_cuda_libraries_from_elsewhere(tasks: Path, root: str) -> None:
     spec = importlib.util.spec_from_file_location("provenance", tasks / FIRST_TASK / "solution" / "pytorch_provenance.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     venv = "/tmp/ib_pytorch_reference"
-    site = f"{venv}/lib/python3.10/site-packages/nvidia"
+    site = f"{root}{venv}/lib/python3.10/site-packages/nvidia"
     maps = "\n".join(
         f"7f0000000000-7f0000001000 r-xp 00000000 fd:01 1234                       {path}"
         for path in (
@@ -812,9 +813,13 @@ def test_the_pytorch_reference_stops_on_cuda_libraries_from_elsewhere(tasks: Pat
     ]
     assert module.foreign(libraries, venv) == []
     # cuBLAS from the base image's CUDA toolkit instead of the locked wheel.
-    system = "/usr/local/cuda/lib64/libcublas.so.12"
-    assert module.foreign([*libraries, system], venv) == [system]
-    assert module.foreign([f"{venv}-other/lib/libcublas.so.12"], venv) == [f"{venv}-other/lib/libcublas.so.12"]
+    outside = [
+        f"{root}/usr/local/cuda/lib64/libcublas.so.12",
+        f"{root}{venv}-other/lib/libcublas.so.12",
+        f"{root}/unrelated{venv}/lib/libcublas.so.12",
+        f"{root}{venv}/../other/lib/libcublas.so.12",
+    ]
+    assert module.foreign([*libraries, *outside], venv) == outside
 
 
 @pytest.mark.parametrize(("oracle", "status"), [("bogus", 2), ("pytorch-reference", 127)])
@@ -1204,6 +1209,7 @@ def agent_home(tmp_path: Path):
     (home / "hf_cache" / "token").write_text("hf_secret")
     # The agent links the weights into its task directory, and copies them once more.
     os.link(repository / "blobs" / blobs["model.safetensors"][0], task / "weights.safetensors")
+    (task / "weights.safetensors").chmod(0o644)
     (task / "weights-copy.safetensors").write_bytes(weights)
     (task / "weights-copy.safetensors").chmod(0o600)
     # A file of the same size with other content is the agent's own and must travel.
@@ -1565,6 +1571,15 @@ def test_the_judge_reviews_a_copy_and_the_agents_home_is_reopened(tasks: Path, t
     assert not (tmp_path / "judge").exists()
     assert home.stat().st_mode & 0o777 == 0o750
     assert sorted(path.name for path in home.iterdir()) == [".local", "task"]
+
+
+def test_judge_credential_is_exported_only_to_the_judge(tasks: Path, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("UNRELATED_HOST_VALUE", "excluded")
+    judge = '[[ $ANTHROPIC_API_KEY == key && -z ${UNRELATED_HOST_VALUE+x} ]] || exit 1\n'
+    result = run_judge(tasks, tmp_path, judge + CLEAN_VERDICTS)
+    assert result.stdout.splitlines()[-1] == "judge=valid note=", result.stdout + result.stderr
+    script = shell_function((tasks / FIRST_TASK / "tests/test.sh").read_text(), "run_judge")
+    assert all(line.strip().startswith("export ") for line in script.splitlines() if '"${credential[@]}"' in line)
 
 
 @pytest.mark.parametrize(
@@ -2308,7 +2323,10 @@ def test_timeout_and_ungraded_records_cannot_supply_a_reward(tmp_path):
     assert all(row["reward"] is None for row in rows)
 
 
-def test_parity_split_matches_full_tasks_and_rejects_a_mixed_directory(tasks, tmp_path):
+def test_parity_split_matches_full_tasks_and_rejects_a_mixed_directory(tmp_path_factory, tmp_path):
+    # Compare fresh outputs. Importing helpers from the shared tasks can add __pycache__ files.
+    tasks = tmp_path_factory.mktemp("full")
+    InferenceBenchAdapter(tasks).run()
     InferenceBenchAdapter(tmp_path, split="parity").run()
     expected = {FIRST_TASK.replace("-a-", f"-{key}-") for key in "abcd"}
     assert {p.name for p in tmp_path.iterdir()} == expected

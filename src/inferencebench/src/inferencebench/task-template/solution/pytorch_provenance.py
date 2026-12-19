@@ -13,6 +13,8 @@ import subprocess
 import sys
 
 CUDA_LIBRARY = re.compile(r"\S*/lib(?:cublas|cublasLt|cudnn|cudart)\.so[.0-9]*")
+# Daytona can expose the host's Docker overlay root in /proc/self/maps.
+DOCKER_OVERLAY_ROOT = re.compile(r"^/var/lib/docker/overlay2/[0-9a-f]{64}/merged(?=/)")
 
 
 def cuda_libraries(maps: str) -> list[str]:
@@ -22,7 +24,9 @@ def cuda_libraries(maps: str) -> list[str]:
 
 def foreign(libraries: list[str], venv: str) -> list[str]:
     """Return the libraries that do not come from the virtual environment."""
-    return [path for path in libraries if not path.startswith(venv.rstrip("/") + "/")]
+    # Compare container paths but keep the original mappings in provenance and errors.
+    prefix = venv.rstrip("/") + "/"
+    return [path for path in libraries if not os.path.normpath(DOCKER_OVERLAY_ROOT.sub("", path)).startswith(prefix)]
 
 
 def main() -> None:

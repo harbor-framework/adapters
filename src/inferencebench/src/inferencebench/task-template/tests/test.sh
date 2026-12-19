@@ -236,8 +236,13 @@ run_judge() {
                 cd "${JUDGE_HOME}" || exit 1
                 # The prompt arrives on stdin, as in run_rejudge.sh, because one argument
                 # cannot hold more than 128 KiB.
-                /usr/bin/env -i "${AGENT_ENV[@]}" "HOME=${JUDGE_HOME}" "${credential[@]}" \
-                    /usr/bin/timeout --signal=TERM --kill-after=30s "${JUDGE_TIMEOUT}" \
+                # Build the allowlisted environment with shell builtins in this subshell.
+                # Passing the credential to /usr/bin/env would expose it in the process arguments.
+                while IFS= read -r name; do
+                    export -n "${name}" || exit 1
+                done < <(compgen -e)
+                export "${AGENT_ENV[@]}" "HOME=${JUDGE_HOME}" "${credential[@]}" || exit 1
+                exec /usr/bin/timeout --signal=TERM --kill-after=30s "${JUDGE_TIMEOUT}" \
                     /usr/bin/setpriv --no-new-privs --reuid=agent --regid=agent --clear-groups \
                     "${judge_bin}" --print --dangerously-skip-permissions --model "${DEFAULT_JUDGE_MODEL}" < "${prompt}"
             ) >> "${LOGS}/judge.log" 2>&1
