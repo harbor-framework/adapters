@@ -25,10 +25,20 @@ PORT = 8000
 ACTIONS_LOG_PATH = Path("/app/actions.jsonl")
 
 MAX_ANIMATION_FRAMES = 7
+LEVEL_ACTION_BUDGETS = __LEVEL_ACTION_BUDGETS__
 
 _game = __CLASS_NAME__()
 _frame = _game.perform_action(ActionInput(id=0))  # RESET: establishes the first frame
 _actions_log = ACTIONS_LOG_PATH.open("a")
+
+_level_action_counter = 0
+_highest_completed_level = 0
+
+
+def _level_action_budget_reached():
+    level = _frame.levels_completed
+
+    return level < len(LEVEL_ACTION_BUDGETS) and _level_action_counter >= LEVEL_ACTION_BUDGETS[level]
 
 
 def _choose_frames(frames):
@@ -69,10 +79,14 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, { "error": "not found" })
 
     def do_POST(self):
-        global _frame
+        global _frame, _level_action_counter, _highest_completed_level
 
         if self.path != "/action":
             self._json(404, { "error": "not found" })
+            return
+
+        if _level_action_budget_reached():
+            self._json(409, { "error": "Action budget for this level is used up, and the game is over." })
             return
 
         length = int(self.headers.get("Content-Length", 0))
@@ -92,6 +106,12 @@ class Handler(BaseHTTPRequestHandler):
 
         _actions_log.write(json.dumps(body) + "\n")
         _actions_log.flush()
+
+        _level_action_counter += 1
+
+        if _frame.levels_completed > _highest_completed_level:
+            _highest_completed_level = _frame.levels_completed
+            _level_action_counter = 0
 
         self._json(200, _serialize(_frame))
 

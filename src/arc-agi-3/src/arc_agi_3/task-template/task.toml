@@ -21,6 +21,8 @@ service = "game"
 
 [agent]
 timeout_sec = {agent_timeout_sec}
+network_mode = "allowlist"
+allowed_hosts = ["game", "api.anthropic.com", "api.openai.com"]
 
 [environment]
 build_timeout_sec = 600.0

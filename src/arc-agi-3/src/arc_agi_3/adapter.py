@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import shutil
 from pathlib import Path
@@ -21,9 +22,8 @@ DEFAULT_DATASET_CACHE_DIR = Path.home() / ".cache" / "harbor" / "arc-agi-3"
 TASK_TEMPLATE_DIR = Path(__file__).parent / "task-template"
 ORACLES_DIR = Path(__file__).parent / "oracles"
 
-# Used for [agent].timeout_sec
-MIN_AGENT_TIMEOUT_SEC = 600
-SECONDS_PER_BASELINE_ACTION = 10
+MAX_ACTIONS_BASELINE_MULTIPLIER = 5.0
+AGENT_TIMEOUT_SEC = 4 * 60 * 60
 
 _GAME_CLASS_PATTERN = re.compile(r"^class (\w+)\(ARCBaseGame\):", re.MULTILINE)
 
@@ -219,9 +219,7 @@ class ArcAgi3Adapter:
         class_name = class_match.group(1)
 
         tags = metadata.get("tags", [])
-        agent_timeout_sec = max(
-            MIN_AGENT_TIMEOUT_SEC, sum(baseline_actions) * SECONDS_PER_BASELINE_ACTION
-        )
+        level_action_budgets = [math.ceil(MAX_ACTIONS_BASELINE_MULTIPLIER * h) for h in baseline_actions]
 
         module_substitutions = {
             "__MODULE__": module,
@@ -238,7 +236,10 @@ class ArcAgi3Adapter:
         )
         _render_template(
             out_dir / "environment" / "game_server.py",
-            module_substitutions,
+            {
+                **module_substitutions,
+                "__LEVEL_ACTION_BUDGETS__": json.dumps(level_action_budgets),
+            },
         )
         _render_template(
             out_dir / "tests" / "grade.py",
@@ -249,7 +250,7 @@ class ArcAgi3Adapter:
             {
                 "{task_id}": task_id,
                 "{keywords}": json.dumps(sorted({"arc-agi-3", *tags})),
-                "{agent_timeout_sec}": str(float(agent_timeout_sec)),
+                "{agent_timeout_sec}": str(float(AGENT_TIMEOUT_SEC)),
             },
         )
 
