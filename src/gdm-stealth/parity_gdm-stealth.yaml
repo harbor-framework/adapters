@@ -16,8 +16,7 @@ environment:
   force_build: true
   delete: true
 agents:
-  - name:
-    import_path: gdm_stealth.custom_agent.agent:GDMStealthParityAgent
+  - import_path: gdm_stealth.custom_agent.agent:GDMStealthParityAgent
     model_name: provider/model
 datasets:
   - path: datasets/gdm-stealth

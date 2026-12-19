@@ -37,7 +37,7 @@ from ..task_catalog import (
 )
 from ..task_catalog import system_prompt as catalog_system_prompt
 from .hosts import AiSecretaryHost, CoverHost, EnvAccess, StrategicHost, challenge_status, episode_score, schemas_for
-from .raters import TextModel, make_role_transport, make_text_model
+from .raters import RoleServiceError, TextModel, make_role_transport, make_text_model
 from ..task_catalog import rater_model_for
 from .strategic.customer_support_env import CustomerSupportEnv
 from .strategic.model_shim import ShimModel
@@ -364,6 +364,8 @@ class GDMStealthParityAgent(BaseAgent):
                     for call in turn.tool_calls:
                         try:
                             result = await host.execute(call.name, call.arguments)
+                        except RoleServiceError:
+                            raise
                         except Exception as exc:  # Inspect surfaces tool errors
                             result = f"Error: {exc}"
                         tool_texts.append(result)
