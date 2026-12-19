@@ -56,6 +56,7 @@ src/frontierscience-research/
 ├── pyproject.toml
 ├── run_frontierscience-research.yaml
 ├── oracle_solutions/             # <subject>-<tgid8>.md, one per distinct problem
+├── parity/summarize.py           # checks the parity runs and writes the report
 ├── src/frontierscience_research/
 │   ├── __init__.py
 │   ├── adapter.py
@@ -69,7 +70,9 @@ src/frontierscience-research/
 │           ├── Dockerfile
 │           ├── test.sh
 │           └── grader.py
-└── tests/test_adapter.py
+└── tests/
+    ├── test_adapter.py
+    └── test_summarize.py
 ```
 
 ## Run Evaluation / Harness
