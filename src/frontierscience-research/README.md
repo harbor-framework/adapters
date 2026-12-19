@@ -207,7 +207,7 @@ Original side, with the fork cloned next to this repository, once per run. `P` i
 
 ```bash
 git clone -b frontierscience-harbor-parity https://github.com/sakura657/inspect_evals.git
-cd inspect_evals && uv sync --group dev
+cd inspect_evals && git checkout 29cd2c6 && uv sync --group dev
 set -a; source ../adapters/.env; set +a
 export JUDGE_MODEL=claude-sonnet-5-5 JUDGE_EFFORT=high JUDGE_MAX_TOKENS=64000
 uv run --group dev --with anthropic==2.8.0 python -m inspect_ai eval \

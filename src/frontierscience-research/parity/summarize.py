@@ -95,7 +95,7 @@ WEB_PATTERN = re.compile(
     r"\bcurl\b|\bwget\b|huggingface|hf_hub|pip3? install|requests\.|urllib|httpx",
     re.IGNORECASE,
 )
-VERDICT_PATTERN = re.compile(r"VERDICT:\s*[\d.]+")
+VERDICT_PATTERN = re.compile(r"VERDICT:\s*[\d.]+", re.IGNORECASE)
 
 
 @dataclass
