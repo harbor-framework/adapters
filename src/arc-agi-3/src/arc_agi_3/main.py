@@ -1,15 +1,14 @@
 """
-Main entry point for the ARC-AGI-3 adapter. Do not modify any of the existing flags.
-You can add any additional flags you need.
+Main entry point for the ARC-AGI-3 adapter.
 
-Constructs the ARCAGI3Adapter class defined in adapter.py and calls run() to generate
+Constructs the ArcAgi3Adapter class defined in adapter.py and calls run() to generate
 tasks in the Harbor format at the configured output directory.
 """
 
 import argparse
 from pathlib import Path
 
-from .adapter import DEFAULT_DATASET_CACHE_DIR, ARCAGI3Adapter
+from .adapter import DEFAULT_DATASET_CACHE_DIR, ArcAgi3Adapter
 
 # Default output dir: <repo>/datasets/<adapter_id>
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[4] / "datasets" / "arc-agi-3"
@@ -54,7 +53,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    adapter = ARCAGI3Adapter(
+    adapter = ArcAgi3Adapter(
         args.output_dir,
         overwrite=args.overwrite,
         limit=args.limit,

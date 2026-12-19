@@ -1,6 +1,6 @@
 [
   {
-    "adapter_name": "ARC-AGI-3",
+    "adapter_name": "arc-agi-3",
     "agent": "<agent>@<version>",
     "model": "<model>",
     "date": "YYYY-MM-DD",

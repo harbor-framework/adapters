@@ -24,15 +24,32 @@ from __MODULE__ import __CLASS_NAME__
 PORT = 8000
 ACTIONS_LOG_PATH = Path("/app/actions.jsonl")
 
+MAX_ANIMATION_FRAMES = 7
+
 _game = __CLASS_NAME__()
 _frame = _game.perform_action(ActionInput(id=0))  # RESET: establishes the first frame
 _actions_log = ACTIONS_LOG_PATH.open("a")
 
 
+def _choose_frames(frames):
+    """Keep at most MAX_ANIMATION_FRAMES evenly spaced frames, including the first and last."""
+    n = len(frames)
+
+    if n <= MAX_ANIMATION_FRAMES:
+        return frames
+
+    if MAX_ANIMATION_FRAMES == 1:
+        return [frames[-1]]
+
+    indices = [round(i * (n - 1) / (MAX_ANIMATION_FRAMES - 1)) for i in range(MAX_ANIMATION_FRAMES)]
+
+    return [frames[i] for i in indices]
+
+
 def _serialize(frame_data):
     return {
         "game_id": frame_data.game_id,
-        "frame": frame_data.frame,
+        "frame": _choose_frames(frame_data.frame),
         "state": frame_data.state.value,
         "levels_completed": frame_data.levels_completed,
         "win_levels": frame_data.win_levels,

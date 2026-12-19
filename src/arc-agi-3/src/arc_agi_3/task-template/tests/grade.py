@@ -69,6 +69,9 @@ def game_score(level_actions: list[int], baselines: list[int]) -> float:
 
 def replay(actions_log: Path) -> tuple[list[tuple[int, str]], int]:
     """Replay the actions log in a fresh game, then return the trace and win_levels."""
+    if not actions_log.is_file():
+        raise FileNotFoundError(f"Actions log not found: {actions_log}")
+
     from arcengine import ActionInput
 
     game_module = importlib.import_module(GAME_MODULE)
@@ -77,18 +80,17 @@ def replay(actions_log: Path) -> tuple[list[tuple[int, str]], int]:
     win_levels = frame.win_levels
     trace = []
 
-    if actions_log.is_file():
-        for line in actions_log.read_text().splitlines():
-            line = line.strip()
-            if not line:
-                continue
+    for line in actions_log.read_text().splitlines():
+        line = line.strip()
+        if not line:
+            continue
 
-            action = json.loads(line)
-            frame = game.perform_action(ActionInput(**action))
-            trace.append((frame.levels_completed, frame.state.value))
+        action = json.loads(line)
+        frame = game.perform_action(ActionInput(**action))
+        trace.append((frame.levels_completed, frame.state.value))
 
-            if frame.state.value == "WIN":
-                break
+        if frame.state.value == "WIN":
+            break
 
     return trace, win_levels
 

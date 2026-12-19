@@ -1,7 +1,5 @@
 """
 Adapter class for generating Harbor tasks from the arc-agi-3-public dataset.
-
-Implement run() to load the upstream dataset and write Harbor tasks into self.output_dir.
 """
 
 from __future__ import annotations
@@ -39,7 +37,12 @@ def _render_template(path: Path, substitutions: dict[str, str]) -> None:
     path.write_text(content)
 
 
-class ARCAGI3Adapter:
+def _task_id_from_metadata(metadata: dict) -> str:
+    """Return a game's task_id (e.g., `ar25-0c556536`) from its metadata.json."""
+    return metadata["game_id"].lower()
+
+
+class ArcAgi3Adapter:
     def __init__(
         self,
         output_dir: Path,
@@ -76,24 +79,25 @@ class ARCAGI3Adapter:
         """
         if self.dataset_root is not None:
             if not self.dataset_root.exists():
-                raise FileNotFoundError(
-                    f"`dataset_root` not found: {self.dataset_root}"
-                )
+                raise FileNotFoundError(f"`dataset_root` not found: {self.dataset_root}")
             return self.dataset_root
 
         from huggingface_hub import snapshot_download
 
-        logger.info(f"Downloading {HF_REPO_ID} (revision {HF_REVISION}) from HuggingFace")
+        logger.info(f"Downloading {HF_REPO_ID} (revision {HF_REVISION}) from Hugging Face")
 
-        snapshot_path = Path(
-            snapshot_download(
-                repo_id=HF_REPO_ID,
-                repo_type=HF_REPO_TYPE,
-                revision=HF_REVISION,
-                local_dir=self.dataset_cache_dir,
-                force_download=self.overwrite,
+        try:
+            snapshot_path = Path(
+                snapshot_download(
+                    repo_id=HF_REPO_ID,
+                    repo_type=HF_REPO_TYPE,
+                    revision=HF_REVISION,
+                    local_dir=self.dataset_cache_dir / HF_REVISION,
+                    force_download=self.overwrite,
+                )
             )
-        )
+        except Exception as e:
+            raise RuntimeError(f"Failed to download {HF_REPO_ID} (revision {HF_REVISION})") from e
 
         return snapshot_path
 
@@ -142,34 +146,48 @@ class ARCAGI3Adapter:
         for game_dir in game_dirs:
             self._generate_task(game_dir)
 
+    @staticmethod
+    def _version_dir(game_dir: Path) -> Path:
+        """Return a game's only version folder (e.g., `ar25/0c556536`)."""
+        version_dirs = [p for p in game_dir.iterdir() if p.is_dir() and not p.name.startswith(".")]
+        if len(version_dirs) != 1:
+            raise ValueError(f"Expected exactly one version folder in {game_dir}, found {sorted(p.name for p in version_dirs)}")
+
+        return version_dirs[0]
+
+    @staticmethod
+    def _read_metadata(metadata_file: Path) -> dict:
+        try:
+            return json.loads(metadata_file.read_text())
+        except (OSError, json.JSONDecodeError) as e:
+            raise ValueError(f"Could not read {metadata_file}: {e}") from e
+
     def _task_id(self, game_dir: Path) -> str | None:
         """Return a game's task_id (e.g., `ar25-0c556536`)."""
-        metadata_file = next(game_dir.glob("*/metadata.json"), None)
-        if metadata_file is None:
+        metadata_file = self._version_dir(game_dir) / "metadata.json"
+        if not metadata_file.is_file():
             logger.debug(f"Skipping {game_dir.name}: missing metadata.json")
             return None
 
-        metadata = json.loads(metadata_file.read_text())
-        task_id = metadata["game_id"].lower()
-
-        return task_id
+        return _task_id_from_metadata(self._read_metadata(metadata_file))
 
     def _generate_task(self, game_dir: Path) -> None:
-        """Generate one Harbor task from a single game's directory (e.g., `environment_files/ar25-0c556536`)."""
+        """Generate one Harbor task from a single game's directory (e.g., `environment_files/ar25`)."""
         module = game_dir.name
-        game_file = next(game_dir.glob(f"*/{module}.py"), None)
-        metadata_file = next(game_dir.glob("*/metadata.json"), None)
+        version_dir = self._version_dir(game_dir)
+        game_file = version_dir / f"{module}.py"
+        metadata_file = version_dir / "metadata.json"
 
-        if game_file is None:
+        if not game_file.is_file():
             logger.debug(f"Skipping {module}: missing {module}.py")
             return
 
-        if metadata_file is None:
+        if not metadata_file.is_file():
             logger.debug(f"Skipping {game_dir.name}: missing metadata.json")
             return
 
-        metadata = json.loads(metadata_file.read_text())
-        task_id = metadata["game_id"]
+        metadata = self._read_metadata(metadata_file)
+        task_id = _task_id_from_metadata(metadata)
 
         baseline_actions = metadata.get("baseline_actions")
         if not baseline_actions or any(not isinstance(h, int) or h <= 0 for h in baseline_actions):
@@ -192,7 +210,7 @@ class ARCAGI3Adapter:
         if oracle_file.exists():
             shutil.copy2(oracle_file, out_dir / "solution" / "actions.jsonl")
         else:
-            logger.debug(f"No oracle solution available for {task_id}")
+            logger.warning(f"No oracle solution available for {task_id}")
 
         source = game_file.read_text()
         class_match = _GAME_CLASS_PATTERN.search(source)
