@@ -13,6 +13,7 @@ from typing import Any
 import numpy as np
 from arc_agi import EnvironmentWrapper
 from arc_agi.models import EnvironmentInfo
+from arc_agi_3.adapter import load_game_metadata
 from arcengine import ActionInput, FrameDataRaw, GameAction, GameState
 from benchmarking.agent import BenchmarkingAgent
 from benchmarking.base import ExitReason
@@ -104,18 +105,16 @@ class ArcAgi3Agent(BaseAgent):
         return
 
     async def run(self, _instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
-        info = await _play(environment, ("--info"))
-        arc_env = HarborEnvironmentWrapper(
-            environment,
-            asyncio.get_running_loop(),
-            EnvironmentInfo(game_id=info["game_id"], baseline_actions=info["baseline_actions"]),
-        )
+        observation = _to_raw(await _play(environment, ("--observation",)))
+        metadata = await asyncio.to_thread(load_game_metadata, observation.game_id)
+        info = EnvironmentInfo(game_id=metadata["game_id"], baseline_actions=metadata["baseline_actions"])
 
-        arc_env._set_last_response(_to_raw(await _play(environment, ("--observation"))))
+        arc_env = HarborEnvironmentWrapper(environment, asyncio.get_running_loop(), info)
+        arc_env._set_last_response(observation)
 
         agent = BenchmarkingAgent(
             card_id="harbor",
-            game_id=info["game_id"],
+            game_id=info.game_id,
             agent_name="benchmarkingagent",
             ROOT_URL="",
             record=False,

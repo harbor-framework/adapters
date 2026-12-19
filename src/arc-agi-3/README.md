@@ -31,7 +31,7 @@ Upstream scores each game with **Relative Human Action Efficiency (RHAE)** on a 
 - **Game sidecar**: Runs the actual game object in a separate `game` container (`environment/game_server.py`) that the agent must communicate with using a thin proxy (`environment/play.py`), and the game logs actions to `/app/actions.jsonl` (which Harbor collects as an artifact for grading)
 - **RHAE grading**: The verifier replays the actions log in a new instance of the game and scores the actions spent per level against the human baselines (`tests/grade.py`)
 - **Competition mode**: `ONLY_RESET_LEVELS=true` is set in both the game and verifier images (so a reset never restarts the entire game)
-- **Restricted network access**: During agent execution, only the `game` sidecar and the model APIs (`api.anthropic.com`, `api.openai.com`) are reachable
+- **Restricted network access**: During agent execution, only the `game` sidecar and the run's model API (added automatically by Harbor) are reachable
 - **Flexible task generation**: Provides `--limit`, `--overwrite`, `--task-ids`, `--dataset-root`, and `--dataset-cache-dir` arguments
 
 ## Generated Task Structure
@@ -147,7 +147,7 @@ uv run harbor run -p datasets/arc-agi-3 -a <agent_name> -m "<model_name>"
 - **Level action budgets**: The game server enforces a limit on the number of actions per level and stops a game when the budget is used up
 - **Runtime limit**: This adapter uses 4 hours for agent timeout, and the parity run sets the same limit upstream (in practice, the level action budgets usually end games first)
 - **RHAE scale**: Harbor rewards are 0–1 while upstream reports 0–100
-- **Restricted network**: The agent's network is limited to the `game` sidecar and the model APIs listed in `task.toml` (otherwise the public game source and oracle solutions would be downloadable)
+- **Restricted network access**: The agent's network is limited to the `game` sidecar and the run's model API (otherwise the public game source and oracle solutions would be downloadable), which requires a Docker host whose kernel supports nftables `fib inet` rules (see [Troubleshooting](#troubleshooting) below)
 - **Requires Docker Compose v2+**: The sidecar architecture relies on `docker compose`'s `depends_on: condition: service_healthy`
 - **Small download**: The full dataset is ~61KB
 
@@ -158,7 +158,7 @@ cd src/arc-agi-3
 uv sync
 ```
 
-- Docker (with Compose v2+) installed and running
+- Docker (with Compose v2+) installed and running, on a host that supports Harbor's network allowlist (e.g., Colima on macOS)
 - Harbor installed and working (see main repository README)
 - Network access to Hugging Face for the dataset download (or use `--dataset-root` with a local copy)
 
@@ -171,7 +171,8 @@ uv sync
 
 ### 2. Agent Cannot Reach the Game or Model API
 - The agent's network is restricted by `network_mode = "allowlist"` in `task.toml`
-- Confirm `game` and your model provider's API host are listed in `allowed_hosts`
+- Harbor adds the model API host automatically for installed agents (pass `--allow-agent-host <hostname>` if not inferred)
+- Switch to Colima (e.g., `colima start --cpu 4 --memory 8 --disk 60 && docker context use colima`)
 
 ### 3. Task Build Fails
 - `depends_on: condition: service_healthy` requires Docker Compose v2+

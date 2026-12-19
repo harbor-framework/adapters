@@ -8,6 +8,7 @@ services:
       context: .
       dockerfile: Dockerfile.game
     restart: "no"
+    networks: [default]
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
       interval: 5s

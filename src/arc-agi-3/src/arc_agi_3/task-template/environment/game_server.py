@@ -10,7 +10,6 @@ the entire game and determine whether the agent won or not.
 
 Endpoints:
   GET  /health       - healthcheck
-  GET  /info         - static game info
   GET  /observation  - current frame data
   POST /action       - perform one action and returns frame data
 """
@@ -79,12 +78,6 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/health":
             self._json(200, { "ok": True })
-        elif path == "/info":
-            self._json(200, {
-                "game_id": _frame.game_id,
-                "guid": SESSION_GUID,
-                "win_levels": _frame.win_levels,
-            })
         elif path == "/observation":
             self._json(200, _serialize(_frame))
         else:

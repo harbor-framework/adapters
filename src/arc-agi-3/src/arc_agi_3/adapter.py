@@ -42,6 +42,49 @@ def _task_id_from_metadata(metadata: dict) -> str:
     return metadata["game_id"].lower()
 
 
+def resolve_dataset_root(dataset_root: Path | None = None, dataset_cache_dir: Path = DEFAULT_DATASET_CACHE_DIR, overwrite: bool = False) -> Path:
+    """
+    Download the pinned arc-agi-3-public Hugging Face dataset (~61KB total)
+    locally and return its directory, or return `dataset_root` if given.
+    """
+    if dataset_root is not None:
+        dataset_root = Path(dataset_root).resolve()
+
+        if not dataset_root.exists():
+            raise FileNotFoundError(f"`dataset_root` not found: {dataset_root}")
+
+        return dataset_root
+
+    from huggingface_hub import snapshot_download
+
+    logger.info(f"Downloading {HF_REPO_ID} (revision {HF_REVISION}) from Hugging Face")
+
+    try:
+        snapshot_path = Path(
+            snapshot_download(
+                repo_id=HF_REPO_ID,
+                repo_type=HF_REPO_TYPE,
+                revision=HF_REVISION,
+                local_dir=Path(dataset_cache_dir) / HF_REVISION,
+                force_download=overwrite,
+            )
+        )
+    except Exception as e:
+        raise RuntimeError(f"Failed to download {HF_REPO_ID} (revision {HF_REVISION})") from e
+
+    return snapshot_path
+
+
+def load_game_metadata(game_id: str, dataset_root: Path | None = None, dataset_cache_dir: Path = DEFAULT_DATASET_CACHE_DIR) -> dict:
+    """
+    Return a game's metadata.json from the pinned dataset.
+    """
+    root = resolve_dataset_root(dataset_root, dataset_cache_dir)
+    game_dir = root / "environment_files" / game_id.split("-")[0]
+
+    return ArcAgi3Adapter._read_metadata(ArcAgi3Adapter._version_dir(game_dir) / "metadata.json")
+
+
 class ArcAgi3Adapter:
     def __init__(
         self,
@@ -72,35 +115,6 @@ class ArcAgi3Adapter:
         self.dataset_root = Path(dataset_root).resolve() if dataset_root else None
         self.dataset_cache_dir = Path(dataset_cache_dir)
 
-    def _resolve_dataset_root(self) -> Path:
-        """
-        Ensure the arc-agi-3-public HF dataset (~61KB total) is downloaded
-        locally and return the directory containing its contents.
-        """
-        if self.dataset_root is not None:
-            if not self.dataset_root.exists():
-                raise FileNotFoundError(f"`dataset_root` not found: {self.dataset_root}")
-            return self.dataset_root
-
-        from huggingface_hub import snapshot_download
-
-        logger.info(f"Downloading {HF_REPO_ID} (revision {HF_REVISION}) from Hugging Face")
-
-        try:
-            snapshot_path = Path(
-                snapshot_download(
-                    repo_id=HF_REPO_ID,
-                    repo_type=HF_REPO_TYPE,
-                    revision=HF_REVISION,
-                    local_dir=self.dataset_cache_dir / HF_REVISION,
-                    force_download=self.overwrite,
-                )
-            )
-        except Exception as e:
-            raise RuntimeError(f"Failed to download {HF_REPO_ID} (revision {HF_REVISION})") from e
-
-        return snapshot_path
-
     def run(self) -> None:
         """
         Iterate over the input dataset and generate Harbor tasks in self.output_dir.
@@ -127,7 +141,7 @@ class ArcAgi3Adapter:
         │   └── task.toml
         └── ...
         """
-        self.dataset_root = self._resolve_dataset_root()
+        self.dataset_root = resolve_dataset_root(self.dataset_root, self.dataset_cache_dir, self.overwrite)
         logger.info(f"arc-agi-3-public dataset available at {self.dataset_root}")
 
         games_dir = self.dataset_root / "environment_files"
@@ -238,7 +252,6 @@ class ArcAgi3Adapter:
             out_dir / "environment" / "game_server.py",
             {
                 **module_substitutions,
-                "__BASELINE_ACTIONS__": json.dumps(baseline_actions),
                 "__LEVEL_ACTION_BUDGETS__": json.dumps(level_action_budgets),
             },
         )

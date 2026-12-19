@@ -9,7 +9,6 @@ Each line printed back on stdout is the resulting frame data as JSON.
 
 One-shot modes used by harnesses:
     play.py --observation: Prints the current frame then exits
-    play.py --info: Prints the static game info then exits
     play.py --action '{ "id": 1 }': Performs one action, prints the frame, then exits
 """
 
@@ -78,9 +77,6 @@ def one_shot(args):
 
     if mode == "--observation":
         print(json.dumps(get("/observation")), flush=True)
-        return 0
-    elif mode == "--info":
-        print(json.dumps(get("/info")), flush=True)
         return 0
     elif mode == "--action":
         if len(args) != 2:
