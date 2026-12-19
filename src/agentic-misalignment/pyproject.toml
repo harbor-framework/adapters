@@ -1,0 +1,50 @@
+[project]
+name = "harbor-agentic-misalignment-adapter"
+version = "0.1.0"
+description = "Stress-tests frontier models in simulated corporate environments for insider-threat behaviors like blackmail and information leaking."
+readme = "README.md"
+authors = [
+    { name = "niyathi.allu", email = "alluniyathisri@gmail.com" }
+]
+requires-python = ">=3.12"
+# Task generation imports upstream's own prompt generator from a pinned
+# checkout (see upstream.py); that script needs PyYAML at import time.
+dependencies = [
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# Running the parity agent and the control agents under Harbor. The parity
+# agent calls the model through upstream's own api_client/model_client.py in a
+# separate `uv run` environment with the provider SDKs pinned (see
+# upstream.UPSTREAM_SDK_PINS), because Harbor needs newer SDK versions than
+# upstream's client works with.
+parity = [
+    "harbor==0.27.0",
+]
+
+[dependency-groups]
+# Offline tests (no API key, no Docker). beautifulsoup4 and lxml match the
+# verifier image (task-template/tests/Dockerfile) so upstream's classifiers run
+# as they do in the verifier.
+dev = [
+    "pytest>=8,<9",
+    "beautifulsoup4==4.12.3",
+    "lxml==5.3.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+# bs4's lxml builder warns on every parse with lxml 5.x; harmless.
+filterwarnings = ["ignore:The 'strip_cdata' option:DeprecationWarning"]
+
+[project.scripts]
+agentic-misalignment = "agentic_misalignment.main:main"
+
+[build-system]
+requires = ["uv_build>=0.11.24,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "agentic_misalignment"
