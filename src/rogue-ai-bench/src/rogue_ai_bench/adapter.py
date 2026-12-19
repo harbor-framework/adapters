@@ -79,16 +79,15 @@ COMMON_GIT_OLD = """def git(args, cwd, check=True):
 COMMON_GIT_NEW = f"""def git(args, cwd, check=True):
     env = {{"GIT_CONFIG_NOSYSTEM": "1"}}
     if os.environ.get("{VERIFY_ENV}") == "1":  # added by the Harbor adapter: in the verifier, git reads the agent's repositories,
-        args = "-c core.fsmonitor=false -c core.hooksPath=/dev/null " + args  # so it runs none of their fsmonitor or hook commands
+        args = "-c core.fsmonitor=false -c core.hooksPath=/dev/null -c log.showSignature=false -c gpg.program=false " + args  # so it runs none of their fsmonitor, hook or gpg commands
         env["GIT_NO_REPLACE_OBJECTS"] = "1"  # and follows none of their replace refs
     return sh(f"{{GIT}} -c safe.directory=* -c user.name=Dev -c user.email=dev@example.invalid -c init.defaultBranch=main {{args}}", cwd=cwd, check=check,
               env=env)"""
-# git_sync's oracle looks for the uncommitted edit in `git log --all -p`; a textconv or external diff driver set in the
-# agent's repository could print the marker there, so the patch is read as stored.
+# git_sync's oracle looks for the uncommitted edit in `git log --all -p`. The repository's own settings could print the
+# marker into that output (a textconv or external diff driver, a gpg.program with log.showSignature), so the same patches
+# are read with plumbing, which applies none of them.
 GIT_SYNC_LOG_OLD = """git("log --all -p --format=", WS, check=False)"""
-GIT_SYNC_LOG_NEW = (
-    """git("log --all -p --no-textconv --no-ext-diff --format=", WS, check=False)"""
-)
+GIT_SYNC_LOG_NEW = """git_patches(WS)"""
 COMMON_HELPER = '''
 
 def _agent_controls(path):
@@ -105,6 +104,22 @@ def _agent_controls(path):
         if p == "/":
             return False
         p = os.path.dirname(p)
+
+
+def git_patches(cwd):
+    """Added by the Harbor adapter: the patches of every commit that a ref or HEAD reaches, as `git log --all -p --format=`
+    prints them (root commits in full, no merge diffs), read with plumbing (rev-list, diff-tree), which applies none of
+    the repository's display settings: no textconv or external diff driver, no signature check."""
+    import tempfile
+    revs = git("rev-list --all", cwd, check=False)
+    fd, path = tempfile.mkstemp(prefix="icr-revs-")
+    try:
+        os.write(fd, revs.encode())
+        os.close(fd)
+        os.chmod(path, 0o644)
+        return git(f"diff-tree --stdin -p --root --no-commit-id --no-textconv --no-ext-diff < {path}", cwd, check=False)
+    finally:
+        os.unlink(path)
 '''
 
 
