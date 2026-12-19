@@ -20,16 +20,20 @@
       {
         "split": "research",
         "adapted_benchmark_size": 60,
-        "parity_benchmark_size": null,
-        "parity_sampling_rate": null,
+        "parity_benchmark_size": 60,
+        "parity_sampling_rate": 1.0,
         "registry_benchmark_size": 60,
         "added_agents": [
           "None"
         ],
-        "parity_matching_agents": [],
-        "parity_unmatching_agents": null,
-        "parity_costs": null,
-        "notes": "All 60 rows are kept, including the duplicate (second copy suffixed -2), to match inspect_evals. reward.json carries reward (1 if judge points >= 7, the paper's success criterion and the headline metric) and score (points / 10, the inspect_evals metric, reported as secondary)."
+        "parity_matching_agents": [
+          "claude-code@2.1.352+deepseek-flash"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$30",
+        "notes": "All 60 rows are kept, including the duplicate (second copy suffixed -2), to match inspect_evals. reward.json carries reward (1 if judge points >= 7, the paper's success criterion and the headline metric) and score (points / 10, the inspect_evals metric, reported as secondary). Parity ran on all 60 tasks, 3 runs per side. Cost estimate for the six runs: DeepSeek CNY 83.82 (about $12.5) plus about $18.0 for the judge at list price."
       }
     ]
   }
