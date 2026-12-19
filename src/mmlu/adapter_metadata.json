@@ -24,7 +24,7 @@
         "parity_sampling_rate": 0.04059250818971656,
         "registry_benchmark_size": 0,
         "added_agents": [
-          "mmlu-answer-replay"
+          "mmlu-answer-replay@0.1.0"
         ],
         "parity_matching_agents": [],
         "parity_unmatching_agents": [],

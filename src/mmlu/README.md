@@ -1,5 +1,7 @@
 # MMLU → Harbor Adapter
 
+[Reproduce the paired results](REPRODUCE.md) · `mmlu-answer-replay@0.1.0` · [Evidence snapshot](https://github.com/stein-wang0226/harbor-benchmark-adapters-source/tree/parity-20261219/src/mmlu)
+
 ## Overview
 
 This adapter converts the original English [MMLU](https://arxiv.org/abs/2009.03300) test split into one native Harbor task per question: 14,042 questions across 57 subjects. It preserves the question, four choices, and choice order. The [official MMMLU adapter](https://github.com/harbor-framework/adapters/blob/main/src/mmmlu/README.md) is the structural reference; this adapter targets English MMLU and uses a file submission protocol.
