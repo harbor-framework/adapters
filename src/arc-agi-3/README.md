@@ -2,52 +2,58 @@
 
 ## Overview
 
-This adapter converts [ARC-AGI-3](https://arcprize.org/), the ARC Prize Foundation's benchmark of interactive puzzle-like games with hidden rules, into Harbor task format. Unlike ARC-AGI-1 and ARC-AGI-2 (static grid-transformation puzzles), ARC-AGI-3 games are live: an agent must perform an action, observe how a 64x64 colored grid changes, and infer the game's mechanics and win condition.
+This adapter converts [ARC-AGI-3](https://arcprize.org/arc-agi/3), the ARC Prize Foundation's benchmark of interactive puzzle-like games with hidden rules, into Harbor task format. Unlike ARC-AGI-1 and ARC-AGI-2 (static grid-transformation puzzles), ARC-AGI-3 games are live: an agent must perform an action, observe how a 64x64 colored grid changes, and infer the game's mechanics and win condition.
 
 - **Task types**: Interactive game-playing, rule discovery, and abstract reasoning
 - **Domains**: Spatial/visual reasoning, sequential decision-making, exploration
 - **Language**: Python 3.13
-- **Dataset size**: 25 tasks (one per game) from the ARC-AGI-3 public evaluation set
-- **Provenance**: [ARC Prize Foundation](https://arcprize.org/arc-agi/3), [GitHub](https://github.com/arcprize/ARC-AGI-3-Agents)
+- **Dataset size**: 25 tasks (one per game) from the ARC-AGI-3 public set
+- **Provenance**: [ARC Prize Foundation](https://arcprize.org/arc-agi/3), [ARC-AGI Toolkit](https://github.com/arcprize/ARC-AGI), [arc-agi-3-benchmarking](https://github.com/arcprize/arc-agi-3-benchmarking)
 - **License**: MIT
-- **Source**: [HuggingFace: zarczynski/arc-agi-3-public](https://huggingface.co/datasets/zarczynski/arc-agi-3-public)
+- **Source**: [HuggingFace: nullcolonelkernel/arc-agi-3-public](https://huggingface.co/datasets/nullcolonelkernel/arc-agi-3-public) (pinned to revision `0e0cfda05208530c56a773e21335c783526d0844`)
 
-This adapter includes all 25 games found in the dataset's `environment_files/` directory. Each game runs in an isolated sidecar container that the agent can only reach through a thin proxy, so (a) the agent can't read the game's implementation, and (b) the final state reflects what actually happened in the game.
+This adapter includes all 25 games found in the dataset's `environment_files/` directory. Each game runs in an isolated sidecar container that the agent can only reach through a thin proxy, so (a) the agent can't read the game's implementation, and (b) the actions log used for grading is written only by the game.
 
 ## What is ARC-AGI-3?
 
-ARC-AGI-3 is the ARC Prize Foundation's benchmark for measuring an AI system's ability to acquire new skills through interaction. Each task is a small game with a hidden win condition. The agent sends discrete actions (five simple actions, a click action, and a reset action) and observes the resulting 64x64 grid, and must learn the game's mechanics solely from that feedback. Scoring in the original benchmark is per-game solved/not-solved. This adapter uses the same solved/not-solved criterion as its reward.
+ARC-AGI-3 is the ARC Prize Foundation's benchmark for measuring an AI system's ability to acquire new skills through interaction. Each task is a small game with a hidden win condition. The agent sends discrete actions (simple actions, a click action, and a reset action), observes the resulting 64x64 grid, and must learn the game's mechanics solely from that feedback.
+
+Upstream scores each game with **Relative Human Action Efficiency (RHAE)** on a scale of 0-100. Each cleared level scores `min(1.15, (human_baseline_actions / agent_actions)^2)`, and levels are weighted so that later levels count more. This adapter uses the same RHAE formula as its reward, on a 0-1 scale instead.
 
 **References**:
 - Paper: [ARC-AGI-3: A New Challenge for Frontier Agentic Intelligence](https://arxiv.org/abs/2603.24621)
 - Website: [arcprize.org/arc-agi/3](https://arcprize.org/arc-agi/3)
+- Scoring methodology: [docs.arcprize.org/methodology](https://docs.arcprize.org/methodology)
 
 ## Adapter Features
 
 - **Automatic dataset management**: Downloads from HuggingFace (pinned to a fixed revision) and caches locally
-- **Game sidecar**: Runs the actual game object in a separate `game` container (`environment/game_server.py`) that the agent must communicate with using a thin proxy (`environment/play.py`)
-- **Per-task agent timeout**: Scales with the number of actions the original benchmark's own baseline agent used to complete each game (`baseline_actions` from `metadata.json`)
-- **Flexible task generation**: Provides `--limit`, `--overwrite`, `--task-ids`,  `--dataset-root`, and `--dataset-cache-dir` arguments
+- **Game sidecar**: Runs the actual game object in a separate `game` container (`environment/game_server.py`) that the agent must communicate with using a thin proxy (`environment/play.py`), and the game logs actions to `/app/actions.jsonl` (which Harbor collects as an artifact for grading)
+- **RHAE grading**: The verifier replays the actions log in a new instance of the game and scores the actions spent per level against the human baselines (`tests/grade.py`)
+- **Competition mode**: `ONLY_RESET_LEVELS=true` is set in both the game and verifier images (so a reset never restarts the entire game)
+- **Restricted network access**: During agent execution, only the `game` sidecar and the model APIs (`api.anthropic.com`, `api.openai.com`) are reachable
+- **Flexible task generation**: Provides `--limit`, `--overwrite`, `--task-ids`, `--dataset-root`, and `--dataset-cache-dir` arguments
 
 ## Generated Task Structure
 
 ```
 arc-agi-3/
-├── {task_id}/                     # e.g., `ar25-e3c63847`
+├── {task_id}/                     # e.g., `ar25-0c556536`
 │   ├── environment/
 │   │   ├── docker-compose.yaml    # Configure Docker containers
 │   │   ├── Dockerfile             # Agent's container
 │   │   ├── Dockerfile.game        # Game sidecar
 │   │   ├── game_server.py         # HTTP game server
 │   │   ├── play.py                # Thin proxy to game_server.py
-│   │   ├── <module>.py            # Game implementation
-│   │   └── metadata.json          # Game metadata
+│   │   └── <module>.py            # Game implementation
 │   ├── solution/
-│   │   └── solve.sh               # Solution script
+│   │   ├── solve.sh               # Solution script
+│   │   └── actions.jsonl          # Recorded oracle solution
 │   ├── tests/
 │   │   ├── Dockerfile             # Verifier's container
 │   │   ├── grade.py               # Grades a task
 │   │   ├── test.sh                # Invokes grade.py
+│   │   ├── metadata.json          # Game metadata
 │   │   └── <module>.py            # Game implementation
 │   ├── instruction.md             # Task instructions for the agent
 │   └── task.toml                  # Harbor task configuration
@@ -69,7 +75,7 @@ uv run harbor run -d arc-agi-3 -a <agent_name> -m "<model_name>"
 
 ```bash
 # From the repository root
-uv run harbor run -c adapters/arc-agi-3/run_arc-agi-3.yaml -a <agent_name> -m "<model_name>"
+uv run harbor run -c src/arc-agi-3/run_arc-agi-3.yaml -a <agent_name> -m "<model_name>"
 
 # Or run a job with a locally prepared dataset path
 uv run harbor run -p datasets/arc-agi-3 -a <agent_name> -m "<model_name>"
@@ -95,67 +101,81 @@ Trial outputs are saved in the `trials/` directory by default (configurable via 
 ## Usage: Create Task Directories
 
 ```bash
-cd adapters/arc-agi-3
+cd src/arc-agi-3
 uv run arc-agi-3 --output-dir ../../datasets/arc-agi-3
 ```
 
 **Arguments**:
-- `--output-dir`: Directory to write generated tasks (default: `datasets/arc-agi-3`)
+- `--output-dir`: Directory to write generated tasks (default: `datasets/arc-agi-3` at the repository root)
 - `--limit`: Generate only the first N games
 - `--overwrite`: Overwrite existing tasks
 - `--task-ids`: Only generate specific task IDs
-- `--dataset-root`: Path to a pre-downloaded copy of the dataset (skips HuggingFace download)
+- `--dataset-root`: Path to a pre-downloaded copy of the dataset (skips the Hugging Face download)
 - `--dataset-cache-dir`: Directory to cache the downloaded dataset (default: `~/.cache/harbor/arc-agi-3`)
 
-Tasks are written to `datasets/arc-agi-3/` with one directory per task. Each task follows the structure shown in [Generated Task Structure](#generated-task-structure) above.
+Tasks are written with one directory per task. Each task follows the structure shown in [Generated Task Structure](#generated-task-structure) above.
 
 ## Comparison with Original Benchmark (Parity)
 
 Not yet run. This will be discussed with the Harbor team.
 
-| Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
-|-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|
-| \<agent\>@\<agent_version\> | \<model\> | solved-rate | \<n\> | 25 tasks (100% of full set) | \<x% ± y%\> | \<x% ± y%\> |
+| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
+|-------|-------|--------|------|--------------|-----------------------|---------------------|
+| \<agent\>@\<version\> | \<model\> | RHAE | \<n\> | 25 (100%) | \<x ± y\> | \<x ± y\> |
 
+**Reproduction (Harbor side)**:
+
+```bash
+# From the repository root
+cd src/arc-agi-3 && uv run arc-agi-3 --output-dir ../../datasets/arc-agi-3 && cd ../..
+uv run harbor run -p datasets/arc-agi-3 -a <agent_name> -m "<model_name>"
+```
+
+**Links**:
+- Original Benchmark: [arcprize/ARC-AGI](https://github.com/arcprize/ARC-AGI), [arcprize/arc-agi-3-benchmarking](https://github.com/arcprize/arc-agi-3-benchmarking)
+- Adapter PR: [harbor-framework/adapters#35](https://github.com/harbor-framework/adapters/pull/35)
 
 ## Oracle Verification
 
-Oracle reward on this adapter is currently 0% (**by design of the dataset, not the adapter**). The public dataset only provides the number of actions a baseline agent used per game (`baseline_actions` from `metadata.json`), so there is no recorded action sequence.
-
-However, the baseline action counts prove that a solution exists for each game. Thus, recording per-game action sequences is possible, but may be challenging. This will be discussed with the Harbor team.
+`solve.sh` replays a recorded action sequence for each game through `play.py`, so it is graded exactly like an agent. All 25 games have oracle solutions, and each oracle receives reward 1.0. The recordings were created by playing every game manually in a local browser viewer and logging the actions. They use at most as many actions as the human baselines on all levels, so each game's RHAE reaches 1.0.
 
 ## Notes & Caveats
 
-- **No oracle solutions**: See [Oracle Verification](#oracle-verification) above
 - **Parity experiments not yet run**: See [Comparison with Original Benchmark (Parity)](#comparison-with-original-benchmark-parity) above
-- **Game source is hidden from the agent**: Each game's implementation is only built into the `game` sidecar image, not the agent's container image
+- **Game source is hidden from the agent**: Each game's implementation and metadata are only built into the `game` sidecar and verifier images, not the agent's container image
+- **Competition mode**: This adapter matches upstream's competition mode, where a reset only restarts the current level and counts as an action (so RHAE scores aren't inflated by full resets)
+- **Level action budgets**: The game server enforces a limit on the number of actions per level and stops a game when the budget is used up
+- **Runtime limit**: This adapter uses 4 hours for agent timeout, and the parity run sets the same limit upstream (in practice, the level action budgets usually end games first)
+- **RHAE scale**: Harbor rewards are 0–1 while upstream reports 0–100
+- **Restricted network**: The agent's network is limited to the `game` sidecar and the model APIs listed in `task.toml` (otherwise the public game source and oracle solutions would be downloadable)
 - **Requires Docker Compose v2+**: The sidecar architecture relies on `docker compose`'s `depends_on: condition: service_healthy`
 - **Small download**: The full dataset is ~61KB
 
 ## Installation / Prerequisites
 
 ```bash
-cd adapters/arc-agi-3
+cd src/arc-agi-3
 uv sync
 ```
 
 - Docker (with Compose v2+) installed and running
 - Harbor installed and working (see main repository README)
-- Network access to HuggingFace for dataset download (or use `--dataset-root` with local copy)
+- Network access to Hugging Face for the dataset download (or use `--dataset-root` with a local copy)
 
 ## Troubleshooting
 
 ### 1. Reward 0.0 After Winning
 - Confirm `docker compose logs game` shows the sidecar reporting `state: WIN`
-- Possible that `play.py` did not reach it (e.g., malformed action JSON line)
-- Confirm `/app/actions.jsonl` was collected and replayed corectly by `tests/grade.py`
+- Possible that `play.py` did not reach it (e.g., malformed action JSON lines)
+- Confirm `/app/actions.jsonl` was collected and replayed correctly by `tests/grade.py`
 
-### 2. Task Build Fails
+### 2. Agent Cannot Reach the Game or Model API
+- The agent's network is restricted by `network_mode = "allowlist"` in `task.toml`
+- Confirm `game` and your model provider's API host are listed in `allowed_hosts`
+
+### 3. Task Build Fails
 - `depends_on: condition: service_healthy` requires Docker Compose v2+
 - Check `docker compose version`
-
-### 3. Oracle Trial Reports Non-Zero Exit Code
-- Expected (see [Oracle Verification](#oracle-verification) above)
 
 ## Citation
 
