@@ -1,0 +1,56 @@
+[
+  {
+    "adapter_name": "frontierscience-research",
+    "agent": "claude-code@2.1.352",
+    "model": "deepseek-flash",
+    "date": "2026-12-19",
+    "adapted_benchmark_size": 60,
+    "parity_benchmark_size": 60,
+    "number_of_runs": 3,
+    "notes": "All 60 tasks, 3 runs per side, Harbor 0.29.0, 2026-12-18 to 2026-12-19 (UTC). Run-score ranges overlap on both metrics; on the mean score by 0.0004. Headline metric: success rate (points >= 7 of 10), as in the FrontierScience paper; mean score is secondary. Original side: an inspect_evals fork (commit 29cd2c6) that runs the same Claude Code agent with the same instruction (Scenario 2). Model: deepseek-flash through DeepSeek's Anthropic-compatible API, documented as DeepSeek-V4.1-Flash-1214; it is an alias, and every response reported only deepseek-flash. Claude Code's web tools were disabled on both sides, and no trajectory contains a network command. Judge on both sides: claude-sonnet-5-5, effort high, max_tokens 64000. 360 of 360 trials valid, with no reruns, regrades, timeouts or judge failures. One original-side trial (o2, biology-9c098058) scored 0 because the inherited parser takes the first VERDICT match; see README.",
+    "original_parity_repo": "https://github.com/sakura657/inspect_evals/tree/frontierscience-harbor-parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/88"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/383"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/381"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "FrontierScience-Research",
+        "metric": "success rate (points >= 7 of 10)",
+        "original": "0.306 ± 0.029",
+        "harbor": "0.322 ± 0.029",
+        "original_runs": [
+          0.25,
+          0.35,
+          0.3167
+        ],
+        "harbor_runs": [
+          0.3667,
+          0.2667,
+          0.3333
+        ]
+      },
+      {
+        "benchmark_name": "FrontierScience-Research",
+        "metric": "mean score (points / 10)",
+        "original": "0.518 ± 0.004",
+        "harbor": "0.529 ± 0.005",
+        "original_runs": [
+          0.5113,
+          0.5204,
+          0.5231
+        ],
+        "harbor_runs": [
+          0.5381,
+          0.5227,
+          0.5271
+        ]
+      }
+    ]
+  }
+]
