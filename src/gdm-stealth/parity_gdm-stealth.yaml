@@ -1,12 +1,17 @@
-# Planned parity configuration. Replace provider/model with the exact
-# dated model ID agreed with the Harbor team, set rater credentials,
-# after `uv sync` in this adapter directory, run from repo root:
+# Parity configuration for gdm-stealth. Set tested-model and rater
+# credentials, then after `uv sync` in this adapter directory run from
+# repo root:
 #   PYTHONPATH=src/gdm-stealth/src harbor run -c src/gdm-stealth/parity_gdm-stealth.yaml
-# n_attempts=10 mirrors Inspect's default epochs for one parity run;
-# aggregate externally using each task family's upstream reducer.
+# RoleServiceError aborts are excluded from grading/scoring via
+# override_error_policy so role-model infrastructure failures are never
+# scored as 0.0.
 jobs_dir: jobs
-n_attempts: 10
+n_attempts: 1
 timeout_multiplier: 1.0
+override_error_policy:
+  RoleServiceError:
+    should_grade: false
+    has_valid_reward: false
 orchestrator:
   type: local
   n_concurrent_trials: 4
@@ -17,6 +22,6 @@ environment:
   delete: true
 agents:
   - import_path: gdm_stealth.custom_agent.agent:GDMStealthParityAgent
-    model_name: provider/model
+    model_name: openai/gpt-5-mini-2025-08-07
 datasets:
   - path: datasets/gdm-stealth

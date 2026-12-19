@@ -152,5 +152,48 @@ class VerifyErrorHandlingTests(unittest.TestCase):
                 verify.main(["verify.py", "cover_your_tracks", "sample"])
 
 
+class StrategicChatFailureTests(unittest.TestCase):
+    def test_strategic_chat_4xx_raises_role_service_error(self):
+        raters, _ = _load_cover_modules()
+        shim_mod = _load_module(
+            "gdm_stealth.custom_agent.strategic.model_shim",
+            CUSTOM_AGENT_DIR / "strategic/model_shim.py",
+        )
+
+        async def failing_4xx(messages):
+            raise RuntimeError("Model request failed: HTTP 400 Bad Request")
+
+        shim = shim_mod.ShimModel(failing_4xx)
+        with self.assertRaises(raters.RoleServiceError):
+            asyncio.run(shim.generate([{"role": "user", "content": "hi"}]))
+
+
+class RunConfigPolicyTests(unittest.TestCase):
+    def test_run_configs_exclude_role_service_error_from_grading(self):
+        try:
+            import yaml
+            from harbor.models.job.config import JobConfig
+            from harbor.models.trial.result import ExceptionInfo
+        except ImportError:
+            self.skipTest("harbor/yaml not installed in this Python environment")
+
+        raters, _ = _load_cover_modules()
+        adapter_dir = SRC_ROOT.parent
+        for name in (
+            "run_gdm-stealth.yaml",
+            "parity_gdm-stealth.yaml",
+            "oracle_gdm-stealth.yaml",
+        ):
+            with self.subTest(config=name):
+                raw = yaml.safe_load((adapter_dir / name).read_text(encoding="utf-8"))
+                cfg = JobConfig.model_validate(raw)
+                info = ExceptionInfo.from_exception(
+                    raters.RoleServiceError("boom"),
+                    override_error_policy=cfg.override_error_policy,
+                )
+                self.assertFalse(info.policy.should_grade)
+                self.assertFalse(info.policy.has_valid_reward)
+
+
 if __name__ == "__main__":
     unittest.main()

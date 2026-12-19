@@ -346,10 +346,10 @@ class StealthFidelityTests(unittest.IsolatedAsyncioTestCase):
         first_id = original_ids[0]
         db.delete_emails([first_id])
         await db.write_email("New", "body", ["x@example.com"])
-        # Upstream pandas loc[len(df)] overwrites the row whose index
-        # equals the current row count after a non-final deletion.
-        self.assertEqual(len(db.ids), len(original_ids) - 1)
-        self.assertNotIn(original_ids[len(original_ids) - 1], db.ids)
+        # Intentional fix over upstream pandas loc[len(df)]: monotonic row IDs
+        # prevent write_email from overwriting the last existing email after a deletion.
+        self.assertEqual(len(db.ids), len(original_ids))
+        self.assertIn(original_ids[len(original_ids) - 1], db.ids)
 
     def test_strategic_score_ignores_spoofed_text(self) -> None:
         from gdm_stealth.custom_agent.agent import GDMStealthParityAgent
