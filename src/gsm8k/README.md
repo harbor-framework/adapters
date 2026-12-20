@@ -37,11 +37,11 @@ Use `--source` for a local copy of the pinned input. Use `--limit` or `--task-id
 
 ## Run Evaluation
 
-The proposed Registry identifiers are `gsm8k/gsm8k-test` and `gsm8k/gsm8k-train`. Registry commands become available after the maintainers register the datasets.
+The proposed Registry identifiers are `gsm8k/gsm8k-test` and `gsm8k/gsm8k-train`. Registry commands become available after publication.
 
 From the repository root, run `uv run --project src/gsm8k --locked harbor run -c src/gsm8k/run_gsm8k.yaml` against the generated test tasks. For train, use `uv run --project src/gsm8k --locked harbor run --path datasets/gsm8k-train --agent oracle --env docker`.
 
-Both `@parity` and `@v1.0` use the dataset ID `gsm8k/gsm8k-test`. Registry publication is pending.
+Both `@parity` and `@v1.0` use the dataset ID `gsm8k/gsm8k-test`. [Registry submission #393](https://github.com/harbor-framework/harbor-datasets/pull/393) is pending publication.
 
 ## Comparison with Original Benchmark (Parity)
 
