@@ -1,5 +1,5 @@
 datasets:
-  - path: datasets/mmlu-test/tasks
+  - path: datasets/mmlu-test
 agents:
   - name: oracle
 environment:

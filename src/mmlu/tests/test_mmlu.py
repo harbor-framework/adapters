@@ -27,7 +27,8 @@ class TestMMLU(unittest.TestCase):
             second = build(source, root / "second", limit=1)
             self.assertEqual(first, second)
             self.assertTrue(first["source"]["revision"].startswith("local-"))
-            task = root / "first" / "tasks" / name
+            self.assertEqual(first, build(source, root / "first", limit=1, overwrite=True))
+            task = root / "first" / name
             self.assertIn("Context, with a comma\nand a new line\n\nA. one\nB. two\nC. three\nD. four",
                           (task / "instruction.md").read_text())
             self.assertEqual((task / "tests/gold.txt").read_bytes(), b"C\n")
@@ -50,7 +51,8 @@ class TestMMLU(unittest.TestCase):
 
     def test_verifier_contract(self):
         for answer, expected in [(b"C", 1), (b"C\n", 1), (b"C\r\n", 1), (b"A", 0), (b"", 0),
-                                 (b" A", 0), (b"c\n", 0), (b"A C", 0), (b"C\n\n", 0)]:
+                                 (b" A", 0), (b"c\n", 0), (b"A C", 0), (b"C\n\n", 1),
+                                 (b" \tC \r\n", 1), (b"C" + b" " * 32, 0), (b"C D", 0)]:
             with self.subTest(answer=answer):
                 self.assertEqual(score(answer, b"C"), expected)
         with tempfile.TemporaryDirectory() as temp:

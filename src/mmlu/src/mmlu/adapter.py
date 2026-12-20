@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
+import tarfile
+from urllib.request import urlopen
 
 from harbor.models.dataset.manifest import DatasetInfo, DatasetManifest, DatasetTaskRef
 from harbor.models.task.task import Task
@@ -17,7 +19,7 @@ from harbor.publisher.packager import Packager
 ADAPTER = "mmlu"
 REVISION = "c30699e8356da336a370243923dbaf21066bb9fe"
 PINNED_TEST_DIGEST = "7b679118e271d50c243d8f8a1c7533dd3e4dda26978c235e39333713fb99d746"
-DEFAULT_IMAGE = "quay.io/fedora/python-311@sha256:d12ae9699d4c0af68366e8589c43339db948df57837de06c3c1536b3ec852520"
+DEFAULT_IMAGE = "docker.io/library/python@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2"
 ANSWER_PATH = "/app/output/answer.txt"
 LETTERS = "ABCD"
 TEMPLATE = Path(__file__).with_name("task-template")
@@ -46,6 +48,28 @@ class Example:
         return (TEMPLATE / "instruction.md").read_text(encoding="utf-8").format(
             question=self.question, options=options, answer_path=ANSWER_PATH
         )
+
+
+def download_test():
+    url = "https://people.eecs.berkeley.edu/~hendrycks/data.tar"
+    expected = "bec563ba4bac1d6aaf04141cd7d1605d7a5ca833e38f994051e818489592989b"
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        archive = root / "data.tar"
+        digest = sha256()
+        with urlopen(url, timeout=120) as response, archive.open("wb") as out:
+            while chunk := response.read(1024 * 1024):
+                digest.update(chunk)
+                out.write(chunk)
+        if digest.hexdigest() != expected:
+            raise ValueError("Unexpected MMLU archive digest. Use --source for local CSVs.")
+        with tarfile.open(archive) as data:
+            members = [m for m in data if m.isfile() and re.fullmatch(r"data/test/[a-z0-9_]+_test.csv", m.name)]
+            data.extractall(root, members=members, filter="data")
+        files, examples = read_source(root / "data")
+        if len(files) != 57 or dataset_digest(examples) != PINNED_TEST_DIGEST:
+            raise ValueError("Downloaded MMLU test split differs from the pinned records")
+        return files, examples
 
 
 def read_source(source):
@@ -137,13 +161,13 @@ def write_dataset(path, selection, records):
 
 def write_build(root, selected, selection, source, image):
     root.mkdir()
-    records = [write_task(root / "tasks", example, source["revision"], image) for example in selected]
+    records = [write_task(root, example, source["revision"], image) for example in selected]
     manifest = {
         "adapter": ADAPTER, "harbor_version": version("harbor"), "image": image,
         "source": source, "selection": selection, "task_count": len(records),
         "subject_count": len({example.subject for example in selected}), "tasks": records,
     }
-    write_dataset(root / "tasks/dataset.toml", selection, records)
+    write_dataset(root / "dataset.toml", selection, records)
     write_json(root / "manifest.json", manifest)
     return manifest
 
@@ -154,9 +178,8 @@ def check_replaceable(output):
     if not any(output.iterdir()):
         return
     manifest = json.loads((output / "manifest.json").read_bytes())
-    expected = {task["task_name"] for task in manifest["tasks"]} | {"dataset.toml"}
-    if (manifest.get("adapter") != ADAPTER or {path.name for path in output.iterdir()} != {"tasks", "manifest.json"}
-            or {path.name for path in (output / "tasks").iterdir()} != expected):
+    expected = {task["task_name"] for task in manifest["tasks"]} | {"dataset.toml", "manifest.json"}
+    if manifest.get("adapter") != ADAPTER or {path.name for path in output.iterdir()} != expected:
         raise ValueError(f"Directory contains content outside the MMLU build: {output}")
 
 
@@ -184,7 +207,7 @@ def build(source, output, *, task_ids=None, limit=None, coverage=False, selectio
         raise ValueError("Use a task image pinned by SHA-256 digest")
     if (output.exists() or output.is_symlink()) and not overwrite:
         raise FileExistsError(output)
-    files, examples = read_source(source)
+    files, examples = download_test() if source is None else read_source(source)
     digest = dataset_digest(examples)
     selected = select(examples, task_ids=task_ids, limit=limit, coverage=coverage)
     provenance = {

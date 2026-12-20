@@ -38,7 +38,7 @@ def load_tasks(build_dir, source, task_ids):
     for name, task in tasks.items():
         if task["registry_name"] != f"mmlu/{name}" or Path(name).name != name:
             raise ValueError(f"Unexpected task name: {name}")
-        actual, _ = Packager.compute_content_hash(build_dir / "tasks" / name)
+        actual, _ = Packager.compute_content_hash(build_dir / name)
         if f"sha256:{actual}" != task["task_digest"]:
             raise ValueError(f"Task differs from manifest: {name}")
     return tasks, sha256(path.read_bytes()).hexdigest()
@@ -155,7 +155,7 @@ def run(source, build_dir, work, *, provider, concurrency, cases=CASES, shard_si
     for case in cases:
         selected = tasks if case not in {"empty", "multiple"} else [next(iter(tasks))]
         for index, names in enumerate(batched(selected, shard_size)):
-            planned = [control(build_dir / "tasks" / name, tasks[name], case) for name in names]
+            planned = [control(build_dir / name, tasks[name], case) for name in names]
             results.extend(run_shard(work, f"{case}-{index:04d}", planned, provider, concurrency, case))
     summary = settings | {"harbor_version": version("harbor"), "trials": results}
     write_json(work / "acceptance.json", summary)

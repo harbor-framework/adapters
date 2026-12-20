@@ -26,7 +26,7 @@ class AnswerReplayAgent(BaseAgent):
     async def run(self, instruction, environment, context):
         answer = quote(self.answers[sha256(instruction.encode()).hexdigest()])
         result = await environment.exec(
-            command='test "$(id -u)" -eq 1001 && test ! -e /tests/gold.txt && test ! -e /solution/solve.sh '
+            command='test -w /app/output && test ! -e /tests/gold.txt && test ! -e /solution/solve.sh '
                     '&& test ! -e /app/output/answer.txt '
                     f"&& printf '%s' {answer} > /app/output/answer.txt",
         )

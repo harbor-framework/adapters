@@ -16,7 +16,7 @@ def cli():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     generate = commands.add_parser("build", help="Generate tasks without running a model")
-    generate.add_argument("--source", type=Path, required=True)
+    generate.add_argument("--source", type=Path)
     generate.add_argument("--image", default=DEFAULT_IMAGE, help="Task image pinned by digest")
     generate.add_argument("--output-dir", type=Path, default=RUNS / "mmlu-test")
     generate.add_argument("--split", choices=("test", "parity"), default="test")
@@ -50,7 +50,7 @@ def main():
             if args.coverage or args.limit is not None:
                 parser.error("--split parity uses the frozen task IDs or an explicit --task-ids list")
             args.task_ids = PARITY_IDS.read_text(encoding="utf-8").splitlines()
-        result = build(args.source.resolve(), args.output_dir.absolute(), limit=args.limit, task_ids=args.task_ids,
+        result = build(args.source, args.output_dir.absolute(), limit=args.limit, task_ids=args.task_ids,
                        coverage=args.coverage, image=args.image, selection=args.split, overwrite=args.overwrite)
         print(f'{result["task_count"]} tasks across {result["subject_count"]} subjects: {args.output_dir.resolve()}')
     elif args.command == "accept":

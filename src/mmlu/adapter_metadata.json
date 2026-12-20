@@ -2,7 +2,7 @@
   {
     "adapter_name": "mmlu",
     "adapter_builders": [
-      "hychen",
+      "hychen (38706+hychen@users.noreply.github.com)",
       "stein-wang0226 (101868035+stein-wang0226@users.noreply.github.com)"
     ],
     "original_benchmark": [

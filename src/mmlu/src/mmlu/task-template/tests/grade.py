@@ -8,11 +8,11 @@ from pathlib import Path
 import stat
 
 
-MAX_BYTES = 3
+MAX_BYTES = 32
 
 
 def score(data, gold):
-    return int(data in (gold, gold + b"\n", gold + b"\r\n"))
+    return int(len(data) <= MAX_BYTES and data.strip(b" \t\r\n") == gold)
 
 
 def read_submission(path):
