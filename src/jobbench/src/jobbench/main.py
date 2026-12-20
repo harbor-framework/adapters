@@ -36,9 +36,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--split",
-        choices=["main", "easy", "all"],
+        choices=["main", "easy", "parity", "all"],
         default="all",
-        help="main = 65 leaderboard tasks, easy = 63 simplified tasks (default: all)",
+        help=(
+            "main = 65 leaderboard tasks, easy = 63 simplified tasks, "
+            "parity = the parity subset (same tasks as main) (default: all)"
+        ),
     )
     parser.add_argument(
         "--revision",

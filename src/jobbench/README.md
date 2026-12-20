@@ -8,7 +8,7 @@
 
 - **Size:** 128 tasks across 35 white-collar occupations, in two splits: `main` (65 tasks, the leaderboard split) and `easy` (63 simplified tasks).
 - **This adapter:** generates all 128 tasks. Nothing is excluded. Task IDs are `<split>--<occupation>--task<N>`, for example `main--lawyers--task1`.
-- **Sources:** tasks come from the Hugging Face dataset [`JobBench/job-bench`](https://huggingface.co/datasets/JobBench/job-bench) (MIT), pinned to revision `d43a66575635da0d3f6cb9a20976dc1a60f3ffc9`. The instruction text, Docker images and judge come from [`Job-Bench/job-bench-eval`](https://github.com/Job-Bench/job-bench-eval) (Apache-2.0), pinned to commit `660b33a86ed032559df0b2fdc1ad38cf7ceb83f3`.
+- **Sources:** tasks come from the Hugging Face dataset [`JobBench/job-bench`](https://huggingface.co/datasets/JobBench/job-bench) (MIT), pinned to revision `d43a66575635da0d3f6cb9a20976dc1a60f3ffc9`. The instruction text, Docker images and judge come from [`Job-Bench/job-bench-eval`](https://github.com/Job-Bench/job-bench-eval) (Apache-2.0), pinned to commit `b6ccd87d5356570c829e75bdd0903c491f895d09`.
 - **Grading:** an LLM judge scores the agent's deliverables against a weighted rubric. There are no unit tests and no reference solutions upstream.
 - **Modifications:** none to the prompt, environment or judge. The only additions are `solution/solve.sh` (upstream has no oracle), a comment in `tests/test.sh`, and the paper's author list in `task.toml`.
 - **Task count:** the paper reports 130 tasks. The pinned dataset revision contains 128 (65 main, 63 easy), and all 128 are adapted.
@@ -28,7 +28,7 @@ Links: [paper](https://arxiv.org/abs/2605.26329), [website and leaderboard](http
 - **Separate verifier image.** Tasks use `environment_mode = "separate"`, so the judge runs in its own container and the judge API key is never visible to the agent. The agent's `/workspace/output` is passed to the verifier as an artifact.
 - **Same reward as upstream.** The verifier writes the weighted rubric score (0 to 1) to `/logs/verifier/reward.json`. If the output folder is empty the reward is 0 and the judge is not called. If the judge itself fails, no reward is written, so an infrastructure error is not scored as a zero.
 - **Configurable judge.** `JUDGE_MODEL`, `JUDGE_API_BASE` and `JUDGE_API_KEY` are read from the host environment and default to xAI `grok-4.3`.
-- **Split selection.** `--split main|easy|all` selects which tasks to generate.
+- **Split selection.** `--split main|easy|parity|all` selects which tasks to generate. Parity ran on the full `main` split, so `parity` selects the same tasks.
 - **Rubric validation at generation time.** A task with a malformed rubric fails generation instead of failing later in the verifier.
 
 ## Generated Task Structure
@@ -123,7 +123,7 @@ Available flags:
 - `--limit`: generate only the first N tasks
 - `--overwrite`: replace task directories that already exist
 - `--task-ids`: generate only these task IDs, for example `main--lawyers--task1`
-- `--split`: `main` (65 tasks), `easy` (63 tasks) or `all` (default)
+- `--split`: `main` (65 tasks), `easy` (63 tasks), `parity` (the parity subset, which is the same 65 tasks as `main`) or `all` (default)
 - `--revision`: Hugging Face dataset revision (defaults to the pinned commit)
 - `--source-dir`: use a local copy of the dataset instead of downloading
 
@@ -139,12 +139,12 @@ Parity experiments have not been run yet. This table will be filled in from `par
 
 Reproduction steps, to be confirmed against the final parity setup.
 
-Original benchmark (repository `Job-Bench/job-bench-eval` at commit `660b33a86ed032559df0b2fdc1ad38cf7ceb83f3`):
+Original benchmark (repository `Job-Bench/job-bench-eval` at commit `b6ccd87d5356570c829e75bdd0903c491f895d09`):
 
 ```bash
 git clone https://github.com/Job-Bench/job-bench-eval.git
 cd job-bench-eval
-git checkout 660b33a86ed032559df0b2fdc1ad38cf7ceb83f3
+git checkout b6ccd87d5356570c829e75bdd0903c491f895d09
 ./setup.sh
 
 # Generate deliverables with the chosen agent, then judge them
@@ -155,9 +155,9 @@ JUDGE_API_KEY="your_xai_key" uv run ./eval/run_judge.sh
 Harbor adapter:
 
 ```bash
-cd src/jobbench && uv run jobbench --split main --output-dir ../../datasets/jobbench && cd ../..
+cd src/jobbench && uv run jobbench --split parity --output-dir ../../datasets/jobbench-parity && cd ../..
 export JUDGE_API_KEY="your_xai_key"
-harbor run -p datasets/jobbench -a <agent_name> -m "<model_name>"
+harbor run -p datasets/jobbench-parity -a <agent_name> -m "<model_name>"
 ```
 
 Scores on both sides are the mean of the per-task weighted rubric scores, as described in [What is JobBench?](#what-is-jobbench). Both sides must use the same judge model.

@@ -22,10 +22,15 @@ from huggingface_hub import snapshot_download
 
 HF_REPO_ID = "JobBench/job-bench"
 HF_REVISION = "d43a66575635da0d3f6cb9a20976dc1a60f3ffc9"
-UPSTREAM_EVAL_COMMIT = "660b33a86ed032559df0b2fdc1ad38cf7ceb83f3"
+UPSTREAM_EVAL_COMMIT = "b6ccd87d5356570c829e75bdd0903c491f895d09"
 
 # Harbor split name -> directory in the Hugging Face dataset.
 SPLIT_DIRS = {"main": "dataset", "easy": "dataset_easy"}
+# Parity ran on the full leaderboard split, so "parity" selects the same tasks.
+SPLIT_ALIASES = {"parity": "main"}
+
+# Never copy interpreter or Finder leftovers into generated tasks.
+_TEMPLATE_IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", ".DS_Store")
 
 TEMPLATE_DIR = Path(__file__).parent / "task-template"
 ORACLE_DIR = Path(__file__).parent / "oracle-deliverables"
@@ -91,12 +96,16 @@ class JobBenchAdapter:
             limit: Generate only the first N selected tasks.
             overwrite: Replace task directories that already exist.
             task_ids: Generate only these task IDs (e.g. main--lawyers--task1).
-            split: "main" (65 leaderboard tasks), "easy" (63 tasks) or "all".
+            split: "main" (65 leaderboard tasks), "easy" (63 tasks), "all", or
+                "parity" (the parity subset, which is the main split).
             revision: Hugging Face dataset revision to generate from.
             source_dir: Use this local copy of the dataset instead of downloading.
         """
+        split = SPLIT_ALIASES.get(split, split)
         if split != "all" and split not in SPLIT_DIRS:
-            raise ValueError(f"Unknown split {split!r}; choose main, easy or all")
+            raise ValueError(f"Unknown split {split!r}; choose main, easy, parity or all")
+        if limit is not None and limit < 1:
+            raise ValueError(f"limit must be at least 1, got {limit}")
         self.output_dir = Path(output_dir)
         self.limit = limit
         self.overwrite = overwrite
@@ -163,7 +172,7 @@ class JobBenchAdapter:
             raise FileNotFoundError(f"{task.task_id}: missing RUBRICS.json")
         _validate_rubric(rubric)
 
-        shutil.copytree(TEMPLATE_DIR, destination)
+        shutil.copytree(TEMPLATE_DIR, destination, ignore=_TEMPLATE_IGNORE)
         # The Hugging Face cache stores files as symlinks; copy their contents.
         shutil.copytree(
             task_folder,
