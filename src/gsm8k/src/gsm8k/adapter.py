@@ -15,14 +15,14 @@ from harbor.models.task.task import Task
 from harbor.publisher.packager import Packager
 
 
-HARBOR_VERSION = "0.27.0"
+HARBOR_VERSION = version("harbor")
 REVISION = "3101c7d5072418e28b9008a6636bde82a006892c"
 # Git blob ID, file bytes and number of rows in the pinned upstream release.
 SPLITS = {
     "train": ("7d97154b91aef28d01c3301741c81ce90039a4b1", 4166206, 7473),
     "test": ("e4c2ff4942b9a78bd74f04141224c11e28d12dc9", 749738, 1319),
 }
-DEFAULT_IMAGE = "quay.io/fedora/python-311@sha256:d12ae9699d4c0af68366e8589c43339db948df57837de06c3c1536b3ec852520"
+DEFAULT_IMAGE = "docker.io/library/python@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2"
 TEMPLATES = Path(__file__).with_name("task-template")
 GOLD_LINE = re.compile(r"#### (-?[0-9]+(?:\.[0-9]+)?)")
 ANSWER_PATH = "/app/output/answer.txt"
@@ -46,9 +46,9 @@ class Example:
         return f"gsm8k-{self.split}-{self.row:04d}"
 
 
-def require_harbor():
-    if version("harbor") != HARBOR_VERSION:
-        raise ValueError(f"Harbor {HARBOR_VERSION} is required")
+def parity_ids():
+    names = [f"gsm8k-test-{i:04d}" for i in range(SPLITS["test"][2])]
+    return sorted(names, key=lambda name: sha256(f"gsm8k-parity-v1:{name}".encode()).digest())[:132]
 
 
 def check_source(data, split="test"):
@@ -207,9 +207,8 @@ def replace_output(candidate, output, overwrite):
 
 
 def build(output, selection, source=None, task_ids=(), limit=None, overwrite=False, image=DEFAULT_IMAGE):
-    require_harbor()
     if selection == "parity" and not task_ids:
-        raise ValueError("Select a parity subset explicitly with --task-ids")
+        task_ids = parity_ids()
     if limit is not None and limit < 1:
         raise ValueError("Limit must be positive")
     if not re.fullmatch(r"[a-zA-Z0-9._:/-]+@sha256:[0-9a-f]{64}", image):

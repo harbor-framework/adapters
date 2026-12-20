@@ -77,11 +77,11 @@ class PairedParityAgent(BaseAgent):
         (self.logs_dir / "completion.json").write_text(json.dumps(record, ensure_ascii=False) + "\n")
         answer = shlex.quote(self.extract(record["completion"]))
         result = await environment.exec(
-            command="test \"$(id -u)\" -eq 1001 && test ! -e /tests/gold.txt && test ! -e /solution/solve.sh "
+            command="test -w /app/output && test ! -e /tests/gold.txt && test ! -e /solution/solve.sh "
                     f"&& test ! -e {ANSWER_PATH} && printf '%s' {answer} > {ANSWER_PATH}",
         )
         if result.return_code != 0:
-            raise RuntimeError("Unable to write a fresh answer in the non-root agent environment")
+            raise RuntimeError("Unable to write a fresh answer in the agent environment")
 
 
 def identity(example, profile):

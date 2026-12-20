@@ -18,7 +18,7 @@ uv run --project src/gsm8k --locked gsm8k --split parity \
   --output-dir datasets/gsm8k-parity-smoke
 ```
 
-Create `runs/gsm8k-parity/profile.json` with the approved `model`, `temperature`, `max_completion_tokens` and `timeout_seconds`. Allow time for the answer write within the task's 60-second agent deadline. Provide `GSM8K_PARITY_BASE_URL` ending at the Chat Completions API prefix and `GSM8K_PARITY_API_KEY` in the host environment. Keep both sides on the same endpoint. The runner checks the returned model revision and records the raw completion, request SHA-256, finish reason and available usage. Credentials stay in the environment.
+Create `runs/gsm8k-parity/profile.json` with the approved `model`, `temperature`, `max_completion_tokens` and `timeout_seconds`. Allow time for the answer write within the task's 600-second agent deadline. Provide `GSM8K_PARITY_BASE_URL` ending at the Chat Completions API prefix and `GSM8K_PARITY_API_KEY` in the host environment. Keep both sides on the same endpoint. The runner checks the returned model revision and records the raw completion, request SHA-256, finish reason and available usage. Credentials stay in the environment.
 
 ```bash
 uv run --project src/gsm8k --locked python -m gsm8k.parity \
@@ -38,3 +38,7 @@ rows, including zeros. A refusal or malformed text is a scored response. Keep a 
 ledger for each repetition. A truncated line requires manual reconciliation.
 
 For the full test cohort, generate with `--split test` and omit `--task-ids` from the original runner. Point the Harbor config at the complete test directory. Compare prompt hashes and match source rows before scoring. Calculate each run from the full cohort. Keep model errors and verifier errors separately from scored responses. Compute mean ± sample SEM and compare the two raw score ranges. Fill in the official parity JSON and README table after scores and real PR URLs exist.
+
+## Native CLI checks
+
+The paired runner removes the file instruction and writes the extracted answer on the host's behalf. It tests matched model requests. For a separate end-to-end check, generate the proposed 132-task split with `uv run gsm8k --split parity --output-dir runs/panel` and run `uv run harbor run -p runs/panel -a <agent> -m <model>` with a configured CLI agent. Check that the agent writes the answer file itself. Report these trials separately from paired scores.

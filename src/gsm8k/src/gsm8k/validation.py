@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 from .acceptance import collect_case, grouped_controls, load, planned_controls, save, verify_payload
-from .adapter import HARBOR_VERSION, require_harbor
+from .adapter import HARBOR_VERSION
 from .reference import load_reference
 
 
@@ -93,7 +93,6 @@ def audit_shard(plan, output, scorer):
 
 
 def run_shard(dataset, plan, output, scorer, concurrency):
-    require_harbor()
     verify_payload(dataset, plan["records"])
     output.mkdir(parents=True, exist_ok=False)
     save(output / "runtime.json", {"harbor_version": HARBOR_VERSION, "architecture": platform.machine(),

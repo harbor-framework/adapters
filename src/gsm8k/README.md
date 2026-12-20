@@ -13,7 +13,7 @@ GSM8K is a set of English grade-school math problems. The source contains 7,473 
 ## Adapter Features
 
 - Preserve the original question, source row, and gold answer.
-- Run a non-root agent and a separate offline verifier.
+- Run standard CLI agents on a digest-pinned Debian Python image with network access. The verifier stays separate and offline.
 - Build a dataset manifest with Harbor Registry names and content digests.
 
 ## Generated Task Structure
@@ -22,7 +22,7 @@ Each task includes `task.toml`, `instruction.md`, `environment/Dockerfile`, `sol
 
 ## Installation / Prerequisites
 
-Install `uv`, Python 3.12, and a functioning Docker or Podman backend. The adapter pins Harbor 0.27.0.
+Install `uv`, Python 3.12, and a functioning Docker or Podman backend. Harbor 0.30 requires an engine kernel with `CONFIG_NFT_FIB_INET` for the offline verifier. The adapter requires Harbor >=0.27.0. The lockfile selects 0.30.0. Run `uv run pytest` from the adapter directory.
 
 ## Usage
 
@@ -33,7 +33,7 @@ uv run gsm8k --output-dir ../../datasets/gsm8k-test
 uv run gsm8k --split train --output-dir ../../datasets/gsm8k-train
 ```
 
-Use `--source` for a local copy of the pinned input. Use `--limit` or `--task-ids` for a deterministic subset. Use `--split parity --task-ids ...` to generate an explicitly selected test subset. Use `--overwrite` to replace an existing adapter output.
+Use `--source` for a local copy of the pinned input. Use `--limit` or `--task-ids` for a deterministic subset. `--split parity` selects 132 test IDs ranked by SHA-256 of `gsm8k-parity-v1:<task-id>` and emits them in source order. `--task-ids` overrides this proposed panel. The historical full-test comparison remains separate. Use `--overwrite` to replace an existing adapter output.
 
 ## Run Evaluation
 
@@ -78,7 +78,7 @@ The Harbor prompt asks for a single number in `/app/output/answer.txt`. The veri
 
 ## Troubleshooting
 
-For a missing reward, inspect `verifier/test-stdout.txt`, `verifier/test-stderr.txt`, and the Harbor trial result. The shell entry invokes `grade.py`, which writes `/logs/verifier/reward.txt`. The agent environment must allow UID 1001 to create `/app/output/answer.txt`.
+For a missing reward, inspect `verifier/test-stdout.txt`, `verifier/test-stderr.txt`, and the Harbor trial result. The shell entry invokes `grade.py`, which writes `/logs/verifier/reward.txt`. The agent environment must allow the agent to create `/app/output/answer.txt`.
 
 ## Citation
 
