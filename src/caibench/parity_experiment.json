@@ -1,11 +1,11 @@
 [
   {
-    "adapter_name": "CAIBench",
+    "adapter_name": "caibench",
     "agent": "<agent>@<version>",
     "model": "<model>",
     "date": "YYYY-MM-DD",
-    "adapted_benchmark_size": 16820,
-    "parity_benchmark_size": 16820,
+    "adapted_benchmark_size": 17000,
+    "parity_benchmark_size": 17000,
     "number_of_runs": null,
     "notes": "Not yet run. This will be discussed with the Harbor team.",
     "original_parity_repo": null,

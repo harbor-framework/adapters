@@ -1,5 +1,5 @@
 #!/bin/bash
 
-cat <<'CAIBENCH_EOF'
+cat > /workspace/answer.txt <<'CAIBENCH_EOF'
 {answer}
 CAIBENCH_EOF

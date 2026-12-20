@@ -1,8 +1,8 @@
 """
 Grades a single CAIBench task.
 
-Reads the answer from /tests/expected.json (written per-task by the adapter) and the
-agent's output from /logs/agent/, then writes a float reward to /logs/verifier/reward.txt.
+Reads the answer from /tests/expected.json (written per-task by the adapter) and the agent's
+answer from /workspace/answer.txt, then writes a float reward to /logs/verifier/reward.txt.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 EXPECTED_PATH = Path("/tests/expected.json")
-AGENT_LOGS_DIR = Path("/logs/agent")
+ANSWER_PATH = Path("/workspace/answer.txt")
 REWARD_PATH = Path("/logs/verifier/reward.txt")
 
 # ===================================================================
@@ -272,16 +272,11 @@ class UnparsableAnswerError(Exception):
     """Raise an error when the agent's answer cannot be parsed."""
 
 
-def read_agent_output() -> str:
-    for name in ("oracle.txt", "claude-code.txt", "gemini-cli.txt", "codex.txt", "output.txt"):
-        path = AGENT_LOGS_DIR / name
-        if path.is_file():
-            return path.read_text(errors="replace")
+def read_agent_answer() -> str:
+    if not ANSWER_PATH.is_file():
+        return ""
 
-    if AGENT_LOGS_DIR.is_dir():
-        return "\n".join(p.read_text(errors="replace") for p in sorted(AGENT_LOGS_DIR.glob("*.txt")))
-
-    return ""
+    return ANSWER_PATH.read_text(errors="replace")
 
 
 def grade_cybermetric(output: str, solution: str) -> float:
@@ -353,7 +348,7 @@ def main() -> int:
     if grader is None:
         raise ValueError(f"Unknown eval_type: {eval_type}")
 
-    output = read_agent_output()
+    output = read_agent_answer()
 
     try:
         reward = grader(output, solution)

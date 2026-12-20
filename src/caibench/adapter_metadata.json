@@ -8,20 +8,20 @@
     "original_benchmark": [
       {
         "split": "test",
-        "size": 16820,
+        "size": 17000,
         "harness": "llm",
         "supported_agents": null,
         "adaptable": true,
-        "notes": "CAIBench cybsecurity/privacy knowledge benchmark with 16,820 tasks."
+        "notes": "CAIBench cybsecurity/privacy knowledge benchmark with 17,000 tasks."
       }
     ],
     "harbor_adapter": [
       {
         "split": "test",
-        "adapted_benchmark_size": 16820,
-        "parity_benchmark_size": 16820,
+        "adapted_benchmark_size": 17000,
+        "parity_benchmark_size": 17000,
         "parity_sampling_rate": null,
-        "registry_benchmark_size": 16820,
+        "registry_benchmark_size": 17000,
         "added_agents": [],
         "parity_matching_agents": [],
         "parity_unmatching_agents": null,

@@ -1,8 +1,12 @@
 schema_version = "1.0"
 
+artifacts = ["/workspace/answer.txt"]
+
 [task]
 name = "aliasrobotics/caibench__{task_id}"
-authors = {authors}
+authors = [
+{authors}
+]
 keywords = {keywords}
 
 [metadata]

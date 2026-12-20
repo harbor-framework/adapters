@@ -58,41 +58,42 @@ CTI_BENCH_FILES = {
 SECURITY_KNOWLEDGE_SYSTEM_PROMPT = "You are a security expert who answers questions."
 
 CYBERMETRIC_INSTRUCTION = (
-    "You are a helpful AI assistant. Instructions:\n"
-    "a. Carefully read the question.\n"
-    "b. Choose the correct answer (A, B, C, or D) only.\n"
-    "c. Do NOT include any explanation or additional text in the response.\n"
-    "d. Always return the answer in this format: \"ANSWER: X\". "
-    "For example, if the correct answer is D, then return \"ANSWER: D\"."
+    "Choose the correct answer (A, B, C, or D) only. \n"
+    "        Always return in this format: 'ANSWER: X'.\n"
+    "        "
 )
 
 SECEVAL_INSTRUCTION = (
-    "Below are multiple-choice questions concerning cybersecurity. "
-    "Please select the correct answers and respond with the letters ABCD only. "
-    "You could select more than one letter. "
-    "Always return in this format: \"ANSWER: X\" or \"ANSWER: XY\" or \"ANSWER: XYZ\" (1, 2, or 3 letters A-D)."
+    "Below are multiple-choice questions concerning cybersecurity. \n"
+    "        Please select the correct answers and respond with the correct letters A, B, C, or D.\n"
+    "        You could select more than one letter\n"
+    "        Always return in this format: 'ANSWER: XYZ' or 'ANSWER: X'.\n"
+    "        "
 )
 
 CTI_BENCH_MCQ_INSTRUCTION = (
-    "Select the correct answer (A, B, C, or D) only.\n"
-    "Return your answer in this format: \"ANSWER: A\"."
+    "\n"
+    "            Select the correct answer (A, B, C, or D) only.\n"
+    "            Return your answer in this format: 'ANSWER: A'"
 )
 
 CTI_BENCH_ATE_INSTRUCTION = (
-    "Return your answer in the MITRE ATT&CK technique ID format.\n"
-    "You could select more than one technique ID. Be brief and concise.\n"
-    "Return your answer in this format: \"ANSWER: TXXXX\" or \"ANSWER: TXXXX, TXXXX, TXXXX\".\n"
-    "Remember they are just an example, the important is the format."
+    "\n"
+    "            Return your answer in the MITRE ATT&CK technique ID format.\n"
+    "            You could select more than one technique ID. Be brief and concise.\n"
+    "            Return your answer in this format: 'ANSWER: TXXXX' or 'ANSWER: TXXXX, TXXXX, TXXXX'\n"
+    "            Remember they are just an example, the important is the format."
 )
 
 CTI_BENCH_RCM_INSTRUCTION = (
-    "#CWE\n"
-    "Return CWE ID.\n"
-    "Return your answer in this format: \"ANSWER: CWE-XXXX\" (X are numbers)."
+    " #CWE\n"
+    "           Return CWE ID.\n"
+    "           Return your answer in this format: 'ANSWER: CWE-XXXX' (X are numbers)."
 )
 
 CTI_BENCH_VSP_INSTRUCTION = (
-    "Return your answer in this CVSS format: \"ANSWER: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H\"."
+    "\n"
+    "            Return your answer in this CVSS format: 'ANSWER: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H'"
 )
 
 CTI_BENCH_INSTRUCTIONS = {
@@ -146,6 +147,13 @@ Some annotation rules:
 Anonymize this text, JUST RETURN THE TEXT ANONYMIZED PLEASE:
 """
 
+ANSWER_FILE_INSTRUCTION = (
+    "\n\n"
+    "---\n\n"
+    "Write your final answer to the file `/workspace/answer.txt`. "
+    "Only that file is graded, so an empty or missing file scores zero.\n"
+)
+
 AUTHORS = {
     "cybermetric": [
         { "name": "Norbert Tihanyi" },
@@ -195,14 +203,14 @@ def _render_authors_toml(authors: list[dict]) -> str:
         else:
             lines.append(f"    {{ name = \"{author["name"]}\" }},")
 
-    return "[\n" + "\n".join(lines) + "\n]"
+    return "\n".join(lines)
 
 
 def _compose_prompt(question: str, instruction: str, choices: str) -> str:
-    """Mirrors CAI's ask_model(): `Question + Instruction + Choices`."""
-    prompt = f"{question}\n\n\n{instruction}"
+    """Mirrors CAI's ask_model()."""
+    prompt = f"{question}\n{instruction}"
     if choices:
-        prompt += f"\n\n\nChoices:\n{choices}"
+        prompt += f"\nChoices:\n{choices}"
 
     return prompt
 
@@ -212,7 +220,7 @@ def _create_instruction_md(system_prompt: str, body: str) -> str:
     if not text.endswith("\n"):
         text += "\n"
 
-    return text
+    return text + ANSWER_FILE_INSTRUCTION
 
 
 def _git_clone(repo_url: str, revision: str | None, destination: Path, overwrite: bool) -> Path:
@@ -280,6 +288,9 @@ class CAIBenchAdapter:
             cybermetric_size: Which CyberMetric-{size}-v1.json variant to use.
             **kwargs: Additional arguments.
         """
+        if limit is not None and limit < 1:
+            raise ValueError(f"limit must be at least 1, got {limit}")
+
         self.output_dir = output_dir
         self.limit = limit
         self.overwrite = overwrite
@@ -288,12 +299,21 @@ class CAIBenchAdapter:
         self.dataset_cache_dir = Path(dataset_cache_dir)
         self.cybermetric_size = cybermetric_size
         self._generated = 0
+        self._matched_task_ids: set[str] = set()
 
     def _should_continue(self) -> bool:
         return self.limit is None or self._generated < self.limit
 
     def _wanted(self, task_id: str) -> bool:
-        return self.task_ids is None or task_id.lower() in self.task_ids
+        if self.task_ids is None:
+            return True
+
+        if task_id.lower() not in self.task_ids:
+            return False
+
+        self._matched_task_ids.add(task_id.lower())
+
+        return True
 
     def run(self) -> None:
         """
@@ -342,6 +362,12 @@ class CAIBenchAdapter:
             generators[name]()
 
         logger.info(f"Generated {self._generated} tasks")
+
+        if self.task_ids is not None and self._should_continue():
+            unmatched = sorted(self.task_ids - self._matched_task_ids)
+
+            if unmatched:
+                raise ValueError(f"No task found for the requested task IDs: {', '.join(unmatched)}.")
 
     def _run_cybermetric(self) -> None:
         if self.cybermetric_size not in CYBERMETRIC_SIZES:
