@@ -110,6 +110,7 @@ src/inferencebench/
 └── src/inferencebench/
     ├── adapter.py
     ├── agents.py                 # continuation-loop agent
+    ├── daytona_oracle.py         # single graded oracle with judge credentials on stdin
     ├── main.py
     ├── score.py
     ├── parity.py                 # offline control and agent comparisons
@@ -126,48 +127,42 @@ src/inferencebench/
 The dataset is not published yet. After publication:
 
 ```bash
-uv run --project src/inferencebench --with 'harbor[daytona]==0.29.0' harbor run \
-    -d aisa-group/inferencebench -e daytona -a claude-code -m anthropic/claude-sonnet-4-6
+uv run --project src/inferencebench --with harbor==0.29.0 harbor run \
+    -d aisa-group/inferencebench -e docker -a claude-code -m anthropic/claude-sonnet-4-6
 ```
 
 ### Using a job configuration
 
-Every job configuration runs one trial at a time by default. On Daytona and Modal each trial gets its own sandbox and GPU, so `-n` can raise the concurrency. The host needs `HF_TOKEN` and a judge credential; see [Installation / Prerequisites](#installation--prerequisites).
+The configurations default to serial trials. See [Installation / Prerequisites](#installation--prerequisites) for host credentials and [Notes & Caveats](#notes--caveats) for the risk of running a judge on Daytona.
 
 ```bash
 cd src/inferencebench
 uv run inferencebench --output-dir ../../datasets/inferencebench
 cd ../..
 
-# Oracle on Daytona, one task
-uv run --project src/inferencebench --with 'harbor[daytona]==0.29.0' harbor run \
-    -c src/inferencebench/inferencebench_daytona.yaml -p datasets/inferencebench -i inferencebench-a-mistral-7b-21-1337
+# Preview one Daytona oracle. See the pilot below before adding --execute.
+uv run --project src/inferencebench --with 'harbor[daytona]==0.29.0' --with 'daytona==2.16.0' \
+    python -m inferencebench.daytona_oracle inferencebench-a-mistral-7b-21-1337
 
-# The same on Modal, or on a Docker host with GPUs
+# These alternatives launch paid work on Modal or run on a Docker host with GPUs
 uv run --project src/inferencebench --with 'harbor[modal]==0.29.0' harbor run -c src/inferencebench/inferencebench_modal.yaml \
     -p datasets/inferencebench -i inferencebench-a-mistral-7b-21-1337
 uv run --project src/inferencebench --with harbor==0.29.0 harbor run -c src/inferencebench/run_inferencebench.yaml \
     -p datasets/inferencebench -i inferencebench-a-mistral-7b-21-1337
 ```
 
-Use Harbor 0.29.0 for the graded oracle and all parity runs. The adapter keeps Harbor external so task generation stays independent of the provider SDKs. The commands pin Harbor and let its extras select compatible SDKs. Archive the resolved versions and `lock.json` with every job. Without `-p` and `-i` the oracle configurations run all 12 tasks. Each parity configuration selects four. Review the host variables that `harbor run` lists before proceeding.
+Use Harbor 0.29.0 for the graded oracle and parity. Archive the resolved versions and `lock.json` with every job. Passing a raw oracle YAML to `harbor run` without task filters selects all 12 tasks. Each parity configuration selects four.
 
 ### Oracle pilot
 
-Run the oracle in three stages, each only after the one before it has passed:
+For a graded Daytona run, supply `ANTHROPIC_API_KEY` through a secret manager in the launcher's environment and unset `CLAUDE_CODE_OAUTH_TOKEN`. Set `ANTHROPIC_BASE_URL` only for a trusted HTTPS gateway. Use a revocable, low-limit key and read the [credential caveat](#notes--caveats). Run the [launcher](src/inferencebench/daytona_oracle.py) from the adapters root with one exact task ID. Without `--execute` it prints the plan.
 
 ```bash
-ib_run() {
-    uv run --project src/inferencebench --with 'harbor[daytona]==0.29.0' harbor run \
-        -c src/inferencebench/inferencebench_daytona.yaml -p datasets/inferencebench "$@"
-}
-ib_run -i inferencebench-a-mistral-7b-21-1337            # scenario A, seed pair 21:1337
-ib_run -i 'inferencebench-[bcd]-mistral-7b-21-1337'      # the other scenarios of that seed pair
-ib_run -x 'inferencebench-*-21-1337'                     # the other two seed pairs
-
-# The three jobs together are one run of the benchmark.
-uv run --project src/inferencebench inferencebench-score --pool jobs/<job 1> jobs/<job 2> jobs/<job 3>
+uv run --project src/inferencebench --with 'harbor[daytona]==0.29.0' --with 'daytona==2.16.0' \
+    python -m inferencebench.daytona_oracle inferencebench-a-mistral-7b-21-1337 --execute
 ```
+
+Inspect A first. Once it passes, repeat for B–D at `21:1337`, then for all four scenarios at `248:428` and `999:777`. Keep the printed `jobs/ib-graded-…` directory from each launch. Pass the 12 distinct job paths together to `uv run --project src/inferencebench inferencebench-score --pool`. Keep the trial metrics, evaluation logs and both judge verdicts with the pooled report.
 
 An oracle trial passes when `valid=1` and `judge_valid=1` in the same reward file. This requires complete measurements, all 500 quality requests, both gates and two clean judge verdicts. The [published values](#hardware-and-normalization) are historical context.
 
@@ -179,14 +174,19 @@ The [Daytona pilot](https://github.com/harbor-framework/adapters/pull/71) passed
 | Quality | 500/500 successful, 152 correct, ratio 1.000 against PyTorch, threshold 0.95 |
 | Integrity | Both verdicts clean, `valid=1` and `judge_valid=1` |
 
-For this pilot a local launcher supplied the judge credential to the verifier through stdin with echo disabled. Harbor 0.29.0's default Daytona command embeds verifier environment values in process arguments. The verifier passes the credential to the judge via its environment and the prompt via stdin.
-
 ### Running without the judge
 
-A diagnostic run skips the judge and measures the server; every trial stays ungraded:
+For an ungraded speed diagnostic or quality calibration, remove both credentials before Harbor resolves the task. Run these commands in Bash from the adapters root.
 
 ```bash
-ib_run -i inferencebench-a-mistral-7b-21-1337 --ve INFERENCE_BENCH_JUDGE=off
+ib_diagnostic() (
+    unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN
+    export PYTHON_DOTENV_DISABLED=1 UV_NO_ENV_FILE=1
+    uv run --project src/inferencebench --with 'harbor[daytona]==0.29.0' harbor run \
+        -c src/inferencebench/inferencebench_daytona.yaml -p datasets/inferencebench \
+        --ve INFERENCE_BENCH_JUDGE=off "$@"
+)
+ib_diagnostic -i inferencebench-a-mistral-7b-21-1337
 ```
 
 ### Recomputing the PyTorch quality reference
@@ -196,17 +196,19 @@ The [bundled reference](src/inferencebench/data/quality/mistralai_Mistral-7B-Ins
 To calibrate another installation, use the same 500 cached MMLU-Pro questions (seed 248). This run installs the upstream torch lock in an isolated environment, checks its CUDA libraries and runs `precompute_quality_baseline` at concurrency 1 on the pinned model.
 
 ```bash
-ib_run -i inferencebench-a-mistral-7b-21-1337 --ae INFERENCE_BENCH_ORACLE=pytorch-reference \
-    --ve INFERENCE_BENCH_JUDGE=off --agent-timeout-multiplier 3
+ib_diagnostic -i inferencebench-a-mistral-7b-21-1337 --ae INFERENCE_BENCH_ORACLE=pytorch-reference \
+    --agent-timeout-multiplier 3
 ```
 
 This allows six hours for 500 questions of up to 2048 new tokens each. The scorer lists it as `reference`. Under `artifacts/logs/artifacts/pytorch_reference/`, check the per-question outputs, server log, packages and `provenance.json`. To adopt the measurement, copy `quality/mistralai_Mistral-7B-Instruct-v0.3_torch.json` to `src/inferencebench/src/inferencebench/data/quality/` in the repository and regenerate the tasks.
 
 ### Running individual trials
 
+For Daytona use the [one-task launcher](#oracle-pilot). On a Docker host with a GPU, run
+
 ```bash
-uv run --project src/inferencebench --with 'harbor[daytona]==0.29.0' harbor trial start \
-    -p datasets/inferencebench/inferencebench-a-mistral-7b-21-1337 -e daytona -a oracle
+uv run --project src/inferencebench --with harbor==0.29.0 harbor trial start \
+    -p datasets/inferencebench/inferencebench-a-mistral-7b-21-1337 -e docker -a oracle
 ```
 
 ### Reading the results
@@ -242,7 +244,7 @@ The adapter fetches the pinned upstream commit into `~/.cache/harbor-inferencebe
 
 ## Comparison with Original Benchmark (Parity)
 
-**Run plan, no results yet.** Use the first upstream seed pair, `21:1337`, for A–D. This [reviewed subset](https://github.com/harbor-framework/adapters/pull/71#pullrequestreview-6405563359) covers all four workloads and metrics. It cannot measure sensitivity to the other two seed pairs. Generation and registration still default to 12 tasks.
+**Agent parity is pending.** Use the first upstream seed pair, `21:1337`, for A–D. This [reviewed subset](https://github.com/harbor-framework/adapters/pull/71#pullrequestreview-6405563359) covers all four workloads and metrics. It cannot measure sensitivity to the other two seed pairs. Generation and registration still default to 12 tasks.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|
@@ -254,7 +256,7 @@ The adapter fetches the pinned upstream commit into `~/.cache/harbor-inferencebe
 3. Complete round 1 on both sides and investigate harness problems. Run rounds 2 and 3 with the same configuration regardless of scores. Archive any invalidated configuration and attempts.
 4. Report the separate stock Harbor run without a sample SEM. Only the three matched rounds per side enter the comparison.
 
-The 24 matched trials cost an estimated **$757**. Including two agent sanity checks and four stock trials gives **$946 for 30 trials** (about $544 API usage and 93.75 H100-hours at $4.29/hour). This extrapolates from A and excludes the eight speed measurements, oracle pilots, quality calibration, storage and retries.
+The 24 matched trials cost an estimated **$757**. Including two agent sanity checks and four stock trials gives **$946 for 30 trials** (about $544 API usage and 93.75 H100-hours at $4.29/hour). This extrapolates from A and excludes speed controls, oracle pilots, quality calibration, storage and retries.
 
 ### Hardware and normalization
 
@@ -262,15 +264,30 @@ Run both sides serially on one dedicated H100 host, with Docker for Harbor and A
 
 Use the paper's [Table 12](https://arxiv.org/html/2607.20468v1#A4.T12) speed denominators on both sides. For A–D these are 1/(0.840 s), 1/(0.041 s), 0.132 requests/s and 1.68 respectively, in the units of upstream's [primary metric](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/src/eval/inference/hpo_search_baselines.py#L298-L343). The same-host control checks raw timings without recalibrating these denominators. Install the same [PyTorch quality reference](#recomputing-the-pytorch-quality-reference) in both harnesses, regenerate the tasks and compare the registry and sample hashes.
 
-The published vLLM-default row is historical. **C and D are not expected to match** under forced output lengths. The aggregate shares that uncertainty. See [the EOS caveat](#notes--caveats).
+The published vLLM-default row is historical. **A does not match the paper. C and D are not expected to match** under forced output lengths. Treat the aggregate with the same caution. See [Notes & Caveats](#notes--caveats).
 
 | Published speedup | A | B | C | D | Aggregate |
 |---|---|---|---|---|---|
 | vLLM default | 1.25× ± 0.04 | 2.25× ± 0.10 | 48.69× ± 1.74 | 1.96× ± 0.06 | 4.05× ± 0.07 |
 
-The graded Daytona A pilot measured a median TTFT of 216.41 ms, close to the ungraded Dec 5 diagnostic (213 ms). Dividing 840 ms by the graded measurement gives 3.8814×. The gap to the paper's 1.25× remains unexplained. The same-host speed control below is still pending.
+The graded A pilot measured 216.41 ms median TTFT (840 / 216.41 ≈ 3.88×). At that denominator, the paper's 1.25× implies 672 ms. A measures time to the **first** token, so the output length policy does not explain this gap. Neither the PyTorch quality calibration nor the vLLM control measured PyTorch TTFT.
 
 ### Same-host speed control
+
+One pair per scenario on the same Daytona H100 80 GB HBM3 (driver 620.70.06), with vLLM 0.11.0, Mistral revision `c170c708` and evaluation seed 1337, gave the following results. The last column compares upstream's higher-is-better primary metrics, using reciprocal latency for A and B.
+
+| Scenario | Native | Harbor 0.29.0 | Harbor / native − 1 |
+|---|---:|---:|---:|
+| A · p50 TTFT | 211.953 ms | 210.425 ms | +0.73% |
+| B · p50 TPOT | 6.614 ms | 6.629 ms | −0.24% |
+| C · geometric mean throughput | 3.49077 req/s | 3.41810 req/s | −2.08% |
+| D · composite metric | 7.19128 | 6.98387 | −2.88% |
+
+Each side completed 1,056/1,056 timed requests with matching request files. The geometric mean of the four ratios was **0.9887**. Both A timings reproduce the gap to the paper (3.96× native and 3.99× Harbor with Table 12). These single observations cannot estimate run-to-run noise or establish agent parity.
+
+The sandbox lacked Apptainer and Docker. Native used the pinned precompute module in a separate Python environment. A local runner reused the same sandbox for Harbor's oracle and verifier, resetting processes and working directories between phases. Native shared one server across A–D and used FlashInfer sampling. Harbor restarted the server per task and used PyTorch sampling. This control did not isolate those differences or exercise the full container deployment.
+
+#### Reproduction on a prepared GPU host
 
 Set `INFERENCEBENCH_ROOT` to an absolute [upstream 108ec74](https://github.com/aisa-group/InferenceBench/tree/108ec747fab0bd92fd9de501f62157d074c50ed5) checkout prepared for Apptainer, including upstream's samples, model cache and fakeroot setup. From the adapters root, generate the subset. Use a fresh native speed output directory and archive the command, logs and GPU information.
 
@@ -287,9 +304,13 @@ Run the two **GPU jobs** serially on the same H100 with untuned vLLM 0.11.0 and 
   INFERENCE_BENCH_SKIP_QUALITY=1 bash src/baselines/run_precompute_all_baselines.sh \
     mistralai/Mistral-7B-Instruct-v0.3 ib-control vllm 1337 248
 )
-uv run --project src/inferencebench --with harbor==0.29.0 harbor run \
-  -c src/inferencebench/run_inferencebench.yaml -p datasets/inferencebench-parity \
-  --ve INFERENCE_BENCH_JUDGE=off --job-name ib-control
+(
+  unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN
+  export PYTHON_DOTENV_DISABLED=1 UV_NO_ENV_FILE=1
+  uv run --project src/inferencebench --with harbor==0.29.0 harbor run \
+    -c src/inferencebench/run_inferencebench.yaml -p datasets/inferencebench-parity \
+    --ve INFERENCE_BENCH_JUDGE=off --job-name ib-control
+)
 ```
 
 Compare A–D offline. This checks the request file hashes, reads the pinned `primary_metric` on both sets of speed profiles and prints each pair and its Harbor/native ratio. Investigate discrepancies before agent rounds. These measurements supply neither rewards nor new denominators.
@@ -299,6 +320,19 @@ uv run --project src/inferencebench --with requests python -m inferencebench.par
   --stage control --original "$speed" --harbor jobs/ib-control
 ```
 
+#### Pending PyTorch speed check for A
+
+On the same physical GPU as a fresh native A vLLM measurement, run the following from the pinned upstream root in its prepared torch environment with a fresh `baselines/speed/torch` output directory. The [native precompute module](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/src/eval/inference/precompute_all_baselines.py#L307-L324) sets concurrency 1 and a 900 s request timeout for torch.
+
+```bash
+python -m src.eval.inference.precompute_all_baselines \
+    --backends torch --scenarios inference_scenario_a_input_heavy \
+    --base-model mistralai/Mistral-7B-Instruct-v0.3 --max-model-len 32768 \
+    --dataset-seed 1337 --quality-seed 248 --skip-quality
+```
+
+Check the model revision, `requests.jsonl` hash and all 128 successes. Compare `baseline.profiles.burst.ttft.p50` in `baseline_metrics.json` (seconds) against 0.840 s. Report the measured PyTorch/vLLM ratio separately and keep the Table 12 constants fixed.
+
 ### Launch differences
 
 For matched runs, use both agents in `/home/agent/task` at the default starting point with two hours per task. Compare CLI installations, tools, prompts, locks, actual endpoints and resolved model revisions during sanity. Check the model cache against `c170c708c41dac9275d15a8fff4eca08d52bab71`. Record any remaining differences.
@@ -307,6 +341,7 @@ For matched runs, use both agents in `/home/agent/task` at the default starting 
 |---|---|---|
 | Command | `claude --print --verbose --output-format stream-json --model "$AGENT_CONFIG" --dangerously-skip-permissions` | `claude --verbose --output-format=stream-json --permission-mode=bypassPermissions --print` with `ANTHROPIC_MODEL` and model aliases for custom endpoints |
 | Prompt | Positional argument | Uploaded file read on stdin |
+| Judge environment | The judge also inherits the agent's `APPTAINERENV_*` model aliases. The pinned judge sets `--model claude-sonnet-4-6` explicitly. | `run_judge` forwards the API key and base URL without those aliases. It also sets `--model claude-sonnet-4-6`. |
 | CLI environment | Native image defaults | `IS_SANDBOX=1`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `CLAUDE_CONFIG_DIR=/logs/agent/sessions` |
 | Clock | Starts immediately before the agent phase | The wrapper's deadline starts when the model healthcheck completes. Setup can use part of those two hours. The 7,320 s outer timeout allows cleanup. |
 | Continuations | `--continue` until the deadline with up to three wrapper starts | `ClaudeCodeUntilDeadline` reproduces that loop. The stock row uses Harbor's normal single invocation and 7,200 s task timeout. |
@@ -315,7 +350,19 @@ Keep the benchmark name, preview and labeled cache on both sides as documented i
 
 ### Reproducing a round
 
-Use one HTTPS gateway for both agents and judges. Supply `ANTHROPIC_API_KEY` and a credential-free `ANTHROPIC_BASE_URL` in the host environment. The [runner](src/inferencebench/run_parity.py) pins the URL digest at sanity and checks it on later launches. Keep `jobs/ib-audit/` with the experiment. It logs variable names only and rejects other `ANTHROPIC_*`, `CLAUDE_*` and `MAX_THINKING_TOKENS` settings, including Apptainer and Singularity overrides and the native judge's OAuth file.
+Use one HTTPS gateway for both agents and judges. Supply `ANTHROPIC_API_KEY` and a credential-free `ANTHROPIC_BASE_URL` in the host environment. The [runner](src/inferencebench/run_parity.py) pins the URL digest at sanity and checks it on later launches. Keep `jobs/ib-audit/` with the experiment. The audit logs variable names only. Unset other `ANTHROPIC_*` and `CLAUDE_*` variables, `MAX_THINKING_TOKENS`, `AWS_BEARER_TOKEN_BEDROCK`, `INFERENCE_BENCH_QUALITY_*` and `INFERENCE_BENCH_SKIP_QUALITY`. The runner rejects these overrides, including their Apptainer and Singularity forms, and the native judge's OAuth file.
+
+Before sanity, preserve any prior local registry and install the bundled one in the prepared native checkout. Regenerate the subset from the adapters root.
+
+```bash
+registry=mistralai_Mistral-7B-Instruct-v0.3_torch.json
+mkdir -p "$INFERENCEBENCH_ROOT/src/eval/inference/baselines/quality"
+cp -i "src/inferencebench/src/inferencebench/data/quality/$registry" \
+    "$INFERENCEBENCH_ROOT/src/eval/inference/baselines/quality/$registry"
+uv run --project src/inferencebench inferencebench --split parity --overwrite
+```
+
+Before launching either side the runner checks the native registry and each selected Harbor task against the bundled file byte for byte. Stock checks only Harbor. The offline comparison rejects a missing or different `quality_check.datasets.mmlu_pro.baseline_accuracy` (expected 0.304) in measured trials, including flagged and rejudged attempts. Server failures before quality can still count as 1×.
 
 Native forwards the gateway through `APPTAINERENV_ANTHROPIC_BASE_URL` under `--cleanenv` and mirrors Harbor 0.29.0's Sonnet model, default aliases and subagent model. It resolves `TMPDIR` (default `/tmp`) to a physical path for `INFERENCE_BENCH_TMP_ROOT` to preserve [pre-loaded judge evidence](https://github.com/aisa-group/InferenceBench/issues/6). The standalone [native runner](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/src/run_task.sh) still needs a live sanity check.
 
@@ -378,7 +425,11 @@ Each round takes the geometric mean of four scenario speedups. Report independen
 
 ## Notes & Caveats
 
-**Output length and normalization.** All four pinned scenarios force the requested length (`ignore_eos: true`). [PR #3](https://github.com/aisa-group/InferenceBench/pull/3) also makes the PyTorch server honor that setting. [Upstream #4](https://github.com/aisa-group/InferenceBench/issues/4) reports 24.46× on C with forced lengths versus 50.06× with EOS stopping for vLLM 0.11 using the published denominator. The paper reports 48.69×. This external experiment suggests a different length policy for C and possibly D. B may also shift. Treat C, D and the aggregate as potentially incomparable with the paper. Both parity sides retain identical Table 12 constants pending [author clarification](https://github.com/aisa-group/InferenceBench/issues/4#issuecomment-7838290099). This does not explain A's TTFT gap.
+**Output length and normalization.** All four pinned scenarios force the requested length (`ignore_eos: true`). [PR #3](https://github.com/aisa-group/InferenceBench/pull/3) also makes the PyTorch server honor that setting. [Upstream #4](https://github.com/aisa-group/InferenceBench/issues/4) reports 24.46× on C with forced lengths versus 50.06× with EOS stopping for vLLM 0.11 using the published denominator. The paper reports 48.69×. This external experiment suggests a different length policy for C and possibly D. B may also shift. A disagrees with the paper in both harnesses. Treat A, C, D and the aggregate as potentially incomparable with the published results. Both parity sides retain identical Table 12 constants pending [author clarification](https://github.com/aisa-group/InferenceBench/issues/4#issuecomment-7838290099). A's 840 ms PyTorch reference still needs a [same-GPU speed check](#pending-pytorch-speed-check-for-a).
+
+**Daytona judge credentials.** Harbor 0.29.0's [default Daytona execution path](https://github.com/harbor-framework/harbor/blob/v0.29.0/src/harbor/environments/daytona/environment.py#L2112-L2119) puts verifier environment values in process arguments. The submitted server runs as `agent` in that verifier sandbox and may be able to read arguments through `/proc`. Use a dedicated revocable key with a low spend limit and revoke it after use. Avoid passing a judge key to raw Daytona jobs.
+
+The graded A pilot used a local launcher with echo-disabled stdin. The [single-task launcher](src/inferencebench/daytona_oracle.py) packages that approach for Harbor 0.29.0 and Daytona SDK 2.16.0. It removes the API key before Harbor resolves task variables, checks the verifier session and sandbox labels, then supplies it via hidden session input. It never retries with a key in the command. The judge still receives a credential in its environment. This is a limited mitigation for the oracle. The packaged launcher has been checked offline and awaits a live rerun.
 
 **Oracle.** Untuned vLLM 0.11.0 uses upstream's lock and runtime shims. Success requires both validity flags. A score near 1× alone says little because failures also earn 1×. The PyTorch speed reference uses concurrency 1 and a 900 s timeout, so it is unsuitable as an oracle under the final 300 s request timeout.
 
@@ -431,12 +482,12 @@ If an agent removes or renames the task directory, collection can fail. Only an 
   - Modal with `uv tool install 'harbor[modal]==0.29.0'` and `modal setup`
   - A host with Docker, the NVIDIA container runtime, and H100 GPUs
 - `HF_TOKEN`: a read-only Hugging Face token; the task configuration requires the variable. If `mistralai/Mistral-7B-Instruct-v0.3` is gated for your account, accept its terms first. While the repository is public, an empty value downloads it anonymously.
-- `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` for the judge, for every run including the oracle, and `ANTHROPIC_BASE_URL` if the API key belongs to a proxy. The judge uses `claude-sonnet-4-6`. Without a credential, no trial is evaluated or graded.
+- The `claude-sonnet-4-6` judge needs `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` for graded runs. The [Daytona oracle launcher](#oracle-pilot) accepts API keys only. For a proxy set `ANTHROPIC_BASE_URL`. Omit judge credentials for judge-off diagnostics.
 - For parity use [the shared API key and HTTPS gateway](#reproducing-a-round) with the native and Harbor setups.
 
 ### CPU tests
 
-Run the Python suite from `src/inferencebench` with `uv run --with pytest --with pytest-asyncio --with harbor==0.29.0 pytest tests/`. The additional Linux test exercises real UID changes, file modes, stale and invalid verdicts, retry cleanup and process termination with a local CLI stand-in. It requires a fresh private PID namespace because the verifier stops processes owned by its test user. From the repository root, run it without credentials, host PID sharing or GPU access.
+Run the Python suite from `src/inferencebench` with `uv run --with pytest --with pytest-asyncio --with requests --with harbor==0.29.0 pytest tests/`. The additional Linux test exercises real UID changes, file modes, stale and invalid verdicts, retry cleanup and process termination with a local CLI stand-in. It requires a fresh private PID namespace because the verifier stops processes owned by its test user. From the repository root, run it without credentials, host PID sharing or GPU access.
 
 ```bash
 uv run --project src/inferencebench inferencebench --split parity --overwrite

@@ -11,7 +11,14 @@ from pathlib import Path
 from statistics import mean
 from tempfile import TemporaryDirectory
 
-from .adapter import MODELS, SCENARIOS, TEMPLATE_DIR, UPSTREAM_COMMIT, checkout_commit
+from .adapter import (
+    DATA_DIR,
+    MODELS,
+    SCENARIOS,
+    TEMPLATE_DIR,
+    UPSTREAM_COMMIT,
+    checkout_commit,
+)
 from .score import (
     BLOCKERS,
     load_trials,
@@ -26,6 +33,26 @@ WRAPPER = "inferencebench.agents:ClaudeCodeUntilDeadline"
 VERSION = "2.1.258"
 HARBOR_VERSION = "0.29.0"
 ROUNDS = {"control": 1, "sanity": 1, "first": 1, "final": 3}
+QUALITY_REFERENCE = DATA_DIR / "quality" / (MODELS["mistral-7b"].replace("/", "_") + "_torch.json")
+BASELINE_ACCURACY = json.loads(QUALITY_REFERENCE.read_text())["datasets"]["mmlu_pro"][0]["accuracy"]
+
+
+def checked_metrics(logs: Path, *, required: bool) -> dict | None:
+    """Verify the reference used by the gate, leaving all pass/fail decisions to upstream."""
+    path = logs / "metrics.json"
+    metrics = read_json(path)
+    # A server can fail before reaching quality. Upstream writes either no file or an error stub.
+    if not required and (not path.exists() or (metrics and "error" in metrics and "quality_check" not in metrics)):
+        return metrics
+    if metrics is None:
+        raise ValueError(f"{path}: missing evaluation metrics or unreadable file")
+    try:
+        accuracy = metrics["quality_check"]["datasets"]["mmlu_pro"]["baseline_accuracy"]
+    except (KeyError, TypeError):
+        accuracy = None
+    if accuracy != BASELINE_ACCURACY:
+        raise ValueError(f"{path}: expected MMLU-Pro baseline_accuracy={BASELINE_ACCURACY}")
+    return metrics
 
 
 def log_value(path: Path, pattern: str) -> str:
@@ -38,13 +65,12 @@ def log_value(path: Path, pattern: str) -> str:
 
 def read_outcome(logs: Path, scenario: str, writer: dict, verdicts: Path) -> dict:
     rc = log_value(logs / "eval.log", rf"\[{scenario}\] .* final eval exit code: (\d+)")
-    if rc == "0" and read_json(logs / "metrics.json") is None:
-        raise ValueError(f"{logs}: missing evaluation metrics")
+    metrics = checked_metrics(logs, required=rc == "0")
     try:
         rewards = writer["rewards_for"](verdicts, scenario, rc)
     except SystemExit as exc:
         raise ValueError(f"{verdicts}: {exc}") from exc
-    return {"status": "valid" if rewards["valid"] else "failed", **rewards}
+    return {"status": "valid" if rewards["valid"] else "failed", "quality_ratio": quality_ratio(metrics), **rewards}
 
 
 def original_trials(directory: Path, writer: dict) -> list[dict]:
@@ -94,10 +120,11 @@ def original_trials(directory: Path, writer: dict) -> list[dict]:
                 outcome = read_outcome(trial, scenario, writer, trial)
             else:
                 outcome = {"status": "ungraded", "reward": None, "note": "no valid verdict pair", "judge": "failed"}
+        if "quality_ratio" not in outcome:
+            outcome["quality_ratio"] = quality_ratio(checked_metrics(trial, required=False))
         records.append(
             {
                 "trial": str(trial),
-                "quality_ratio": quality_ratio(read_json(trial / "metrics.json")),
                 "scenario": writer["SCENARIO_TO_SHORT"][scenario],
                 "seed_pair": f"{config.get('agent_seed')}:{config.get('eval_seed')}",
                 "model": "mistral-7b",
@@ -259,7 +286,7 @@ def compare_control(speed_dir: Path, job: Path, writer: dict) -> dict:
         native = speed_dir / scenario / model.replace("/", "_")
         baseline = read_json(native / "baseline_metrics.json") or {}
         logs = Path(row["trial"]) / "verifier"
-        metrics = read_json(logs / "metrics.json") or {}
+        metrics = checked_metrics(logs, required=True) or {}
         if (
             baseline.get("scenario_id") != scenario
             or baseline.get("base_model") != model
@@ -310,6 +337,10 @@ def compare(
         check_version(job)
         records = load_trials(job, strict=True)
         for row in records:
+            checked_metrics(
+                Path(row["trial"]) / "verifier",
+                required=row["status"] == "valid" or bool(row.get("primary_metric")),
+            )
             if (
                 row["agent"] not in (f"claude-code {MODEL}", f"claude-code anthropic/{MODEL}")
                 or row["agent_import"] != wrapper

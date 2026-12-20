@@ -16,8 +16,8 @@ def host(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     for key in list(os.environ):
         if (
-            key.startswith(("CLAUDE_", "ANTHROPIC_", "APPTAINERENV_", "SINGULARITYENV_"))
-            or key == "MAX_THINKING_TOKENS"
+            key.startswith(("CLAUDE_", "ANTHROPIC_", "APPTAINERENV_", "SINGULARITYENV_", "INFERENCE_BENCH_"))
+            or key in ("MAX_THINKING_TOKENS", "AWS_BEARER_TOKEN_BEDROCK")
         ):
             monkeypatch.delenv(key)
     alias = tmp_path / "scratch"
@@ -26,7 +26,46 @@ def host(tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture-key")
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://endpoint.invalid/fixture")
     monkeypatch.setattr(run_parity, "prepared_checkout", lambda: tmp_path)
+    for side in ("native", *parity.SCENARIOS):
+        path = reference(tmp_path, side)
+        path.parent.mkdir(parents=True)
+        path.write_bytes(parity.QUALITY_REFERENCE.read_bytes())
     return tmp_path
+
+
+def reference(root, side):
+    base = root / "src/eval/inference" if side == "native" else (
+        root / f"datasets/inferencebench-parity/inferencebench-{side}-mistral-7b-21-1337/environment/inference_eval"
+    )
+    return base / "baselines/quality" / parity.QUALITY_REFERENCE.name
+
+
+@pytest.mark.parametrize("stage, side", [("sanity", "native"), ("sanity", "a"), ("1", "d"), ("stock", "b")])
+@pytest.mark.parametrize("missing", [True, False])
+def test_reference_must_match_before_either_launch(host, monkeypatch, stage, side, missing):
+    assert parity.BASELINE_ACCURACY == 152 / 500
+    path = reference(host, side)
+    if missing:
+        path.unlink()
+    else:
+        data = json.loads(path.read_text())
+        data["datasets"]["mmlu_pro"][0]["accuracy"] = 128 / 500
+        path.write_text(json.dumps(data))
+    run_parity.launch_env(host, "sanity")
+    launch = Mock()
+    monkeypatch.setattr(subprocess, "run", launch)
+    with pytest.raises(ValueError, match="PyTorch quality reference"):
+        run_parity.run_round(stage, True)
+    launch.assert_not_called()
+    assert not (host / "results").exists()
+
+
+def test_check_only_selected_registries(host):
+    reference(host, "d").unlink()
+    run_parity.check_references(host, "sanity")
+    reference(host, "d").write_bytes(parity.QUALITY_REFERENCE.read_bytes())
+    reference(host, "native").unlink()
+    run_parity.check_references(host, "stock")
 
 
 @pytest.mark.parametrize(
@@ -37,6 +76,14 @@ def host(tmp_path, monkeypatch):
         "CLAUDE_CODE_EFFORT_LEVEL",
         "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING",
         "MAX_THINKING_TOKENS",
+        "AWS_BEARER_TOKEN_BEDROCK",
+        "APPTAINERENV_AWS_BEARER_TOKEN_BEDROCK",
+        "SINGULARITYENV_AWS_BEARER_TOKEN_BEDROCK",
+        "INFERENCE_BENCH_QUALITY_BASELINE_REGISTRY",
+        "APPTAINERENV_INFERENCE_BENCH_QUALITY_BASELINE_BACKEND",
+        "SINGULARITYENV_INFERENCE_BENCH_QUALITY_MMLUPRO_SAMPLES_FILE",
+        "INFERENCE_BENCH_SKIP_QUALITY",
+        "INFERENCE_BENCH_QUALITY_TAU",
         "CLAUDE_CODE_OAUTH_TOKEN",
         "ANTHROPIC_AUTH_TOKEN",
         "APPTAINERENV_ANTHROPIC_BASE_URL",

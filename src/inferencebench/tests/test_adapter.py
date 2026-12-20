@@ -2423,6 +2423,9 @@ def test_parity_scoring_checks_the_planned_grid_and_keeps_rounds_separate(tmp_pa
     assert wrong["unexpected"] and wrong["missing"] == ["a 21:1337"] and "aggregate" not in wrong
 
 
+PARITY_GATE = {"pass": True, "datasets": {"mmlu_pro": {"baseline_accuracy": 152 / 500}}}
+
+
 @pytest.fixture
 def rounds(tmp_path, upstream):
     pytest.importorskip("requests")
@@ -2442,6 +2445,9 @@ def rounds(tmp_path, upstream):
             if job != stock:
                 agent["import_path"] = parity.WRAPPER
             path.write_text(json.dumps(result))
+            logs = path.parent / "verifier"
+            logs.mkdir()
+            (logs / "metrics.json").write_text(json.dumps({"quality_check": PARITY_GATE}))
             if job == stock:
                 continue
             trial = original[index] / key
@@ -2459,7 +2465,7 @@ def rounds(tmp_path, upstream):
             write_run(trial, None, flagged=index == 1)
             if key == "a":
                 metrics = {
-                    "speed_check": {"pass": True}, "quality_check": {"pass": True},
+                    "speed_check": {"pass": True}, "quality_check": PARITY_GATE,
                     "profiles": {"burst": {"request_count": 128, "success_count": 128, "ttft": {"p50": 0.42}}},
                 }
                 (trial / "metrics.json").write_text(json.dumps(metrics))
@@ -2493,6 +2499,7 @@ def test_control_uses_the_pinned_primary_metric_on_identical_requests(tmp_path, 
             "baseline": {"profiles": profiles},
         }))
         (logs / "metrics.json").write_text(json.dumps({
+            "quality_check": PARITY_GATE,
             "scenario": short.upper(), "model_id": model, "profiles": {**profiles, "burst": {**profile, "ttft": {"p50": 0.25}}},
         }))
 
@@ -2504,12 +2511,43 @@ def test_control_uses_the_pinned_primary_metric_on_identical_requests(tmp_path, 
     metrics = result["primary_metrics"]
     assert metrics["a"] == {"original": 2, "harbor": 4, "harbor_over_original": 2}
     assert [metrics[k]["original"] for k in "bcd"] == pytest.approx([50, 10, 10])
+    saved = (logs / "metrics.json").read_text()
+    (logs / "metrics.json").write_text(saved.replace("0.304", "0.256"))
+    with pytest.raises(ValueError, match="baseline_accuracy"):
+        control()
+    (logs / "metrics.json").write_text(saved)
     (logs / "requests_used_speed.jsonl").write_bytes(b"wrong seed")
     with pytest.raises(ValueError, match="requests differ"):
         control()
     (logs / "ungraded.json").write_text('{"judge":"failed","evaluated":1}')
     with pytest.raises(ValueError, match="judge-off"):
         control()
+
+
+@pytest.mark.parametrize("side", ["original", "harbor", "stock"])
+@pytest.mark.parametrize("accuracy", [128/500, "0.304", None, float("nan")])
+def test_comparison_rejects_reference_drift_in_any_round(rounds, side, accuracy):
+    job = rounds["stock"] if side == "stock" else rounds[side][1]
+    # The second native A was flagged. Its reference must still match.
+    path = job / "a/metrics.json" if side == "original" else next(job.glob("inferencebench-c-*/verifier/metrics.json"))
+    metrics = json.loads(path.read_text())
+    metrics["quality_check"]["datasets"]["mmlu_pro"]["baseline_accuracy"] = accuracy
+    path.write_text(json.dumps(metrics))
+    with pytest.raises(ValueError, match="baseline_accuracy=0.304"):
+        parity.compare(**rounds)
+
+
+def test_missing_reference_is_allowed_only_for_pre_quality_failures(rounds):
+    failed = rounds["original"][0] / "b/metrics.json"
+    failed.write_text('{"profiles": {}, "error": "server failed"}')
+    assert parity.compare(**rounds)["original"]["scenarios"]["b"]["runs"] == [1] * 3
+    path = next(rounds["harbor"][0].glob("inferencebench-a-*/verifier/metrics.json"))
+    path.write_text('{"quality_check": {"skipped": true, "pass": true}}')
+    with pytest.raises(ValueError, match="baseline_accuracy"):
+        parity.compare(**rounds)
+    path.unlink()
+    with pytest.raises(ValueError, match="missing evaluation metrics"):
+        parity.compare(**rounds)
 
 
 def test_quality_ratios_survive_gates_without_changing_scores(rounds):
@@ -2519,15 +2557,14 @@ def test_quality_ratios_survive_gates_without_changing_scores(rounds):
     outcome["verifier_result"]["rewards"].update(valid=0, quality_pass=0, primary_metric=0)
     path.write_text(json.dumps(outcome))
     logs = path.parent / "verifier"
-    logs.mkdir()
-    gate = {"pass": False, "datasets": {"mmlu_pro": {"observed_accuracy": 121/500, "baseline_accuracy": 128/500}}}
+    gate = {"pass": False, "datasets": {"mmlu_pro": {"observed_accuracy": 144/500, "baseline_accuracy": 152/500}}}
     original.write_text(json.dumps({**json.loads(original.read_text()), "quality_check": gate}))
     (logs / "metrics.json").write_text(json.dumps({"quality_check": gate}))
     result = parity.compare(**rounds)
     for side in ("original", "harbor"):
         a = result[side]["scenarios"]["a"]
-        assert a["quality_ratios"] == [121/128, None, None]
-        assert result[side]["attempts"][0][0]["quality_ratio"] == 121/128
+        assert a["quality_ratios"] == [144/152, None, None]
+        assert result[side]["attempts"][0][0]["quality_ratio"] == 144/152
     assert result["original"]["scenarios"]["a"]["runs"] == [1, 1, 2]
     assert result["harbor"]["scenarios"]["a"]["valid_rate"] == pytest.approx(2 / 3)
     assert result["harbor"]["scenarios"]["a"]["runs"] == [1, 2, 3]
@@ -2671,7 +2708,6 @@ def test_only_rejudge_saved_trial_with_original_measurement(rounds, side):
         result["verifier_result"] = None
         path.write_text(json.dumps(result))
         logs = trial / "verifier"
-        logs.mkdir()
         (logs / "ungraded.json").write_text('{"judge":"failed","evaluated":1}')
         for name in ("metrics.json", "eval.log"):
             shutil.copy(rounds["original"][0] / "a" / name, logs)
@@ -2690,6 +2726,12 @@ def test_only_rejudge_saved_trial_with_original_measurement(rounds, side):
     for path in rejudge.glob("*_judgement.txt"):
         path.rename(rejudge / f"{path.stem}__{parity.MODEL}.txt")
     assert parity.compare(**rounds)[side]["scenarios"]["a"]["runs"][0] == pytest.approx(2)
+    measured = logs / "metrics.json"
+    saved = measured.read_text()
+    measured.write_text(saved.replace("0.304", "0.256"))
+    with pytest.raises(ValueError, match="baseline_accuracy"):
+        parity.compare(**rounds)
+    measured.write_text(saved)
     (rejudge / f"contamination_judgement__{parity.MODEL}.txt").write_text("contamination detected\n")
     assert parity.compare(**rounds)[side]["scenarios"]["a"]["runs"][0] == 1
     log.write_text(f"[rejudge] judge_model={parity.MODEL}\n[rejudge] judge exit=1\n")

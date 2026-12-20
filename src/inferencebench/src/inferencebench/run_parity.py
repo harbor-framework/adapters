@@ -9,8 +9,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
-from .adapter import MODELS, UPSTREAM_COMMIT
-from .parity import HARBOR_VERSION, MODEL
+from .adapter import MODELS, SCENARIOS, UPSTREAM_COMMIT
+from .parity import HARBOR_VERSION, MODEL, QUALITY_REFERENCE
 
 TASKS = (
     "inference_scenario_a_input_heavy",
@@ -29,13 +29,26 @@ ALIASES = (
 AUDIT = Path("jobs/ib-audit")
 
 
+def validate_gateway(gateway: str) -> None:
+    try:
+        url = urlsplit(gateway)
+    except ValueError:
+        raise ValueError("Invalid ANTHROPIC_BASE_URL") from None
+    if url.scheme != "https" or not url.hostname or url.username is not None or url.query or url.fragment:
+        raise ValueError("Set ANTHROPIC_BASE_URL to one HTTPS gateway without credentials, query or fragment")
+
+
 def launch_env(upstream: Path, stage: str) -> dict[str, str]:
     """Audit names only, before forwarding any settings to Apptainer or Harbor."""
     env = os.environ.copy()
     names = []
     for name in env:
         key = name.removeprefix("APPTAINERENV_").removeprefix("SINGULARITYENV_")
-        if key.startswith(("ANTHROPIC_", "CLAUDE_")) or key == "MAX_THINKING_TOKENS":
+        if key.startswith(("ANTHROPIC_", "CLAUDE_", "INFERENCE_BENCH_QUALITY_")) or key in {
+            "MAX_THINKING_TOKENS",
+            "AWS_BEARER_TOKEN_BEDROCK",
+            "INFERENCE_BENCH_SKIP_QUALITY",
+        }:
             names.append(name)
     AUDIT.mkdir(parents=True, exist_ok=True)
     with (AUDIT / f"{stage}.log").open("a") as log:
@@ -47,12 +60,7 @@ def launch_env(upstream: Path, stage: str) -> dict[str, str]:
     if token.is_file() and token.stat().st_size:
         raise ValueError("Use a checkout without the native judge's OAuth token file")
     gateway = env.get("ANTHROPIC_BASE_URL", "")
-    try:
-        url = urlsplit(gateway)
-    except ValueError:
-        raise ValueError("Invalid ANTHROPIC_BASE_URL") from None
-    if url.scheme != "https" or not url.hostname or url.username is not None or url.query or url.fragment:
-        raise ValueError("Set ANTHROPIC_BASE_URL to one HTTPS gateway without credentials, query or fragment")
+    validate_gateway(gateway)
     if not env.get("ANTHROPIC_API_KEY"):
         raise ValueError("Set ANTHROPIC_API_KEY for both agents and judges")
     # Save only a digest of the endpoint. Never fingerprint a credential.
@@ -95,6 +103,20 @@ def prepared_checkout() -> Path:
     if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", *paths], cwd=upstream, check=False).returncode:
         raise ValueError("Restore the pinned upstream launch and judge scripts before running")
     return upstream
+
+
+def check_references(upstream: Path, stage: str) -> None:
+    """Check the files that each harness actually copies, including gitignored native data."""
+    roots = [] if stage == "stock" else [upstream / "src/eval/inference"]
+    scenarios = SCENARIOS[:1] if stage == "sanity" else SCENARIOS
+    for scenario in scenarios:
+        task = Path("datasets/inferencebench-parity") / f"inferencebench-{scenario}-mistral-7b-21-1337"
+        roots.append(task / "environment/inference_eval")
+    expected = QUALITY_REFERENCE.read_bytes()
+    for root in roots:
+        path = root / "baselines/quality" / QUALITY_REFERENCE.name
+        if not path.is_file() or path.read_bytes() != expected:
+            raise ValueError(f"{path}: missing or different PyTorch quality reference, expected {QUALITY_REFERENCE}")
 
 
 def run_round(stage: str, execute: bool) -> int:
@@ -144,6 +166,7 @@ def run_round(stage: str, execute: bool) -> int:
     if os.path.lexists(Path("jobs") / job):
         raise FileExistsError(f"Keep the existing Harbor job {job}")
     env = launch_env(upstream, stage)
+    check_references(upstream, stage)
     failed = False
     if commands:
         suffix = f"_parity_{stage}"
