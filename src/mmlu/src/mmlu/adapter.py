@@ -153,7 +153,7 @@ def write_json(path, value):
 
 
 def write_dataset(path, selection, records):
-    dataset = DatasetInfo(name=f"mmlu/mmlu-{selection}", description=f"English MMLU {selection} tasks.",
+    dataset = DatasetInfo(name="mmlu/mmlu-test", description=f"English MMLU {selection} tasks.",
                           license="MIT", keywords=["mmlu", "multiple-choice", "agent-evaluation"])
     tasks = [DatasetTaskRef(name=record["registry_name"], digest=record["task_digest"]) for record in records]
     path.write_text(DatasetManifest(dataset=dataset, tasks=tasks).to_toml(), encoding="utf-8")

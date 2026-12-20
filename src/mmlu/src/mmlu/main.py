@@ -43,11 +43,15 @@ def main():
         options = ["build", *options]
     parser = cli()
     args = parser.parse_args(options)
+    if args.task_ids:
+        args.task_ids = [item.strip().removeprefix("mmlu/") for group in args.task_ids for item in group.split(",")]
+        if not all(args.task_ids):
+            parser.error("Empty task ID")
     if args.command == "build":
         if args.limit is not None and args.limit < 1:
             parser.error("--limit must be positive")
         if args.split == "parity" and args.task_ids is None:
-            if args.coverage or args.limit is not None:
+            if args.coverage:
                 parser.error("--split parity uses the frozen task IDs or an explicit --task-ids list")
             args.task_ids = PARITY_IDS.read_text(encoding="utf-8").splitlines()
         result = build(args.source, args.output_dir.absolute(), limit=args.limit, task_ids=args.task_ids,

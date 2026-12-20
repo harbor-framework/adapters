@@ -3,31 +3,33 @@
     "adapter_name": "mmlu",
     "agent": "mmlu-answer-replay@0.1.0",
     "model": "gpt-4.1-mini-2025-04-14",
-    "date": "2026-12-18",
+    "date": "2026-12-20",
     "adapted_benchmark_size": 14042,
     "parity_benchmark_size": 570,
     "number_of_runs": 3,
-    "notes": "Preliminary WIP comparison pending maintainer agreement. Two independent zero-shot requests per task with identical prompts, temperature 0 and a four-token completion limit. The second response was scored by the native Harbor 0.27.0 verifier after answer replay. This protocol differs from the original five-shot likelihood evaluator. Frozen panel of 570 tasks per round. Retained 3,403 responses from November 27 and recovered 17 missing responses on December 18. See evidence/inference.csv and evidence/native.csv. Scores are percentage points with sample SEM. See REPRODUCE.md and verify_parity.py for exact request reconstruction and score checks.",
-    "original_parity_repo": "https://github.com/stein-wang0226/harbor-benchmark-adapters-source/tree/parity-20261219/src/mmlu",
+    "notes": "Three independent paired rounds on the fixed test panel. No tools, temperature 0, four tokens and zero-shot generation. The second response was submitted via native Harbor 0.30.0 answer replay. Scores are percentages with sample SEM. CLI smoke checks are separate. See REPRODUCE.md for version boundaries and access.",
+    "original_parity_repo": "https://github.com/stein-wang0226/adapters/tree/codex/mmlu-wip/src/mmlu",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/163"
     ],
     "dataset_pr": null,
-    "parity_pr": null,
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/390"
+    ],
     "metrics": [
       {
         "benchmark_name": "MMLU English (matched zero-shot generation)",
         "metric": "accuracy_percent",
-        "original": "77.84 ± 0.31",
+        "original": "78.95 ± 0.00",
         "original_runs": [
-          77.36842105263158,
-          77.71929824561404,
-          78.42105263157895
-        ],
-        "harbor": "78.54 ± 0.41",
-        "harbor_runs": [
-          77.71929824561404,
           78.94736842105263,
+          78.94736842105263,
+          78.94736842105263
+        ],
+        "harbor": "78.60 ± 0.18",
+        "harbor_runs": [
+          78.42105263157895,
+          78.42105263157895,
           78.94736842105263
         ]
       }

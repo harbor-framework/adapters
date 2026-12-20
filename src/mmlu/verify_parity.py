@@ -1,7 +1,6 @@
 """Reconstruct paired request bytes and verify the published measurements offline."""
 
 import argparse
-import csv
 import hashlib
 import json
 import statistics
@@ -29,24 +28,44 @@ def request(text):
     return json.dumps(body, sort_keys=True).encode()
 
 
-def rows(name):
-    with (ROOT / "evidence" / name).open(encoding="utf-8", newline="") as stream:
-        return list(csv.DictReader(stream))
+def check_native(row):
+    trial = row["native"]
+    result = trial["result"]
+    assert result["exception_info"] is None
+    assert result["verifier_environment_mode"] == "separate"
+    assert result["task_name"].split("/")[-1] == row["task"]
+    assert trial["lock"]["task"]["digest"] == row["request"]["task_digest"]
+    assert trial["reward"] == row["reward"] == result["verifier_result"]["rewards"]["reward"]
+    proof = trial["proof"]
+    data = trial["answer"].encode()
+    assert proof["bytes_read"] == len(data)
+    assert proof["sha256"] == hashlib.sha256(data).hexdigest()
 
 
-def load_scores():
-    if GSM:
-        data = rows("scores.csv")
-        assert len(data) == len({r["task"] for r in data}) == 1319
-        return {(1, r["task"], s): (int(r[s]), r["request_sha256"]) for r in data for s in SIDES}
-    data = rows("inference.csv")
-    trials = rows("native.csv")
-    result = {(int(r["round"]), r["task"], r["side"]): (int(r["reward"]), r["request_sha256"]) for r in data}
-    assert len(result) == len(data) == 3420
-    assert len(trials) == len({(r["round"], r["task"]) for r in trials}) == 1710
-    for row in trials:
-        assert result[int(row["round"]), row["task"], "harbor"][0] == int(row["reward"])
-    return result
+def load_scores(folder):
+    scores = {}
+    responses = set()
+    for i in ROUNDS:
+        for side in SIDES:
+            path = folder / f"{side}_parity" / f"trial{i}.jsonl"
+            for line in path.read_bytes().splitlines():
+                row = json.loads(line)
+                key = (i, row["task"], side)
+                response = row["response"]
+                assert response["task"] == row["task"] and response["side"] == side
+                assert response["model"] == EXPERIMENT["model"]
+                assert response["id_sha256"] not in responses
+                responses.add(response["id_sha256"])
+                payload = json.dumps(row["request"]["payload"], sort_keys=True).encode()
+                digest = hashlib.sha256(payload).hexdigest()
+                assert response["request_sha256"] == row["request"]["request_sha256"] == digest
+                assert key not in scores and row["reward"] in (0, 1)
+                assert row["events"][-1]["state"] == "done"
+                if side == "harbor":
+                    check_native(row)
+                scores[key] = (row["reward"], digest)
+    assert len(scores) == len(ROUNDS) * 2 * EXPERIMENT["parity_benchmark_size"]
+    return scores
 
 
 def verify_requests(archive, scores, export):
@@ -88,8 +107,9 @@ if __name__ == "__main__":
         raise RuntimeError("Run Python without optimization to enable verification")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
+    parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--export", type=Path)
     args = parser.parse_args()
-    scores = load_scores()
+    scores = load_scores(args.evidence)
     verify_requests(args.archive, scores, args.export)
     verify_statistics(scores)
