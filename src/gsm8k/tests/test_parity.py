@@ -13,7 +13,7 @@ class RecoveryTest(TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         path = Path(temp.name)
-        self.args = SimpleNamespace(source=path / "input", scorer=None, task_ids="", profile=path / "profile",
+        self.args = SimpleNamespace(source=path / "input", scorer=None, split="test", task_ids="", profile=path / "profile",
                                     output=path / "ledger", resume=False)
         self.args.source.touch()
         self.args.profile.write_text(json.dumps(dict(model="stub", temperature=0, max_completion_tokens=8,
@@ -58,3 +58,13 @@ class RecoveryTest(TestCase):
             with self.assertRaises(ValueError):
                 parity.original_side(self.args)
             self.assertEqual(len(self.calls), 4)
+
+    def test_parity_and_explicit_selection(self):
+        self.args.split = "parity"
+        with patch.object(parity, "parity_ids", return_value=["2", "5"]), patch.object(parity, "complete", self.stub):
+            parity.original_side(self.args)
+            self.assertEqual(self.calls, ["2", "5"])
+            self.args.output = self.args.output.with_name("explicit")
+            self.args.task_ids = "gsm8k/1"
+            parity.original_side(self.args)
+            self.assertEqual(self.calls, ["2", "5", "1"])

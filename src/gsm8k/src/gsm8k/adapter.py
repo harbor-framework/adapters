@@ -147,7 +147,7 @@ def write_json(path, value):
 
 def write_dataset(root, selection, tasks):
     dataset = DatasetInfo(
-        name=f"gsm8k/gsm8k-{selection}",
+        name="gsm8k/gsm8k-train" if selection == "train" else "gsm8k/gsm8k-test",
         description=f"GSM8K {selection} tasks from OpenAI source revision {REVISION}.",
         authors=[{"name": "Karl Cobbe"}, {"name": "stein-wang0226"}],
         keywords=["gsm8k", "math", "agent-evaluation"],

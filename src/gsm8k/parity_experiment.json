@@ -3,28 +3,34 @@
     "adapter_name": "gsm8k",
     "agent": "gsm8k-paired-chat@0.1.0",
     "model": "gpt-4.1-mini-2025-04-14",
-    "date": "2026-11-29",
+    "date": "2026-12-20",
     "adapted_benchmark_size": 8792,
-    "parity_benchmark_size": 1319,
-    "number_of_runs": 1,
-    "notes": "Preliminary full test run only. Independent calls with identical prompts, no tools, temperature 0 and a 768-token limit. Native Harbor verified the extracted second answer. This predates the recovery ledger. Sample SEM is undefined. Maintainer agreement on the no-calculator protocol and additional runs is pending. See REPRODUCE.md and verify_parity.py for exact request reconstruction and score checks.",
-    "original_parity_repo": "https://github.com/stein-wang0226/harbor-benchmark-adapters-source/tree/parity-20261219/src/gsm8k",
+    "parity_benchmark_size": 132,
+    "number_of_runs": 3,
+    "notes": "Three independent paired rounds on the fixed test panel. No tools, temperature 0, 768 tokens and the OpenAI first-marker extractor. The second response was submitted via native Harbor 0.30.0 answer replay. Scores are percentages with sample SEM. CLI smoke checks are separate. See REPRODUCE.md for version boundaries and access.",
+    "original_parity_repo": "https://github.com/stein-wang0226/adapters/tree/codex/gsm8k-v0.2.0/src/gsm8k",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/150"
     ],
     "dataset_pr": null,
-    "parity_pr": null,
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/389"
+    ],
     "metrics": [
       {
         "benchmark_name": "GSM8K test (matched no-tools generation)",
         "metric": "accuracy_percent",
-        "original": "93.48",
+        "original": "90.66 ± 0.67",
         "original_runs": [
-          93.47990902198634
+          91.66666666666667,
+          89.39393939393939,
+          90.9090909090909
         ],
-        "harbor": "93.63",
+        "harbor": "90.91 ± 0.44",
         "harbor_runs": [
-          93.63153904473086
+          90.9090909090909,
+          91.66666666666667,
+          90.15151515151516
         ]
       }
     ]

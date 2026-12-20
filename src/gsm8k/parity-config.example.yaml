@@ -1,7 +1,7 @@
-job_name: gsm8k-parity-smoke
+job_name: gsm8k-parity
 jobs_dir: runs/gsm8k-parity/harbor
 datasets:
-  - path: datasets/gsm8k-parity-smoke
+  - path: datasets/gsm8k-parity
 agents:
   - import_path: gsm8k.parity:PairedParityAgent
     kwargs:

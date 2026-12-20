@@ -1,4 +1,4 @@
-"""Run the proposed GSM8K paired prompt and preserve each raw completion."""
+"""Run the GSM8K paired prompt and preserve each raw completion."""
 
 import argparse
 import asyncio
@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 
 from harbor.agents.base import BaseAgent
 
-from .adapter import ANSWER_PATH, WRAPPER, read_source, select_examples
+from .adapter import ANSWER_PATH, WRAPPER, parity_ids, read_source, select_examples
 from .reference import load_reference
 
 
@@ -139,6 +139,8 @@ def attempt(output, example, profile, is_correct, number):
 def original_side(args):
     examples = read_source(args.source.read_bytes())
     task_ids = args.task_ids.split(",") if args.task_ids else ()
+    if args.split == "parity" and not task_ids:
+        task_ids = parity_ids()
     profile = load_profile(args.profile)
     _, is_correct = load_reference(args.scorer)
     selected = {e.task_name: e for e in select_examples(examples, task_ids)}
@@ -156,7 +158,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("source", "scorer", "profile", "output"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--task-ids", help="Comma-separated pinned test IDs. Defaults to the full test split.")
+    parser.add_argument("--split", choices=("test", "parity"), default="test")
+    parser.add_argument("--task-ids", help="Comma-separated test IDs overriding the split selection.")
     parser.add_argument("--resume", action="store_true", help="Append only missing scores after inspecting failures")
     original_side(parser.parse_args())
 
