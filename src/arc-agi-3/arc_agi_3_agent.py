@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 from arc_agi import EnvironmentWrapper
 from arc_agi.models import EnvironmentInfo
-from arc_agi_3.adapter import load_game_metadata
+from arc_agi_3.adapter import AGENT_TIMEOUT_SEC, load_game_metadata
 from arcengine import ActionInput, FrameDataRaw, GameAction, GameState
 from benchmarking.agent import BenchmarkingAgent
 from benchmarking.base import ExitReason
@@ -38,8 +38,13 @@ class ActionBudgetReached(RuntimeError):
 async def _play(environment: BaseEnvironment, args: tuple[str, ...]) -> dict[str, Any]:
     """Run one play.py instance in the task container and return its JSON."""
     command = " ".join(["python3", PLAY, *map(shlex.quote, args)])
-    stdout = (await environment.exec(command=command, timeout_sec=EXEC_TIMEOUT_SEC)).stdout
-    payload = json.loads(stdout[stdout.find("{") : stdout.rfind("}") + 1])
+    result = await environment.exec(command=command, timeout_sec=EXEC_TIMEOUT_SEC)
+    stdout = result.stdout or ""
+
+    try:
+        payload = json.loads(stdout[stdout.find("{") : stdout.rfind("}") + 1])
+    except json.JSONDecodeError:
+        raise RuntimeError(f"`{command}` returned no JSON (return code {result.return_code}): {result.stderr}")
 
     if payload.get("error_code") == "action_budget_reached":
         raise ActionBudgetReached(payload["error"])
@@ -50,10 +55,10 @@ async def _play(environment: BaseEnvironment, args: tuple[str, ...]) -> dict[str
     return payload
 
 
-def _to_raw(payload: dict[str, Any]) -> FrameDataRaw:
+def _to_raw(payload: dict[str, Any], game_id: str) -> FrameDataRaw:
     """Build the FrameDataRaw out of a frame."""
     raw = FrameDataRaw()
-    raw.game_id = payload["game_id"]
+    raw.game_id = game_id
     raw.guid = payload["guid"]
     raw.frame = [np.array(f, dtype=np.int8) for f in payload["frame"]]
     raw.state = GameState(payload["state"])
@@ -85,7 +90,7 @@ class HarborEnvironmentWrapper(EnvironmentWrapper):
         """Called from upstream's worker thread to hop back to the loop."""
         future = asyncio.run_coroutine_threadsafe(_play(self._environment, args), self._loop)
 
-        frame = _to_raw(future.result())
+        frame = _to_raw(future.result(), self.environment_info.game_id)
         self._set_last_response(frame)
 
         return frame
@@ -105,9 +110,10 @@ class ArcAgi3Agent(BaseAgent):
         return
 
     async def run(self, _instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
-        observation = _to_raw(await _play(environment, ("--observation",)))
-        metadata = await asyncio.to_thread(load_game_metadata, observation.game_id)
+        task_id = environment.environment_name.split("__")[-1]  # e.g., `arc-agi-3__ar25-0c556536`
+        metadata = await asyncio.to_thread(load_game_metadata, task_id)
         info = EnvironmentInfo(game_id=metadata["game_id"], baseline_actions=metadata["baseline_actions"])
+        observation = _to_raw(await _play(environment, ("--observation",)), info.game_id)
 
         arc_env = HarborEnvironmentWrapper(environment, asyncio.get_running_loop(), info)
         arc_env._set_last_response(observation)
@@ -122,20 +128,29 @@ class ArcAgi3Agent(BaseAgent):
             config=self.model_name,
         )
 
+        agent.MAX_RUNTIME_SECONDS = AGENT_TIMEOUT_SEC
+        error = None
+
         try:
             await asyncio.to_thread(agent.main)
         except ActionBudgetReached as e:
             logger.info(f"{agent.game_id}: {e}")
             agent.exit_reason = ExitReason.ACTION_BUDGET
             agent.cleanup()
+        except Exception as e:
+            logger.exception(f"{agent.game_id}: upstream agent failed")
+            error = f"{type(e).__name__}: {e}"
+            agent.cleanup()
 
         usage = agent.run_record.total_usage
         context.n_input_tokens = usage.prompt_tokens
         context.n_output_tokens = usage.completion_tokens
         context.n_cache_tokens = usage.cached_tokens
+        context.cost_usd = usage.cost or None
         context.metadata = {
             "upstream_commit": UPSTREAM_COMMIT,
             "model_config_id": self.model_name,
             "exit_reason": agent.exit_reason.value,
-            "run_dir": agent.run_dir,
+            "error": error,
+            "run_dir": str(agent.run_dir),
         }

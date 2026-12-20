@@ -7,7 +7,7 @@ the per-level human baselines in `metadata.json`.
 
 Scoring Methodology (see https://docs.arcprize.org/methodology):
 
-    level score:  s_l = min(1.15, (h_l / a_l)^2) if level l was cleared, else 0
+    level score:  s_l = min(1.15, (h_l / a_l)^2) if level l was cleared with a_l > 0, else 0
     level weight: w_l = l
     game score:   S = min(sum(w_l * s_l) / sum(w_l), sum(w_l for cleared l) / sum(w_l))
 """
@@ -49,7 +49,10 @@ def actions_per_level(trace: list[tuple[int, str]]) -> list[int]:
 
 def level_score(agent_actions: int, baseline_actions: int) -> float:
     """Score one cleared level: min(PER_LEVEL_SCORE_CAP, (h / a)^2)."""
-    return min(PER_LEVEL_SCORE_CAP, (baseline_actions / max(agent_actions, 1)) ** 2)
+    if agent_actions <= 0:
+        return 0.0
+
+    return min(PER_LEVEL_SCORE_CAP, (baseline_actions / agent_actions) ** 2)
 
 
 def game_score(level_actions: list[int], baselines: list[int]) -> float:

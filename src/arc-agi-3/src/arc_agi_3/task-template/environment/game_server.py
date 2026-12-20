@@ -61,7 +61,6 @@ def _choose_frames(frames):
 
 def _serialize(frame_data):
     return {
-        "game_id": frame_data.game_id,
         "guid": SESSION_GUID,
         "frame": _choose_frames(frame_data.frame),
         "state": frame_data.state.value,

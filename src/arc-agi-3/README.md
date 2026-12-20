@@ -123,13 +123,34 @@ Not yet run. This will be discussed with the Harbor team.
 |-------|-------|--------|------|--------------|-----------------------|---------------------|
 | \<agent\>@\<version\> | \<model\> | RHAE | \<n\> | 25 (100%) | \<x ± y\> | \<x ± y\> |
 
+Parity uses upstream's standard `manual_rolling` harness on both sides. On the Harbor side, [`arc_agi_3_agent.py`](arc_agi_3_agent.py) wraps it as a custom agent that sends each action through `play.py`. The `-m` flag takes an upstream model config ID (from `model_configs.yaml`).
+
+**Settings used on both sides**:
+- The same model config ID
+- Upstream commit `7b168692d72a61629a8c7d89ed89dc08b5b0ade0`
+- Per-level action budgets (`ceil(5.0 * baseline)`)
+- 7 animation frames per observation
+- Competition mode
+- 4-hour runtime limit per game (`MAX_RUNTIME_SECONDS = 14400`)
+- No retries (a crashed game is graded on the progress it made)
+
+**Reproduction (original side)**: Fork `arc-agi-3-benchmarking` at the commit above, add `MAX_RUNTIME_SECONDS: 14400` under the chosen config's `agent` section, then run:
+
+```bash
+OPERATION_MODE=competition uv run main.py --config <config-id>
+```
+
 **Reproduction (Harbor side)**:
 
 ```bash
 # From the repository root
-cd src/arc-agi-3 && uv run arc-agi-3 --output-dir ../../datasets/arc-agi-3 && cd ../..
-uv run harbor run -p datasets/arc-agi-3 -a <agent_name> -m "<model_name>"
+cd src/arc-agi-3 && uv run arc-agi-3 --output-dir ../../datasets/arc-agi-3 --overwrite && cd ../..
+
+# Put the provider API keys in .env
+PYTHONPATH=src/arc-agi-3 uv run --no-project --with harbor==0.30.0 --with "arc-agi-3-benchmarking @ git+https://github.com/arcprize/arc-agi-3-benchmarking@7b168692d72a61629a8c7d89ed89dc08b5b0ade0" --with-editable src/arc-agi-3 harbor run -p datasets/arc-agi-3 -a arc_agi_3_agent:ArcAgi3Agent -m <config-id> -n 25 -r 0 --agent-timeout-multiplier 1.25 --env-file .env
 ```
+
+Each run reports the mean reward over the 25 games, so multiply by 100 to compare with upstream's 0–100 RHAE.
 
 **Links**:
 - Original Benchmark: [arcprize/ARC-AGI](https://github.com/arcprize/ARC-AGI), [arcprize/arc-agi-3-benchmarking](https://github.com/arcprize/arc-agi-3-benchmarking)
@@ -145,7 +166,7 @@ uv run harbor run -p datasets/arc-agi-3 -a <agent_name> -m "<model_name>"
 - **Game source is hidden from the agent**: Each game's implementation and metadata are only built into the `game` sidecar and verifier images, not the agent's container image
 - **Competition mode**: This adapter matches upstream's competition mode, where a reset only restarts the current level and counts as an action (so RHAE scores aren't inflated by full resets)
 - **Level action budgets**: The game server enforces a limit on the number of actions per level and stops a game when the budget is used up
-- **Runtime limit**: This adapter uses 4 hours for agent timeout, and the parity run sets the same limit upstream (in practice, the level action budgets usually end games first)
+- **Runtime limit**: This adapter uses 4 hours for agent timeout, and the parity agent and original-side run both set upstream's `MAX_RUNTIME_SECONDS` to the same limit (in practice, the level action budgets usually end games first)
 - **RHAE scale**: Harbor rewards are 0–1 while upstream reports 0–100
 - **Restricted network access**: The agent's network is limited to the `game` sidecar and the run's model API (otherwise the public game source and oracle solutions would be downloadable), which requires a Docker host whose kernel supports nftables `fib inet` rules (see [Troubleshooting](#troubleshooting) below)
 - **Requires Docker Compose v2+**: The sidecar architecture relies on `docker compose`'s `depends_on: condition: service_healthy`
