@@ -2,6 +2,7 @@
 
 import argparse
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -12,9 +13,15 @@ from com.sun.star.beans import PropertyValue
 from com.sun.star.connection import NoConnectException
 from com.sun.star.document.MacroExecMode import NEVER_EXECUTE
 from com.sun.star.document.UpdateDocMode import NO_UPDATE
+from com.sun.star.uno import Exception as UnoException
 
 
 UNO_STARTUP_TIMEOUT_SECONDS = 60
+EXIT_CANNOT_OPEN = 65
+
+
+class DocumentOpenError(Exception):
+    """Raised after LibreOffice starts when it cannot open the target workbook."""
 
 
 def prop(name, value):
@@ -75,19 +82,21 @@ def process(operation, source, destination):
                 desktop = ctx.ServiceManager.createInstanceWithContext(
                     "com.sun.star.frame.Desktop", ctx
                 )
-                doc = desktop.loadComponentFromURL(
-                    url(source),
-                    "_blank",
-                    0,
-                    (
-                        prop("Hidden", True),
-                        prop("ReadOnly", True),
-                        prop("MacroExecutionMode", NEVER_EXECUTE),
-                        prop("UpdateDocMode", NO_UPDATE),
-                    ),
-                )
+                try:
+                    doc = desktop.loadComponentFromURL(
+                        url(source),
+                        "_blank",
+                        0,
+                        (
+                            prop("ReadOnly", True),
+                            prop("MacroExecutionMode", NEVER_EXECUTE),
+                            prop("UpdateDocMode", NO_UPDATE),
+                        ),
+                    )
+                except UnoException as exc:
+                    raise DocumentOpenError(f"LibreOffice could not open {source}: {exc}") from exc
                 if doc is None:
-                    raise ValueError(f"LibreOffice could not open {source}")
+                    raise DocumentOpenError(f"LibreOffice could not open {source}")
                 try:
                     doc.IsIterationEnabled = True
                     doc.IterationCount = 100
@@ -115,4 +124,8 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
     args = parser.parse_args()
-    process(args.operation, args.source, args.destination)
+    try:
+        process(args.operation, args.source, args.destination)
+    except DocumentOpenError as exc:
+        sys.stderr.write(f"{exc}\n")
+        raise SystemExit(EXIT_CANNOT_OPEN)

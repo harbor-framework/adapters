@@ -2,6 +2,7 @@ import os
 import posixpath
 import shutil
 import zipfile
+import zlib
 from xml.etree import ElementTree as ET
 
 import judge
@@ -104,7 +105,16 @@ def evaluate(record, output, tmp, office, backend="portable"):
             return 0.0, {"reason": "Invalid XLSX"}
         try:
             chart_count = attached_chart_count(output)
-        except (zipfile.BadZipFile, ET.ParseError, KeyError, StopIteration):
+        except (
+            zipfile.BadZipFile,
+            zlib.error,
+            EOFError,
+            ET.ParseError,
+            LookupError,
+            ValueError,
+            KeyError,
+            StopIteration,
+        ):
             return 0.0, {"reason": "Invalid XLSX drawing relationships"}
         if not chart_count:
             return 0.0, {"reason": "No native chart in the submitted workbook"}
