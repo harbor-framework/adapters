@@ -148,6 +148,10 @@ EOF"""
             raise FileNotFoundError(f"Template {run_tests_template} not found")
 
         task_paths.test_path.write_text(test_content)
+        shutil.copyfile(
+            TEMPLATE_DIR / "check_swe_patch.sh",
+            task_paths.tests_dir / "check_swe_patch.sh",
+        )
         # Make test script executable
         task_paths.test_path.chmod(0o755)
 

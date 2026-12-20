@@ -17,6 +17,13 @@ if [ ! -d "$TEST_DIR" ]; then
     exit 0
 fi
 
+mkdir -p /logs/verifier
+echo 0 > /logs/verifier/reward.txt
+find . -type d \( -name node_modules -o -name .git -o -name target \) -prune -o \
+    -type f \( -name '*.py' -o -name '*.js' -o -name '*.go' -o -name '*.rs' \
+    -o -name '*.java' -o -name '*.cpp' -o -name '*.h*' \) \
+    -exec bash "$TEST_DIR/check_swe_patch.sh" --files {{}} +
+
 {dependency_install}
 
 # --- Java setup -------------------------------------------------------------

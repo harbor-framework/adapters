@@ -10,6 +10,22 @@ from tqdm import tqdm
 ADAPTER_NAME = "DevOpsGym"
 
 
+def _monitor_test_script(script: str) -> str:
+    """Use the monitor runner's status, ignoring test output and stale logs."""
+    prefix, _, command = script.rstrip().rpartition("\n")
+    if not re.match(r"^\s*(?:uv run )?pytest /tests/test_outputs\.py(?: |$)", command):
+        raise ValueError("Expected a final monitor pytest command")
+    return f"""{prefix}
+mkdir -p /logs/verifier
+echo 0 > /logs/verifier/reward.txt
+if {command}; then
+    echo 1 > /logs/verifier/reward.txt
+else
+    exit 1
+fi
+"""
+
+
 def _replace_tbench_volumes(volumes: list) -> list:
     """Replace T_BENCH_* volume variables with Harbor equivalents."""
     _replacers = [
@@ -845,43 +861,8 @@ unset OBJDUMP
                 or out_name.startswith("build_")
                 or out_name.startswith("end_to_end_")
             ):
-                # For monitor tasks using pytest, redirect output to temp file for parsing
                 if "monitor" in self.task_prefix or out_name.startswith("monitor_"):
-                    # Monitor tasks use pytest, so we parse pytest output
-                    reward_logic = """
-# ===== Harbor: Generate reward.txt based on pytest output =====
-mkdir -p /logs/verifier
-
-# Check if pytest output contains "short test summary info" section
-if grep -q "===== short test summary info =====" /tmp/pytest_output.txt 2>/dev/null; then
-    summary=$(sed -n '/===== short test summary info =====/,$p' /tmp/pytest_output.txt)
-    if echo "$summary" | grep -q "^FAILED"; then
-        echo "0.0" > /logs/verifier/reward.txt
-        echo "❌ Tests failed - reward: 0.0"
-    else
-        echo "1.0" > /logs/verifier/reward.txt
-        echo "✅ All tests passed - reward: 1.0"
-    fi
-else
-    if grep -q "passed" /tmp/pytest_output.txt 2>/dev/null && ! grep -q "failed" /tmp/pytest_output.txt 2>/dev/null; then
-        echo "1.0" > /logs/verifier/reward.txt
-        echo "✅ Tests passed - reward: 1.0"
-    else
-        echo "0.0" > /logs/verifier/reward.txt
-        echo "❌ Tests failed or unknown - reward: 0.0"
-    fi
-fi
-
-echo "Reward file created at /logs/verifier/reward.txt"
-cat /logs/verifier/reward.txt
-"""
-                    # Replace pytest command to capture output
-                    # Note: $TEST_DIR has already been replaced with /tests above
-                    test_script = original_content.replace(
-                        "uv run pytest /tests/test_outputs.py -rA --color=no",
-                        "uv run pytest /tests/test_outputs.py -rA --color=no | tee /tmp/pytest_output.txt",
-                    )
-                    test_script = test_script.rstrip() + "\n" + reward_logic
+                    test_script = _monitor_test_script(original_content)
 
                 elif (
                     "build" in self.task_prefix

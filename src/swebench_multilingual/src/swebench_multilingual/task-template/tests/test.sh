@@ -1,8 +1,11 @@
 #!/bin/bash
+cd /testbed || exit 1
+bash /tests/check_swe_patch.sh "{base_commit}"
+
 {test_commands}
 
 cd ..
-cat > parser.py <<EOF
+cat > parser.py <<'EOF'
 # /// script
 # requires-python = ">=3.11"
 # dependencies = ["swebench==4.1.0", "datasets==2.16.1"]
@@ -41,14 +44,18 @@ with open(test_log_path, 'r+') as f:
     # eval_script uses `: '>>>>> Start Test Output'` which becomes `+ : '>>>>> Start Test Output'` with set -x
     import re
     content = re.sub(r"^\+\s*:\s*'(>>>>>.*)'", r'\1', content, flags=re.MULTILINE)
-    # Also handle the case where markers might already be clean
-    if START_TEST_OUTPUT not in content:
+    # Accept either one complete upstream section or plain runner output.
+    if START_TEST_OUTPUT in content or END_TEST_OUTPUT in content:
+        if (content.count(START_TEST_OUTPUT) != 1 or content.count(END_TEST_OUTPUT) != 1
+                or content.index(START_TEST_OUTPUT) > content.index(END_TEST_OUTPUT)):
+            sys.exit("Ambiguous test output delimiters")
+    else:
         content = f'{START_TEST_OUTPUT}\n{content}\n{END_TEST_OUTPUT}'
     f.write(content)
     f.truncate()
 
 eval_status_map, found = get_logs_eval(test_spec, test_log_path)
-if found:
+if found and eval_status_map:
     report_map[instance_id]["patch_successfully_applied"] = True
 
     eval_ref = {
@@ -79,6 +86,7 @@ EOF
 chmod +x parser.py
 
 # Run parser and CAPTURE its exit code
+set -o pipefail
 set +e
 
 # Add uv to PATH (installed by Dockerfile)

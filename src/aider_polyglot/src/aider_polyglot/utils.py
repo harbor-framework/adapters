@@ -219,10 +219,12 @@ echo "Copying Python test files to workspace..."
 find $TEST_DIR -name "*test*.py" -exec cp {} . \\; 2>/dev/null || echo "No Python test files found"
 echo "Running Python tests..."
 if command -v pytest >/dev/null 2>&1; then
-    python3 -m pytest . -v --tb=short
+    python3 -I "$TEST_DIR/runner.py" - python3 -m pytest . -v --tb=short
 else
     echo "pytest not available, trying unittest..."
-    python3 -m unittest discover -v
+    report=$(mktemp) || exit 1
+    python3 -m unittest discover -v 2>&1 | tee "$report" || exit 1
+    grep -Eq '^Ran [1-9][0-9]* tests? in ' "$report"
 fi"""
 
     if language == "java":
@@ -264,8 +266,11 @@ elif command -v jest >/dev/null 2>&1; then
     jest
 else
     echo "No test runner found, trying Node.js directly..."
-    for test_file in *test*.js *spec*.js; do
-        [ -f "$test_file" ] && node "$test_file"
+    shopt -s nullglob
+    files=(*test*.js *spec*.js)
+    [ "${#files[@]}" -gt 0 ] || exit 1
+    for test_file in "${files[@]}"; do
+        node "$test_file" || exit 1
     done
 fi"""
 
@@ -281,7 +286,10 @@ echo "Running Go tests..."
 if [ -f "go.mod" ]; then
     go mod tidy
 fi
-go test -v ./..."""
+report=$(mktemp) || exit 1
+go test -v ./... | tee "$report" || exit 1
+grep -q '^--- PASS: ' "$report"
+"""
 
     if language == "rust":
         return """# Copy Rust test files to workspace and run tests
@@ -294,7 +302,9 @@ fi
 
 echo "Running Rust tests..."
 if [ -f "Cargo.toml" ]; then
-    cargo test --verbose
+    report=$(mktemp) || exit 1
+    cargo test --verbose | tee "$report" || exit 1
+    grep -Eq '^test result: ok[.] [1-9][0-9]* passed;' "$report"
 else
     echo "No Cargo.toml found"
     exit 1
@@ -323,9 +333,13 @@ if [ -f "CMakeLists.txt" ]; then
     echo "Using CMake build system..."
     mkdir -p build && cd build
     if cmake .. && make; then
-        find . -name "*test*" -executable -type f -exec echo "Running: {}" \\; -exec {} \\; || \
-        find . -name "test_*" -executable -type f -exec echo "Running: {}" \\; -exec {} \\; || \
-        ctest --output-on-failure --verbose || echo "No test executables found"
+        if [ -n "$(find . -name "*test*" -type f -perm -100 -print -quit)" ]; then
+            find . -name "*test*" -type f -perm -100 -exec bash -c '
+                for executable; do "$executable" || exit 1; done
+            ' bash {} +
+        else
+            ctest --no-tests=error --output-on-failure --verbose
+        fi
     else
         echo "CMake build failed"
         exit 1
@@ -343,4 +357,4 @@ else
     fi
 fi"""
 
-    return "echo 'No test command defined for this language'"
+    raise ValueError(f"No test command defined for {language}")

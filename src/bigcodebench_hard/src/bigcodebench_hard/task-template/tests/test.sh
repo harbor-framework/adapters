@@ -2,12 +2,13 @@
 # Test script for BigCodeBench-Hard tasks (Harbor format with reward system)
 
 cd /tests
+bash /tests/check_swe_patch.sh --files /workspace/solution.py
 
 echo "Running BigCodeBench-Hard tests..."
 
 # Run pytest and capture exit code (set +e to allow capturing non-zero exit)
 set +e
-pytest test_outputs.py -v --tb=short --color=yes
+python -I /tests/run_checked_pytest.py - pytest test_outputs.py -v --tb=short --color=yes
 TEST_EXIT_CODE=$?
 set -e
 

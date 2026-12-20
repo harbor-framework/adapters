@@ -12,6 +12,7 @@ else
 fi
 echo "--- End Solver ---"
 
+bash /tests/check_swe_patch.sh --files /app/solver.py
 echo "Running performance test..."
 set +e
 pytest /tests/test_outputs.py -rA -s

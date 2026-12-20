@@ -78,6 +78,9 @@ class QuixBugsAdapter:
         sol_dir.mkdir(parents=True, exist_ok=True)
         tests_dir.mkdir(parents=True, exist_ok=True)
 
+        for helper in ("check_swe_patch.sh", "run_checked_pytest.py"):
+            shutil.copyfile(self.template_dir / "tests" / helper, tests_dir / helper)
+
         # Generate based on language
         if lang == "python":
             self._generate_python_task(
@@ -338,13 +341,14 @@ Requirements:
 set -Eeuo pipefail
 
 cd /tests
+bash /tests/check_swe_patch.sh --files /app/*.py
 
 # Initialize uv and add pytest
 uv init
 uv add pytest pytest-timeout
 
 # Run the tests
-if uv run pytest test_outputs.py -v -rA; then
+if python3 -I /tests/run_checked_pytest.py - uv run pytest test_outputs.py -v -rA; then
     echo "All tests passed!"
     mkdir -p /logs/verifier
     echo 1 > /logs/verifier/reward.txt
@@ -358,6 +362,12 @@ fi
         test_sh_path.write_text(test_sh_content)
         test_sh_path.chmod(0o755)
 
+        # Keep the original outside the writable workspace, as in the Java tasks.
+        shutil.copy(
+            self.quixbugs_root / "python_programs" / f"{program_name}.py",
+            tests_dir / f"original_{program_name}.py",
+        )
+
         # Check what helper files we need
         test_content = test_file.read_text()
         needs_node = "from node import" in test_content or "import node" in test_content
@@ -370,8 +380,7 @@ fi
         test_outputs_content = f'''import pytest
 import os
 import sys
-sys.path.insert(0, '/app')
-sys.path.insert(0, '/app/tests')
+sys.path.append('/app')
 
 from test_utils import import_program
 from diff_helper import count_diff_lines
@@ -383,13 +392,8 @@ fixed_{program_name} = import_program('fixed_{program_name}')
 def test_one_line_change():
     """Verify that only one line was changed from the original."""
     import os
-    original_path = "/app/{program_name}.py"
+    original_path = "/tests/original_{program_name}.py"
     fixed_path = "/app/fixed_{program_name}.py"
-
-    # Skip test if original file doesn't exist (Harbor doesn't copy it by default)
-    if not os.path.exists(original_path):
-        import pytest
-        pytest.skip("Original buggy program not available in container")
 
     diff_count = count_diff_lines(original_path, fixed_path)
     assert diff_count == 1, f"Expected exactly 1 line change, but found {{diff_count}} changes"
@@ -506,13 +510,14 @@ def import_program(program_name):
 set -Eeuo pipefail
 
 cd /tests
+bash /tests/check_swe_patch.sh --files /app/*.java
 
 # Initialize uv and add pytest
 uv init
 uv add pytest
 
 # Run the Python test wrapper
-if uv run pytest test_outputs.py -v -rA; then
+if python3 -I /tests/run_checked_pytest.py - uv run pytest test_outputs.py -v -rA; then
     echo "All tests passed!"
     mkdir -p /logs/verifier
     echo 1 > /logs/verifier/reward.txt

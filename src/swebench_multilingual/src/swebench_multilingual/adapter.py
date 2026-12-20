@@ -253,8 +253,14 @@ class SWEBenchMultilingualAdapter:
 
         # tests/test.sh - use language-aware test script generation
         test_script = get_test_script(datum, rec.language)
-        test_sh = self._render_template(self.t_test_sh, test_commands=test_script)
+        test_sh = self._render_template(
+            self.t_test_sh, base_commit=rec.base_commit, test_commands=test_script
+        )
         paths.test_sh_path.write_text(test_sh)
+        shutil.copyfile(
+            self.t_test_sh.with_name("check_swe_patch.sh"),
+            paths.tests_dir / "check_swe_patch.sh",
+        )
         paths.test_sh_path.chmod(0o755)
 
         # environment/Dockerfile

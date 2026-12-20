@@ -442,6 +442,14 @@ class AiderPolyglotAdapter:
         )
         script = tests_dir / script_name
         script.write_text(content, encoding="utf-8")
+        shutil.copyfile(
+            self.templates_dir / "check_swe_patch.sh", tests_dir / "check_swe_patch.sh"
+        )
+        if task.language == "python":
+            # Keep this out of the *test*.py files copied into the workspace.
+            shutil.copyfile(
+                self.templates_dir / "run_checked_pytest.py", tests_dir / "runner.py"
+            )
         script.chmod(0o755)
 
     # ---------- Oracle (encrypted solution) -----------------------------------

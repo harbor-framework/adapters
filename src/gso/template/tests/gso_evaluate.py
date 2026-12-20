@@ -47,7 +47,7 @@ def main():
             status = "passed"
 
         opt_commit = r.get("opt_commit", False)
-        reward = 1 if opt_commit else 0
+        reward = 1 if status == "passed" and opt_commit else 0
         result = {
             "status": status,
             "opt_commit": opt_commit,
