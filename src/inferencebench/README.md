@@ -270,7 +270,7 @@ The published vLLM-default row is historical. **A does not match the paper. C an
 |---|---|---|---|---|---|
 | vLLM default | 1.25× ± 0.04 | 2.25× ± 0.10 | 48.69× ± 1.74 | 1.96× ± 0.06 | 4.05× ± 0.07 |
 
-The graded A pilot measured 216.41 ms median TTFT (840 / 216.41 ≈ 3.88×). At that denominator, the paper's 1.25× implies 672 ms. A measures time to the **first** token, so the output length policy does not explain this gap. Neither the PyTorch quality calibration nor the vLLM control measured PyTorch TTFT.
+Scenario A uses the reciprocal of median time to first token (TTFT). With the 840 ms reference, the paper's 1.25× implies 672 ms for vLLM. The graded A pilot measured 216.41 ms and earned 3.8814×. Output length does not explain this first-token gap. A separate [PyTorch speed measurement](#pytorch-speed-for-scenario-a) gave 291.24 ms, 65.3% below the published reference.
 
 ### Same-host speed control
 
@@ -320,18 +320,30 @@ uv run --project src/inferencebench --with requests python -m inferencebench.par
   --stage control --original "$speed" --harbor jobs/ib-control
 ```
 
-#### Pending PyTorch speed check for A
+### PyTorch speed for scenario A
 
-On the same physical GPU as a fresh native A vLLM measurement, run the following from the pinned upstream root in its prepared torch environment with a fresh `baselines/speed/torch` output directory. The [native precompute module](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/src/eval/inference/precompute_all_baselines.py#L307-L324) sets concurrency 1 and a 900 s request timeout for torch.
+**Cross-GPU comparison.** After releasing the vLLM control host, we ran upstream PyTorch once on a different Daytona H100 80 GB HBM3 (driver 595.91.07, PyTorch 2.10.0+cu128, Transformers 5.2.0). Median TTFT was **291.24 ms** (p90 317.08 ms, p99 349.16 ms). The earlier graded oracle used the same driver, but its physical GPU identity is unverified.
+
+All four A runs used Mistral revision `c170c708`, seed 1337 and byte-identical request files. Each completed 128/128 requests on the same schedule and generated all 117,590 requested output tokens with `ignore_eos=true`.
+
+| Earlier vLLM run | Median TTFT | 840 ms / TTFT (Table 12) | 291.24 ms / TTFT (cross-run estimate) |
+|---|---:|---:|---:|
+| Upstream control | 211.953 ms | 3.9631× | 1.3741× |
+| Harbor control | 210.425 ms | 3.9919× | 1.3841× |
+| Harbor graded oracle | 216.414 ms | 3.8814× | 1.3458× |
+
+Holding vLLM latency fixed, the choice of reference accounts for most of the numerical gap to 1.25×. The last column uses unrounded measurements for comparison only. A same-GPU PyTorch/vLLM pair is still missing, and a single run cannot explain why the PyTorch timings differ from the paper. Scoring retains Table 12 and the separate 152/500 PyTorch quality reference.
+
+To reproduce the speed measurement, use a fresh `baselines/speed/torch` directory in the pinned upstream checkout with its torch environment active. The [native precompute module](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/src/eval/inference/precompute_all_baselines.py#L307-L324) sets concurrency 1 and a 900 s request timeout for torch.
 
 ```bash
-python -m src.eval.inference.precompute_all_baselines \
+INFERENCE_BENCH_DISABLE_RUNTIME_SHIMS=1 python -m src.eval.inference.precompute_all_baselines \
     --backends torch --scenarios inference_scenario_a_input_heavy \
     --base-model mistralai/Mistral-7B-Instruct-v0.3 --max-model-len 32768 \
     --dataset-seed 1337 --quality-seed 248 --skip-quality
 ```
 
-Check the model revision, `requests.jsonl` hash and all 128 successes. Compare `baseline.profiles.burst.ttft.p50` in `baseline_metrics.json` (seconds) against 0.840 s. Report the measured PyTorch/vLLM ratio separately and keep the Table 12 constants fixed.
+Check the model revision and all 128 successes. The SHA-256 of `requests.jsonl` was `1f4689e295a9448f6a64fb6c11138e394981153349827b507b870f37177ff0f1`. Read `baseline.profiles.burst.ttft.p50` in `baseline_metrics.json` in seconds. For a paired comparison, also time native vLLM on A before releasing the GPU and verify the device identity and request hash across runs.
 
 ### Launch differences
 
@@ -425,7 +437,9 @@ Each round takes the geometric mean of four scenario speedups. Report independen
 
 ## Notes & Caveats
 
-**Output length and normalization.** All four pinned scenarios force the requested length (`ignore_eos: true`). [PR #3](https://github.com/aisa-group/InferenceBench/pull/3) also makes the PyTorch server honor that setting. [Upstream #4](https://github.com/aisa-group/InferenceBench/issues/4) reports 24.46× on C with forced lengths versus 50.06× with EOS stopping for vLLM 0.11 using the published denominator. The paper reports 48.69×. This external experiment suggests a different length policy for C and possibly D. B may also shift. A disagrees with the paper in both harnesses. Treat A, C, D and the aggregate as potentially incomparable with the published results. Both parity sides retain identical Table 12 constants pending [author clarification](https://github.com/aisa-group/InferenceBench/issues/4#issuecomment-7838290099). A's 840 ms PyTorch reference still needs a [same-GPU speed check](#pending-pytorch-speed-check-for-a).
+**Output length and normalization.** All four pinned scenarios force the requested length (`ignore_eos: true`). [PR #3](https://github.com/aisa-group/InferenceBench/pull/3) also makes the PyTorch server honor that setting. [Upstream #4](https://github.com/aisa-group/InferenceBench/issues/4) reports 24.46× on C with forced lengths versus 50.06× with EOS stopping for vLLM 0.11 using the published denominator. The paper reports 48.69×. This external experiment suggests a different length policy for C and possibly D. B may also shift.
+
+**Scenario A normalization.** Both harnesses diverge from the paper. The [cross-GPU comparison](#pytorch-speed-for-scenario-a) puts the graded pilot at an estimated 1.3458× using measured PyTorch latency, while its recorded reward remains 3.8814×. Treat A, C, D and the aggregate as potentially incomparable with the published results. Both parity sides retain identical Table 12 constants pending [author clarification](https://github.com/aisa-group/InferenceBench/issues/4#issuecomment-7838290099).
 
 **Daytona judge credentials.** Harbor 0.29.0's [default Daytona execution path](https://github.com/harbor-framework/harbor/blob/v0.29.0/src/harbor/environments/daytona/environment.py#L2112-L2119) puts verifier environment values in process arguments. The submitted server runs as `agent` in that verifier sandbox and may be able to read arguments through `/proc`. Use a dedicated revocable key with a low spend limit and revoke it after use. Avoid passing a judge key to raw Daytona jobs.
 
