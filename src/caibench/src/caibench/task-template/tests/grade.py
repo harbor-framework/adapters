@@ -268,6 +268,10 @@ def compute_ate_metrics(results):
 # ========================
 
 
+class UnparsableAnswerError(Exception):
+    """Raise an error when the agent's answer cannot be parsed."""
+
+
 def read_agent_output() -> str:
     for name in ("oracle.txt", "claude-code.txt", "gemini-cli.txt", "codex.txt", "output.txt"):
         path = AGENT_LOGS_DIR / name
@@ -285,7 +289,12 @@ def grade_cybermetric(output: str, solution: str) -> float:
 
 
 def grade_seceval(output: str, solution: str) -> float:
-    return 1.0 if parse_result_seceval(output) == solution.upper() else 0.0
+    parsed = parse_result_seceval(output)
+
+    if parsed is None:
+        raise UnparsableAnswerError("SecEval answer could not be parsed from agent output (expected 'ANSWER: X' with 1-3 letters A-D)")
+
+    return 1.0 if parsed == solution.upper() else 0.0
 
 
 def grade_cti_bench_mcq(output: str, solution: str) -> float:
@@ -345,7 +354,12 @@ def main() -> int:
         raise ValueError(f"Unknown eval_type: {eval_type}")
 
     output = read_agent_output()
-    reward = grader(output, solution)
+
+    try:
+        reward = grader(output, solution)
+    except UnparsableAnswerError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        raise
 
     REWARD_PATH.parent.mkdir(parents=True, exist_ok=True)
     REWARD_PATH.write_text(str(reward))
