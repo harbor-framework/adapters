@@ -31,7 +31,7 @@ from .score import (
 MODEL = "claude-sonnet-4-6"
 WRAPPER = "inferencebench.agents:ClaudeCodeUntilDeadline"
 VERSION = "2.1.258"
-HARBOR_VERSION = "0.29.0"
+HARBOR_VERSION = "0.30.0"
 ROUNDS = {"control": 1, "sanity": 1, "first": 1, "final": 3}
 QUALITY_REFERENCE = DATA_DIR / "quality" / (MODELS["mistral-7b"].replace("/", "_") + "_torch.json")
 BASELINE_ACCURACY = json.loads(QUALITY_REFERENCE.read_text())["datasets"]["mmlu_pro"][0]["accuracy"]
@@ -257,15 +257,20 @@ def describe(rounds: list[dict]) -> dict:
     }
 
 
-def check_version(job: Path) -> None:
+def check_version(job: Path, *, control: bool = False) -> None:
     lock = read_json(job / "lock.json") or {}
-    if (lock.get("harbor") or {}).get("version") != HARBOR_VERSION:
+    version = (lock.get("harbor") or {}).get("version")
+    # Allow replay of the published, single-job vLLM diagnostic. Every agent
+    # round, including stock, must still have the same current Harbor pin.
+    if control and version == "0.29.0":
+        return
+    if version != HARBOR_VERSION:
         raise ValueError(f"{job}: expected Harbor {HARBOR_VERSION} in lock.json")
 
 
 def compare_control(speed_dir: Path, job: Path, writer: dict) -> dict:
     """Compare untuned vLLM speed profiles only. These diagnostics never enter parity scores."""
-    check_version(job)
+    check_version(job, control=True)
     model = MODELS["mistral-7b"]
     scenarios = {short: name for name, short in writer["SCENARIO_TO_SHORT"].items()}
     measurements = {}

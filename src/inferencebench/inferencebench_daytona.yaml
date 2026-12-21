@@ -1,6 +1,6 @@
 # For a graded Daytona oracle, use the single-task launcher from the adapters root.
 # It supplies the judge key via verifier stdin. Direct Harbor invocation puts it in argv.
-# uv run --project src/inferencebench --with 'harbor[daytona]==0.29.0' --with 'daytona==2.16.0' \
+# uv run --project src/inferencebench --with 'harbor[daytona]==0.30.0' --with 'daytona==2.16.0' \
 #   python -m inferencebench.daytona_oracle inferencebench-a-mistral-7b-21-1337 --execute
 # For judge-off diagnostics unset both judge credentials. See README for details.
 jobs_dir: jobs

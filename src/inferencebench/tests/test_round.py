@@ -23,6 +23,7 @@ def host(tmp_path, monkeypatch):
     alias = tmp_path / "scratch"
     alias.symlink_to(tmp_path)
     monkeypatch.setenv("TMPDIR", str(alias))
+    monkeypatch.delenv("HF_TOKEN", raising=False)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture-key")
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://endpoint.invalid/fixture")
     monkeypatch.setattr(run_parity, "prepared_checkout", lambda: tmp_path)
@@ -83,6 +84,11 @@ def test_check_only_selected_registries(host):
         "APPTAINERENV_INFERENCE_BENCH_QUALITY_BASELINE_BACKEND",
         "SINGULARITYENV_INFERENCE_BENCH_QUALITY_MMLUPRO_SAMPLES_FILE",
         "INFERENCE_BENCH_SKIP_QUALITY",
+        "INFERENCE_BENCH_SKIP_SPEED",
+        "APPTAINERENV_INFERENCE_BENCH_MAX_MODEL_LEN",
+        "SINGULARITYENV_INFERENCE_BENCH_LONGBENCH_N",
+        "INFERENCE_BENCH_SERVER_WAIT_S",
+        "INFERENCE_BENCH_FUTURE_OVERRIDE",
         "INFERENCE_BENCH_QUALITY_TAU",
         "CLAUDE_CODE_OAUTH_TOKEN",
         "ANTHROPIC_AUTH_TOKEN",
@@ -100,6 +106,13 @@ def test_unmatched_settings_stop_before_any_launch(host, monkeypatch, name):
     assert sorted((run_parity.AUDIT / "sanity.log").read_text().split()) == sorted(
         ["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", name]
     )
+
+
+def test_explicit_download_token_is_preserved_and_private(host, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "fixture-download")
+    settings = run_parity.launch_env(host, "sanity")
+    assert settings["HF_TOKEN"] == run_parity.native_env(settings)["HF_TOKEN"] == "fixture-download"
+    assert all("fixture-download" not in p.read_text() for p in run_parity.AUDIT.iterdir())
 
 
 def test_gateway_and_auth_are_fixed(host, monkeypatch):
@@ -139,10 +152,13 @@ def test_launch_records_every_exit_before_returning(host, monkeypatch, capsys, s
     assert [cmd[2] for cmd, _ in native] == list(run_parity.TASKS[:count])
     harbor, env = calls[-1]
     assert harbor[0] == "uv" and f"harbor=={parity.HARBOR_VERSION}" in harbor
+    assert "--yes" in harbor and env["HF_TOKEN"] == ""
+    assert "HF_TOKEN" not in os.environ
     assert ("-i" in harbor) == (stage == "sanity")
     assert ("src/inferencebench/inferencebench_stock.yaml" in harbor) == (stage == "stock")
     assert env["PYTHON_DOTENV_DISABLED"] == "1" and env["UV_NO_ENV_FILE"] == "1"
     for cmd, settings in native:
+        assert settings["HF_TOKEN"] == env["HF_TOKEN"]
         assert cmd[-5:] == ["2", parity.MODEL, "default", "21", "1337"]
         assert settings["INFERENCE_BENCH_TMP_ROOT"] == str(host.resolve())
         assert settings["APPTAINERENV_ANTHROPIC_BASE_URL"] == env["ANTHROPIC_BASE_URL"]

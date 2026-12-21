@@ -1,6 +1,6 @@
 """Tests that run without a GPU, a container runtime, or API keys.
 
-uv run --with pytest --with pytest-asyncio --with harbor==0.29.0 pytest tests/
+uv run pytest tests/
 """
 
 import hashlib
@@ -26,6 +26,11 @@ from inferencebench import adapter as adapter_module
 from inferencebench import parity, restore, run_parity, score
 from inferencebench.adapter import InferenceBenchAdapter
 
+async_test = (
+    pytest.mark.asyncio
+    if importlib.util.find_spec("pytest_asyncio")
+    else pytest.mark.skip(reason="requires pytest-asyncio")
+)
 TEMPLATE = Path(__file__).parents[1] / "src" / "inferencebench" / "task-template"
 FIRST_TASK = "inferencebench-a-mistral-7b-21-1337"
 SCENARIO_TASKS = {
@@ -160,6 +165,7 @@ def test_task_config(tasks: Path) -> None:
 
 
 def test_harbor_runs_the_verifier_in_a_sandbox_of_its_own(tasks: Path) -> None:
+    pytest.importorskip("harbor")
     from harbor.lint.models import LintRule
 
     try:  # Harbor 0.28.0 moved the entry point out of harbor.lint.task
@@ -1803,6 +1809,8 @@ LOGS={tmp_path}; IB={tests}/ib; EVAL_LOG=$LOGS/eval.log; SCENARIO={SCENARIO_TASK
 VERIFIER_STARTED=100; EVAL_DEADLINE=41500; EVAL_EXHAUSTED=0; EVAL_ATTEMPT=0
 JUDGE_STATE=valid; JUDGE_NOTE=; FINAL_EVAL_RC=1; now=41000; mode={case}
 [[ $mode != expired ]] || now=41500
+# The subprocess needs the same requests installation that pytest checked.
+python3() {{ "{sys.executable}" "$@"; }}
 date() {{ echo "$now"; }}
 log() {{ echo "$*"; }}
 {shell_function(script, "no_reward")}
@@ -2340,10 +2348,11 @@ def test_parity_split_matches_full_tasks_and_rejects_a_mixed_directory(tmp_path_
         InferenceBenchAdapter(tmp_path, split="parity", limit=3).run()
 
 
-@pytest.mark.asyncio
+@async_test
 @pytest.mark.parametrize("mode", ["parity", "stock"])
 async def test_parity_yaml_selects_only_the_four_planned_tasks_from_a_full_dataset(tasks, mode):
-    import yaml
+    pytest.importorskip("harbor")
+    yaml = pytest.importorskip("yaml")
     from harbor.models.job.config import DatasetConfig
 
     path = Path(__file__).parents[1] / f"inferencebench_{mode}.yaml"
@@ -2367,17 +2376,21 @@ async def test_parity_yaml_selects_only_the_four_planned_tasks_from_a_full_datas
 
 
 def test_job_configs_on_pinned_harbor():
-    from importlib.metadata import version
-
-    import yaml
+    pytest.importorskip("harbor")
+    yaml = pytest.importorskip("yaml")
     from harbor.models.job.config import JobConfig
 
+    project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())
+    assert f"harbor=={parity.HARBOR_VERSION}" in project["dependency-groups"]["dev"]
     for path in Path(__file__).parents[1].glob("*.yaml"):
         source = path.read_text()
         assert f"=={parity.HARBOR_VERSION}" in source and "daytona<2" not in source
-        if version("harbor") == parity.HARBOR_VERSION:
-            job = JobConfig.model_validate(yaml.safe_load(source))
-            assert job.n_samples == 1 and job.n_concurrent_trials == 1 and job.retry.max_retries == 0
+        config = yaml.safe_load(source)
+        job = JobConfig.model_validate(config)
+        # Harbor 0.28 renamed n_attempts to n_samples.
+        samples = job.n_samples if hasattr(job, "n_samples") else job.n_attempts
+        assert samples == config["n_samples"] == 1
+        assert job.n_concurrent_trials == 1 and job.retry.max_retries == 0
 
 
 def test_native_dry_run_matches_the_parity_tasks(tmp_path, upstream):
@@ -2435,7 +2448,7 @@ def rounds(tmp_path, upstream):
     baselines = {"a": 1 / 0.840, "b": 1 / 0.041, "c": 0.132, "d": 1.68}
     for index, job in enumerate([*harbor, stock]):
         job.mkdir()
-        (job / "lock.json").write_text(json.dumps({"harbor": {"version": "0.29.0"}}))
+        (job / "lock.json").write_text(json.dumps({"harbor": {"version": parity.HARBOR_VERSION}}))
         for key, scenario in SCENARIO_TASKS.items():
             value = 10 if job == stock else 1 + index
             path = write_trial(job, key, "21-1337", value, primary_metric=value * baselines[key]) / "result.json"
@@ -2511,6 +2524,10 @@ def test_control_uses_the_pinned_primary_metric_on_identical_requests(tmp_path, 
     metrics = result["primary_metrics"]
     assert metrics["a"] == {"original": 2, "harbor": 4, "harbor_over_original": 2}
     assert [metrics[k]["original"] for k in "bcd"] == pytest.approx([50, 10, 10])
+    (job / "lock.json").write_text('{"harbor":{"version":"0.29.0"}}')
+    assert control() == result
+    with pytest.raises(ValueError, match="Harbor"):
+        parity.check_version(job)
     saved = (logs / "metrics.json").read_text()
     (logs / "metrics.json").write_text(saved.replace("0.304", "0.256"))
     with pytest.raises(ValueError, match="baseline_accuracy"):
@@ -2611,6 +2628,14 @@ def test_parity_checks_table_12_and_the_installed_version(rounds):
         parity.compare(**rounds)
 
 
+@pytest.mark.parametrize("side", ["harbor", "stock"])
+def test_parity_rejects_a_mixed_harbor_version(rounds, side):
+    job = rounds["harbor"][1] if side == "harbor" else rounds["stock"]
+    (job / "lock.json").write_text('{"harbor":{"version":"0.29.0"}}')
+    with pytest.raises(ValueError, match=f"Harbor {parity.HARBOR_VERSION}"):
+        parity.compare(**rounds)
+
+
 def test_parity_stages_and_separate_stock_job(rounds):
     original, harbor = rounds["original"], rounds["harbor"]
     with pytest.raises(ValueError, match="expected 3"):
@@ -2629,8 +2654,8 @@ def test_parity_stages_and_separate_stock_job(rounds):
         shutil.rmtree(original[0] / key)
         shutil.rmtree(next(harbor[0].glob(f"inferencebench-{key}-*")))
     assert parity.compare(*first, stage="sanity")["original"]["runs"] == pytest.approx([2])
-    (harbor[0] / "lock.json").write_text('{"harbor":{"version":"0.26.0"}}')
-    with pytest.raises(ValueError, match="Harbor 0.29.0"):
+    (harbor[0] / "lock.json").write_text('{"harbor":{"version":"0.29.0"}}')
+    with pytest.raises(ValueError, match=f"Harbor {parity.HARBOR_VERSION}"):
         parity.compare(*first, stage="sanity")
 
 
@@ -2790,7 +2815,6 @@ class TestContinuationLoop:
     @pytest.fixture
     def agent(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request):
         pytest.importorskip("harbor")
-        from harbor.agents.installed.base import NonZeroAgentExitCodeError
 
         from inferencebench import agents
 
@@ -2806,6 +2830,7 @@ class TestContinuationLoop:
         self.clock = 0.0
         self.budget = "600\n"
         self.steps: list[int] = []
+        self.exit_code = 1
         self.setup_seconds = 0
         self.commands: list[str] = []
         self.cli_settings: dict[str, str] = {}
@@ -2850,14 +2875,17 @@ class TestContinuationLoop:
             step = self.steps.pop(0)
             self.clock += min(abs(step), limit)
             if step < 0 or step >= limit:
-                raise NonZeroAgentExitCodeError("the CLI exited with a non-zero status")
+                result = types.SimpleNamespace(
+                    return_code=self.exit_code if step < 0 else 124, stdout="", stderr=""
+                )
+                raise agent._classify_exec_error(command, result)
             return types.SimpleNamespace(stdout="", return_code=0)
 
         monkeypatch.setattr(agent, "_exec", _exec)
         monkeypatch.setattr(agent, "_upload_base_settings", AsyncMock())
         return agent
 
-    @pytest.mark.asyncio
+    @async_test
     @pytest.mark.parametrize("agent", [None, "https://endpoint.invalid/fixture"], indirect=True)
     async def test_documented_launch_on_pinned_harbor(self, agent, upstream):
         from importlib.metadata import version
@@ -2867,7 +2895,7 @@ class TestContinuationLoop:
         native = (upstream / "agents/claude/solve.sh").read_text()
         assert 'claude --print --verbose --output-format stream-json --model "${AGENT_CONFIG}"' in native
         assert "--dangerously-skip-permissions" in native
-        if version("harbor") == parity.HARBOR_VERSION:
+        if version("harbor") in ("0.29.0", parity.HARBOR_VERSION):
             if self.gateway:
                 native = run_parity.native_env({"ANTHROPIC_BASE_URL": self.gateway})
                 assert self.endpoint_settings == {
@@ -2883,21 +2911,67 @@ class TestContinuationLoop:
                 "CLAUDE_CONFIG_DIR": "/logs/agent/sessions",
             }
 
-    @pytest.mark.asyncio
+    @async_test
     async def test_continues_until_the_deadline_stops_the_cli(self, agent) -> None:
         self.steps = [300, 200, 200]
         await agent.run("the prompt", self.environment, Mock())
-        assert [(resumed, limit) for resumed, limit, _ in self.runs] == [(False, 600), (True, 300), (True, 100)]
+        assert [(resumed, limit) for resumed, limit, _ in self.runs] == [(False, 600), (True, 300), (True, 99)]
         assert self.runs[0][2] == "the prompt"
         assert self.runs[1][2] == (
             "Continue where you left off and complete the task. You have approximately 5 minutes "
             "(300 seconds) of wall-clock time remaining. Make sure you utilize this time fully to "
             "achieve the best results you can. Do not ask for user feedback."
         )
-        assert self.clock == 600
+        assert self.clock == 601  # upstream sleeps one second after each continuation
         assert "claude-code.2.txt" in " ".join(self.commands)
 
-    @pytest.mark.asyncio
+    @async_test
+    async def test_empty_last_continuation_preserves_phase_evidence(self, agent, tmp_path, monkeypatch):
+        from harbor.environments.base import ExecResult
+
+        # Exercise Harbor's actual _exec and classification with a sandbox stand-in.
+        monkeypatch.delattr(agent, "_exec")
+        agent.environment_logs_dir = tmp_path
+        last = tmp_path / "claude-code.txt"
+        body = '{"type":"result","total_cost_usd":0.1}\n'
+
+        async def execute(command, **kwargs):
+            if "/timer_start" in command:
+                return ExecResult(return_code=0, stdout="600")
+            if "claude --verbose" in command:
+                if "--continue" in command:
+                    last.write_text("")
+                    return ExecResult(return_code=124)
+                last.write_text(body)
+                self.clock += 599
+            elif "cp -f " in command:
+                bash(command, check=True)
+            return ExecResult(return_code=0)
+
+        self.environment.exec = execute
+        await agent.run("the prompt", self.environment, Mock())
+        assert (tmp_path / "claude-code.0.txt").read_text() == body
+        assert (tmp_path / "claude-code.1.txt").read_text() == last.read_text() == ""
+
+    @async_test
+    async def test_container_timeout_wins_even_with_host_time_remaining(self, agent) -> None:
+        self.steps = [-599]
+        self.exit_code = 124
+        await agent.run("the prompt", self.environment, Mock())
+        assert agent._seconds_left() == 1 and len(self.runs) == 1
+
+    @async_test
+    @pytest.mark.parametrize("code", [1, 137])
+    async def test_non_timeout_failure_at_deadline_is_not_swallowed(self, agent, code) -> None:
+        from harbor.agents.installed.base import NonZeroAgentExitCodeError
+
+        self.steps = [-600]
+        self.exit_code = code
+        with pytest.raises(NonZeroAgentExitCodeError):
+            await agent.run("the prompt", self.environment, Mock())
+        assert len(self.runs) == 1
+
+    @async_test
     async def test_the_cli_never_starts_after_the_deadline(self, agent) -> None:
         self.steps = [598]
         self.setup_seconds = 1
@@ -2905,8 +2979,9 @@ class TestContinuationLoop:
         # One second was left for a second run, and its setup used it up.
         assert [(resumed, limit) for resumed, limit, _ in self.runs] == [(False, 599)]
         assert self.steps == []
+        assert "claude-code.1.txt" not in " ".join(self.commands)
 
-    @pytest.mark.asyncio
+    @async_test
     async def test_a_failed_resume_starts_over_with_the_task_prompt(self, agent) -> None:
         self.steps = [-10, -5, 100, 1000]
         await agent.run("the prompt", self.environment, Mock())
@@ -2917,7 +2992,7 @@ class TestContinuationLoop:
             (True, False),
         ]
 
-    @pytest.mark.asyncio
+    @async_test
     async def test_gives_up_after_three_failed_runs(self, agent) -> None:
         from harbor.agents.installed.base import NonZeroAgentExitCodeError
 
@@ -2927,7 +3002,7 @@ class TestContinuationLoop:
         # Run 1 starts a session; runs 2 and 3 each resume and then start over.
         assert [resumed for resumed, _, _ in self.runs] == [False, True, False, True, False]
 
-    @pytest.mark.asyncio
+    @async_test
     async def test_does_not_restart_a_failure_near_the_deadline(self, agent) -> None:
         from harbor.agents.installed.base import NonZeroAgentExitCodeError
 
@@ -2937,7 +3012,7 @@ class TestContinuationLoop:
         assert len(self.runs) == 1
 
     @pytest.mark.parametrize("budget", ["", "-1700000000\n", "0\n"])
-    @pytest.mark.asyncio
+    @async_test
     async def test_a_missing_timer_is_an_error(self, agent, budget) -> None:
         self.budget = budget
         with pytest.raises(RuntimeError):

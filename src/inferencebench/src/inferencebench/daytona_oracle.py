@@ -87,6 +87,7 @@ def verifier_stdin(environment, task: str, job: str, gateway: str, key: str):
 def launch(task: str, job: str) -> None:
     # Remove the key before importing Harbor or resolving task.toml. Never pass it via --ve.
     os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+    os.environ.setdefault("HF_TOKEN", "")
     key = os.environ.pop("ANTHROPIC_API_KEY", "")
     if (
         not key

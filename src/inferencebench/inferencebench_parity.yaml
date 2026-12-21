@@ -1,5 +1,5 @@
 # One matched round on the same H100 host as run_task.sh. Generate --split parity first.
-# Use the guarded runner (harbor==0.29.0) for endpoint and host checks. See README before --execute.
+# Use the guarded runner (harbor==0.30.0) for endpoint and host checks. See README before --execute.
 #   uv run --project src/inferencebench python -m inferencebench.run_parity 1
 jobs_dir: jobs
 n_samples: 1

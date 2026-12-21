@@ -24,9 +24,10 @@ MIN_RESTART_SECONDS = 60
 RESTART_DELAY_SECONDS = 5
 # Exit statuses of one CLI invocation, as upstream's run_phase returns them.
 FINISHED, TIMED_OUT, FAILED = 0, 124, 1
+TIMEOUT = "timeout --signal=TERM --kill-after=30s"
 
 
-class _DeadlineReached(Exception):
+class _DeadlineReached(NonZeroAgentExitCodeError):
     """`timeout` stopped a command of the current phase at the deadline."""
 
 
@@ -81,6 +82,14 @@ class ClaudeCodeUntilDeadline(ClaudeCode):
         return int(lines[-1])
 
     @override
+    def _classify_exec_error(self, command: str, result: Any) -> NonZeroAgentExitCodeError:
+        # The container's whole-second timeout can expire before the host's deadline.
+        # Like run_agent_until_deadline, only accept 124. A SIGKILL (137) can be OOM.
+        if self._in_phase and command.startswith(f"{TIMEOUT} ") and result.return_code == TIMED_OUT:
+            return _DeadlineReached()
+        return super()._classify_exec_error(command, result)
+
+    @override
     async def exec_as_agent(
         self,
         environment: BaseEnvironment,
@@ -103,18 +112,22 @@ class ClaudeCodeUntilDeadline(ClaudeCode):
             return await super().exec_as_agent(
                 environment, command, env=env, cwd=cwd, timeout_sec=timeout_sec
             )
-        bounded = (
-            f"timeout --signal=TERM --kill-after=30s {left}s "
-            f"bash -o pipefail -c {shlex.quote(command)}"
-        )
+        bounded = f"{TIMEOUT} {left}s bash -o pipefail -c {shlex.quote(command)}"
         try:
             return await super().exec_as_agent(
                 environment, bounded, env=env, cwd=cwd, timeout_sec=timeout_sec
             )
-        except NonZeroAgentExitCodeError as error:
-            if self._seconds_left() <= 0:
-                raise _DeadlineReached from error
-            raise
+        finally:
+            if starts_the_cli(command, env):
+                # Archive only actual CLI launches. Harbor reads the last phase's own
+                # claude-code.txt for cost accounting, even if a continuation wrote nothing.
+                transcript = shlex.quote((self.environment_logs_dir / "claude-code.txt").as_posix())
+                kept = shlex.quote((self.environment_logs_dir / f"claude-code.{self._phases}.txt").as_posix())
+                self._phases += 1
+                await super().exec_as_agent(
+                    environment,
+                    command=f"if test -f {transcript}; then cp -f {transcript} {kept}; fi",
+                )
 
     async def _phase(
         self, prompt: str, resume: bool, environment: BaseEnvironment, context: AgentContext
@@ -135,14 +148,6 @@ class ClaudeCodeUntilDeadline(ClaudeCode):
         finally:
             self._resume = False
             self._in_phase = False
-        # Each invocation overwrites the transcript.
-        transcript = (self.environment_logs_dir / "claude-code.txt").as_posix()
-        kept = (self.environment_logs_dir / f"claude-code.{self._phases}.txt").as_posix()
-        self._phases += 1
-        await self.exec_as_agent(
-            environment,
-            command=f"cp -f {shlex.quote(transcript)} {shlex.quote(kept)} || true",
-        )
         return status
 
     async def _wrapper(
@@ -161,6 +166,7 @@ class ClaudeCodeUntilDeadline(ClaudeCode):
             status = await self._phase(
                 continue_prompt(self._seconds_left()), True, environment, context
             )
+            await asyncio.sleep(1)  # agents/common.sh pauses after each --continue.
         return status
 
     @override

@@ -44,10 +44,9 @@ def launch_env(upstream: Path, stage: str) -> dict[str, str]:
     names = []
     for name in env:
         key = name.removeprefix("APPTAINERENV_").removeprefix("SINGULARITYENV_")
-        if key.startswith(("ANTHROPIC_", "CLAUDE_", "INFERENCE_BENCH_QUALITY_")) or key in {
+        if key.startswith(("ANTHROPIC_", "CLAUDE_", "INFERENCE_BENCH_")) or key in {
             "MAX_THINKING_TOKENS",
             "AWS_BEARER_TOKEN_BEDROCK",
-            "INFERENCE_BENCH_SKIP_QUALITY",
         }:
             names.append(name)
     AUDIT.mkdir(parents=True, exist_ok=True)
@@ -73,6 +72,8 @@ def launch_env(upstream: Path, stage: str) -> dict[str, str]:
         raise ValueError("Use the gateway selected at sanity")
     # At the pin, a symlink in this path silently loses pre-loaded judge evidence (#6).
     tmp = Path(env.get("TMPDIR") or "/tmp").resolve(strict=True)
+    # Harbor requires this name even when the public model is downloaded anonymously.
+    env.setdefault("HF_TOKEN", "")
     env.update(
         PYTHON_DOTENV_DISABLED="1",
         UV_NO_ENV_FILE="1",
@@ -132,6 +133,7 @@ def run_round(stage: str, execute: bool) -> int:
         f"harbor=={HARBOR_VERSION}",
         "harbor",
         "run",
+        "--yes",
         "-c",
         f"src/inferencebench/{config}",
         "--job-name",

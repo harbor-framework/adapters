@@ -153,7 +153,11 @@ def test_invalid_credential_never_reaches_harbor(monkeypatch, bad):
         oracle.launch(TASK, "job")
 
 
-def test_host_key_removed_before_harbor_resolves_task(monkeypatch):
+@pytest.mark.parametrize("token", [None, "fixture-download"])
+def test_host_key_removed_before_harbor_resolves_task(monkeypatch, token):
+    monkeypatch.setenv("HF_TOKEN", token or "")
+    if token is None:
+        monkeypatch.delenv("HF_TOKEN")
     monkeypatch.setenv("ANTHROPIC_API_KEY", KEY)
     monkeypatch.setenv("ANTHROPIC_BASE_URL", GATEWAY)
     monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
@@ -166,6 +170,8 @@ def test_host_key_removed_before_harbor_resolves_task(monkeypatch):
 
     def check():
         assert "ANTHROPIC_API_KEY" not in os.environ
+        assert os.environ["HF_TOKEN"] == (token or "")
+        assert "--yes" in sys.argv and "fixture-download" not in str(sys.argv)
         assert os.environ["PYTHON_DOTENV_DISABLED"] == "1"
         assert sys.argv[sys.argv.index("-i") + 1] == TASK
         assert "INFERENCE_BENCH_JUDGE=required" in sys.argv

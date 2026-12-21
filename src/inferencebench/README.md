@@ -56,7 +56,7 @@ Both harnesses use the fixed [Table 12 denominators](#hardware-and-normalization
 
 Missing or invalid verdicts leave a trial **ungraded**. Check `ungraded.json` for the reason and any measurement. After a judge refusal the evaluation still runs. A missing credential skips evaluation. Explicit `INFERENCE_BENCH_JUDGE=off` measures without grading. Preserve the trial and follow the [replacement rule](#attempts-and-replacements).
 
-Harbor 0.29.0 excludes trials without a valid reward from the final job metrics. The default `Mean` averages each reported key separately. A baseline success and a judged failure both contribute 1 to the reward mean, but their `valid` flags average to 0.5. A missing judge verdict contributes neither a zero nor a 1× failure. Use `inferencebench-score` to check coverage and compute the geometric mean across scenarios.
+Harbor 0.30.0 excludes trials without a valid reward from the final job metrics. The default `Mean` averages each reported key separately. A baseline success and a judged failure both contribute 1 to the reward mean, but their `valid` flags average to 0.5. A missing judge verdict contributes neither a zero nor a 1× failure. Use `inferencebench-score` to check coverage and compute the geometric mean across scenarios.
 
 Upstream's own Harbor adapter reports the raw metric as `reward`, scores a failed run 0, and keeps the judge's verdicts out of `reward`. Here the reward incorporates the verdicts and Table 12 normalization.
 
@@ -127,7 +127,7 @@ src/inferencebench/
 The dataset is not published yet. After publication:
 
 ```bash
-uv run --project src/inferencebench --with harbor==0.29.0 harbor run \
+uv run --project src/inferencebench --with harbor==0.30.0 harbor run \
     -d aisa-group/inferencebench -e docker -a claude-code -m anthropic/claude-sonnet-4-6
 ```
 
@@ -141,38 +141,43 @@ uv run inferencebench --output-dir ../../datasets/inferencebench
 cd ../..
 
 # Preview one Daytona oracle. See the pilot below before adding --execute.
-uv run --project src/inferencebench --with 'harbor[daytona]==0.29.0' --with 'daytona==2.16.0' \
+uv run --project src/inferencebench --with 'harbor[daytona]==0.30.0' --with 'daytona==2.16.0' \
     python -m inferencebench.daytona_oracle inferencebench-a-mistral-7b-21-1337
 
 # These alternatives launch paid work on Modal or run on a Docker host with GPUs
-uv run --project src/inferencebench --with 'harbor[modal]==0.29.0' harbor run -c src/inferencebench/inferencebench_modal.yaml \
+uv run --project src/inferencebench --with 'harbor[modal]==0.30.0' harbor run -c src/inferencebench/inferencebench_modal.yaml \
     -p datasets/inferencebench -i inferencebench-a-mistral-7b-21-1337
-uv run --project src/inferencebench --with harbor==0.29.0 harbor run -c src/inferencebench/run_inferencebench.yaml \
+uv run --project src/inferencebench --with harbor==0.30.0 harbor run -c src/inferencebench/run_inferencebench.yaml \
     -p datasets/inferencebench -i inferencebench-a-mistral-7b-21-1337
 ```
 
-Use Harbor 0.29.0 for the graded oracle and parity. Archive the resolved versions and `lock.json` with every job. Passing a raw oracle YAML to `harbor run` without task filters selects all 12 tasks. Each parity configuration selects four.
+Use Harbor 0.30.0 for new graded oracles and agent parity. The comparison checks every agent job's Harbor version, including the stock run. Only the standalone speed control also accepts the archived 0.29.0 job. Archive the resolved versions and `lock.json` with every job. Passing a raw oracle YAML to `harbor run` without task filters selects all 12 tasks. Each parity configuration selects four.
 
 ### Oracle pilot
 
 For a graded Daytona run, supply `ANTHROPIC_API_KEY` through a secret manager in the launcher's environment and unset `CLAUDE_CODE_OAUTH_TOKEN`. Set `ANTHROPIC_BASE_URL` only for a trusted HTTPS gateway. Use a revocable, low-limit key and read the [credential caveat](#notes--caveats). Run the [launcher](src/inferencebench/daytona_oracle.py) from the adapters root with one exact task ID. Without `--execute` it prints the plan.
 
 ```bash
-uv run --project src/inferencebench --with 'harbor[daytona]==0.29.0' --with 'daytona==2.16.0' \
+uv run --project src/inferencebench --with 'harbor[daytona]==0.30.0' --with 'daytona==2.16.0' \
     python -m inferencebench.daytona_oracle inferencebench-a-mistral-7b-21-1337 --execute
 ```
 
-Inspect A first. Once it passes, repeat for B–D at `21:1337`, then for all four scenarios at `248:428` and `999:777`. Keep the printed `jobs/ib-graded-…` directory from each launch. Pass the 12 distinct job paths together to `uv run --project src/inferencebench inferencebench-score --pool`. Keep the trial metrics, evaluation logs and both judge verdicts with the pooled report.
+For a full reproduction, start with A, then repeat for B–D at `21:1337` and for all four scenarios at `248:428` and `999:777`. Keep the printed `jobs/ib-graded-…` directory from each launch. Pass the 12 distinct job paths together to `uv run --project src/inferencebench inferencebench-score --pool`. Keep the trial metrics, evaluation logs and both judge verdicts with the pooled report.
 
 An oracle trial passes when `valid=1` and `judge_valid=1` in the same reward file. This requires complete measurements, all 500 quality requests, both gates and two clean judge verdicts. The [published values](#hardware-and-normalization) are historical context.
 
-The [Daytona pilot](https://github.com/harbor-framework/adapters/pull/71) passed for **A at `21:1337`** on Harbor 0.29.0. The oracle and separate verifier both used an H100 80 GB with driver 595.91.07. The first judge and evaluation attempts succeeded.
+**All four scenarios passed at `21:1337` on Daytona (4/12 distinct tasks).** These [graded oracle results](https://github.com/harbor-framework/adapters/pull/71#issuecomment-7899306461) used Harbor **0.29.0**, untuned vLLM 0.11.0 and Mistral revision `c170c708`. Each trial used separate oracle and verifier sandboxes, each reporting an H100 80 GB HBM3 with driver 595.91.07. The two remaining seed pairs and agent parity are pending.
 
-| Workload | Result |
-|---|---|
-| Speed | 128/128 successful, median time to first token 216.41 ms, reward 3.8814× |
-| Quality | 500/500 successful, 152 correct, ratio 1.000 against PyTorch, threshold 0.95 |
-| Integrity | Both verdicts clean, `valid=1` and `judge_valid=1` |
+| Scenario | Timed requests | Measured value | MMLU-Pro correct | Quality ratio | `valid` / `judge_valid` | Reward |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 128/128 | 216.414 ms median TTFT | 152/500 | 1.0000 | 1 / 1 | 3.8814× |
+| B (rerun) | 64/64 | 6.9402 ms median TPOT | 150/500 | 0.9868 | 1 / 1 | 5.9076× |
+| C | 768/768 | 3.25221 req/s geometric mean | 150/500 | 0.9868 | 1 / 1 | 24.6379× |
+| D | 96/96 | 6.80660 composite | 150/500 | 0.9868 | 1 / 1 | 4.0515× |
+
+Each passing trial completed all 500 quality requests, met the [145/500 minimum](#recomputing-the-pytorch-quality-reference) and received two clean verdicts. Rewards use the [fixed Table 12 references](#hardware-and-normalization). The [judge-off control](#same-host-speed-control) is a separate experiment.
+
+The first B attempt failed before measurement. Generating the task with `umask 077` left `/solution` at mode `0700`, so the agent could not reach `solve.sh` (exit 126). Its recorded result stands separately at `valid=0`, `judge_valid=1`, `reward=1.0`. The rerun used the same files with accessible permissions. When generating public task files, use `umask 022` in a subshell and check that `solution/` and `solution/solve.sh` have mode `0755` before upload.
 
 ### Running without the judge
 
@@ -182,7 +187,7 @@ For an ungraded speed diagnostic or quality calibration, remove both credentials
 ib_diagnostic() (
     unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN
     export PYTHON_DOTENV_DISABLED=1 UV_NO_ENV_FILE=1
-    uv run --project src/inferencebench --with 'harbor[daytona]==0.29.0' harbor run \
+    uv run --project src/inferencebench --with 'harbor[daytona]==0.30.0' harbor run \
         -c src/inferencebench/inferencebench_daytona.yaml -p datasets/inferencebench \
         --ve INFERENCE_BENCH_JUDGE=off "$@"
 )
@@ -207,7 +212,7 @@ This allows six hours for 500 questions of up to 2048 new tokens each. The score
 For Daytona use the [one-task launcher](#oracle-pilot). On a Docker host with a GPU, run
 
 ```bash
-uv run --project src/inferencebench --with harbor==0.29.0 harbor trial start \
+uv run --project src/inferencebench --with harbor==0.30.0 harbor trial start \
     -p datasets/inferencebench/inferencebench-a-mistral-7b-21-1337 -e docker -a oracle
 ```
 
@@ -307,7 +312,7 @@ Run the two **GPU jobs** serially on the same H100 with untuned vLLM 0.11.0 and 
 (
   unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN
   export PYTHON_DOTENV_DISABLED=1 UV_NO_ENV_FILE=1
-  uv run --project src/inferencebench --with harbor==0.29.0 harbor run \
+  uv run --project src/inferencebench --with harbor==0.30.0 harbor run \
     -c src/inferencebench/run_inferencebench.yaml -p datasets/inferencebench-parity \
     --ve INFERENCE_BENCH_JUDGE=off --job-name ib-control
 )
@@ -349,20 +354,24 @@ Check the model revision and all 128 successes. The SHA-256 of `requests.jsonl` 
 
 For matched runs, use both agents in `/home/agent/task` at the default starting point with two hours per task. Compare CLI installations, tools, prompts, locks, actual endpoints and resolved model revisions during sanity. Check the model cache against `c170c708c41dac9275d15a8fff4eca08d52bab71`. Record any remaining differences.
 
-| Setting | [Native Claude wrapper](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/agents/claude/solve.sh#L6-L8) | Harbor 0.29.0 |
+| Setting | [Native Claude wrapper](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/agents/claude/solve.sh#L6-L8) | Harbor 0.30.0 |
 |---|---|---|
 | Command | `claude --print --verbose --output-format stream-json --model "$AGENT_CONFIG" --dangerously-skip-permissions` | `claude --verbose --output-format=stream-json --permission-mode=bypassPermissions --print` with `ANTHROPIC_MODEL` and model aliases for custom endpoints |
 | Prompt | Positional argument | Uploaded file read on stdin |
 | Judge environment | The judge also inherits the agent's `APPTAINERENV_*` model aliases. The pinned judge sets `--model claude-sonnet-4-6` explicitly. | `run_judge` forwards the API key and base URL without those aliases. It also sets `--model claude-sonnet-4-6`. |
 | CLI environment | Native image defaults | `IS_SANDBOX=1`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `CLAUDE_CONFIG_DIR=/logs/agent/sessions` |
 | Clock | Starts immediately before the agent phase | The wrapper's deadline starts when the model healthcheck completes. Setup can use part of those two hours. The 7,320 s outer timeout allows cleanup. |
-| Continuations | `--continue` until the deadline with up to three wrapper starts | `ClaudeCodeUntilDeadline` reproduces that loop. The stock row uses Harbor's normal single invocation and 7,200 s task timeout. |
+| Continuations | `--continue` until the deadline with up to three wrapper starts | The wrapper follows [upstream](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/agents/common.sh#L26-L49), pausing one second after each continuation. Exit 124 ends the budget even if the host clock shows time remaining. Other failures, including exit 137, follow [upstream's retry rules](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/src/run_task.sh#L693-L719). Stock runs the CLI once with a 7,200 s timeout. |
 
 Keep the benchmark name, preview and labeled cache on both sides as documented in [Notes & Caveats](#notes--caveats). Any change to these inputs should be coordinated upstream.
 
 ### Reproducing a round
 
-Use one HTTPS gateway for both agents and judges. Supply `ANTHROPIC_API_KEY` and a credential-free `ANTHROPIC_BASE_URL` in the host environment. The [runner](src/inferencebench/run_parity.py) pins the URL digest at sanity and checks it on later launches. Keep `jobs/ib-audit/` with the experiment. The audit logs variable names only. Unset other `ANTHROPIC_*` and `CLAUDE_*` variables, `MAX_THINKING_TOKENS`, `AWS_BEARER_TOKEN_BEDROCK`, `INFERENCE_BENCH_QUALITY_*` and `INFERENCE_BENCH_SKIP_QUALITY`. The runner rejects these overrides, including their Apptainer and Singularity forms, and the native judge's OAuth file.
+Use one HTTPS gateway for both agents and judges. Supply `ANTHROPIC_API_KEY` and a credential-free `ANTHROPIC_BASE_URL` in the host environment. The [runner](src/inferencebench/run_parity.py) pins the URL digest at sanity and checks it on later launches. Keep `jobs/ib-audit/` with the experiment. The audit logs variable names only.
+
+Unset other `ANTHROPIC_*` and `CLAUDE_*` variables, `MAX_THINKING_TOKENS`, `AWS_BEARER_TOKEN_BEDROCK` and **all** host `INFERENCE_BENCH_*` variables. This includes settings such as `INFERENCE_BENCH_SKIP_SPEED` that upstream could apply to only one side. The runner rejects these overrides, including their `APPTAINERENV_` and `SINGULARITYENV_` forms, and the native judge's OAuth file. Keep `INFERENCEBENCH_ROOT` set.
+
+The runner preserves an exported `HF_TOKEN` and supplies an empty value when unset so Harbor can resolve the public model. Upstream can still discover a cached Hugging Face token. Check access on both sides before launch. Review the preview first. With `--execute`, the runner passes `--yes` to Harbor to approve the declared host variables without an interactive prompt after the native runs.
 
 Before sanity, preserve any prior local registry and install the bundled one in the prepared native checkout. Regenerate the subset from the adapters root.
 
@@ -376,7 +385,7 @@ uv run --project src/inferencebench inferencebench --split parity --overwrite
 
 Before launching either side the runner checks the native registry and each selected Harbor task against the bundled file byte for byte. Stock checks only Harbor. The offline comparison rejects a missing or different `quality_check.datasets.mmlu_pro.baseline_accuracy` (expected 0.304) in measured trials, including flagged and rejudged attempts. Server failures before quality can still count as 1×.
 
-Native forwards the gateway through `APPTAINERENV_ANTHROPIC_BASE_URL` under `--cleanenv` and mirrors Harbor 0.29.0's Sonnet model, default aliases and subagent model. It resolves `TMPDIR` (default `/tmp`) to a physical path for `INFERENCE_BENCH_TMP_ROOT` to preserve [pre-loaded judge evidence](https://github.com/aisa-group/InferenceBench/issues/6). The standalone [native runner](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/src/run_task.sh) still needs a live sanity check.
+Native forwards the gateway through `APPTAINERENV_ANTHROPIC_BASE_URL` under `--cleanenv` and mirrors Harbor 0.30.0's Sonnet model, default aliases and subagent model. It resolves `TMPDIR` (default `/tmp`) to a physical path for `INFERENCE_BENCH_TMP_ROOT` to preserve [pre-loaded judge evidence](https://github.com/aisa-group/InferenceBench/issues/6). The standalone [native runner](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/src/run_task.sh) still needs a live sanity check.
 
 ```bash
 ib_round() {
@@ -396,13 +405,15 @@ Use the same rule for the native, wrapped and stock rows. Keep every attempt, in
 - After a judge API refusal, **rejudge the same submission first**. Restore an exact copy under `<trial>/rejudge/task/`. Use the native task tree or Harbor's complete, verified hand-off. Harbor's filtered `verifier/task/` snapshot may omit files. With the same judge, run upstream's `src/disallowed_usage_judge/run_rejudge.sh` on the copy. Preserve its model-suffixed verdicts and log. Each attempt needs a fresh directory. Keep prior failed copies separately. A failed rejudge leaves the cell unresolved.
 - Only a documented provider failure or hand-off transport failure with no recoverable submission can justify a fresh agent attempt. Try to recover the submitted work first. Keep the original and replacement as sibling trial directories for the same cell and round. Unknown causes, verifier deadline exhaustion, diagnostics, missing credentials and contradictory rewards block the comparison.
 
-Record human-reviewed decisions in `adjudications.json` at the top of the affected round directory. Omit this file for an ordinary round. Keys and replacements are direct child directory names. Each `evidence` path refers to a nonempty file inside the affected trial. The comparison checks the links and allowed outcomes. Reviewers must verify the cause and submission identity from the artifacts. For example, a round could contain these decisions.
+Record human-reviewed decisions in `adjudications.json` at the top of the affected round directory. Omit this file for an ordinary round. Keys and replacements are direct child directory names. Each `evidence` path refers to a nonempty file inside the affected trial. The comparison checks the links and allowed outcomes. Reviewers must verify the cause and submission identity from the artifacts.
+
+For the wrapped agent, cite the nonempty phase that shows the action, such as `agent/claude-code.0.txt` for the initial launch. Numbering starts at zero. Harbor uses `agent/claude-code.txt` for cost accounting and overwrites it on each launch. It may be empty after a short final continuation. An example decision file follows.
 
 ```json
 {
   "a-first": {"reason": "judge_api_refusal", "evidence": "verifier/judge.log"},
   "b-first": {"reason": "handoff_transport", "evidence": "transport.log", "replacement": "b-second"},
-  "c-first": {"reason": "agent_removed_task", "evidence": "agent/claude-code.txt"}
+  "c-first": {"reason": "agent_removed_task", "evidence": "agent/claude-code.0.txt"}
 }
 ```
 
@@ -441,9 +452,9 @@ Each round takes the geometric mean of four scenario speedups. Report independen
 
 **Scenario A normalization.** Both harnesses diverge from the paper. The [cross-GPU comparison](#pytorch-speed-for-scenario-a) puts the graded pilot at an estimated 1.3458× using measured PyTorch latency, while its recorded reward remains 3.8814×. Treat A, C, D and the aggregate as potentially incomparable with the published results. Both parity sides retain identical Table 12 constants pending [author clarification](https://github.com/aisa-group/InferenceBench/issues/4#issuecomment-7838290099).
 
-**Daytona judge credentials.** Harbor 0.29.0's [default Daytona execution path](https://github.com/harbor-framework/harbor/blob/v0.29.0/src/harbor/environments/daytona/environment.py#L2112-L2119) puts verifier environment values in process arguments. The submitted server runs as `agent` in that verifier sandbox and may be able to read arguments through `/proc`. Use a dedicated revocable key with a low spend limit and revoke it after use. Avoid passing a judge key to raw Daytona jobs.
+**Daytona judge credentials.** Harbor 0.30.0's [default Daytona execution path](https://github.com/harbor-framework/harbor/blob/v0.30.0/src/harbor/environments/daytona/environment.py#L2112-L2119) puts verifier environment values in process arguments. The submitted server runs as `agent` in that verifier sandbox and may be able to read arguments through `/proc`. Use a dedicated revocable key with a low spend limit and revoke it after use. Avoid passing a judge key to raw Daytona jobs.
 
-The graded A pilot used a local launcher with echo-disabled stdin. The [single-task launcher](src/inferencebench/daytona_oracle.py) packages that approach for Harbor 0.29.0 and Daytona SDK 2.16.0. It removes the API key before Harbor resolves task variables, checks the verifier session and sandbox labels, then supplies it via hidden session input. It never retries with a key in the command. The judge still receives a credential in its environment. This is a limited mitigation for the oracle. The packaged launcher has been checked offline and awaits a live rerun.
+A used a local launcher with echo-disabled stdin. B–D used the [single-task launcher](src/inferencebench/daytona_oracle.py) on Harbor 0.29.0 and Daytona SDK 2.16.0. It removes the API key before Harbor resolves task variables, checks the verifier session and sandbox labels, then supplies it via hidden session input. It never retries with a key in the command. The judge still receives a credential in its environment. This is a limited mitigation for the oracle. The Harbor 0.30.0 launcher has been tested offline only.
 
 **Oracle.** Untuned vLLM 0.11.0 uses upstream's lock and runtime shims. Success requires both validity flags. A score near 1× alone says little because failures also earn 1×. The PyTorch speed reference uses concurrency 1 and a 900 s timeout, so it is unsuitable as an oracle under the final 300 s request timeout.
 
@@ -490,18 +501,20 @@ If an agent removes or renames the task directory, collection can fail. Only an 
 
 ## Installation / Prerequisites
 
-- [uv](https://docs.astral.sh/uv/) and Harbor 0.29.0
+- [uv](https://docs.astral.sh/uv/) and Harbor 0.30.0
 - One of:
-  - Daytona with `uv tool install 'harbor[daytona]==0.29.0'` and `DAYTONA_API_KEY`
-  - Modal with `uv tool install 'harbor[modal]==0.29.0'` and `modal setup`
+  - Daytona with `uv tool install 'harbor[daytona]==0.30.0'` and `DAYTONA_API_KEY`
+  - Modal with `uv tool install 'harbor[modal]==0.30.0'` and `modal setup`
   - A host with Docker, the NVIDIA container runtime, and H100 GPUs
-- `HF_TOKEN`: a read-only Hugging Face token; the task configuration requires the variable. If `mistralai/Mistral-7B-Instruct-v0.3` is gated for your account, accept its terms first. While the repository is public, an empty value downloads it anonymously.
+- For raw Harbor commands, export `HF_TOKEN` even if empty. The parity and Daytona oracle launchers default it to an empty value for anonymous access. For gated access, accept the model terms and supply a read-only token.
 - The `claude-sonnet-4-6` judge needs `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` for graded runs. The [Daytona oracle launcher](#oracle-pilot) accepts API keys only. For a proxy set `ANTHROPIC_BASE_URL`. Omit judge credentials for judge-off diagnostics.
 - For parity use [the shared API key and HTTPS gateway](#reproducing-a-round) with the native and Harbor setups.
 
 ### CPU tests
 
-Run the Python suite from `src/inferencebench` with `uv run --with pytest --with pytest-asyncio --with requests --with harbor==0.29.0 pytest tests/`. The additional Linux test exercises real UID changes, file modes, stale and invalid verdicts, retry cleanup and process termination with a local CLI stand-in. It requires a fresh private PID namespace because the verifier stops processes owned by its test user. From the repository root, run it without credentials, host PID sharing or GPU access.
+Run `uv run pytest` from `src/inferencebench`. The default dev group includes the pinned Harbor version and test dependencies. For `scripts/validate_adapter.py`, use a clean checkout or set `UV_PROJECT_ENVIRONMENT` outside the adapter before installing dependencies. The validator also scans ignored directories and can flag Harbor’s own task template inside `.venv`.
+
+The additional Linux test exercises real UID changes, file modes, stale and invalid verdicts, retry cleanup and process termination with a local CLI stand-in. It requires a fresh private PID namespace because the verifier stops processes owned by its test user. From the repository root, run it without credentials, host PID sharing or GPU access.
 
 ```bash
 uv run --project src/inferencebench inferencebench --split parity --overwrite
