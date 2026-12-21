@@ -8,6 +8,8 @@ Before posting, read the existing discussion. If someone has already raised the 
 
 **Long quotes must be linked.** Quote at most two short lines in a review or reply. For anything longer, link directly to the original comment, code at the reviewed commit, or run log and summarize the relevant point in your own words.
 
+**If you use AI to draft a review comment, say how you used it.** Before posting, make sure you understand the finding well enough to explain it yourself. If the author would have to guess what went wrong or what to do next, rewrite the comment in your own words.
+
 ## 1. Check structural validation and read the bot report
 
 Start the code review once structural validation passes. If the report is missing or out of date, ask someone with access to run `/review-adapter`. Read the report and coverage table, including which revision and files the bot checked. A pre-parity review can identify changes the author should make before spending time on an experiment. A post-parity review should also cover the results and artifacts in step 5. Follow each finding back to the code. Check the author's fix or explain in the thread why the finding does not apply.
