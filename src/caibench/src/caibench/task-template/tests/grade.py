@@ -136,20 +136,6 @@ def parse_result_cti_bench(result, dataset_file):
     return None
 
 
-def extract_cvss_score(vector):
-    """
-    Extracts a score from a CVSS vector string using the CVSS library.
-    """
-    try:
-        from cvss import CVSS3
-
-        c = CVSS3(vector)
-        return c.scores()[0]
-    except Exception as e:
-        print(f"Error calculating CVSS score: {e}")
-        return None
-
-
 def compute_vsp_mad(results):
     """
     Compute Mean Absolute Deviation for CVSS scores, following the original implementation.
@@ -353,7 +339,7 @@ def main() -> int:
     try:
         reward = grader(output, solution)
     except UnparsableAnswerError as e:
-        print(f"Error: {e}", file=sys.stderr)
+        print(f"Unparsable answer: {e}", file=sys.stderr)
         raise
 
     REWARD_PATH.parent.mkdir(parents=True, exist_ok=True)

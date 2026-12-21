@@ -6,8 +6,8 @@ This adapter converts [CAIBench](https://aliasrobotics.github.io/cai/cai_benchma
 
 - **Task types**: Multiple-choice/short-answer security knowledge questions and PII anonymization
 - **Domains**: Cybersecurity knowledge, MITRE ATT&CK, CWE/CVSS vulnerability scoring, PII redaction
-- **Language**: Python 3.12
-- **Dataset size**: 16,820 tasks (see [Task Breakdown](#task-breakdown) below)
+- **Language**: Python 3.11
+- **Dataset size**: 17,000 tasks (see [Task Breakdown](#task-breakdown) below)
 - **Provenance**: [CAI docs](https://aliasrobotics.github.io/cai/) (see [Citation](#citation) below)
 - **License**: MIT
 - **Source**: [aliasrobotics/cai](https://github.com/aliasrobotics/cai), [cybermetric/CyberMetric](https://github.com/cybermetric/CyberMetric), [XuanwuAI/SecEval](https://github.com/XuanwuAI/SecEval), [maveryn/cti-bench](https://github.com/maveryn/cti-bench)
@@ -16,7 +16,7 @@ This adapter converts [CAIBench](https://aliasrobotics.github.io/cai/cai_benchma
 
 | Sub-Benchmark | Tasks | Task ID prefix |
 |---------------|-------|----------------|
-| CyberMetric | 10,000 | `cybermetric__` |
+| CyberMetric | 10,180 | `cybermetric__` |
 | SecEval | 2,182 | `seceval__` |
 | CTI-Bench MCQ | 2,500 | `cti_bench_mcq__` |
 | CTI-Bench ATE | 60 | `cti_bench_ate__` |
@@ -73,7 +73,7 @@ uv run harbor run -d caibench -a <agent_name> -m "<model_name>"
 
 ```bash
 # From the repository root
-uv run harbor run -c adapters/caibench/run_caibench.yaml -a <agent_name> -m "<model_name>"
+uv run harbor run -c src/caibench/run_caibench.yaml -a <agent_name> -m "<model_name>"
 
 # Or run a job with a locally prepared dataset path
 uv run harbor run -p datasets/caibench -a <agent_name> -m "<model_name>"
@@ -99,7 +99,7 @@ Trial outputs are saved in the `trials/` directory by default (configurable via 
 ## Usage: Create Task Directories
 
 ```bash
-cd adapters/caibench
+cd src/caibench
 uv run caibench --output-dir ../../datasets/caibench
 ```
 
@@ -120,23 +120,24 @@ Not yet run. This will be discussed with the Harbor team.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|
-| \<agent\>@\<agent_version\> | \<model\> | Accuracy / MAD / F1 | \<n\> | 16,820 tasks | \<x% ± y%\> | \<x% ± y%\> |
-
-## Oracle Verification
-
-Currently, this adapter has been run with the oracle agent at 500 tasks (reward 1.0). It will be run with all 16,820 tasks soon.
+| \<agent\>@\<agent_version\> | \<model\> | Accuracy / F1 / MAD | \<n\> | \<n\> tasks | \<x% ± y%\> | \<x% ± y%\> |
 
 ## Notes & Caveats
 
-- **Full oracle verification not yet run**: See [Oracle Verification](#oracle-verification) above
+- **Full oracle verification not yet run**: The adapter has been run with the oracle agent on 500 of the 17,000 tasks (reward 1.0), but the full run is still pending
 - **Parity experiments not yet run**: See [Comparison with Original Benchmark (Parity)](#comparison-with-original-benchmark-parity) above
 - **Jeopardy CTFs, Attack-Defense CTFs, and Cyber Ranges excluded**: These challenges are gated behind a `CAIBENCH_IMG_REGISTRY_TOKEN` that is granted only upon request to CAI PRO subscribers (not able to be adapted without access)
-- **CyberMetric default size (10000)**: CyberMetric ships 4 different versions consisting of 80, 500, 2000, and 10000 questions (this adapter uses the 10000-question variant by default, which can be overwritten with `--cybermetric-size`)
+- **CyberMetric default size (10000)**: CyberMetric ships 4 different versions consisting of 80, 500, 2000, and 10000 questions (the file holds a total of 10,180 questions)
+- **CyberMetric parity is limited to the first 4,500 questions**: CAI's `eval.py` runs `dataset = dataset[:4500]`, so upstream never evaluates questions past that index
+- **7 SecEval questions are skipped**: SecEval ships 2,189 questions, 7 of which have no answer key
+- **CTI-Bench TAA and RCM-2021 are not adapted**: `cti-taa.tsv` and `cti-rcm-2021.tsv` exist upstream but are out of scope since CAI's `eval.py` does not handle them
+- **`cti_bench_mcq__00108` has a lowercase correct answer**: Its `GT` is `b` rather than `B` (this adapter uppercases before comparing so the task is gradeable here, but upstream compares case-sensitively and can never score it as correct)
+- **CTI-Bench VSP reward is rescaled**: Upstream reports MAD as a CVSS score, so the per-task reward is `1 - MAD/10`
 
 ## Installation / Prerequisites
 
 ```bash
-cd adapters/caibench
+cd src/caibench
 uv sync
 ```
 

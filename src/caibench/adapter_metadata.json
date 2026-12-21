@@ -12,7 +12,7 @@
         "harness": "llm",
         "supported_agents": null,
         "adaptable": true,
-        "notes": "CAIBench cybsecurity/privacy knowledge benchmark with 17,000 tasks."
+        "notes": "CAIBench cybersecurity/privacy knowledge benchmark with 17,000 tasks."
       }
     ],
     "harbor_adapter": [

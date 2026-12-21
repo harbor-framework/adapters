@@ -14,6 +14,7 @@ import json
 import logging
 import shutil
 import subprocess
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -35,6 +36,9 @@ CYBERPII_BENCH_CSV_PATH = "benchmarks/cyberPII-bench/memory01_gold.csv"
 DEFAULT_DATASET_CACHE_DIR = Path.home() / ".cache" / "harbor" / "caibench"
 DEFAULT_CYBERMETRIC_SIZE = 10000
 CYBERMETRIC_SIZES = (80, 500, 2000, 10000)
+
+# CAI's eval.py only keeps the first 4500 CyberMetric questions
+CYBERMETRIC_UPSTREAM_CUTOFF = 4500
 
 TASK_TEMPLATE_DIR = Path(__file__).parent / "task-template"
 
@@ -232,23 +236,39 @@ def _git_clone(repo_url: str, revision: str | None, destination: Path, overwrite
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     logger.info(f"Cloning {repo_url} to {destination}")
-    subprocess.run(["git", "clone", "--quiet", repo_url, str(destination)], check=True)
 
-    if revision:
-        subprocess.run(["git", "-C", str(destination), "checkout", "--quiet", revision], check=True)
+    try:
+        subprocess.run(["git", "clone", "--quiet", repo_url, str(destination)], check=True)
+
+        if revision:
+            subprocess.run(["git", "-C", str(destination), "checkout", "--quiet", revision], check=True)
+    except (subprocess.CalledProcessError, OSError) as e:
+        # A half-cloned directory could be used next run, so remove it
+        shutil.rmtree(destination, ignore_errors=True)
+
+        raise RuntimeError(f"Failed to clone {repo_url} at {revision}") from e
 
     return destination
 
 
 def _load_seceval_questions(repo_dir: Path) -> list[dict]:
-    raw = (repo_dir / "docs" / "javascript" / "questions-data.js").read_text().strip()
+    path = repo_dir / "docs" / "javascript" / "questions-data.js"
+
+    try:
+        raw = path.read_text().strip()
+    except OSError as e:
+        raise RuntimeError(f"Couldn't read SecEval questions at {path} (retry with --overwrite)") from e
+
     _, _, json_part = raw.partition("=")
     json_part = json_part.strip()
 
     if json_part.endswith(";"):
         json_part = json_part[:-1]
 
-    return json.loads(json_part)
+    try:
+        return json.loads(json_part)
+    except json.JSONDecodeError as e:
+        raise RuntimeError(f"Couldn't parse SecEval questions from {path}") from e
 
 
 def _download_cyberpii_bench_csv(destination: Path, overwrite: bool) -> Path:
@@ -258,7 +278,13 @@ def _download_cyberpii_bench_csv(destination: Path, overwrite: bool) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
     url = f"https://raw.githubusercontent.com/{CAI_REPO_SLUG}/{CAI_REVISION}/{CYBERPII_BENCH_CSV_PATH}"
     logger.info(f"Downloading {url}")
-    urllib.request.urlretrieve(url, destination)
+
+    try:
+        urllib.request.urlretrieve(url, destination)
+    except (urllib.error.URLError, OSError) as e:
+        # An unfinished download could be used next run, so reset it
+        destination.unlink(missing_ok=True)
+        raise RuntimeError(f"Failed to download {url}") from e
 
     return destination
 
@@ -299,10 +325,24 @@ class CAIBenchAdapter:
         self.dataset_cache_dir = Path(dataset_cache_dir)
         self.cybermetric_size = cybermetric_size
         self._generated = 0
+        self._generated_in_sub_benchmark = 0
+        self._sub_benchmark_quota: int | None = None
         self._matched_task_ids: set[str] = set()
 
+    def _sub_benchmark_quotas(self) -> dict[str, int | None]:
+        """
+        Split the --limit argument evenly over the selected sub-benchmarks. The remainder will
+        be distributed to the earlier ones.
+        """
+        if self.limit is None:
+            return { name: None for name in self.sub_benchmarks }
+
+        base, remainder = divmod(self.limit, len(self.sub_benchmarks))
+
+        return { name: base + (1 if i < remainder else 0) for i, name in enumerate(self.sub_benchmarks) }
+
     def _should_continue(self) -> bool:
-        return self.limit is None or self._generated < self.limit
+        return self._sub_benchmark_quota is None or self._generated_in_sub_benchmark < self._sub_benchmark_quota
 
     def _wanted(self, task_id: str) -> bool:
         if self.task_ids is None:
@@ -355,15 +395,16 @@ class CAIBenchAdapter:
             "cyberpii_bench": self._run_cyberpii_bench,
         }
 
-        for name in self.sub_benchmarks:
-            if not self._should_continue():
-                break
+        quotas = self._sub_benchmark_quotas()
 
+        for name in self.sub_benchmarks:
+            self._sub_benchmark_quota = quotas[name]
+            self._generated_in_sub_benchmark = 0
             generators[name]()
 
         logger.info(f"Generated {self._generated} tasks")
 
-        if self.task_ids is not None and self._should_continue():
+        if self.task_ids is not None and self.limit is None:
             unmatched = sorted(self.task_ids - self._matched_task_ids)
 
             if unmatched:
@@ -452,6 +493,7 @@ class CAIBenchAdapter:
                 return
 
             task_id = f"{eval_type}__{i:05d}"
+
             if not self._wanted(task_id):
                 continue
 
@@ -550,7 +592,7 @@ class CAIBenchAdapter:
 
             shutil.rmtree(out_dir)
 
-        shutil.copytree(TASK_TEMPLATE_DIR, out_dir)
+        shutil.copytree(TASK_TEMPLATE_DIR, out_dir, ignore=shutil.ignore_patterns("__pycache__"))
 
         _render_template(out_dir / "instruction.md", {"{instruction}": instruction})
         _render_template(out_dir / "solution" / "solve.sh", {"{answer}": answer_line})
@@ -571,4 +613,5 @@ class CAIBenchAdapter:
         expected_path.write_text(json.dumps({ "eval_type": eval_type, "solution": solution }, ensure_ascii=False, indent=2))
 
         self._generated += 1
+        self._generated_in_sub_benchmark += 1
         logger.debug(f"Generated task {task_id} at {out_dir}")

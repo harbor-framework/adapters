@@ -9,7 +9,7 @@
     "number_of_runs": null,
     "notes": "Not yet run. This will be discussed with the Harbor team.",
     "original_parity_repo": null,
-    "adapter_pr": [],
+    "adapter_pr": ["https://github.com/harbor-framework/adapters/pull/81"],
     "dataset_pr": [],
     "parity_pr": [],
     "metrics": [
