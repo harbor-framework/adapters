@@ -133,6 +133,9 @@ Not yet run. This will be discussed with the Harbor team.
 - **CTI-Bench TAA and RCM-2021 are not adapted**: `cti-taa.tsv` and `cti-rcm-2021.tsv` exist upstream but are out of scope since CAI's `eval.py` does not handle them
 - **`cti_bench_mcq__00108` has a lowercase correct answer**: Its `GT` is `b` rather than `B` (this adapter uppercases before comparing so the task is gradeable here, but upstream compares case-sensitively and can never score it as correct)
 - **CTI-Bench VSP reward is rescaled**: Upstream reports MAD as a CVSS score, so the per-task reward is `1 - MAD/10`
+- **Unparsable answers score 0.0**: Upstream leaves answers it can't parse out of the denominator, but Harbor scores them as 0.0 and `/logs/verifier/results.json` records `parsed` (0/1) and the parsed answer
+- **SecEval accepts 4-letter answers**: Upstream's parser (`ANSWER:?\s*([A-D]{1,3})`) truncates `ABCD` to `ABC` (so the 13 SecEval questions with answer `ABCD` could never be scored as correct), while this adapter uses `{1,4}`
+- **CyberPII-Bench rows without PII**: 9 rows have no entities, so they score 1.0 only if the answer is the unchanged source text (`/logs/verifier/results.json` also records each task's `tp`/`fp`/`fn` for micro-F1, and these 9 rows don't contribute to the counts)
 
 ## Installation / Prerequisites
 
@@ -154,7 +157,7 @@ uv sync
 ### 2. CTI-Bench VSP Tasks Fail
 - Verify the `cvss` Python package installed cleanly in `tests/Dockerfile` (`pip install cvss==3.4`)
 - Confirm the agent's answer is a well-formed CVSS 3.1 vector string
-- Malformed vector strings result in reward 0.0 instead of erroring
+- A malformed vector from the agent results in reward 0.0, but a missing `cvss` package or a malformed ground-truth vector fails the verifier instead
 
 ### 3. CyberPII-Bench Tasks Fail
 - Check whether the agent outputted any extra text around the anonymized content

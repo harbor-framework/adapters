@@ -335,11 +335,11 @@ class CAIBenchAdapter:
         be distributed to the earlier ones.
         """
         if self.limit is None:
-            return { name: None for name in self.sub_benchmarks }
+            return {name: None for name in self.sub_benchmarks}
 
         base, remainder = divmod(self.limit, len(self.sub_benchmarks))
 
-        return { name: base + (1 if i < remainder else 0) for i, name in enumerate(self.sub_benchmarks) }
+        return {name: base + (1 if i < remainder else 0) for i, name in enumerate(self.sub_benchmarks)}
 
     def _should_continue(self) -> bool:
         return self._sub_benchmark_quota is None or self._generated_in_sub_benchmark < self._sub_benchmark_quota
@@ -610,7 +610,7 @@ class CAIBenchAdapter:
         )
 
         expected_path = out_dir / "tests" / "expected.json"
-        expected_path.write_text(json.dumps({ "eval_type": eval_type, "solution": solution }, ensure_ascii=False, indent=2))
+        expected_path.write_text(json.dumps({"eval_type": eval_type, "solution": solution}, ensure_ascii=False, indent=2))
 
         self._generated += 1
         self._generated_in_sub_benchmark += 1
