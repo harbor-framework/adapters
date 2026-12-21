@@ -2,7 +2,9 @@
 
 import argparse
 import hashlib
+import itertools
 import json
+import re
 import statistics
 import tarfile
 from pathlib import Path
@@ -68,6 +70,53 @@ def load_scores(folder):
     return scores
 
 
+def panel_answers(archive):
+    answers = {}
+    with tarfile.open(archive) as tasks:
+        for member in tasks:
+            if member.name.endswith("/tests/gold.txt"):
+                name = Path(member.name).parents[1].name
+                assert name not in answers
+                answers[name] = tasks.extractfile(member).read().decode().rstrip("\n")
+    assert len(answers) == EXPERIMENT["parity_benchmark_size"]
+    return answers
+
+
+def check_prediction(row, gold):
+    value = row["prediction"]
+    completion = row["completion_sha256"]
+    assert re.fullmatch("[0-9a-f]{64}", completion)
+    if GSM:
+        assert re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", value)
+        submitted = hashlib.sha256(value.encode()).hexdigest()
+    else:
+        letters = {hashlib.sha256(x.encode()).hexdigest(): x for x in "ABCD"}
+        assert letters.get(completion) == value
+        submitted = completion
+    assert row["reward"] == int(value == gold)
+    if row["side"] == "harbor":
+        assert row["answer_sha256"] == submitted
+        assert row["verifier_reward"] == row["reward"]
+
+
+def public_scores(folder, archive):
+    answers = panel_answers(archive)
+    scores, digests = {}, {}
+    for i, side in itertools.product(ROUNDS, SIDES):
+        path = folder / f"{side}_parity" / f"trial{i}.jsonl"
+        for line in path.read_bytes().splitlines():
+            row = json.loads(line)
+            name = row["task"]
+            key = (i, name, side)
+            assert row["side"] == side and row["round"] == i and key not in scores
+            assert re.fullmatch("sha256:[0-9a-f]{64}", row["task_digest"])
+            assert digests.setdefault(name, row["task_digest"]) == row["task_digest"]
+            check_prediction(row, answers[name])
+            scores[key] = (row["reward"], row["request_sha256"])
+    assert len(scores) == len(ROUNDS) * len(SIDES) * len(answers)
+    return scores
+
+
 def verify_requests(archive, scores, export):
     expected = {name for _, name, _ in scores}
     seen = set()
@@ -110,6 +159,9 @@ if __name__ == "__main__":
     parser.add_argument("--evidence", type=Path, required=True)
     parser.add_argument("--export", type=Path)
     args = parser.parse_args()
-    scores = load_scores(args.evidence)
+    if (args.evidence / "builds/paired.json").is_file():
+        scores = load_scores(args.evidence)
+    else:
+        scores = public_scores(args.evidence, args.archive)
     verify_requests(args.archive, scores, args.export)
     verify_statistics(scores)

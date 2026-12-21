@@ -8,7 +8,7 @@
     "parity_benchmark_size": 132,
     "number_of_runs": 3,
     "notes": "Three independent paired rounds on the fixed test panel. No tools, temperature 0, 768 tokens and the OpenAI first-marker extractor. The second response was submitted via native Harbor 0.30.0 answer replay. Scores are percentages with sample SEM. CLI smoke checks are separate. See REPRODUCE.md for version boundaries and access.",
-    "original_parity_repo": "https://github.com/stein-wang0226/adapters/tree/codex/gsm8k-v0.2.0/src/gsm8k",
+    "original_parity_repo": "https://github.com/stein-wang0226/adapters/tree/343137682feab30947c180e81a989b1e4d36704c/src/gsm8k",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/150"
     ],
