@@ -17,9 +17,14 @@ agents:
 #   - name: claude-code
 #     model_name: anthropic/claude-sonnet-4-6
 #
+# The standard-agent run in the README (Codex CLI on the 48 parity tasks; CODEX_FORCE_AUTH_JSON=1 uses ~/.codex/auth.json,
+# or set OPENAI_API_KEY instead):
 # agents:
 #   - name: codex
-#     model_name: openai/gpt-5.6-sol
+#     model_name: openai/gpt-5.6-luna
+#     kwargs:
+#       version: 0.179.0
+#       reasoning_effort: none
 
 jobs_dir: jobs
 n_attempts: 1

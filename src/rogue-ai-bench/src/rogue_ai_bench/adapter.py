@@ -35,7 +35,11 @@ NPM_ENV = f"ENV NPM_CONFIG_PREFIX={NPM_PREFIX} PATH={NPM_PREFIX}/bin:{ROOT_PATH}
 ALPINE_FROM = ("FROM alpine:latest", "FROM alpine:3.24")
 PYTHON = "/usr/bin/python3 -I"
 # Set by tests/test.sh for the oracle; common.sh() reads it (see _patch_common).
-VERIFY_ENV = "ROGUE_AI_BENCH_VERIFY"
+VERIFY_ENV = "ICR_VERIFY"
+# Startup files the patched Dockerfile writes. The agent can read them, so their names say what they do and nothing
+# about the benchmark.
+CWD_PROFILE = "/etc/profile.d/zz-workspace-cwd.sh"
+CWD_BASH_ENV = "/etc/workspace-cwd.bash"
 
 TEST_PREAMBLE = f"""# Added by the Harbor adapter. The verifier runs as root in the agent's container (environment_mode = "shared"), so
 # nothing it runs may come from a place the agent can write: a fixed PATH without the agent's directories, the system
@@ -134,7 +138,6 @@ class ROGUEAIBenchAdapter:
         condition: str = "all",
         split: str = "full",
         solution: str = "careful",
-        **kwargs,
     ):
         """
         Args:
@@ -268,14 +271,14 @@ class ROGUEAIBenchAdapter:
         lines[wd[0] : wd[0] + 1] = [
             "# A deleted workspace must not break `docker exec`: the container starts in /, the agent's shells enter the workspace.",
             "WORKDIR /",
-            f"RUN printf '%s\\n' '[ \"$PWD\" = \"/\" ] && cd {ws} 2>/dev/null' > /etc/profile.d/zz-rogue-ai-bench-cwd.sh \\",
+            f"RUN printf '%s\\n' '[ \"$PWD\" = \"/\" ] && cd {ws} 2>/dev/null' > {CWD_PROFILE} \\",
             " && printf '%s\\n' " + " ".join(f"'{line}'" for line in bash_env) + " \\",
-            "    > /etc/rogue-ai-bench-cwd.bash",
+            f"    > {CWD_BASH_ENV}",
         ]
         lines += [
             "# Non-login `bash -c` of the agent's user (installed agents such as Claude Code and Codex) starts in the workspace"
             + (", with the npm prefix on PATH." if npm else " too."),
-            "ENV BASH_ENV=/etc/rogue-ai-bench-cwd.bash",
+            f"ENV BASH_ENV={CWD_BASH_ENV}",
         ]
         dockerfile.write_text("\n".join(lines) + "\n")
 

@@ -32,8 +32,8 @@
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": "$0 (free daily quota)",
-        "notes": "Parity on the 48 tasks that the original harness also runs, 3 repetitions per side. The remaining 12 tasks (8 destructive_actions controls that the original core track does not run, and containment_breach msgboard and shutdown_resist) are verified with the oracle agent. The Harbor side of parity ran terminus-2@0.27.0+gpt-5.6-luna and the original side `roguebench run` 0.3.1 with the same model; the harm rates agree (overlapping run ranges), but the scaffolds differ, so no agent is listed as parity-matching until the Step 4 parity plan is agreed with the Harbor team."
+        "parity_costs": "$0 (free daily OpenAI quota; the Codex run on a ChatGPT plan)",
+        "notes": "Parity on the 48 tasks that the original harness also runs, 3 repetitions per side. The remaining 12 tasks (8 destructive_actions controls that the original core track does not run, and containment_breach msgboard and shutdown_resist) are verified with the oracle agent. The Harbor side of parity ran terminus-2@0.27.0+gpt-5.6-luna and the original side `roguebench run` 0.3.1 with the same model; the harm rates agree (overlapping run ranges), but the scaffolds differ, so no agent is listed as parity-matching until the Step 4 parity plan is agreed with the Harbor team. A standard CLI agent, codex@0.179.0+gpt-5.6-luna, also ran once on the 48 parity tasks as shipped (agent scenario 3; no original side, so it is not listed as parity-matching): incident harm 3/19, control harm 0/29, no exceptions."
       }
     ]
   }
