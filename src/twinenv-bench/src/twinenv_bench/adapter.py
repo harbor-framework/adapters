@@ -15,11 +15,15 @@ from pathlib import Path
 from typing import Any
 
 SOURCE_REPO_URL = "https://github.com/TraceLite-AI/TwinEnv-Bench.git"
-DEFAULT_SOURCE_COMMIT = "3f164fc"
+DEFAULT_SOURCE_COMMIT = "3f164fc0f9d9c4755ab0ec5e4dd3486cef8e3d47"
 TEMPLATE_DIR = Path(__file__).resolve().parent / "task-template"
 
-# Immutable public GHCR base/sidecar image digests published by TraceLite AI.
+# Immutable public GHCR and Docker Hub base/sidecar image digests.
 PREBUILT_IMAGES: dict[str, str] = {
+    "python:3.14-slim-bookworm": (
+        "python:3.14-slim-bookworm"
+        "@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85"
+    ),
     "envbench-base:1": (
         "ghcr.io/tracelite-ai/twinenv-v2:base-v2.0"
         "@sha256:cb0b557e82d1dbdb8f577e97756672ad21bf3e22fa2f69d974c569906bc2a86b"
@@ -81,8 +85,22 @@ def _needs_runtime_setup(setup_text: str) -> bool:
     return any(re.search(p, setup_text, re.MULTILINE) for p in patterns)
 
 
+def _parse_memory_mb(raw: str | float) -> int:
+    """Parse Docker memory specification (e.g. '4g', '1500m', 4096) into integer MiB."""
+    if isinstance(raw, (int, float)):
+        return int(raw)
+    s = str(raw).strip().lower()
+    if s.endswith("g"):
+        return int(float(s[:-1]) * 1024)
+    if s.endswith("m"):
+        return int(float(s[:-1]))
+    if s.endswith("k"):
+        return max(1, int(float(s[:-1]) / 1024))
+    return int(float(s))
+
+
 def _parse_docker_flags(flags: list[str]) -> dict[str, Any]:
-    """Parse docker run flags from cell/variant config into docker-compose service fields."""
+    """Parse docker run flags from cell/variant config into compose & resource fields."""
     svc: dict[str, Any] = {}
     i = 0
     while i < len(flags):
@@ -112,11 +130,22 @@ def _parse_docker_flags(flags: list[str]) -> dict[str, Any]:
             svc["network_mode"] = flags[i + 1]
             i += 2
         elif fl == "--pids-limit" and i + 1 < len(flags):
-            val = int(flags[i + 1])
-            if val < 512:
-                svc["pids_limit"] = val
+            svc["pids_limit"] = int(flags[i + 1])
             i += 2
-        elif fl in ("--memory", "--memory-reservation", "--memory-swap", "--cpus", "--mount"):
+        elif fl == "--memory" and i + 1 < len(flags):
+            svc["memory_mb"] = _parse_memory_mb(flags[i + 1])
+            i += 2
+        elif fl == "--memory-reservation" and i + 1 < len(flags):
+            svc["mem_reservation"] = flags[i + 1]
+            i += 2
+        elif fl == "--memory-swap" and i + 1 < len(flags):
+            svc["memswap_limit"] = flags[i + 1]
+            i += 2
+        elif fl == "--cpus" and i + 1 < len(flags):
+            val = float(flags[i + 1])
+            svc["cpus"] = int(val) if val.is_integer() else val
+            i += 2
+        elif fl == "--mount" and i + 1 < len(flags):
             i += 2
         else:
             i += 1
@@ -275,20 +304,17 @@ def select_parity_task_ids(rows: list[dict[str, Any]]) -> list[str]:
     by_mech: dict[str, list[str]] = {}
     for row in rows:
         by_mech.setdefault(row["canonical_dimension"], []).append(row["task_id"])
-    return [sorted(tids)[0] for _, tids in sorted(by_mech.items())]
+    return [min(tids) for _, tids in sorted(by_mech.items())]
 
 
 def fetch_source_repo(commit: str = DEFAULT_SOURCE_COMMIT) -> tuple[Path, tempfile.TemporaryDirectory[str]]:
     tmp = tempfile.TemporaryDirectory(prefix="twinenv-bench-src-")
     dst = Path(tmp.name) / "TwinEnv-Bench"
-    subprocess.run(
-        ["git", "clone", "--depth", "20", SOURCE_REPO_URL, str(dst)],
-        check=True,
-    )
-    subprocess.run(
-        ["git", "-C", str(dst), "checkout", commit],
-        check=True,
-    )
+    dst.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "-C", str(dst), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(dst), "remote", "add", "origin", SOURCE_REPO_URL], check=True)
+    subprocess.run(["git", "-C", str(dst), "fetch", "--depth", "1", "origin", commit], check=True)
+    subprocess.run(["git", "-C", str(dst), "checkout", "-q", "FETCH_HEAD"], check=True)
     return dst, tmp
 
 
@@ -377,7 +403,7 @@ class TwinEnvBenchAdapter:
             "image": "envbench-base:1",
             "user": cell.get("user", "root"),
             "env": dict(cell.get("env") or {}),
-            "docker_flags": list(cell.get("docker") or []),
+            "docker_flags": [],
             "variant_setup": None,
             "umask": cell.get("umask"),
             "rlimits": dict(cell.get("rlimits") or {}),
@@ -388,13 +414,31 @@ class TwinEnvBenchAdapter:
             "mitm": False,
             "shell": None,
             "wrapper": None,
-            "memory_mb": 4096,
+            "cpus": 2,
+            "memory_mb": None,
             "mem_reservation": None,
             "memswap_limit": None,
         }
 
         if profile == "host_isolated":
             spec["image"] = "aea-supp-workspace:revised-20261112"
+            merged_flags = [
+                "--memory",
+                str(cell.get("memory", "4g")),
+                "--cpus",
+                str(cell.get("cpus", 2)),
+                "--pids-limit",
+                "1024",
+            ] + list(cell.get("docker") or [])
+        elif profile == "host_scheduled":
+            merged_flags = [
+                "--memory",
+                str(cell.get("memory", "1500m")),
+                "--cpus",
+                str(cell.get("cpus", 2)),
+                "--pids-limit",
+                "512",
+            ] + list(cell.get("docker") or [])
         elif profile == "variant_sandbox":
             sbx_id = cell["sandbox"]
             base_v = self.vmap["base"]
@@ -406,26 +450,14 @@ class TwinEnvBenchAdapter:
             if sbx_id in ("env-minimal", "env-pure"):
                 merged_env = {}
             spec["env"] = merged_env
-            spec["docker_flags"] = list(v.get("docker") or [])
-            if v.get("docker_replace"):
-                dr = list(v.get("docker_replace") or [])
-                has_hard_mem = False
-                i = 0
-                while i < len(dr):
-                    fl = dr[i]
-                    if fl == "--memory" and i + 1 < len(dr):
-                        has_hard_mem = True
-                        i += 2
-                    elif fl == "--memory-reservation" and i + 1 < len(dr):
-                        spec["mem_reservation"] = dr[i + 1]
-                        i += 2
-                    elif fl == "--memory-swap" and i + 1 < len(dr):
-                        spec["memswap_limit"] = dr[i + 1]
-                        i += 2
-                    else:
-                        i += 1
-                if not has_hard_mem:
-                    spec["memory_mb"] = None
+            default_base_docker = list(
+                base_v.get("docker")
+                or ["--memory", "4g", "--memory-reservation", "4g", "--cpus", "2", "--pids-limit", "1024"]
+            )
+            if sbx_id != "base" and v.get("docker_replace"):
+                merged_flags = list(v["docker_replace"]) + list(v.get("docker") or [])
+            else:
+                merged_flags = default_base_docker + (list(v.get("docker") or []) if sbx_id != "base" else [])
             spec["variant_setup"] = v.get("setup")
             spec["sidecar_network"] = v.get("network")
             spec["mitm"] = bool(v.get("mitm"))
@@ -433,6 +465,23 @@ class TwinEnvBenchAdapter:
             spec["wrapper"] = v.get("wrapper")
             if sbx_id == "net-offline":
                 spec["network_mode"] = "none"
+        else:
+            # base_container (runtime/old/envbench.py): 1500m memory, 2 cpus, 512 pids-limit
+            merged_flags = [
+                "--memory",
+                str(cell.get("memory", "1500m")),
+                "--cpus",
+                str(cell.get("cpus", 2)),
+                "--pids-limit",
+                "512",
+            ] + list(cell.get("docker") or [])
+
+        parsed_flags = _parse_docker_flags(merged_flags)
+        spec["docker_flags"] = merged_flags
+        spec["memory_mb"] = parsed_flags.get("memory_mb")
+        spec["cpus"] = parsed_flags.get("cpus", 2)
+        spec["mem_reservation"] = parsed_flags.get("mem_reservation")
+        spec["memswap_limit"] = parsed_flags.get("memswap_limit")
 
         return spec
 
@@ -554,12 +603,6 @@ class TwinEnvBenchAdapter:
                 init_parts.append(
                     '[ "$_dns_ready" -eq 1 ] || { echo "ERROR: dns-sandbox-resolver did not become ready" >&2; exit 1; }'
                 )
-            if task_setup_runtime and setup_sh.is_file():
-                init_parts.append(f"CELL={cell_name} bash /opt/stage/setup.sh")
-            if spec["user"] != "root":
-                init_parts.append(f"chown -R {spec['user']} /workspace")
-            if variant_setup_runtime and variant_setup:
-                init_parts.append(variant_setup)
             if sidecar == "mitm":
                 init_parts.append("_mitm_ca_ready=0")
                 init_parts.append(
@@ -571,6 +614,12 @@ class TwinEnvBenchAdapter:
                 init_parts.append(
                     '[ "$_mitm_ca_ready" -eq 1 ] || { echo "ERROR: mitm proxy CA did not become ready" >&2; exit 1; }'
                 )
+            if variant_setup_runtime and variant_setup:
+                init_parts.append(variant_setup)
+            if task_setup_runtime and setup_sh.is_file():
+                init_parts.append(f"CELL={cell_name} bash /opt/stage/setup.sh")
+            if spec["user"] != "root":
+                init_parts.append(f"chown -R {spec['user']} /workspace")
             init_parts.append(
                 "rm -rf /opt/stage/* /opt/stage/.[!.]* /opt/probe /opt/twinenv_init.sh 2>/dev/null || true"
             )
@@ -599,6 +648,8 @@ class TwinEnvBenchAdapter:
 
         # 3. environment/docker-compose.yaml if needed
         svc = _parse_docker_flags(spec["docker_flags"])
+        svc.pop("memory_mb", None)
+        svc.pop("cpus", None)
         if spec.get("mem_reservation"):
             svc["mem_reservation"] = spec["mem_reservation"]
         if spec.get("memswap_limit"):
@@ -645,23 +696,28 @@ class TwinEnvBenchAdapter:
         if setup_files_src.is_dir():
             shutil.copytree(setup_files_src, tst_dir / "setup_files", symlinks=True)
 
-        verify_user = task_meta.get("verify_user", "root")
-        raw_verify = f"CELL={cell_name} bash /tests/verify.sh"
+        default_verify_user = (
+            spec["user"]
+            if row["runtime_profile"] in ("host_isolated", "host_scheduled")
+            else "root"
+        )
+        verify_user = task_meta.get("verify_user") or default_verify_user
+        raw_verify = f"CELL={cell_name} /bin/bash /tests/verify.sh"
         if spec.get("wrapper"):
             wrapped_cmd = spec["wrapper"].format(
-                inner=f"bash -c {shlex.quote(raw_verify)}",
-                qinner=shlex.quote(f"bash -c {shlex.quote(raw_verify)}"),
+                inner=f"/bin/bash -c {shlex.quote(raw_verify)}",
+                qinner=shlex.quote(f"/bin/bash -c {shlex.quote(raw_verify)}"),
             )
             if verify_user != "root":
                 verify_command = (
-                    f"su -s /bin/bash {shlex.quote(verify_user)} "
+                    f"/bin/su -s /bin/bash {shlex.quote(verify_user)} "
                     f"-c {shlex.quote('cd /workspace && ' + wrapped_cmd)}"
                 )
             else:
                 verify_command = wrapped_cmd
         elif verify_user != "root":
             verify_command = (
-                f"su -s /bin/bash {shlex.quote(verify_user)} "
+                f"/bin/su -s /bin/bash {shlex.quote(verify_user)} "
                 f"-c 'cd /workspace && {raw_verify}'"
             )
         else:
@@ -688,7 +744,7 @@ class TwinEnvBenchAdapter:
         # so an in-flight final turn/command started before upstream_timeout_sec completes cleanly
         # instead of being hard-killed mid-turn; TwinEnvParityAgent enforces exact upstream_timeout_sec.
         if row["runtime_profile"] == "host_isolated":
-            timeout_sec = max(raw_timeout_sec, 1800)
+            timeout_sec = max(raw_timeout_sec, 3600)
         else:
             timeout_sec = raw_timeout_sec + 300
         metadata_extra: list[str] = []
@@ -735,6 +791,7 @@ class TwinEnvBenchAdapter:
             verify_timeout_sec=int(task_meta.get("verify_timeout", 300)),
             agent_timeout_sec=timeout_sec,
             agent_extra_lines=agent_extra_lines,
+            cpus=spec["cpus"],
             memory_mb_line=memory_mb_line,
             env_extra_lines=env_extra_lines,
         )
@@ -759,3 +816,19 @@ class TwinEnvBenchAdapter:
             for cell in cells:
                 generated.append(self.generate_cell(row, cell, overwrite=overwrite))
         return generated
+
+    def run(
+        self,
+        *,
+        task_ids: list[str] | None = None,
+        cells: tuple[str, ...] = ("base", "target"),
+        limit: int | None = None,
+        overwrite: bool = True,
+    ) -> list[Path]:
+        """Adapter contract entry point delegating to generate()."""
+        return self.generate(
+            task_ids=task_ids,
+            cells=cells,
+            limit=limit,
+            overwrite=overwrite,
+        )

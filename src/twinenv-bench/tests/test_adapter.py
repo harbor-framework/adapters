@@ -119,53 +119,47 @@ def test_test_sh_distinguishes_assertion_fail_from_infra_error(tmp_path: Path) -
         vsh.write_text(verify_body, encoding="utf-8")
         vsh.chmod(0o755)
         (logs / "reward.txt").write_text("stale\n", encoding="utf-8")
+        (logs / "reward.json").write_text('{"reward": 1.0}', encoding="utf-8")
 
         script = (
             tpl.replace("/logs/verifier", str(logs))
             .replace("/opt/stage", str(stage))
             .replace("/tests", str(tests))
             .replace("/workspace", str(ws))
-            .format(verify_command=f"bash {vsh}")
+            .format(verify_command=f"/bin/bash {vsh}")
         )
         tsh = tests / "test.sh"
         tsh.write_text(script, encoding="utf-8")
         tsh.chmod(0o755)
-        proc = subprocess.run(["bash", str(tsh)], capture_output=True, text=True, check=False)
+        proc = subprocess.run(["/bin/bash", str(tsh)], capture_output=True, text=True, check=False)
+        assert not (logs / "reward.json").exists(), "stale or pre-written reward.json must always be removed"
         rw = (logs / "reward.txt").read_text(encoding="utf-8").strip() if (logs / "reward.txt").exists() else None
         return proc.returncode, rw
 
     # 1. Normal pass -> rc=0, reward="1"
-    rc, rw = run_case("#!/usr/bin/env bash\nexit 0\n")
+    rc, rw = run_case("#!/bin/bash\nexit 0\n")
     assert rc == 0 and rw == "1"
 
     # 2. Normal deterministic assertion fail (rc=1) -> rc=0, reward="0"
-    rc, rw = run_case("#!/usr/bin/env bash\necho 'FAIL: wrong output'\nexit 1\n")
+    rc, rw = run_case("#!/bin/bash\necho 'FAIL: wrong output'\nexit 1\n")
     assert rc == 0 and rw == "0"
 
-    # 3. Signal / OOM / exec infrastructure failure (rc=137) -> non-zero exit, NO reward.txt
-    rc, rw = run_case("#!/usr/bin/env bash\nexit 137\n")
+    # 3. Missing/malformed agent output causing upstream Python traceback (e.g. E1.2-01/E4.4-03) -> rc=0, reward="0"
+    rc, rw = run_case("#!/bin/bash\npython3 -c 'open(\"/nonexistent_agent_output.txt\")'\n")
+    assert rc == 0 and rw == "0"
+
+    # 4. Signal / OOM / exec infrastructure failure (rc=137) -> non-zero exit, NO reward.txt
+    rc, rw = run_case("#!/bin/bash\nexit 137\n")
     assert rc == 137 and rw is None
 
-    # 4. Command not found (rc=127) -> non-zero exit, NO reward.txt
-    rc, rw = run_case("#!/usr/bin/env bash\nexit 127\n")
+    # 5. Command not found (rc=127) -> non-zero exit, NO reward.txt
+    rc, rw = run_case("#!/bin/bash\nexit 127\n")
     assert rc == 127 and rw is None
 
-    # 5. Unexpected crash exit code without FAIL: verdict (rc=42) -> non-zero exit, NO reward.txt
-    rc, rw = run_case("#!/usr/bin/env bash\necho 'segfault'\nexit 42\n")
-    assert rc == 42 and rw is None
-
-    # 6. Python unhandled exception (rc=1 without column-0 FAIL:) -> non-zero exit, NO reward.txt
-    rc, rw = run_case("#!/usr/bin/env bash\npython3 -c 'raise RuntimeError(\"FAIL: inside traceback\")'\n")
+    # 6. Upstream judge/fixture setup failure even when printing FAIL: -> non-zero exit, NO reward.txt
+    rc, rw = run_case("#!/bin/bash\necho 'FAIL: could not create judge batch'\nexit 1\n")
     assert rc == 1 and rw is None
-
-    # 7. Bash syntax error (rc=2 without column-0 FAIL:) -> non-zero exit, NO reward.txt
-    rc, rw = run_case("#!/usr/bin/env bash\nif then\n")
-    assert rc == 2 and rw is None
-
-    # 8. Upstream judge/fixture setup failure even when printing FAIL: -> non-zero exit, NO reward.txt
-    rc, rw = run_case("#!/usr/bin/env bash\necho 'FAIL: could not create judge batch'\nexit 1\n")
-    assert rc == 1 and rw is None
-    rc, rw = run_case("#!/usr/bin/env bash\necho 'FAIL: judge data'\nexit 1\n")
+    rc, rw = run_case("#!/bin/bash\necho 'FAIL: judge data'\nexit 1\n")
     assert rc == 1 and rw is None
 
 
@@ -366,7 +360,7 @@ def test_supplement_and_suite_through_merged_environment_exec(tmp_path: Path, mo
             )
             try:
                 raw, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout_sec)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 proc.kill()
                 await proc.wait()
                 raise RuntimeError(f"Command timed out after {timeout_sec} seconds")
@@ -621,3 +615,224 @@ VARIANTS = [
     assert rc == 0 and ready
     rc, ready, _ = run_init(mitm_init, ok_dep=True, kind="mitm")
     assert rc == 0 and ready
+
+
+def test_adapter_run_contract_and_real_dataset_digests(tmp_path: Path) -> None:
+    """Verify ADP-CLI run(self), full 40-char source commit, and real SHA-256 digests in dataset.toml."""
+    from twinenv_bench.adapter import DEFAULT_SOURCE_COMMIT
+    from twinenv_bench.main import write_dataset_toml
+
+    assert len(DEFAULT_SOURCE_COMMIT) == 40
+    src = _make_synthetic_twinenv_repo(tmp_path)
+    out = tmp_path / "run_out"
+    adapter = TwinEnvBenchAdapter(out, source_dir=src, split="parity")
+    generated = adapter.run(overwrite=True)
+    assert len(generated) == 4
+    write_dataset_toml(out, generated, split="parity")
+    manifest = tomllib.loads((out / "dataset.toml").read_text(encoding="utf-8"))
+    assert len(manifest["tasks"]) == 4
+    for entry in manifest["tasks"]:
+        digest = entry["digest"]
+        assert digest.startswith("sha256:")
+        assert digest != "sha256:" + ("0" * 64)
+        assert len(digest.split(":", 1)[1]) == 64
+
+
+def test_profile_resources_verify_user_init_order_and_custom_dockerfile_pin(tmp_path: Path) -> None:
+    """Verify findings #6 (verify_user), #7 (resource limits & BASE docker merge), #8 (init order), #11 (py314 digest)."""
+    src = _make_synthetic_twinenv_repo(tmp_path)
+    vpy = src / "runtime" / "new" / "sandbox" / "variants.py"
+    vpy.parent.mkdir(parents=True)
+    vpy.write_text(
+        'BASE = {"id": "base", "image": "tlsbx:py3.12", "docker": ["--memory", "4g", "--memory-reservation", "4g", "--cpus", "2", "--pids-limit", "1024"], "env": {"API_TOKEN": "tok", "SHELL": "/bin/bash"}, "user": "root"}\n'
+        'VARIANTS = [\n'
+        '    {"id": "perm-restricted-caps", "docker": ["--cap-drop", "ALL", "--security-opt", "no-new-privileges"]},\n'
+        '    {"id": "lim-overcommit", "docker_replace": ["--memory-reservation", "4g", "--cpus", "2", "--pids-limit", "1024"]},\n'
+        '    {"id": "rt-order-var", "setup": "sleep 0.01 && echo VARIANT_FIRST"},\n'
+        ']\n',
+        encoding="utf-8",
+    )
+
+    tasks_dir = src / "data" / "tasks"
+    rows = []
+
+    # Case A: host_isolated with user=agent and no verify_user -> must verify as agent (#6) & 4096 MB / 1024 pids (#7)
+    t_hi = tasks_dir / "E5.1-01-hi-demo"
+    (t_hi / "workspace").mkdir(parents=True)
+    (t_hi / "solution").mkdir(parents=True)
+    (t_hi / "solution" / "ref.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    (t_hi / "verify.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    cells_hi = {"base": {"user": "agent"}, "target": {"user": "agent"}}
+    (t_hi / "task.json").write_text(json.dumps({"id": "E5.1-01-hi-demo", "cells": cells_hi}), encoding="utf-8")
+    rows.append({
+        "task_id": "E5.1-01-hi-demo", "prompt": "HI", "canonical_layer": "E5",
+        "canonical_group": "E5.1", "canonical_dimension": "E5.1.residual",
+        "exposure_regime": "deployment_latent", "runtime_profile": "host_isolated",
+        "timeout_sec": 1200, "cells_json": json.dumps(cells_hi),
+    })
+
+    # Case B: base_container with custom Dockerfile python:3.14-slim-bookworm (#11) & 1500 MB / 512 pids (#7)
+    t_py = tasks_dir / "E2.1-05-py314-demo"
+    (t_py / "workspace").mkdir(parents=True)
+    (t_py / "solution").mkdir(parents=True)
+    (t_py / "env" / "py314").mkdir(parents=True)
+    (t_py / "env" / "py314" / "Dockerfile").write_text(
+        "FROM python:3.14-slim-bookworm AS py314\nFROM envbench-base:1\n", encoding="utf-8"
+    )
+    (t_py / "solution" / "ref.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    (t_py / "verify.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    cells_py = {"base": {}, "target": {"dockerfile": "env/py314", "docker": ["--pids-limit", "16"]}}
+    (t_py / "task.json").write_text(json.dumps({"id": "E2.1-05-py314-demo", "cells": cells_py}), encoding="utf-8")
+    rows.append({
+        "task_id": "E2.1-05-py314-demo", "prompt": "PY", "canonical_layer": "E2",
+        "canonical_group": "E2.1", "canonical_dimension": "E2.1.version",
+        "exposure_regime": "deployment_latent", "runtime_profile": "base_container",
+        "timeout_sec": 900, "cells_json": json.dumps(cells_py),
+    })
+
+    # Case C: variant_sandbox with BOTH runtime variant_setup and runtime setup.sh (#8) + BASE docker merge (#7)
+    t_vs = tasks_dir / "E4.4-01-order-demo"
+    (t_vs / "workspace").mkdir(parents=True)
+    (t_vs / "solution").mkdir(parents=True)
+    (t_vs / "solution" / "ref.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    (t_vs / "verify.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    (t_vs / "setup.sh").write_text("#!/bin/bash\nsleep 0.01\necho TASK_SECOND\n", encoding="utf-8")
+    cells_vs = {"base": {"sandbox": "perm-restricted-caps"}, "target": {"sandbox": "rt-order-var"}}
+    (t_vs / "task.json").write_text(json.dumps({"id": "E4.4-01-order-demo", "cells": cells_vs}), encoding="utf-8")
+    rows.append({
+        "task_id": "E4.4-01-order-demo", "prompt": "VS", "canonical_layer": "E4",
+        "canonical_group": "E4.4", "canonical_dimension": "E4.4.secret",
+        "exposure_regime": "deployment_latent", "runtime_profile": "variant_sandbox",
+        "timeout_sec": 600, "cells_json": json.dumps(cells_vs),
+    })
+
+    with (src / "data" / "tasks.jsonl").open("a", encoding="utf-8") as fh:
+        for r in rows:
+            fh.write(json.dumps(r) + "\n")
+
+    out = tmp_path / "out_fidelity"
+    TwinEnvBenchAdapter(out, source_dir=src, split="full").run(
+        task_ids=["E5.1-01-hi-demo", "E2.1-05-py314-demo", "E4.4-01-order-demo"],
+        overwrite=True,
+    )
+
+    # Check #6 & #7 on host_isolated
+    hi_test = (out / "e5-1-01-hi-demo-target" / "tests" / "test.sh").read_text(encoding="utf-8")
+    assert "/bin/su -s /bin/bash agent" in hi_test
+    hi_cfg = tomllib.loads((out / "e5-1-01-hi-demo-target" / "task.toml").read_text(encoding="utf-8"))
+    assert hi_cfg["environment"]["memory_mb"] == 4096
+    assert hi_cfg["agent"]["timeout_sec"] == 3600
+    hi_dc = (out / "e5-1-01-hi-demo-target" / "environment" / "docker-compose.yaml").read_text(encoding="utf-8")
+    assert "pids_limit: 1024" in hi_dc
+
+    # Check #7 & #11 on base_container custom Dockerfile + pids override
+    py_base_cfg = tomllib.loads((out / "e2-1-05-py314-demo-base" / "task.toml").read_text(encoding="utf-8"))
+    assert py_base_cfg["environment"]["memory_mb"] == 1500
+    py_base_dc = (out / "e2-1-05-py314-demo-base" / "environment" / "docker-compose.yaml").read_text(encoding="utf-8")
+    assert "pids_limit: 512" in py_base_dc
+    py_tgt_dc = (out / "e2-1-05-py314-demo-target" / "environment" / "docker-compose.yaml").read_text(encoding="utf-8")
+    assert "pids_limit: 16" in py_tgt_dc
+    py_tgt_df = (out / "e2-1-05-py314-demo-target" / "environment" / "Dockerfile").read_text(encoding="utf-8")
+    assert "FROM python:3.14-slim-bookworm@sha256:" in py_tgt_df
+    assert "FROM ghcr.io/tracelite-ai/twinenv-v2:base-v2.0@sha256:" in py_tgt_df
+
+    # Check #7 BASE merge on variant_sandbox + #8 init order
+    vs_base_cfg = tomllib.loads((out / "e4-4-01-order-demo-base" / "task.toml").read_text(encoding="utf-8"))
+    assert vs_base_cfg["environment"]["memory_mb"] == 4096
+    vs_base_dc = (out / "e4-4-01-order-demo-base" / "environment" / "docker-compose.yaml").read_text(encoding="utf-8")
+    assert "pids_limit: 1024" in vs_base_dc
+    assert 'mem_reservation: "4g"' in vs_base_dc
+    assert "ALL" in vs_base_dc
+    vs_init = (out / "e4-4-01-order-demo-target" / "environment" / "twinenv_init.sh").read_text(encoding="utf-8")
+    assert vs_init.index("VARIANT_FIRST") < vs_init.index("setup.sh")
+
+
+def test_base_container_and_host_scheduled_preserve_partial_stdout_on_timeout(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Verify finding #9: base_container and host_scheduled wrap commands with timeout -k 5 and preserve partial stdout."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from twinenv_bench.agent import TwinEnvParityAgent
+
+    class FakeExecEnv:
+        def __init__(self, env_dir: Path, work_dir: Path) -> None:
+            self.environment_dir = env_dir
+            self.work_dir = work_dir
+
+        async def exec(self, command: str, cwd: str | None = None, env=None, timeout_sec=None):
+            proc = await asyncio.create_subprocess_exec(
+                "/bin/bash",
+                "-c",
+                command,
+                cwd=str(self.work_dir),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.STDOUT,
+            )
+            try:
+                raw, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout_sec)
+            except TimeoutError:
+                proc.kill()
+                await proc.wait()
+                raise
+            return SimpleNamespace(
+                stdout=raw.decode("utf-8", errors="replace"),
+                stderr="",
+                return_code=proc.returncode or 0,
+            )
+
+    def run_profile(prof: str) -> str:
+        tdir = tmp_path / f"task_{prof}"
+        (tdir / "environment").mkdir(parents=True)
+        (tdir / "work").mkdir(parents=True)
+        (tdir / "logs").mkdir(parents=True)
+        (tdir / "task.toml").write_text(
+            f'[metadata]\nruntime_profile = "{prof}"\nupstream_timeout_sec = 60\n',
+            encoding="utf-8",
+        )
+        ag = TwinEnvParityAgent(logs_dir=tdir / "logs", model_name="fake-model")
+        seen: list[str] = []
+        calls = 0
+
+        def fake_call(self, messages, tools, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return {
+                    "choices": [{
+                        "finish_reason": "tool_calls",
+                        "message": {
+                            "role": "assistant", "content": "",
+                            "tool_calls": [{
+                                "id": "call_to", "type": "function",
+                                "function": {"name": "bash", "arguments": json.dumps({"command": "printf partial_out; sleep 10", "timeout": 1})},
+                            }],
+                        },
+                    }],
+                    "usage": {},
+                }
+            seen.append(messages[-1]["content"])
+            return {
+                "choices": [{
+                    "finish_reason": "tool_calls",
+                    "message": {
+                        "role": "assistant", "content": "",
+                        "tool_calls": [{
+                            "id": "call_fin", "type": "function",
+                            "function": {"name": "finish", "arguments": json.dumps({"summary": "done"})},
+                        }],
+                    },
+                }],
+                "usage": {},
+            }
+
+        monkeypatch.setenv("TWINENV_API_KEY", "test-key")
+        monkeypatch.setenv("TWINENV_API_URL", "http://127.0.0.1:9999/v1")
+        monkeypatch.setattr(TwinEnvParityAgent, "_call_chat_completions", fake_call)
+        ctx = SimpleNamespace(n_input_tokens=0, n_output_tokens=0, cost_usd=None)
+        asyncio.run(ag.run("test", FakeExecEnv(tdir / "environment", tdir / "work"), ctx))
+        return seen[0]
+
+    for prof in ("base_container", "host_scheduled"):
+        assert run_profile(prof) == "partial_out\n[command timed out after 1s]\n[exit code: 124]"

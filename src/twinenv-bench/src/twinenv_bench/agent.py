@@ -570,7 +570,7 @@ class TwinEnvParityAgent(BaseAgent):
                                     res.stdout or "", res.stderr or "", stderr_token
                                 )
                                 out = format_supplement_result(s_out, s_err, res.return_code)
-                            except (asyncio.TimeoutError, TimeoutError):
+                            except TimeoutError:
                                 out = "[command timed out after 120s]"
                             except RuntimeError as exc:
                                 if "timed out" in str(exc).lower():
@@ -589,10 +589,11 @@ class TwinEnvParityAgent(BaseAgent):
                             exec_shell=exec_shell,
                             exec_wrapper=exec_wrapper,
                         )
-                        exec_cmd = (
-                            build_suite_timeout_command(cmd, timeout) if is_suite else cmd
-                        )
-                        outer_timeout = timeout + 15 if is_suite else timeout
+                        # Enforce timeout inside the container across variant_sandbox,
+                        # base_container, and host_scheduled so partial stdout survives
+                        # timeouts instead of being discarded by Harbor exec cancellation.
+                        exec_cmd = build_suite_timeout_command(cmd, timeout)
+                        outer_timeout = timeout + 15
                         t_cmd = time.monotonic()
                         try:
                             res = await environment.exec(
@@ -603,20 +604,27 @@ class TwinEnvParityAgent(BaseAgent):
                             elapsed = time.monotonic() - t_cmd
                             combined = (res.stdout or "") + (res.stderr or "")
                             if (
-                                is_suite
-                                and res.return_code in (124, 137)
+                                res.return_code in (124, 137)
                                 and elapsed >= max(0.5, timeout - 0.5)
                             ):
-                                out = (
-                                    truncate_output(combined)
-                                    + f"\n[command timed out after {timeout}s]"
-                                )
+                                if is_suite:
+                                    out = (
+                                        truncate_output(combined)
+                                        + f"\n[command timed out after {timeout}s]"
+                                    )
+                                else:
+                                    out = (
+                                        truncate_output(
+                                            combined + f"\n[command timed out after {timeout}s]"
+                                        )
+                                        + "\n[exit code: 124]"
+                                    )
                             else:
                                 out = (
                                     truncate_output(combined)
                                     + f"\n[exit code: {res.return_code}]"
                                 )
-                        except (asyncio.TimeoutError, TimeoutError):
+                        except TimeoutError:
                             out = (
                                 f"[command timed out after {timeout}s]"
                                 if is_suite

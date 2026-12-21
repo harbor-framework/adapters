@@ -13,7 +13,7 @@
           "twinenv-parity-agent@1.1.0"
         ],
         "adaptable": true,
-        "notes": "TwinEnv-Bench v1.0 (Open-93 Verified): 93 Explicit-Contract Balanced-3 counterfactual OS environment adaptation tasks (31 mechanisms x 3 tasks) x 2 paired base/target cells = 186 Harbor tasks, backed by digest-pinned anonymous public GHCR images (ghcr.io/tracelite-ai/twinenv-v2:*@sha256:...)."
+        "notes": "TwinEnv-Bench v1.0 (Open-93 Verified, commit 3f164fc0f9d9c4755ab0ec5e4dd3486cef8e3d47): 93 Explicit-Contract Balanced-3 counterfactual OS environment adaptation tasks (31 mechanisms x 3 tasks) x 2 paired base/target cells = 186 Harbor tasks, backed by digest-pinned anonymous public GHCR and Docker Hub base/sidecar images."
       }
     ],
     "harbor_adapter": [
@@ -27,13 +27,13 @@
           "twinenv-parity-agent@1.1.0"
         ],
         "parity_matching_agents": [
-          "twinenv-parity-agent@1.1.0+deepseek-v4.1-flash"
+          "twinenv-parity-agent@1.1.0+deepseek-v4.1-flash-1017"
         ],
         "parity_unmatching_agents": [
           "None"
         ],
         "parity_costs": "$10",
-        "notes": "Matched 3-run parity on deterministic --split parity subset (31 mechanisms x 1 task x 2 cells = 62 Harbor tasks, 33.3% exact stratified sample across E1-E5, all 4 profiles including exact supplement/agent_loop.py parity on host_isolated, and both exposure regimes; 0/186 Original invalids, 185/186 zero-exception Harbor trials with full verify_out included). All-Cells: 82.26 ± 0.9312 vs 81.18 ± 0.5376; Target: 64.52 ± 1.8624 vs 65.59 ± 2.1505; Base: 100.00 ± 0.0000 vs 96.77 ± 1.8624 (overlapping ranges on all 3 metrics; exact pooled target match on base_container 20/30 and host_isolated 9/15). Full 186/186 Oracle (1.000), updated 62/62 parity Oracle (1.000), 39/39 variant_sandbox /opt/probe removal + 25/25 variants.py check verification, and external standard-agent generalization (terminus-2 across 3 model families + codex@0.172.0) verified."
+        "notes": "Matched 3-run parity on deterministic --split parity subset (31 mechanisms x 1 task x 2 cells = 62 Harbor tasks, 33.3% exact stratified sample across E1-E5, all 4 profiles, and both exposure regimes; strict zero-exception denominator: 186/186 Original valid, 185/186 Harbor zero-exception [1 AgentTimeoutError in run 1 excluded from strict denominator and tracked in attempt_ledger.json]). Strict zero-exception scores: All-Cells 82.26 ± 0.9312 vs 81.09 ± 0.4407; Target 64.52 ± 1.8624 vs 65.23 ± 1.9956; Base 100.00 ± 0.0000 vs 96.77 ± 1.8624 (all 3 ranges overlap). Submitted live Docker Oracle artifacts at https://huggingface.co/datasets/TraceLite-AI/twinenv-bench-harbor-parity/tree/810656588c005dfdeb96467268a9916509dbd818: full 186/186 (oracle/full_186_result.json, 1.000, 0 exceptions) and 62/62 parity (oracle/result.json, 1.000, 0 exceptions). Standard Harbor CLI agents (terminus-2, codex) do not apply host-level exec_shell/exec_wrapper metadata on 7/186 wrapper cells (env-minimal x2, net-allowlist x1, sh-mksh x2, tty-pty x2); see README Notes & Caveats."
       }
     ]
   }
