@@ -1,0 +1,99 @@
+name: Adapter oracle pilot
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  request:
+    if: github.event.issue.pull_request && github.event.comment.body == '/check-adapter-oracle'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    outputs:
+      name: ${{ steps.request.outputs.name }}
+      sha: ${{ steps.request.outputs.sha }}
+      dataset: ${{ steps.request.outputs.dataset }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@v8
+        id: request
+        with:
+          script: |
+            await require('./.github/scripts/oracle-request.cjs').handle({ github, context, core })
+
+  oracle:
+    needs: request
+    if: needs.request.outputs.sha != '' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      ADAPTER: ${{ needs.request.outputs.name }}
+      HEAD_SHA: ${{ needs.request.outputs.sha }}
+      DATA_SHA: ${{ needs.request.outputs.dataset }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Fetch public inputs by commit
+        run: |
+          mkdir evidence
+          git init -q source
+          git -C source fetch --depth=1 --no-tags --filter=blob:none \
+            https://github.com/harbor-framework/adapters.git "$HEAD_SHA"
+          git -C source archive "$HEAD_SHA" "src/$ADAPTER" | tar -x -C source
+          if [ -n "$DATA_SHA" ]; then
+            git init -q dataset
+            git -C dataset fetch --depth=1 --no-tags --filter=blob:none \
+              https://github.com/harbor-framework/harbor-datasets.git "$DATA_SHA"
+          fi
+          python -m pip install harbor
+      - name: Generate from the PR in a disposable container
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          python scripts/oracle_check.py --out evidence generate \
+            --project "source/src/$ADAPTER" --tasks generated 2>&1 | sed 's/^/generate | /'
+      - name: Check the runtime, compare files and record the selection
+        run: |
+          python scripts/oracle_check.py --out evidence plan --project "source/src/$ADAPTER" \
+            --sha "$HEAD_SHA" --dataset-sha "$DATA_SHA" --repo dataset \
+            --version "$(harbor --version)" --tasks generated --selected selected
+      - name: Run reference answers without retries
+        run: |
+          env -i HOME="$HOME" PATH="$PATH" NO_COLOR=1 TERM=dumb \
+            timeout --kill-after=30s 85m harbor run -p selected -a oracle -n 2 -r 0 \
+            --jobs-dir jobs --job-name pilot --quiet > harbor.log 2>&1 || {
+              tail -40 harbor.log | sed 's/^/harbor | /'
+              exit 1
+            }
+      - name: Account for every selected task, including interrupted trials
+        if: always()
+        run: |
+          if [ ! -f evidence/plan.json ]; then
+            echo "No oracle plan. Check the fetch, generation and validation steps." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          status=0
+          python scripts/oracle_check.py --out evidence report --job jobs/pilot || status=$?
+          cat evidence/summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oracle-evidence
+          path: evidence/
+          retention-days: 7
+          if-no-files-found: warn
