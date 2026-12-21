@@ -29,7 +29,9 @@
         "parity_matching_agents": [
           "mmlu-answer-replay@0.1.0+gpt-4.1-mini-2025-04-14"
         ],
-        "parity_unmatching_agents": [],
+        "parity_unmatching_agents": [
+          "None"
+        ],
         "parity_costs": "$0.1581144",
         "notes": "Three paired rounds. Estimated list price for returned responses only at $0.40, $0.10 and $1.60 per million input, cached input and output tokens. Registry pending."
       }

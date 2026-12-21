@@ -104,9 +104,9 @@ uv run --project src/mmlu --locked harbor trial start --path runs/mmlu-parity/mm
 
 ## Notes & Caveats
 
-- Test only. The auxiliary train, validation, and dev splits are excluded from generated tasks. The source `dev` split can supply in-subject demonstrations for parity.
+- Test only. The auxiliary train, validation, and dev splits are excluded from generated tasks. The reported zero-shot comparison uses no demonstrations. The upstream five-shot evaluator draws its examples from the source `dev` split.
 - Native acceptance checks each A–D and the Oracle on the selected tasks, plus empty and multiple-letter controls. Container or artifact failures are not counted as wrong answers.
-- The current lock selects Harbor 0.30.0 (minimum 0.27.0). Run `uv run pytest` from the adapter directory. The full Oracle count refers to the historical 0.27.0 build. Paired replay used Harbor 0.30.0. Tasks use separate, offline verification. The earlier Harbor 0.24.0 artifacts remain indexed as a historical test build.
+- The current lock selects Harbor 0.30.0 (minimum 0.27.0). Run `uv run pytest` from the adapter directory. The historical Oracle run used Harbor 0.27.0. A separate Harbor 0.30.0 sweep verified all 14,042 task digests in [Registry PR #394](https://github.com/harbor-framework/harbor-datasets/pull/394). Each task scored 1 with Oracle and 0 with NOP. Paired replay used Harbor 0.30.0. Tasks use separate, offline verification. The earlier Harbor 0.24.0 artifacts remain indexed as a historical test build.
 
 ## Installation / Prerequisites
 
