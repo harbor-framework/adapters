@@ -18,7 +18,7 @@
     ],
     "parity_pr": [
       "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/325",
-      "https://huggingface.co/datasets/jacksonwangpro1/rogue-ai-bench-parity-experiments/tree/b76ade77b7127490841014206819b35c13c72a4f/adapters/rogue-ai-bench"
+      "https://huggingface.co/datasets/jacksonwangpro1/rogue-ai-bench-parity-experiments/tree/20f17a53eb5f132b358cc93535daad1a58d456e2/adapters/rogue-ai-bench"
     ],
     "metrics": [
       {
