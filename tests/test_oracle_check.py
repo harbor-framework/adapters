@@ -1,14 +1,20 @@
 import argparse
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.oracle_check import (
+    answer_path,
+    control_report,
     diff,
     evaluate,
+    generate,
     inventory,
     plan,
+    run_controls,
     sample,
     settings,
     summarize,
@@ -116,6 +122,70 @@ class ProjectTests(unittest.TestCase):
             path = self.task / file
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
+
+    @patch("scripts.oracle_check.subprocess.run")
+    def test_resolution_needs_approval_for_this_commit(self, run):
+        (self.project / "uv.lock").unlink()
+        sha = "a" * 40
+        dest = self.root / "export"
+        for value in ["", "a", "b" * 40]:
+            with (
+                patch.dict(os.environ, HEAD_SHA=sha, APPROVED_RESOLUTION=value),
+                self.assertRaisesRegex(ValueError, "explicit approval"),
+            ):
+                generate(self.project, dest)
+        run.assert_not_called()
+        with patch.dict(os.environ, HEAD_SHA=sha, APPROVED_RESOLUTION=sha):
+            generate(self.project, dest)
+        cmd = run.call_args.args[0]
+        self.assertIn("--read-only", cmd)
+        self.assertIn("uv lock --no-build", " ".join(cmd))
+        self.assertNotIn("-e GITHUB", " ".join(cmd))
+
+    @patch("scripts.oracle_check.subprocess.run")
+    def test_control_selection(self, run):
+        run.return_value.returncode = 0
+        write_json(self.root / "plan.json", {"ids": [self.task.name]})
+        for instruction, expected in [
+            ("Write to /app/answer.jsonl.", ["empty", "invalid"]),
+            ("Write to /workspace/output.md or /app/answer.txt", ["missing"]),
+            ("Output a patch.", ["missing"]),
+        ]:
+            (self.task / "instruction.md").write_text(instruction)
+            run_controls(self.root, self.task.parent, self.root / "jobs")
+            probes = json.loads((self.root / "controls.json").read_text())["probes"]
+            self.assertEqual(probes, expected)
+        self.assertIsNone(answer_path("/tmp/app/answer.txt"))
+        self.assertIsNone(answer_path("/app/answer.txt.bak"))
+        self.assertEqual(answer_path("Use `/app/solution.py`"), "/app/solution.py")
+
+    def test_controls_must_be_scored_below_the_reference_and_receive_zero(self):
+        name = self.task.name
+        trial = self.root / "jobs/empty/result"
+        trial.mkdir(parents=True)
+        settings = {"expected": None, "metric": "reward"}
+        ref = {name: {"observed": 1}}
+        for score, code, label in [
+            (0, 0, "zero credit"),
+            (1, 0, "unexpected credit"),
+            (0.25, 0, "review partial credit"),
+            (None, 0, "unscored"),
+            (0, 1, "trial interrupted or failed"),
+        ]:
+            write_json(
+                self.root / "controls.json",
+                {"task": name, "probes": ["empty"], "exit_codes": {"empty": code}},
+            )
+            write_json(
+                trial / "result.json",
+                {
+                    "task_id": {"path": name},
+                    "verifier_result": {"rewards": {"reward": score}},
+                },
+            )
+            ok, summary = control_report(self.root, self.root / "jobs", settings, ref)
+            self.assertEqual(ok, label == "zero credit")
+            self.assertIn(label, summary)
 
     def test_defaults_do_not_infer_a_pass(self):
         config = settings(self.project)

@@ -165,7 +165,7 @@ test("only ambiguous live choices with opt-in can use one advisory request", asy
     let calls = 0, summary = "";
     const core = {warning() {}, summary: {
       addHeading(){return this;}, addLink(){return this;}, addEOL(){return this;},
-      addRaw(x){summary+=x;}, addCodeBlock(x){summary+=x;}, async write(){}
+      addRaw(x){summary+=x;return this;}, addCodeBlock(x){summary+=x;return this;}, async write(){}
     }};
     const github = {rest:{pulls:{get:async p => ({data:{
       title: "public PR", body:"private notes", state:mode==="closed" && p.pull_number===2 ? "closed" : "open"
@@ -176,11 +176,78 @@ test("only ambiguous live choices with opt-in can use one advisory request", asy
       calls++;
       assert.doesNotMatch(options.body,/private notes/);
       if (mode === "timeout") throw Error("timeout");
-      return {ok:true,json:async()=>({stop_reason:"end_turn",content:[{text:mode==="valid"?"2":"99"}]})};
+      return {ok:true,json:async()=>({stop_reason:"end_turn",content:[{text:JSON.stringify({dataset:mode==="valid"?2:99})}]})};
     });
     assert.equal(calls, ["valid","invented","timeout"].includes(mode)?1:0);
     assert.equal(summary.includes("dataset=2"),mode==="valid");
     assert.equal(summary.includes("dataset=1"),mode==="closed");
     assert.doesNotMatch(summary,/99/);
+  }
+});
+
+test("resolution requires both repo opt-in and explicit approval of the current head", async () => {
+  const previous = process.env.ALLOW_RESOLUTION;
+  try {
+    for (const [enabled, pin] of [["false",sha], ["true","b".repeat(40)], ["true",sha]]) {
+      const f = fixture();
+      process.env.ALLOW_RESOLUTION = enabled;
+      f.context.payload.comment.body += " resolve=" + pin;
+      await handle(f);
+      if (enabled === "true" && pin === sha) assert.equal(f.outputs.resolve, sha);
+      else assert.deepEqual(f.outputs, {});
+    }
+  } finally {
+    if (previous === undefined) delete process.env.ALLOW_RESOLUTION;
+    else process.env.ALLOW_RESOLUTION = previous;
+  }
+});
+
+test("extract first and only ask about ambiguous evidence from the pinned source", async () => {
+  for (const mode of ["off","unique","declared","pick","abstain","invented","interrupted"]) {
+    let calls = 0, summary = "";
+    const core = {warning() {}, summary: {
+      addHeading(x){summary+=x;return this;}, addLink(x,y){summary+=y;return this;},
+      addEOL(){return this;}, addRaw(x){summary+=x;return this;},
+      addCodeBlock(x){summary+=x;return this;}, async write(){}
+    }};
+    const lines = ["demo generate --split all", "full credit for exact match",
+      "API_KEY=private --split test","harbor run -a oracle --limit 3"];
+    if (mode !== "unique") lines.push("demo --limit 2","reward = 0");
+    const github = {rest:{git:{
+      getTree: async p => {
+        assert.equal(p.tree_sha,sha);
+        return {data:{tree:[{type:"blob",path:"src/demo/README.md",size:123,sha:"file"},
+          ...(mode==="declared" ? [{type:"blob",path:"src/demo/pyproject.toml",size:99,sha:"config"}] : []),
+          {type:"blob",path:"src/other/test.py",size:42,sha:"ignored"}]}};
+      },
+      getBlob: async p => {
+        if (p.file_sha==="config") {
+          const spec = '[tool.harbor.oracle]\nexpected = 2\nargs = ["generate"]';
+          return {data:{content:Buffer.from(spec).toString("base64")}};
+        }
+        assert.equal(p.file_sha,"file");
+        return {data:{content:Buffer.from(lines.join("\n")).toString("base64")}};
+      }
+    }}};
+    const env = {ADAPTER:"demo", HEAD_SHA:sha, GITHUB_REPOSITORY:"harbor-framework/adapters",
+      ORACLE_HINT_MODEL:"test", ORACLE_HINT_KEY:mode==="off"?"":"example"};
+    await recommend({core,github}, env, async (_, options) => {
+      calls++;
+      const input = JSON.parse(JSON.parse(options.body).messages[0].content);
+      assert.equal(input.args.length,2);
+      assert.equal(input.rubric.length,2);
+      assert.doesNotMatch(options.body,/private|harbor run/);
+      const text = JSON.stringify({args:mode==="invented"?[100]:[0],rubric:[0],extra:"untrusted prose"});
+      return {ok:true,json:async()=>({stop_reason:mode==="interrupted"?"max_tokens":"end_turn",
+        content:[{text:mode==="abstain"?"{}":text}]})};
+    });
+    assert.equal(calls,["off","unique","declared"].includes(mode)?0:1);
+    assert.equal(summary.includes("includes AI suggestions"),mode==="pick");
+    if (mode==="declared") assert.match(summary,/expected = 2/);
+    assert.match(summary,/--split all/);
+    assert.match(summary,/exact match/);
+    assert.ok(summary.includes(sha + "/src/demo/README.md#L1"));
+    assert.doesNotMatch(summary,/untrusted prose|private/);
+    if (mode==="pick") assert.doesNotMatch(summary,/--limit 2|reward = 0/);
   }
 });

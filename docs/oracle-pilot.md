@@ -1,42 +1,32 @@
 # Check an adapter before parity
 
-A reviewer with write access can comment `/check-adapter-oracle` on an open PR that changes one adapter under `src/`. Check the generator, upstream pin, runtime and scoring rubric first. The workflow runs contributor code on a fresh GitHub-hosted runner. Only request it for public CPU tasks you have reviewed.
+Comment `/check-adapter-oracle` on an open PR that changes one adapter under `src/`. You need write access. The reply links to the Actions run. If either PR changes, request a new run.
 
-The reply links to the Actions run for the PR commit. If the adapter or dataset changes, post a new command. The comment trigger becomes available once the workflow is on the default branch.
+**Read the generator, dependencies and Dockerfiles first.** This runs contributor code on a fresh GitHub-hosted runner with network access. Use public CPU tasks only. Separate verifiers are supported. GPU tasks, paid judges, custom Compose services and injected credentials are outside this pilot.
 
-## How do I connect an adapter?
+## What should I look for?
 
-You can collect scores without adding new settings. The workflow checks the existing project in this order.
+Download `oracle-evidence` within seven days.
 
-1. Use the console script named after the directory or the only project script. Otherwise, look for `run_adapter.py` or a package's `main.py` with one recognizable output flag.
-2. Use the committed `uv.lock` when available. For a project without a lock, resolve dependencies inside the disposable container and log the lock digest. The summary asks a reviewer to check the environment.
-3. For older scripts without a project file, try plain Python only when the generator and adapter import standard-library modules or the local adapter. If other dependencies are needed, stop and identify the missing environment.
+- **Same tasks?** Check both commits. Open `diff.json` for missing, extra or changed files and task IDs. CI compares the full export except the registry's top-level `dataset.toml`.
+- **Right scores?** Check the selection in `plan.json` and each reward in `tasks.md`. CI uses the latest stable Harbor CLI on up to 500 distinct tasks, seeded by the adapter commit. A score of 1 falls short if the rubric awards 2. Timeouts and tasks that never started are listed separately. The reference run has 85 minutes.
+- **Does an empty answer get credit?** Open `controls.json`. On one selected task, two ordinary agents submit an empty file and an invalid answer in separate trials. This works when the instructions name one supported file under `/app` or `/workspace` (`answer.jsonl`, `answer.txt`, `output.md` or `solution.py`). Otherwise a no-op agent leaves the workspace untouched. Check which test ran.
 
-A recognized entry point may still need specific arguments or data access. Keep run configs outside the export. Files such as `metric.py` at the dataset root are compared but never sampled as tasks.
+File differences, wrong scores, interrupted trials and controls that earn credit or tie the reference fail the check. Look at the rubric before assuming a bug. Some graders give partial credit for work already in the workspace.
+
+A green run can still need review. Check any missing upstream revision, expected score or dataset comparison. Try one to five tasks yourself before parity.
 
 ## How does CI choose the dataset?
 
-Link a public [dataset PR](https://github.com/harbor-framework/harbor-datasets/pulls) or a tree at a full SHA. CI checks the adapter README and PR description first. If neither has a link, it reads `dataset_pr` from `parity_experiment.json`, including links under the former `laude-institute` owner. It compares every task file except the registry's top-level `dataset.toml`.
+CI looks for a public [dataset PR](https://github.com/harbor-framework/harbor-datasets/pulls) or a tree at a full commit SHA in the README and PR description, then checks `dataset_pr` in `parity_experiment.json`.
 
-When two to six links all point to merged PRs and the registry has a directory with the same name, CI pins the registry's current main commit as a baseline. Confirm that revision before accepting the result. If the links conflict or the folder is missing, the comparison stays pending. To select a specific dataset PR, a reviewer can comment `/check-adapter-oracle dataset=238`. This starts a new run.
+If two to six links all point to merged PRs and there is a matching registry directory, CI uses the current registry commit as a baseline. Confirm it covers the intended tasks. If the links disagree, choose a PR with `/check-adapter-oracle dataset=238`.
 
-### Optional help with ambiguous links
+## Do authors need to edit pyproject.toml?
 
-The suggestion job lists up to six candidate dataset PRs and excludes closed, unmerged submissions. A single remaining candidate needs no model. With two or more, maintainers can opt into one Anthropic Messages request per run by setting repository variables `ORACLE_HINT_ENABLED=true`, `ORACLE_HINT_MODEL` and a dedicated `ORACLE_HINT_KEY` secret. Set a spending limit with the provider. Leaving the feature off costs nothing.
+Usually you can try the existing console script, `run_adapter.py` or the package's `main.py`. The script should accept an output directory. CI also recognizes some older scripts that use only the Python standard library.
 
-The separate read-only job sends just the adapter name, candidate numbers and public PR titles. It checks out only trusted scripts. The request has a 15-second timeout, a 16-token output cap and no retries. Only an existing candidate number can appear as a suggestion. An error, abstention or invalid answer leaves the choice to the reviewer. A suggestion cannot run a command, select the actual comparison revision or change a score.
-
-## How do I specify a score?
-
-For an optional automatic score check, use the adapter's `pyproject.toml` to declare the upstream commit the generator uses and the full-credit score from its rubric. For a binary task these two lines under the table heading are enough.
-
-```toml
-[tool.harbor.oracle]
-upstream = "0123456789abcdef0123456789abcdef01234567"
-expected = 1
-```
-
-If your generator needs a subcommand, the dataset has a different name, or the verifier reports a named score, you can use the same workflow. For example, suppose the reference answer should earn two points.
+For a custom command or an automatic score check, these settings are optional. Include only the fields you need. Omit `expected` if tasks have different maximum scores.
 
 ```toml
 [tool.harbor.oracle]
@@ -48,17 +38,20 @@ metric = "points"
 expected = 2
 ```
 
-Here CI runs `uv run --frozen export-tasks generate --split test --output-dir /tasks` and looks for `points` in the verifier rewards. If the CLI has a different interface, expose a project script that accepts `--output-dir`. The generator must pin its own inputs. Reviewers should verify the declared revision and score against upstream. CI cannot infer them from a successful run.
+This runs `uv run --frozen export-tasks generate --split test --output-dir /tasks` and looks for 2 points. Check the generator's actual inputs and the upstream rubric before accepting either declaration.
 
-## What should I check in the summary?
+## What if the project has no lockfile?
 
-- Compare the adapter and dataset commits with the PRs. Open `diff.json` in the `oracle-evidence` artifact to see missing, extra or changed files and task IDs.
-- Read the selected count and scores. CI runs the latest stable Harbor CLI on all tasks up to 500. For larger exports it samples 500 distinct IDs using the adapter commit as the seed. `plan.json` records the selection and command.
-- Open `tasks.md` or `scores.json` for individual results and logs. A reference answer that earns 1 out of 2 falls short. A timeout is unscored. A missing expectation needs review. A task that never started stays on the list.
-- A green job means CI collected the scores and found no mismatch in the checks it could perform. If the upstream revision, expected score or dataset is missing, CI flags the decision for a reviewer. You can review the raw scores against upstream without asking the author to add settings. A known score mismatch, a file diff, an unscored task or an incomplete run fails the job. Try one to five tasks yourself before parity.
+By default a project with `pyproject.toml` needs a committed `uv.lock`. If maintainers set `ORACLE_ALLOW_RESOLUTION=true`, a reviewer can approve a single commit with `/check-adapter-oracle resolve=<full PR head SHA>`. Put any `dataset=238` before `resolve=`. A new push needs fresh approval.
 
-## What can run here?
+CI runs `uv lock --no-build`, logs the lock digest and flags the run for review. The build restriction applies to resolution. Installation and generation can still execute code. The generator runs as a non-root user with read-only source and root filesystem, temporary scratch space and a writable export directory.
 
-The pilot supports standalone Docker tasks, including separate verifiers, with a single full-credit target and no credentials. For variable rubrics, omit `expected` and review scores individually. GPU tasks, paid judges, custom Compose services and tasks that need injected environment variables require a different runner or manual review. Large runs may hit the 85-minute trial limit. Inspect partial results before requesting another run.
+## Can a model help find the command and rubric?
 
-The job that posts the run link only reads GitHub metadata and the README. The execution job has read-only repository access and no provider keys. The generator runs as an unprivileged container user. Harbor runs on the disposable VM with a clean environment. Treat exported files and logs as contributor-controlled. Use public data only. Artifacts expire after seven days.
+The summary links to candidate lines in the PR. For example, check whether `--limit 3` was only meant for a quick test. Explicit `args` and `expected` settings take precedence. A field with zero or one candidate needs no model.
+
+For ambiguous fields, maintainers can set `ORACLE_HINT_ENABLED=true`, `ORACLE_HINT_MODEL` and a dedicated `ORACLE_HINT_KEY` secret. Set a spending limit with the provider. The default is off.
+
+A read-only job can make one Anthropic request with a 15-second timeout and no retries. It sends the adapter name, up to 12 public excerpts each for generation and grading, and up to six candidate dataset PR numbers and titles. It can highlight existing lines or links. If the model abstains or fails, check the source links yourself. Suggestions never change the command, revision or verdict.
+
+Only the job that posts the run link can write to the PR. The execution job has no repository token permissions or provider keys. Treat all generated files and logs as contributor-controlled.

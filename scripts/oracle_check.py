@@ -188,12 +188,27 @@ def settings(project):
     }
 
 
+# Multi-platform digests for ghcr.io/astral-sh/uv:python<version>-bookworm.
+UV_IMAGES = {
+    "3.12": "sha256:85d4cb1afa769a7338e095b927bee941cf5ec92266c7424b3f6c0f2748567248",
+    "3.13": "sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a",
+}
+
+
 def generate(project, tasks):
     config = settings(project)
+    if config["dependencies"] == "resolve":
+        approved = os.environ.get("APPROVED_RESOLUTION", "")
+        if not re.fullmatch("[a-f0-9]{40}", approved) or approved != os.environ.get(
+            "HEAD_SHA"
+        ):
+            raise ValueError(
+                "Missing uv.lock. Dependency resolution needs explicit approval for this commit."
+            )
     tasks.mkdir()
     command = "cp -R /source project; cd project; "
     if config["dependencies"] == "resolve":
-        command += "uv lock && sha256sum uv.lock || exit 1; "
+        command += "uv lock --no-build && sha256sum uv.lock || exit 1; "
     if config["dependencies"] != "stdlib":
         command += 'exec uv run --frozen "$@"'
     else:
@@ -203,6 +218,9 @@ def generate(project, tasks):
             "docker",
             "run",
             "--rm",
+            "--read-only",
+            "--tmpfs",
+            "/tmp:rw,exec,nosuid,nodev,size=4g,mode=1777",
             "--cap-drop",
             "ALL",
             "--security-opt",
@@ -225,7 +243,7 @@ def generate(project, tasks):
             f"{tasks.resolve()}:/tasks",
             "-w",
             "/tmp",
-            f"ghcr.io/astral-sh/uv:python{config['python']}-bookworm",
+            f"ghcr.io/astral-sh/uv@{UV_IMAGES[config['python']]}",
             "sh",
             "-ec",
             command,
@@ -358,7 +376,118 @@ def evaluate(data, expected, metric="reward"):
     return ("full" if score == expected else "short"), score, ""
 
 
-def summarize(out, job):
+def answer_path(instruction):
+    paths = set(
+        re.findall(
+            r"(?<![\w./-])/(?:app|workspace)/(?:answer\.jsonl|answer\.txt|output\.md|solution\.py)(?![\w/-]|\.\w)",
+            instruction,
+        )
+    )
+    return paths.pop() if len(paths) == 1 else None
+
+
+def run_controls(out, selected, jobs):
+    """Test one selected task with ordinary agents, without using solve.sh."""
+    plan = json.loads((out / "plan.json").read_text())
+    chosen = plan["ids"][0]
+    probes = {"missing": "nop"}
+    for name in plan["ids"]:
+        if answer_path((selected / name / "instruction.md").read_text()):
+            chosen = name
+            probes = {
+                "empty": "oracle_controls:EmptySubmission",
+                "invalid": "oracle_controls:InvalidSubmission",
+            }
+            break
+    manifest = {"task": chosen, "probes": list(probes), "exit_codes": {}}
+    write_json(out / "controls.json", manifest)
+    for probe, agent in probes.items():
+        # A failed trial must still appear in the report, even if Harbor exits early.
+        result = subprocess.run(
+            [
+                "harbor",
+                "run",
+                "-p",
+                str(selected / chosen),
+                "-a",
+                agent,
+                "-n",
+                "1",
+                "-r",
+                "0",
+                "--jobs-dir",
+                str(jobs),
+                "--job-name",
+                probe,
+                "--quiet",
+            ],
+            check=False,
+        )
+        manifest["exit_codes"][probe] = result.returncode
+        write_json(out / "controls.json", manifest)
+        if result.returncode:
+            print(f"{probe} control exited with status {result.returncode}", flush=True)
+
+
+def control_report(out, jobs, run, rows):
+    manifest = out / "controls.json"
+    if not manifest.is_file():
+        return False, "Negative controls did not run."
+    controls = json.loads(manifest.read_text())
+    name = controls["task"]
+    reference = rows[name]["observed"]
+    results = []
+    for probe in controls["probes"]:
+        paths = list((jobs / probe).glob("*/result.json"))
+        score = None
+        reason = "missing or ambiguous trial"
+        if (
+            len(paths) == 1
+            and not paths[0].is_symlink()
+            and not paths[0].parent.is_symlink()
+        ):
+            try:
+                trial = json.loads(paths[0].read_text())
+                if Path(trial["task_id"]["path"]).name == name:
+                    _, score, reason = evaluate(trial, run["expected"], run["metric"])
+            except (OSError, KeyError, TypeError, ValueError):
+                reason = "invalid trial result"
+        if controls.get("exit_codes", {}).get(probe) != 0:
+            status = "trial interrupted or failed"
+        elif score is None:
+            status = "unscored"
+        elif reference is None:
+            status = "reference unavailable"
+        elif score >= reference or (
+            run["expected"] is not None and score >= run["expected"]
+        ):
+            status = "unexpected credit"
+        elif score != 0:
+            status = "review partial credit"
+        else:
+            status = "zero credit"
+        results.append(
+            {
+                "probe": probe,
+                "score": score,
+                "status": status,
+                "reason": reason if score is None else "",
+            }
+        )
+    controls.update(reference=reference, results=results)
+    write_json(manifest, controls)
+    label = f"Negative controls on {name} · reference {reference if reference is not None else 'unscored'}"
+    for row in results:
+        score = row["score"]
+        label += (
+            f" · {row['probe']} {score if score is not None else '—'} ({row['status']})"
+        )
+    return bool(results) and all(
+        row["status"] == "zero credit" for row in results
+    ), label
+
+
+def summarize(out, job, controls=False):
     run = json.loads((out / "plan.json").read_text())
     rows = {
         name: {
@@ -445,6 +574,10 @@ def summarize(out, job):
         run["expected"] is None and counts["needs review"] == len(rows)
     )
     ok = complete and run["comparison"] != "different"
+    control_summary = ""
+    if controls:
+        controls_ok, control_summary = control_report(out, job.parent, run, rows)
+        ok = ok and controls_ok
     pending = []
     if run.get("registry_baseline"):
         pending.append("registry baseline revision")
@@ -472,6 +605,7 @@ def summarize(out, job):
     summary = [
         f"## {run['adapter']} · oracle · {run.get('scope', 'selection')}",
         verdict,
+        control_summary,
         f"Adapter {run['sha']} · Declared upstream {run['upstream'] or 'unconfirmed'} · Dataset {run['dataset'] or 'pending'}",
         f"Comparison **{run['comparison']}** · {run['files']} files",
         " · ".join(f"{k} {v}" for k, v in run.get("differences", {}).items()),
@@ -502,15 +636,22 @@ def main():
     prepare.add_argument("--repo", type=Path)
     prepare.add_argument("--version", required=True)
     prepare.add_argument("--selected", type=Path)
-    commands.add_parser("report").add_argument("--job", type=Path, required=True)
+    controls = commands.add_parser("controls")
+    controls.add_argument("--selected", type=Path, required=True)
+    controls.add_argument("--jobs", type=Path, required=True)
+    report = commands.add_parser("report")
+    report.add_argument("--job", type=Path, required=True)
+    report.add_argument("--controls", action="store_true")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     if args.command == "generate":
         generate(args.project, args.tasks)
     elif args.command == "plan":
         plan(args)
+    elif args.command == "controls":
+        run_controls(args.out, args.selected, args.jobs)
     else:
-        raise SystemExit(0 if summarize(args.out, args.job) else 1)
+        raise SystemExit(0 if summarize(args.out, args.job, args.controls) else 1)
 
 
 if __name__ == "__main__":

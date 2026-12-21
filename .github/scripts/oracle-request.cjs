@@ -1,5 +1,5 @@
 // Only this job has write access. It never checks out the contributor's code.
-const command = /^\/check-adapter-oracle(?: dataset=([1-9]\d{0,8}))?$/;
+const command = /^\/check-adapter-oracle(?: dataset=([1-9]\d{0,8}))?(?: resolve=([a-f0-9]{40}))?$/;
 const dataset = "https://github.com/harbor-framework/harbor-datasets";
 
 function references(text) {
@@ -47,6 +47,9 @@ async function handle({ github, context, core }) {
   }
   const sha = pr.head.sha;
   if (!/^[0-9a-f]{40}$/.test(sha)) throw Error("Missing PR commit");
+  if (match[2] && (match[2] !== sha || process.env.ALLOW_RESOLUTION !== "true")) {
+    return reply("Dependency resolution is disabled or the requested commit is stale. No trials started.");
+  }
   async function read(file) {
     try {
       const { data } = await repos.getContent({
@@ -99,6 +102,7 @@ async function handle({ github, context, core }) {
   if (multiple && !revision) {
     core.setOutput("choices", choices.map(c => c.split("/")[1]).join(","));
   }
+  if (match[2]) core.setOutput("resolve", sha);
   core.setOutput("name", name);
   core.setOutput("sha", sha);
   core.setOutput("dataset", revision);
