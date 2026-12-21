@@ -6,9 +6,27 @@ The reply links to the Actions run for the PR commit. If the adapter or dataset 
 
 ## How do I connect an adapter?
 
-You can collect scores without adding any CI settings to the adapter. For a standard adapter, CI runs `uv run --frozen <script> --output-dir /tasks` in a clean copy of its project. It uses the script named after the directory or the only entry in `[project.scripts]`. For locked projects without a console script, CI also recognizes a top-level `run_adapter.py` with a single `--output-dir` or `--task-dir` flag. Both paths need `uv.lock`. Generate one directory per task and keep run configs outside the export.
+You can collect scores without adding new settings. The workflow checks the existing project in this order.
 
-Link one public [dataset PR](https://github.com/harbor-framework/harbor-datasets/pulls) or a dataset tree at a full commit SHA in the PR description or adapter README. CI compares the entire export with `datasets/<adapter>`, excluding the registry's top-level `dataset.toml`. Missing or conflicting links leave the comparison pending.
+1. Use the console script named after the directory or the only project script. Otherwise, look for `run_adapter.py` or a package's `main.py` with one recognizable output flag.
+2. Use the committed `uv.lock` when available. For a project without a lock, resolve dependencies inside the disposable container and log the lock digest. The summary asks a reviewer to check the environment.
+3. For older scripts without a project file, try plain Python only when the generator and adapter import standard-library modules or the local adapter. If other dependencies are needed, stop and identify the missing environment.
+
+A recognized entry point may still need specific arguments or data access. Keep run configs outside the export. Files such as `metric.py` at the dataset root are compared but never sampled as tasks.
+
+## How does CI choose the dataset?
+
+Link a public [dataset PR](https://github.com/harbor-framework/harbor-datasets/pulls) or a tree at a full SHA. CI checks the adapter README and PR description first. If neither has a link, it reads `dataset_pr` from `parity_experiment.json`, including links under the former `laude-institute` owner. It compares every task file except the registry's top-level `dataset.toml`.
+
+When two to six links all point to merged PRs and the registry has a directory with the same name, CI pins the registry's current main commit as a baseline. Confirm that revision before accepting the result. If the links conflict or the folder is missing, the comparison stays pending. To select a specific dataset PR, a reviewer can comment `/check-adapter-oracle dataset=238`. This starts a new run.
+
+### Optional help with ambiguous links
+
+The suggestion job lists up to six candidate dataset PRs and excludes closed, unmerged submissions. A single remaining candidate needs no model. With two or more, maintainers can opt into one Anthropic Messages request per run by setting repository variables `ORACLE_HINT_ENABLED=true`, `ORACLE_HINT_MODEL` and a dedicated `ORACLE_HINT_KEY` secret. Set a spending limit with the provider. Leaving the feature off costs nothing.
+
+The separate read-only job sends just the adapter name, candidate numbers and public PR titles. It checks out only trusted scripts. The request has a 15-second timeout, a 16-token output cap and no retries. Only an existing candidate number can appear as a suggestion. An error, abstention or invalid answer leaves the choice to the reviewer. A suggestion cannot run a command, select the actual comparison revision or change a score.
+
+## How do I specify a score?
 
 For an optional automatic score check, use the adapter's `pyproject.toml` to declare the upstream commit the generator uses and the full-credit score from its rubric. For a binary task these two lines under the table heading are enough.
 

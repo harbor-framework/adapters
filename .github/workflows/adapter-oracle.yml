@@ -7,7 +7,7 @@ permissions: {}
 
 jobs:
   request:
-    if: github.event.issue.pull_request && github.event.comment.body == '/check-adapter-oracle'
+    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/check-adapter-oracle')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -17,6 +17,8 @@ jobs:
       name: ${{ steps.request.outputs.name }}
       sha: ${{ steps.request.outputs.sha }}
       dataset: ${{ steps.request.outputs.dataset }}
+      choices: ${{ steps.request.outputs.choices }}
+      baseline: ${{ steps.request.outputs.baseline }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -27,6 +29,30 @@ jobs:
         with:
           script: |
             await require('./.github/scripts/oracle-request.cjs').handle({ github, context, core })
+
+  suggest:
+    name: Suggest a dataset for review
+    needs: request
+    if: needs.request.outputs.choices != '' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@v8
+        env:
+          ADAPTER: ${{ needs.request.outputs.name }}
+          CHOICES: ${{ needs.request.outputs.choices }}
+          ORACLE_HINT_MODEL: ${{ vars.ORACLE_HINT_MODEL }}
+          ORACLE_HINT_KEY: ${{ vars.ORACLE_HINT_ENABLED == 'true' && secrets.ORACLE_HINT_KEY || '' }}
+        with:
+          script: |
+            await require('./.github/scripts/oracle-hint.cjs').recommend({ github, core })
 
   oracle:
     name: Collect oracle evidence
@@ -40,6 +66,7 @@ jobs:
       ADAPTER: ${{ needs.request.outputs.name }}
       HEAD_SHA: ${{ needs.request.outputs.sha }}
       DATA_SHA: ${{ needs.request.outputs.dataset }}
+      REGISTRY_BASELINE: ${{ needs.request.outputs.baseline }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -53,7 +80,7 @@ jobs:
           mkdir evidence
           git init -q source
           git -C source fetch --depth=1 --no-tags --filter=blob:none \
-            https://github.com/harbor-framework/adapters.git "$HEAD_SHA"
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$HEAD_SHA"
           git -C source archive "$HEAD_SHA" "src/$ADAPTER" | tar -x -C source
           if [ -n "$DATA_SHA" ]; then
             git init -q dataset

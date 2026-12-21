@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { handle, linkedRevision } = require("../.github/scripts/oracle-request.cjs");
+const { handle, candidates } = require("../.github/scripts/oracle-request.cjs");
 const url = "https://github.com/harbor-framework/harbor-datasets/pull/";
 const sha = "a".repeat(40);
 
@@ -58,8 +58,8 @@ test("ignore edits, non-PRs, command suffixes, closed PRs and unauthorized users
 });
 
 test("no guess when dataset links disagree", async () => {
-  assert.equal(linkedRevision(url + "238", url + "238"), "pull/238");
-  assert.equal(linkedRevision("", ""), null);
+  assert.deepEqual(candidates(url + "238", url + "238"), ["pull/238"]);
+  assert.deepEqual(candidates("", ""), []);
   const f = fixture();
   f.pr.body = url + "123";
   await handle(f);
@@ -114,5 +114,73 @@ test("ambiguous, incomplete and unsafe paths start no trials", async () => {
 });
 
 test("angle brackets around a dataset PR are valid Markdown", () => {
-  assert.equal(linkedRevision("<" + url + "232>", ""), "pull/232");
+  assert.deepEqual(candidates("<" + url + "232>", ""), ["pull/232"]);
+});
+
+test("fall back to structured dataset links, without treating notes as a pin", () => {
+  const old = url.replace("harbor-framework", "laude-institute");
+  const json = JSON.stringify([{dataset_pr: [old + 4], notes: url + 5}, {dataset_pr: url + 4}]);
+  assert.deepEqual(candidates("", "", json), ["pull/4"]);
+  assert.deepEqual(candidates("", url + 8, json), ["pull/8"]);
+  assert.deepEqual(candidates("", "", "{"), []);
+});
+
+test("a reviewer can resolve a split explicitly", async () => {
+  const f = fixture();
+  f.context.payload.comment.body += " dataset=55";
+  f.github.rest.repos.getContent = () => { throw Error("unexpected lookup"); };
+  const get = f.github.rest.pulls.get;
+  f.github.rest.pulls.get = async params => {
+    if (params.repo === "harbor-datasets") assert.equal(params.pull_number, 55);
+    return get(params);
+  };
+  await handle(f);
+  assert.equal(f.outputs.dataset, "b".repeat(40));
+});
+
+test("only merged history with an exact directory uses a registry baseline", async () => {
+  for (const folder of ["tiny-demo","different"]) {
+    const f = fixture();
+    const get = f.github.rest.pulls.get;
+    f.github.rest.pulls.get = async p => p.repo === "adapters" ? get(p) : {data:{merged:true}};
+    f.github.rest.repos.getContent = async p => ({data: p.path === "datasets" ?
+      [{name:folder,type:"dir"}] : url+"1 "+url+"2"});
+    f.github.rest.repos.getCommit = async () => ({data:{sha}});
+    await handle(f);
+    if (folder === "tiny-demo") {
+      assert.equal(f.outputs.baseline,"true");
+      assert.equal(f.outputs.dataset,sha);
+      assert.equal(f.outputs.choices,undefined);
+    } else {
+      assert.equal(f.outputs.dataset,"");
+      assert.equal(f.outputs.choices,"1,2");
+    }
+  }
+});
+
+const { recommend } = require("../.github/scripts/oracle-hint.cjs");
+
+test("only ambiguous live choices with opt-in can use one advisory request", async () => {
+  for (const mode of ["disabled", "closed", "valid", "invented", "timeout", "over-limit"]) {
+    let calls = 0, summary = "";
+    const core = {warning() {}, summary: {
+      addHeading(){return this;}, addLink(){return this;}, addEOL(){return this;},
+      addRaw(x){summary+=x;}, addCodeBlock(x){summary+=x;}, async write(){}
+    }};
+    const github = {rest:{pulls:{get:async p => ({data:{
+      title: "public PR", body:"private notes", state:mode==="closed" && p.pull_number===2 ? "closed" : "open"
+    }})}}};
+    const env = {ADAPTER:"demo", CHOICES:mode==="over-limit"?"1,2,3,4,5,6,7":"1,2",
+      ORACLE_HINT_MODEL:"demo", ORACLE_HINT_KEY:mode==="disabled"?"":"test"};
+    await recommend({core,github}, env, async (url, options) => {
+      calls++;
+      assert.doesNotMatch(options.body,/private notes/);
+      if (mode === "timeout") throw Error("timeout");
+      return {ok:true,json:async()=>({stop_reason:"end_turn",content:[{text:mode==="valid"?"2":"99"}]})};
+    });
+    assert.equal(calls, ["valid","invented","timeout"].includes(mode)?1:0);
+    assert.equal(summary.includes("dataset=2"),mode==="valid");
+    assert.equal(summary.includes("dataset=1"),mode==="closed");
+    assert.doesNotMatch(summary,/99/);
+  }
 });

@@ -1,6 +1,7 @@
 """Compare an export and report Harbor oracle results. All paths are local."""
 
 import argparse
+import ast
 import hashlib
 import json
 import math
@@ -9,6 +10,7 @@ import random
 import re
 import shutil
 import subprocess
+import sys
 import tomllib
 from collections import Counter
 from pathlib import Path
@@ -38,6 +40,11 @@ def inventory(root):
 def published(repo, revision, name):
     if not re.fullmatch("[0-9a-f]{40}", revision):
         raise ValueError("Expected a pinned dataset SHA")
+    folders = subprocess.check_output(
+        ["git", "-C", repo, "ls-tree", "-dz", "--name-only", f"{revision}:datasets"]
+    ).split(b"\0")
+    if name.encode() not in folders:
+        return None
     data = subprocess.check_output(
         ["git", "-C", repo, "ls-tree", "-rz", f"{revision}:datasets/{name}"]
     )
@@ -74,14 +81,39 @@ def sample(ids, seed):
     )
 
 
+def standalone(project):
+    """Recognize old CLI scripts with no declared third-party dependencies."""
+    for name in ("run_adapter.py", "adapter.py"):
+        path = project / name
+        if path.is_symlink():
+            raise ValueError("Unexpected script symlink")
+        if not path.exists():
+            continue
+        imports = set()
+        for node in ast.walk(ast.parse(path.read_bytes())):
+            if isinstance(node, ast.Import):
+                imports.update(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                imports.add((node.module or "").split(".")[0])
+        if imports - sys.stdlib_module_names - {"adapter"}:
+            raise ValueError("Standalone generator needs a dependency environment")
+
+
 def settings(project):
     """Read data only. Never import an adapter in the runner process."""
     spec = project / "pyproject.toml"
     if project.is_symlink() or project.parent.is_symlink():
         raise ValueError("Unexpected project symlink")
-    if not spec.is_file() or spec.is_symlink() or not (project / "uv.lock").is_file():
-        raise ValueError("Expected pyproject.toml and uv.lock in the adapter directory")
-    data = tomllib.loads(spec.read_text())
+    lock = project / "uv.lock"
+    if spec.is_symlink() or lock.is_symlink():
+        raise ValueError("Unexpected dependency symlink")
+    if spec.is_file():
+        data = tomllib.loads(spec.read_text())
+        environment = "frozen" if lock.is_file() else "resolve"
+    else:
+        standalone(project)
+        data = {}
+        environment = "stdlib"
     options = data.get("tool", {}).get("harbor", {}).get("oracle", {})
     unknown = options.keys() - {
         "command",
@@ -99,20 +131,26 @@ def settings(project):
         default = next(iter(scripts))
     command = options.get("command", default)
     if not scripts and command is None:
-        # Older locked projects often expose a standalone generator.
         runner = project / "run_adapter.py"
-        if not runner.is_file() or runner.is_symlink():
+        invocation = ["python", "run_adapter.py"]
+        if not runner.exists() and project.name.isidentifier():
+            runner = project / "src" / project.name / "main.py"
+            invocation = ["python", "-m", f"{project.name}.main"]
+        if (
+            not runner.is_file()
+            or runner.is_symlink()
+            or not runner.resolve().is_relative_to(project.resolve())
+        ):
             raise ValueError("No project script or run_adapter.py")
         flags = set(
             re.findall(
-                r"""^\s*["'](--output-dir|--task-dir)["']\s*,""",
+                r"""^\s*["'](--output-dir|--task-dir|--output-path|--output_dir)["']\s*,""",
                 runner.read_text(),
                 re.MULTILINE,
             )
         )
         if len(flags) != 1:
             raise ValueError("Cannot identify a unique output flag for run_adapter.py")
-        invocation = ["python", "run_adapter.py"]
         output_flag = flags.pop()
     elif command and command in scripts:
         invocation = [command]
@@ -138,6 +176,7 @@ def settings(project):
     ):
         raise ValueError("Expected a finite full-credit score")
     return {
+        "dependencies": environment,
         "python": "3.13"
         if data.get("project", {}).get("requires-python") == ">=3.13"
         else "3.12",
@@ -152,6 +191,13 @@ def settings(project):
 def generate(project, tasks):
     config = settings(project)
     tasks.mkdir()
+    command = "cp -R /source project; cd project; "
+    if config["dependencies"] == "resolve":
+        command += "uv lock && sha256sum uv.lock || exit 1; "
+    if config["dependencies"] != "stdlib":
+        command += 'exec uv run --frozen "$@"'
+    else:
+        command += 'exec "$@"'
     subprocess.run(
         [
             "docker",
@@ -179,10 +225,10 @@ def generate(project, tasks):
             f"{tasks.resolve()}:/tasks",
             "-w",
             "/tmp",
-            f"ghcr.io/astral-sh/uv:python{config['python']}-bookworm-slim",
+            f"ghcr.io/astral-sh/uv:python{config['python']}-bookworm",
             "sh",
             "-ec",
-            'cp -R /source project; cd project; exec uv run --frozen "$@"',
+            command,
             "generate",
             *config["generator"],
         ],
@@ -264,6 +310,7 @@ def plan(args):
         "adapter": args.project.name,
         "sha": args.sha,
         "dataset": args.dataset_sha or None,
+        "registry_baseline": os.environ.get("REGISTRY_BASELINE") == "true",
         "tasks": len(names),
         "files": len(files),
         "seed": args.sha,
@@ -272,8 +319,12 @@ def plan(args):
         "harbor": args.version,
         "comparison": "pending",
     }
-    if args.dataset_sha:
-        expected = published(args.repo, args.dataset_sha, config["dataset_name"])
+    expected = (
+        published(args.repo, args.dataset_sha, config["dataset_name"])
+        if args.dataset_sha
+        else None
+    )
+    if expected is not None:
         changes = diff(files, expected)
         expected_ids = {p.split("/")[0] for p in expected if p.endswith("/task.toml")}
         changes["missing_ids"] = sorted(expected_ids - set(names))
@@ -288,7 +339,8 @@ def plan(args):
     if args.selected:
         args.selected.mkdir()
         for task in selected:
-            shutil.copytree(root / task, args.selected / task)
+            # Both directories share the CI workspace. Avoid duplicating large exports.
+            shutil.copytree(root / task, args.selected / task, copy_function=os.link)
 
 
 def evaluate(data, expected, metric="reward"):
@@ -394,6 +446,10 @@ def summarize(out, job):
     )
     ok = complete and run["comparison"] != "different"
     pending = []
+    if run.get("registry_baseline"):
+        pending.append("registry baseline revision")
+    if run.get("dependencies") == "resolve":
+        pending.append("dependencies resolved for this run (no committed lock)")
     if not run["upstream"]:
         pending.append("upstream revision")
     if run["expected"] is None:
@@ -402,6 +458,8 @@ def summarize(out, job):
         pending.append("dataset comparison")
     if not ok:
         verdict = "Check incomplete or results differ. Inspect the task table and diff."
+        if pending:
+            verdict += " Review needed for " + ", ".join(pending) + "."
     elif pending:
         verdict = "**Evidence collected. Reviewer decision pending** — " + ", ".join(
             pending

@@ -211,6 +211,18 @@ dataset = "tiny-v2"
         with self.assertRaisesRegex(ValueError, "unique"):
             settings(self.project)
 
+    def test_legacy_dependencies(self):
+        (self.project / "uv.lock").unlink()
+        self.assertEqual(settings(self.project)["dependencies"], "resolve")
+        self.spec.unlink()
+        runner = self.project / "run_adapter.py"
+        runner.write_text('import argparse\np.add_argument(\n    "--output-path",\n)\n')
+        self.assertEqual(settings(self.project)["dependencies"], "stdlib")
+        self.assertEqual(settings(self.project)["generator"][-2], "--output-path")
+        runner.write_text("import datasets\n" + runner.read_text())
+        with self.assertRaisesRegex(ValueError, "dependency environment"):
+            settings(self.project)
+
     def test_unsupported_runtime(self):
         spec = self.task / "task.toml"
         for config in (
