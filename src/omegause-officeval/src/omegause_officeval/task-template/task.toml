@@ -1,0 +1,23 @@
+schema_version = "1.4"
+source = "OmegaUse-OfficeVal"
+artifacts = ["/workspace/output"]
+
+[task]
+name = "TASK_NAME"
+authors = [{name = "OmegaUse-OfficeVal Contributors"}]
+
+[agent]
+timeout_sec = 1800
+network_mode = "allowlist"
+allowed_hosts = ["api.anthropic.com", "api.openai.com", "openrouter.ai", "*.openrouter.ai", "generativelanguage.googleapis.com", "api.deepseek.com", "dashscope.aliyuncs.com"]
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 1800
+network_mode = "no-network"
+
+[environment]
+build_timeout_sec = 1800
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240

@@ -1,0 +1,16 @@
+datasets:
+  - path: datasets/omegause-officeval
+agents:
+  - name: oracle
+  # Built-in Claude Code 2.1.322 configuration matching the 100-task parity settings (Harbor 0.28+):
+  # - name: claude-code
+  #   model_name: anthropic/claude-sonnet-4-6
+  #   kwargs:
+  #     version: "2.1.322"
+  #     max_turns: 24
+  #     reasoning_effort: "medium"
+  #     allowed_tools: "Bash,Read,Write,Edit,Glob,Grep"
+environment:
+  type: docker
+  delete: true
+n_concurrent_trials: 2
