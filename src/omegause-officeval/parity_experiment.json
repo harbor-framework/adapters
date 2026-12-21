@@ -7,7 +7,7 @@
     "adapted_benchmark_size": 100,
     "parity_benchmark_size": 6,
     "number_of_runs": 3,
-    "notes": "Local paired evaluation on static tasks 026, 033, 067, 070, 085 and 090 (Harbor 0.23.0). Claude Code ran independently on both sides with claude-haiku-4-5-20251001 at low effort with 12 turns and a USD 0.40 per-rollout limit. The scores are mean normalized completion rates in percent, with the sample standard error across runs. The six Word layout tasks are outside this sample.",
+    "notes": "Stratified six-task static pilot across Word, PowerPoint, and Excel deliverables (tasks 026, 033, 067, 070, 085, and 090; Harbor 0.23.0). Claude Code 2.1.322 ran independently on both sides with claude-haiku-4-5-20251001 at low effort (PARITY_EFFORT=low), 12-turn limit (PARITY_MAX_TURNS=12), 540-second timeout (PARITY_TIMEOUT_SECONDS=540), and USD 0.40 per-rollout budget (PARITY_MAX_BUDGET_USD=0.40). Scores are mean normalized completion rates in percent (mean \u00b1 sample SEM). The six Word layout tasks are outside this static pilot.",
     "metrics": [
       {
         "benchmark_name": "OmegaUse-OfficeVal",
@@ -26,7 +26,7 @@
         ]
       }
     ],
-    "original_parity_repo": "https://github.com/jweihe/OmegaUse-OfficeVal/tree/harbor-parity",
+    "original_parity_repo": "https://github.com/jweihe/OmegaUse-OfficeVal/tree/b9ce010d671f6d9342a44741ffbcd97b2e815c7e/harbor_parity",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/166"
     ],
@@ -46,7 +46,7 @@
     "adapted_benchmark_size": 100,
     "parity_benchmark_size": 6,
     "number_of_runs": 2,
-    "notes": "Local paired evaluation on static tasks 026, 033, 067, 070, 085 and 090 (Harbor 0.23.0). Claude Code ran independently on both sides with Anthropic's immutable pinned first-party snapshot ID claude-sonnet-4-6 (canonicalModel: claude-sonnet-4-6, released 2026-02-17; Anthropic retired -YYYYMMDD suffixes starting with Claude 4.6) at low effort with 12 turns and a USD 0.40 per-rollout limit. The scores are mean normalized completion rates in percent, with the sample standard error across runs. The six Word layout tasks are outside this sample.",
+    "notes": "Stratified six-task static pilot across Word, PowerPoint, and Excel deliverables (tasks 026, 033, 067, 070, 085, and 090; Harbor 0.23.0). Claude Code 2.1.322 ran independently on both sides with Anthropic's immutable pinned first-party snapshot ID claude-sonnet-4-6 (canonicalModel: claude-sonnet-4-6, released 2026-02-17; Anthropic retired -YYYYMMDD suffixes starting with Claude 4.6) at low effort (PARITY_EFFORT=low), 12-turn limit (PARITY_MAX_TURNS=12), 540-second timeout (PARITY_TIMEOUT_SECONDS=540), and USD 0.40 per-rollout budget (PARITY_MAX_BUDGET_USD=0.40). Scores are mean normalized completion rates in percent (mean \u00b1 sample SEM). The six Word layout tasks are outside this static pilot.",
     "metrics": [
       {
         "benchmark_name": "OmegaUse-OfficeVal",
@@ -63,7 +63,7 @@
         ]
       }
     ],
-    "original_parity_repo": "https://github.com/jweihe/OmegaUse-OfficeVal/tree/harbor-parity",
+    "original_parity_repo": "https://github.com/jweihe/OmegaUse-OfficeVal/tree/b9ce010d671f6d9342a44741ffbcd97b2e815c7e/harbor_parity",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/166"
     ],
@@ -83,7 +83,7 @@
     "adapted_benchmark_size": 100,
     "parity_benchmark_size": 100,
     "number_of_runs": 3,
-    "notes": "Independent 100-task runs on Harbor 0.23.0 (Oracle re-verified identically on Harbor 0.28.0) with Claude Code 2.1.322, Anthropic's immutable pinned first-party snapshot ID claude-sonnet-4-6 (canonicalModel: claude-sonnet-4-6, released 2026-02-17; Anthropic retired -YYYYMMDD suffixes starting with Claude 4.6), medium effort, 24-turn limit, and 1,800-second rollout timeout on both sides. The 94 static tasks use the published 138be68 rubrics (matching the registered dataset in harbor-datasets#72: 93/100 full-credit Oracle tasks, mean 0.9930, with 7 known upstream 138be68 issues in tasks 042, 044, 045, 059, 065, 077, and 084 merged upstream in PR #5 at 837b1b7 for 100/100 Oracle). Both sides use the LibreOffice Writer layout backend on the six layout tasks. The original run reports document endpoint retries and verified malformed deliveries. Scores show mean \u00b1 sample SEM in percent units. The observed full-run score ranges overlap.",
+    "notes": "Three independent 100-task runs per side on Harbor 0.23.0 (Oracle re-verified identically on Harbor 0.28.0) with Claude Code 2.1.322, Anthropic's immutable pinned first-party snapshot ID claude-sonnet-4-6 (canonicalModel: claude-sonnet-4-6, released 2026-02-17; Anthropic retired -YYYYMMDD suffixes starting with Claude 4.6), medium effort (PARITY_EFFORT=medium), 24-turn limit (PARITY_MAX_TURNS=24), uncapped per-rollout budget (PARITY_MAX_BUDGET_USD=none), and 1,800-second rollout timeout (PARITY_TIMEOUT_SECONDS=1800, matching [agent] timeout_sec = 1800). The 94 static tasks represent independent verifier parity (upstream batch worker vs Harbor separate verifier on the published 138be68 rubrics: 31.56% \u00b1 1.51 pp original vs 30.77% \u00b1 0.46 pp Harbor; ranges overlap). On the 6 layout tasks (001, 021, 023, 024, 025, 039), both sides invoke the same Linux LibreOffice Writer layout backend (same-verifier replay rather than independent Windows Word COM parity; Word COM remains unmeasured). Registered dataset harbor-datasets#72 uses default 138be68 (93/100 full-credit Oracle, mean 0.9930); passing --source-dir at merged upstream fix 837b1b775d2cf0d502c3849eb5ad1207ec4f3b37 earns 100/100.",
     "metrics": [
       {
         "benchmark_name": "OmegaUse-OfficeVal",
@@ -100,9 +100,25 @@
           30.22367819495476,
           31.68865715872704
         ]
+      },
+      {
+        "benchmark_name": "OmegaUse-OfficeVal (94 static tasks, independent upstream verifier)",
+        "metric": "mean completion rate",
+        "original": "31.560130 \u00b1 1.514407",
+        "original_runs": [
+          33.525009084090755,
+          28.581512988195435,
+          32.57386920233324
+        ],
+        "harbor": "30.770720 \u00b1 0.463115",
+        "harbor_runs": [
+          30.66649352074221,
+          30.02578886653981,
+          31.619876418188824
+        ]
       }
     ],
-    "original_parity_repo": "https://github.com/jweihe/OmegaUse-OfficeVal/tree/harbor-parity",
+    "original_parity_repo": "https://github.com/jweihe/OmegaUse-OfficeVal/tree/b9ce010d671f6d9342a44741ffbcd97b2e815c7e/harbor_parity",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/166"
     ],

@@ -15,7 +15,8 @@ from filelock import FileLock
 TEMPLATE = Path(__file__).with_name("task-template")
 
 
-def checkout(url, revision, cache, source_dir):
+def checkout(url, revision, cache, source_dir, allowed_revisions=None):
+    allowed = tuple(allowed_revisions) if allowed_revisions is not None else (revision,)
     if source_dir is None:
         source_dir = cache / revision
         if not source_dir.exists():
@@ -35,9 +36,10 @@ def checkout(url, revision, cache, source_dir):
     actual = subprocess.check_output(
         ["git", "-C", source_dir, "rev-parse", "HEAD"], text=True
     ).strip()
-    if actual != revision:
-        raise ValueError(f"Expected upstream {revision}, got {actual}")
-    return source_dir
+    if actual not in allowed:
+        expected_str = " or ".join(allowed)
+        raise ValueError(f"Expected upstream {expected_str}, got {actual}")
+    return source_dir, actual
 
 
 def select(tasks, ids, limit):

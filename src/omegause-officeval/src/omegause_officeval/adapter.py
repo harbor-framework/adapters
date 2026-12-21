@@ -9,6 +9,7 @@ from .generation import checkout, configure, select, task_directory
 
 REPO = "https://github.com/baidu-frontier-research/OmegaUse-OfficeVal.git"
 REVISION = "138be6858b0e52fec3c6abb944a95cd68fa3a272"
+CORRECTED_REVISION = "837b1b775d2cf0d502c3849eb5ad1207ec4f3b37"
 DATASET = "baidu-frontier-research/OmegaUse-OfficeVal"
 DATA_REVISION = "c4c2a62a5911f7a4aebf3435c6dbf48458d40b9e"
 LAYOUT = {"001", "021", "023", "024", "025", "039"}
@@ -38,7 +39,13 @@ class OmegaUseOfficeValAdapter:
 
     def run(self):
         opt = self.options
-        source = checkout(REPO, REVISION, opt.cache_dir, opt.source_dir)
+        source, source_revision = checkout(
+            REPO,
+            REVISION,
+            opt.cache_dir,
+            opt.source_dir,
+            allowed_revisions=(REVISION, CORRECTED_REVISION),
+        )
         tasks = {}
         for file in sorted((source / "verifiers").glob("officeval_[0-9][0-9][0-9]_verifier.py")):
             number = file.stem.split("_")[1]
@@ -58,10 +65,10 @@ class OmegaUseOfficeValAdapter:
             with task_directory(
                 self.output_dir, name, "baidu-frontier-research", opt.overwrite
             ) as stage:
-                self._write(stage, name, number, source)
+                self._write(stage, name, number, source, source_revision)
             print(name, flush=True)
 
-    def _write(self, stage, name, number, source):
+    def _write(self, stage, name, number, source, source_revision=REVISION):
         task_id = f"officeval_{number}"
         lang = self.options.language
         folder = "task-en" if lang == "en" else "tasks"
@@ -144,7 +151,7 @@ class OmegaUseOfficeValAdapter:
                 },
                 "language": lang,
                 "upstream_id": task_id,
-                "source_revision": REVISION,
+                "source_revision": source_revision,
                 "dataset_revision": DATA_REVISION,
                 "verifier_backend": "libreoffice-layout" if number in LAYOUT else "upstream-static",
             },

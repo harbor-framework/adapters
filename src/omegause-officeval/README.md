@@ -23,52 +23,103 @@ The `static` split uses 94 original non-COM graders. The `layout` split covers 0
 | `tests/` | Public upstream grader, score normalization and layout implementation where applicable |
 | `solution/` | An available reference solver or supplied reference deliverables |
 
-## Run Evaluation
+## Run Evaluation / Harness
 
-Generate the reference subset into a fresh directory, then run Harbor from the same working directory.
+### Running with Datasets Registry
+
+```bash
+# Run Oracle verification against the registered Harbor dataset
+harbor run -d baidu-frontier-research/omegause-officeval -a oracle
+
+# Evaluate Harbor's built-in Claude Code 2.1.322 agent with the 100-task parity parameters
+harbor run -d baidu-frontier-research/omegause-officeval \
+  -a claude-code -m anthropic/claude-sonnet-4-6 \
+  --ak version=2.1.322 \
+  --ak max_turns=24 \
+  --ak reasoning_effort=medium \
+  --ak allowed_tools=Bash,Read,Write,Edit,Glob,Grep
+```
+
+### Using Job Configurations
+
+Generate the dataset or reference subset locally, then run Harbor with `run_omegause-officeval.yaml` (uncomment the `claude-code` block for agent runs):
 
 ```bash
 uv run omegause-officeval --split oracle --output-dir datasets/omegause-officeval
 harbor run -c run_omegause-officeval.yaml
 ```
 
-For a regular agent, generate the full dataset and pass its path and your configured agent/model to `harbor run`. Each task reads `/workspace/input/` and writes final documents directly to `/workspace/output/`. `task.toml` sets `network_mode = "public"` in `[environment]` so in-container CLI agents (such as `claude-code`) can reach their model provider API and install auxiliary Python document/plotting libraries on demand (matching the unrestricted original benchmark), while `[verifier]` runs in `environment_mode = "separate"` so rubrics and test helpers never enter the agent image.
-
-## Usage
+### Running Individual Trial
 
 ```bash
+harbor trial start -p datasets/omegause-officeval/officeval-033 -a oracle
+```
+
+Each task reads `/workspace/input/` and writes final documents directly to `/workspace/output/`.
+
+## Usage: Create Task Directories
+
+```bash
+# Default build (pinned upstream 138be6858b0e52fec3c6abb944a95cd68fa3a272; 93/100 full-credit Oracle, mean 0.9930)
 uv run omegause-officeval --output-dir datasets/full
 uv run omegause-officeval --language en --task-ids officeval-033 --output-dir datasets/en
 uv run omegause-officeval --split layout --output-dir datasets/layout
 uv run omegause-officeval --reference-dir references --split oracle --output-dir datasets/references
+
+# Optional build against merged upstream verifier fix PR #5 (837b1b775d2cf0d502c3849eb5ad1207ec4f3b37; 100/100 Oracle, mean 1.000)
+git clone https://github.com/baidu-frontier-research/OmegaUse-OfficeVal.git /tmp/officeval-src
+git -C /tmp/officeval-src checkout 837b1b775d2cf0d502c3849eb5ad1207ec4f3b37
+uv run omegause-officeval --source-dir /tmp/officeval-src --output-dir datasets/full-corrected
 ```
 
-Place reference deliverables under `references/officeval_NNN/`. The generator includes the files in the oracle directory and preserves their names. `--source-dir` accepts a Git checkout at `138be6858b0e52fec3c6abb944a95cd68fa3a272`. `--data-dir` accepts an extracted Hugging Face snapshot at `c4c2a62a5911f7a4aebf3435c6dbf48458d40b9e` with `tasks/` (or `task-en/`) and `task_files/`. The default downloads the selected task data. `--limit` and `--overwrite` support small and repeated generations.
+Place reference deliverables under `references/officeval_NNN/`. The generator includes the files in the oracle directory and preserves their names. `--source-dir` accepts a Git checkout at either the default pin `138be6858b0e52fec3c6abb944a95cd68fa3a272` or the merged upstream verifier-fix revision `837b1b775d2cf0d502c3849eb5ad1207ec4f3b37` ([OmegaUse-OfficeVal#5](https://github.com/baidu-frontier-research/OmegaUse-OfficeVal/pull/5)), and records the actual checked-out SHA in `task.toml` `[metadata].source_revision`. `--data-dir` accepts an extracted Hugging Face snapshot at `c4c2a62a5911f7a4aebf3435c6dbf48458d40b9e` with `tasks/` (or `task-en/`) and `task_files/`. The default downloads the selected task data. `--limit` and `--overwrite` support small and repeated generations.
 
-## Comparison with Original Benchmark
+## Comparison with Original Benchmark (Parity)
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Performance | Harbor Performance |
 | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code 2.1.322 | Claude Haiku 4.5 | Mean completion rate | 3 per side | 6 static tasks | 19.07% ± 3.04 pp | 18.22% ± 2.08 pp |
 | Claude Code 2.1.322 | Claude Sonnet 4.6 | Mean completion rate | 2 per side | 6 static tasks | 36.39% ± 9.72 pp | 34.97% ± 1.10 pp |
-| Claude Code 2.1.322 | Claude Sonnet 4.6 | Mean completion rate | 3 per side | 100 tasks | 31.04% ± 1.45 pp | 30.81% ± 0.45 pp |
+| Claude Code 2.1.322 | Claude Sonnet 4.6 | Mean completion rate (94 independent static) | 3 per side | 94 static tasks | 31.56% ± 1.51 pp | 30.77% ± 0.46 pp |
+| Claude Code 2.1.322 | Claude Sonnet 4.6 | Mean completion rate (94 static + 6 same-verifier Writer layout) | 3 per side | 100 tasks | 31.04% ± 1.45 pp | 30.81% ± 0.45 pp |
 
-The pilots used tasks 026, 033, 067, 070, 085 and 090. Their uncertainty is the sample standard error across runs. For each model, the original and Harbor run-score ranges overlapped on those six tasks. Regrading the first six Harbor submissions from each model with the original scorer reproduced all twelve scores. The Haiku replay also matched every delivery gate and rubric decision. [Per-run results and model identifiers](parity_experiment.json)
+**Six-task static pilots (`026`, `033`, `067`, `070`, `085`, `090`):** Tasks `026`, `033` (Word), `067`, `070` (PowerPoint), and `085`, `090` (Excel) were chosen prior to full runs as a deterministic six-task static stratified sample covering all three primary Office formats (2 tasks per format) without Windows COM dependencies. Both pilots ran on Harbor `0.23.0` at **low effort (`PARITY_EFFORT=low`), 12 turns (`PARITY_MAX_TURNS=12`), a 540-second timeout (`PARITY_TIMEOUT_SECONDS=540`), and a `$0.40` per-rollout budget cap (`PARITY_MAX_BUDGET_USD=0.40`)**. Their uncertainty is the sample standard error across runs, and run-score ranges overlap on both models. Regrading the first six Harbor submissions from each model with the original scorer reproduced all twelve scores; the Haiku replay also matched every delivery gate and rubric decision. [Per-run results and model identifiers](parity_experiment.json)
 
-All three full Sonnet runs (and both six-task pilots) were executed on Harbor `0.23.0` using independent rollouts at medium effort with 24 turns and a 1,800-second limit per task, with Anthropic's immutable pinned first-party snapshot ID `claude-sonnet-4-6` (`canonicalModel: "claude-sonnet-4-6"`, `provider: "firstParty"`, released `2026-02-17`; Anthropic retired `-YYYYMMDD` suffixes starting with Claude 4.6). The original side used the pinned batch grader for 94 static tasks. Both sides used the original rubrics and LibreOffice Writer for the six layout tasks. The original runs scored 32.99%, 28.21%, and 31.91%. The Harbor runs scored 30.52%, 30.22%, and 31.69%. The observed score ranges overlap. The table reports the mean and sample standard error over the three full runs.
+**Full 100-task Sonnet runs (and 94-task independent static parity):** All three full 100-task Sonnet runs were executed on Harbor `0.23.0` using independent rollouts at **medium effort (`PARITY_EFFORT=medium`), 24 turns (`PARITY_MAX_TURNS=24`), a 1,800-second limit per task (`PARITY_TIMEOUT_SECONDS=1800`, matching `[agent] timeout_sec = 1800` in `task.toml`), and no per-rollout USD cap (`PARITY_MAX_BUDGET_USD=none`)**, with Anthropic's immutable pinned first-party snapshot ID `claude-sonnet-4-6` (`canonicalModel: "claude-sonnet-4-6"`, `provider: "firstParty"`, released `2026-02-17`; Anthropic retired `-YYYYMMDD` suffixes starting with Claude 4.6).
+- **Independent static parity (`94` tasks):** The original side used upstream's unmodified `138be68` batch worker while Harbor used its separate verifier container. Across the 94 static tasks, the original runs scored `33.53%`, `28.58%`, and `32.57%` (**`31.56% ± 1.51 pp`**) and the Harbor runs scored `30.67%`, `30.03%`, and `31.62%` (**`30.77% ± 0.46 pp`**), with overlapping run-score ranges (`[28.58%, 33.53%]` vs `[30.03%, 31.62%]`).
+- **Same-verifier Linux Writer layout replay (`6` tasks: `001`, `021`, `023`, `024`, `025`, `039`):** Because upstream's native layout backend requires Microsoft Word COM on Windows (unmeasured here), `score_original.py` invokes `tests/grade.py --backend linux` (LibreOffice Writer layout backend, including Writer table-boundary spans on `025` in place of upstream's Linux `_estimate_spans` heuristic) on both sides (`22.86% ± 0.91 pp` original vs `31.45% ± 1.60 pp` Harbor). These six tasks represent **same-verifier Writer replay** (measuring harness equivalence under the Linux Writer backend) rather than independent verifier parity against Windows Word COM. Across all 100 tasks combined, the original runs scored `32.99%`, `28.21%`, and `31.91%` (**`31.04% ± 1.45 pp`**) vs Harbor's `30.52%`, `30.22%`, and `31.69%` (**`30.81% ± 0.45 pp`**).
 
-Reproduce both sides of the 100-task parity experiment using the [original-side parity fork](https://github.com/jweihe/OmegaUse-OfficeVal/tree/harbor-parity/harbor_parity), the [published parity and Oracle artifacts](https://huggingface.co/datasets/jwhe/omegause-officeval-parity-experiments/tree/f4252c0524c1071fa3c8f6981fda1b7ad28b4f79/adapters/omegause-officeval) ([parity-experiments#329](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/329)), and the [registered Harbor dataset](https://huggingface.co/datasets/harborframework/harbor-datasets/discussions/72):
+Reproduce both sides of the 100-task parity experiment using the pinned [original-side parity fork (`b9ce010d671f6d9342a44741ffbcd97b2e815c7e`)](https://github.com/jweihe/OmegaUse-OfficeVal/tree/b9ce010d671f6d9342a44741ffbcd97b2e815c7e/harbor_parity), the [published parity and Oracle artifacts](https://huggingface.co/datasets/jwhe/omegause-officeval-parity-experiments/tree/f4252c0524c1071fa3c8f6981fda1b7ad28b4f79/adapters/omegause-officeval) ([parity-experiments#329](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/329)), and the [registered Harbor dataset](https://huggingface.co/datasets/harborframework/harbor-datasets/discussions/72):
 
 ```bash
-# Harbor side (3 independent 100-task runs)
-uv run omegause-officeval --output-dir datasets/omegause-officeval
-harbor run -p datasets/omegause-officeval -a claude-code -m anthropic/claude-sonnet-4-6
+# Clone the pinned parity harness commit
+git clone https://github.com/jweihe/OmegaUse-OfficeVal.git /tmp/officeval-parity
+git -C /tmp/officeval-parity checkout b9ce010d671f6d9342a44741ffbcd97b2e815c7e
 
-# Original side (3 independent 100-task runs via jweihe/OmegaUse-OfficeVal@harbor-parity)
-git clone -b harbor-parity https://github.com/jweihe/OmegaUse-OfficeVal.git /tmp/officeval-parity
-python3 /tmp/officeval-parity/harbor_parity/run_original.py \
-  --data-dir /path/to/officeval-data --harbor-tasks-dir datasets/omegause-officeval \
-  --manifest /tmp/officeval-parity/harbor_parity/officeval-full.json --output runs/original-trial1 --workers 4
+# Harbor side (exact Harbor 0.23.0 PairedClaude binary invocation used in the archived runs)
+uv run omegause-officeval --output-dir datasets/omegause-officeval
+PYTHONPATH=/tmp/officeval-parity/harbor_parity \
+  PARITY_CLAUDE_BINARY=/path/to/claude-2.1.322-linux \
+  PARITY_AGENT_URL=https://api.anthropic.com \
+  PARITY_EFFORT=medium PARITY_MAX_TURNS=24 PARITY_TIMEOUT_SECONDS=1800 PARITY_MAX_BUDGET_USD=none \
+  harbor run -p datasets/omegause-officeval \
+    --agent-import-path agent:PairedClaude -m claude-sonnet-4-6
+
+# Harbor side (equivalent built-in Claude Code CLI invocation on Harbor 0.28+)
+harbor run -p datasets/omegause-officeval \
+  -a claude-code -m anthropic/claude-sonnet-4-6 \
+  --ak version=2.1.322 --ak max_turns=24 --ak reasoning_effort=medium \
+  --ak allowed_tools=Bash,Read,Write,Edit,Glob,Grep
+
+# Original side (3 independent 100-task runs via jweihe/OmegaUse-OfficeVal@b9ce010;
+# for the 6-task pilots, set PARITY_EFFORT=low PARITY_MAX_TURNS=12 PARITY_TIMEOUT_SECONDS=540 PARITY_MAX_BUDGET_USD=0.40)
+PARITY_CLAUDE_BINARY=/path/to/claude-2.1.322-linux \
+  PARITY_AGENT_URL=https://api.anthropic.com \
+  PARITY_MODEL=claude-sonnet-4-6 \
+  PARITY_EFFORT=medium PARITY_MAX_TURNS=24 PARITY_TIMEOUT_SECONDS=1800 PARITY_MAX_BUDGET_USD=none \
+  python3 /tmp/officeval-parity/harbor_parity/run_original.py \
+    --data-dir /path/to/officeval-data --harbor-tasks-dir datasets/omegause-officeval \
+    --manifest /tmp/officeval-parity/harbor_parity/officeval-full.json --output runs/original-trial1 --workers 4
 python3 /tmp/officeval-parity/harbor_parity/score_original.py \
   --submissions runs/original-trial1 --harbor-tasks-dir datasets/omegause-officeval --output runs/original-trial1-scores
 ```
@@ -94,6 +145,9 @@ python scripts/compare_static.py --tasks datasets/full --package submissions.zip
 ```
 
 ## Notes & Caveats
+
+- **Container isolation, egress allowlist, and output sanitization:** All required Office/PDF/image libraries (`LibreOffice`, `python-docx`, `python-pptx`, `openpyxl`, `XlsxWriter`, `pdfplumber`, `pypdfium2`, `pypdf`, `Pillow`, `opencv-python-headless`, `reportlab`, `pyopenvba`) are pre-installed in `environment/Dockerfile`. `task.toml` sets `[agent] timeout_sec = 1800` and `[agent] network_mode = "allowlist"` restricting agent egress to model-provider API endpoints (`api.anthropic.com`, `api.openai.com`, `openrouter.ai`, `*.openrouter.ai`, `generativelanguage.googleapis.com`, `api.deepseek.com`, `dashscope.aliyuncs.com`) so agents cannot fetch public ground-truth verifiers or rubrics from `github.com` or `huggingface.co` (the archived `harbor==0.23.0` parity runs executed before Harbor added per-host allowlists and used `network_mode = "public"`, with archived trajectories showing zero accesses to upstream repositories or Hugging Face). `[verifier]` runs with `environment_mode = "separate"` and `network_mode = "no-network"`; `tests/grade.py` rejects symlinks, special files, and unexpected subdirectories (`UNEXPECTED_SUBDIR`) at the delivery gate and copies only top-level regular deliverable files into a sanitized temporary sibling directory before invoking the task verifier, preventing agent-planted subdirectories (such as `output/input/` or `output/输入文件/`) from spoofing `_find_baseline` lookups.
+- **Appended workspace path note & verifier infrastructure exceptions:** `adapter.py` appends a single sentence to each task instruction (`输入文件在 /workspace/input/。请把最终交付文件直接保存到 /workspace/output/。` in Chinese; `Read the files in /workspace/input/. Save final deliverables directly in /workspace/output/.` in English) — applied symmetrically on both sides in parity — so agents target Harbor's container paths. In `tests/test.sh` and `tests/grade.py`, any pre-existing `reward.txt` is unlinked first and internal verifier or renderer exceptions (`result["status"] != "ok"`) raise an uncaught `RuntimeError` without writing `reward.txt`, so Harbor treats them as verifier infrastructure errors (`reward_valid = false`) rather than scoring `0.0`.
 
 The public snapshot provides instructions and inputs for 100 tasks. The packaged solvers generate reference deliveries from the published benchmark materials. Task 027 reflows the released scan and adds a searchable layer using the included transcription and open font subsets. The Linux verifier awarded the following scores.
 
