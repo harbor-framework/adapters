@@ -107,6 +107,8 @@ uv run --project src/mlr-bench --extra harbor harbor run \
   -m openai/gpt-5.2-2025-12-11
 ```
 
+This standalone command can count a failed pipeline or agent timeout as zero. For parity, use [mlr-bench_parity.yaml](mlr-bench_parity.yaml) to exclude those trials from the mean.
+
 ### Using Job Configurations
 
 ```bash
@@ -133,6 +135,32 @@ uv run --project src/mlr-bench --extra harbor harbor trial start \
 ```
 
 Trial outputs are saved in the `trials/` directory by default.
+
+### Checking the separate verifier
+
+After generating the tasks and exporting the judge credentials, run this from the repository root. It grades the reference paper first, then a deliberately incorrect, nonempty submission. Both trials use the configured Anthropic API.
+
+```bash
+(
+  set -e
+  mkdir -p trials
+  checks=$(mktemp -d trials/bands.XXXXXX)
+  echo "Results in $checks"
+  grade_bands_paper() {
+    uv run --project src/mlr-bench --extra harbor harbor trial start \
+      -p "$1" -a oracle --trials-dir "$checks" --trial-name "$2"
+    test -s "$checks/$2/verifier/review.json"
+    test -s "$checks/$2/verifier/reward.txt"
+  }
+  task=datasets/mlr-bench/iclr2023-bands
+  grade_bands_paper "$task" reference
+  cp -R "$task" "$checks/iclr2023-bands"
+  printf '%s\n' 'All prime numbers are even because 2 is even.' > "$checks/iclr2023-bands/solution/oracle_paper.md"
+  grade_bands_paper "$checks/iclr2023-bands" wrong
+)
+```
+
+Compare each trial's `verifier/review.json` and `verifier/reward.txt`. A separate `-a nop` trial on `iclr2023-bands` scored 0.0 with Harbor 0.28.0. An empty submission bypasses the judge, so this check only verifies collection and empty-paper handling.
 
 ## Usage: Create Task Directories
 
@@ -194,21 +222,22 @@ The historical Hugging Face upload contains a [10-task `gpt-5-mini` Harbor run](
 
 ### Reproduction
 
+For the project gateway, copy [`.env.example`](.env.example) to `.env` in `src/mlr-bench` and fill in both keys. Check the base URLs against the [parity API instructions](../parity_api_instructions.md) if reusing an existing file. Use the same credentials and endpoints on both sides.
+
 Harbor side:
 
 ```bash
 cd src/mlr-bench
 uv run mlr-bench --split parity --output-dir ../../datasets/mlr-bench --overwrite
 cd ../..
-uv run --project src/mlr-bench --extra harbor harbor run \
-  -c src/mlr-bench/mlr-bench_parity.yaml --job-name mlr-bench-parity-run1
+uv run --project src/mlr-bench --extra harbor --env-file src/mlr-bench/.env harbor run \
+  -c src/mlr-bench/mlr-bench_parity.yaml --job-name mlr-bench-overall-run1
 ```
 
 For the original side, use the commands below or the [pinned reproduction fork at e70c1c4](https://github.com/theap06/mlrbench/tree/e70c1c4981f1636d0720c196d997d29dcc07c7a4). Both copies use the same runner, judge and 50-task selection. Both the runner and Harbor agent default to `gpt-5.2-2025-12-11`.
 
 ```bash
 cd src/mlr-bench
-test -f .env || cp .env.example .env   # set OPENAI_API_KEY and ANTHROPIC_API_KEY
 uv sync
 uv run python parity_runner.py --model gpt-5.2-2025-12-11 --force-plan \
   --task-ids-file parity_subset.txt --run-tag overall-run1
