@@ -38,7 +38,10 @@ def main() -> None:
         "--task-ids",
         nargs="+",
         default=None,
-        help="Only generate these task IDs, e.g. kernelbench-l1-019",
+        help=(
+            "Only generate these task IDs or full task directory slugs, "
+            "e.g. kernelbench-l1-019 or kernelbench-l1-019-relu"
+        ),
     )
     parser.add_argument(
         "--variant",

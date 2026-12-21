@@ -17,6 +17,7 @@ problem_name = "{problem_name}"
 
 [agent]
 timeout_sec = {agent_timeout}.0
+network_mode = "no-network"
 
 [environment]
 build_timeout_sec = 1800.0

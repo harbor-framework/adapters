@@ -1,19 +1,18 @@
 # Reference config for the kernelbench-verified dataset (generate it first: uv run kernelbench --variant kernelbench-verified).
-# One GPU per trial (see environment/docker-compose.yaml), so keep
-# n_concurrent_trials <= the number of GPUs on the host.
+# Each task declares gpus = 1 in task.toml. On local Docker, keep n_concurrent_trials: 1
+# so independent containers do not contend on physical GPU 0; on cloud GPU backends
+# (e.g. Modal/GKE/Prime) where each trial gets an isolated GPU sandbox, increase concurrency.
 jobs_dir: jobs
-n_attempts: 1
+n_samples: 1
 timeout_multiplier: 1.0
-orchestrator:
-  type: local
-  n_concurrent_trials: 8
-  quiet: false
+n_concurrent_trials: 1
+quiet: false
 environment:
   type: docker
   delete: true
 agents:
   - name: oracle
   # - name: codex
-  #   model_name: openai/gpt-6.1-sol
+  #   model_name: openai/gpt-5-mini
 datasets:
   - path: datasets/kernelbench-verified

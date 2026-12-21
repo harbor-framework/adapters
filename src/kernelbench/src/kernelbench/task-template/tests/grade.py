@@ -15,6 +15,7 @@ extra metrics; KernelBench's headline fast_p is the mean of fast_1 over tasks.
 import json
 import os
 import sys
+import traceback
 from pathlib import Path
 
 import torch
@@ -46,51 +47,9 @@ def fail_infra(details: dict, message: str):
     sys.exit(1)
 
 
-REF = REF_PATH.read_text()
-if not SOL.exists():
-    write(ZERO, {"error": "no /workspace/solution.py"})
-    sys.exit(0)
-sol = SOL.read_text()
-device = torch.device("cuda:0")
-details = {"variant": VARIANT, "gpu": torch.cuda.get_device_name(0)}
-
-if VARIANT == "kernelbench":
-    from kernelbench.eval import eval_kernel_against_ref
-
-    r = eval_kernel_against_ref(
-        REF,
-        sol,
-        num_correct_trials=N_CORRECT,
-        num_perf_trials=N_PERF,
-        measure_performance=True,
-        timing_method="cuda_event",
-        device=device,
-        precision=torch.float32,
-        backend="cuda",
-    )
-    if r is None:
-        # Upstream returns None when the shared compile lock is contended.
-        fail_infra(details, "eval returned None")
-    ref_ms = r.ref_runtime
-else:
-    sys.path.insert(0, "/opt/kbv")
-    from src import eval as kbv
-
-    r = kbv.eval_kernel_against_ref(
-        REF,
-        sol,
-        num_correct_trials=N_CORRECT,
-        num_perf_trials=N_PERF,
-        measure_performance=True,
-        device=device,
-        precision=torch.float32,
-        hidden_test_path=HIDDEN_PATH,
-    )
-    if r is None:
-        # Upstream returns None when the shared compile lock is contended.
-        fail_infra(details, "eval returned None")
-    # TF32 PyTorch baseline on the standard inputs, same timer as the kernel.
-    Model, get_init_inputs, get_inputs = kbv.load_original_model_and_inputs(REF, {})
+def measure_kbv_tf32_baseline(kbv, ref_src: str, device) -> tuple[float, int]:
+    """Measure the trusted reference with TF32 enabled before executing candidate code."""
+    Model, get_init_inputs, get_inputs = kbv.load_original_model_and_inputs(ref_src, {})
 
     def to_dev(x):  # cast floats only; int labels/indices keep their dtype
         if not isinstance(x, torch.Tensor):
@@ -105,18 +64,97 @@ else:
         kbv.set_seed(42)
         inputs = [to_dev(x) for x in get_inputs()]
         prev = torch.get_float32_matmul_precision(), torch.backends.cudnn.allow_tf32
-        torch.set_float32_matmul_precision("high")
-        torch.backends.cudnn.allow_tf32 = True
-        times = kbv.time_execution_with_cuda_event(
-            model, *inputs, num_trials=N_PERF, verbose=False, device=device
-        )
-        base_mem = kbv.get_memory_stats(model, *inputs, device=device)["peak_bytes"]
-        torch.set_float32_matmul_precision(prev[0])
-        torch.backends.cudnn.allow_tf32 = prev[1]
-    ref_ms = kbv.get_timing_stats(times)["mean"]
+        try:
+            torch.set_float32_matmul_precision("high")
+            torch.backends.cudnn.allow_tf32 = True
+            times = kbv.time_execution_with_cuda_event(
+                model, *inputs, num_trials=N_PERF, verbose=False, device=device
+            )
+            base_mem = kbv.get_memory_stats(model, *inputs, device=device)["peak_bytes"]
+        finally:
+            torch.set_float32_matmul_precision(prev[0])
+            torch.backends.cudnn.allow_tf32 = prev[1]
+    return kbv.get_timing_stats(times)["mean"], base_mem
+
+
+# Stage 1: startup and grader preconditions. Any failure here propagates as a non-zero
+# exit without publishing a reward file.
+REF = REF_PATH.read_text()
+device = torch.device("cuda:0")
+details = {"variant": VARIANT, "gpu": torch.cuda.get_device_name(0)}
+
+if VARIANT == "kernelbench":
+    from kernelbench.eval import eval_kernel_against_ref
+elif VARIANT == "kernelbench-verified":
+    sys.path.insert(0, "/opt/kbv")
+    from src import eval as kbv
+
+    if not Path(HIDDEN_PATH).exists():
+        raise FileNotFoundError(f"missing hidden test file: {HIDDEN_PATH}")
+else:
+    raise ValueError(f"unsupported KB_VARIANT: {VARIANT!r}")
+
+if not SOL.exists():
+    write(ZERO, {**details, "error": "no /workspace/solution.py"})
+    sys.exit(0)
+sol = SOL.read_text()
+
+# For kernelbench-verified, time the trusted TF32 reference *before* executing untrusted
+# candidate code in-process, preventing sticky CUDA errors or state/monkey-patch pollution.
+ref_ms = -1.0
+base_mem = None
+if VARIANT == "kernelbench-verified":
+    ref_ms, base_mem = measure_kbv_tf32_baseline(kbv, REF, device)
     details.update(baseline="torch_tf32", baseline_peak_bytes=base_mem)
-    if r.correctness and getattr(r, "peak_memory", -1) > 0:
-        details["mem_eff"] = base_mem / r.peak_memory
+
+# Stage 2: evaluate the candidate solution. Match upstream's outer "Last level catch" so
+# uncaught candidate bugs (e.g. TypeError/AssertionError in ModelNew init or sticky CUDA
+# faults during cleanup) score 0 instead of crashing the verifier without a reward.
+try:
+    if VARIANT == "kernelbench":
+        r = eval_kernel_against_ref(
+            REF,
+            sol,
+            num_correct_trials=N_CORRECT,
+            num_perf_trials=N_PERF,
+            measure_performance=True,
+            timing_method="cuda_event",
+            device=device,
+            precision=torch.float32,
+            backend="cuda",
+        )
+    else:
+        r = kbv.eval_kernel_against_ref(
+            REF,
+            sol,
+            num_correct_trials=N_CORRECT,
+            num_perf_trials=N_PERF,
+            measure_performance=True,
+            device=device,
+            precision=torch.float32,
+            hidden_test_path=HIDDEN_PATH,
+        )
+except Exception as exc:
+    write(
+        ZERO,
+        {
+            **details,
+            "compiled": False,
+            "correct": False,
+            "error": f"{type(exc).__name__}: {exc}",
+            "traceback": traceback.format_exc(),
+        },
+    )
+    sys.exit(0)
+
+if r is None:
+    # Upstream returns None when the shared compile lock is contended.
+    fail_infra(details, "eval returned None")
+
+if VARIANT == "kernelbench":
+    ref_ms = r.ref_runtime
+elif r.correctness and getattr(r, "peak_memory", -1) > 0 and base_mem is not None:
+    details["mem_eff"] = base_mem / r.peak_memory
 
 compiled, correct = bool(r.compiled), bool(r.correctness)
 speedup = ref_ms / r.runtime if correct and r.runtime > 0 and ref_ms > 0 else 0.0

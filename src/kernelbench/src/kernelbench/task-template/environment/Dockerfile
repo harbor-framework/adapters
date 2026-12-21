@@ -10,13 +10,15 @@ RUN pip install --no-cache-dir \
     ninja==1.13.0 requests==2.32.5 packaging==25.0 numpy==2.3.4 transformers==5.23.0 \
     openai==3.51.0 litellm==1.109.1 together==3.1.1 google-genai==3.3.0 anthropic==2.8.0
 
-# Upstream graders, pinned. Hidden test inputs are not part of the image; the
-# verifier ships them in /tests.
+# Upstream graders, pinned. Strip everything outside src/ so neither the full
+# problem bank (for input-blind tasks) nor hidden-input generators remain in the
+# image; the verifier ships the problem reference and hidden inputs in /tests.
 RUN git init -q /opt/KernelBench && cd /opt/KernelBench \
-    && git fetch -q --depth 1 {kb_repo} {kb_rev} && git checkout -q FETCH_HEAD && rm -rf .git
+    && git fetch -q --depth 1 {kb_repo} {kb_rev} && git checkout -q FETCH_HEAD \
+    && find /opt/KernelBench -mindepth 1 -maxdepth 1 ! -name src -exec rm -rf {{}} +
 RUN git init -q /opt/kbv && cd /opt/kbv \
     && git fetch -q --depth 1 {kbv_repo} {kbv_rev} && git checkout -q FETCH_HEAD \
-    && rm -rf .git hidden_tests stripped_prompts *.pdf
+    && find /opt/kbv -mindepth 1 -maxdepth 1 ! -name src -exec rm -rf {{}} +
 
 # Upstream bug (both repos): _process_input_tensor casts every input tensor to the
 # eval precision, turning int64 class labels into floats, so e.g. L1-95

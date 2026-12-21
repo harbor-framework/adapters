@@ -233,7 +233,10 @@ class KernelBenchAdapter:
         self.output_dir.mkdir(parents=True, exist_ok=True)
         n = 0
         for p in self.problems():
-            if self.task_ids and self.task_id(p) not in self.task_ids:
+            if self.task_ids and not (
+                self.task_id(p) in self.task_ids
+                or self.task_dir_name(p) in self.task_ids
+            ):
                 continue
             if self.limit is not None and n >= self.limit:
                 break

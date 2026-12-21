@@ -30,8 +30,8 @@ KernelBench ([Ouyang et al., 2025](https://arxiv.org/abs/2502.10517)) measures w
 - **Pinned upstream sources.** The adapter checks out both upstream repos at fixed commits into `~/.cache/harbor-kernelbench`; change the location with `--source-dir`. Prompts are produced by each benchmark's own prompt builder, called unmodified: the one-shot CUDA template in KernelBench's `prompts.toml`, and KernelBench-Verified's `prompt_generate_custom_cuda_from_prompt_template` together with its `strip_test_config` for the four input-blind problems.
 - **Upstream graders, unmodified.** `tests/grade.py` calls the upstream `eval_kernel_against_ref` with that benchmark's own settings: 5 correctness trials, 100 CUDA-event timing trials, fp32. For KernelBench-Verified it also passes the problem's hidden-test file. The TF32 baseline is timed in the same process, with the same timer and the same inputs.
 - **Separate verifier container.** `verifier.environment_mode = "separate"`, so grading runs in a fresh container built from the task image. The agent cannot have altered the eval code, the reference, or the GPU state. Only `/workspace/solution.py` is carried over, as an artifact.
-- **Hidden tests stay hidden.** KernelBench-Verified's hidden inputs are written to `tests/hidden.py` and are not part of the agent image.
-- **One GPU per trial.** `environment/docker-compose.yaml` reserves one NVIDIA GPU per trial, because timing is only meaningful if the kernel has the card to itself.
+- **Hidden tests and problem bank stay isolated.** KernelBench-Verified's hidden inputs are written to `tests/hidden.py` and are not part of the agent image. The Dockerfile strips everything outside `src/` from `/opt/KernelBench` and `/opt/kbv` so neither the unstripped problem bank (for the four input-blind problems) nor `generate_hidden_inputs.py` is readable in the container. `[agent]` defaults to `network_mode = "no-network"` so Harbor admits only the configured inference host on API-key runs and blocks agents from fetching the upstream repos over the internet.
+- **One GPU per trial.** `task.toml` declares `gpus = 1` and `gpu_types = ["H100"]`, because timing is only meaningful if the kernel has the card to itself. On local Docker (where `count: 1` binds containers to physical GPU 0), keep `n_concurrent_trials: 1`; on cloud GPU backends (e.g. Modal, GKE, Prime) where each trial gets an isolated GPU sandbox, increase concurrency.
 - **Rewards** (`/logs/verifier/reward.json`):
   - `reward` = `correct` (0/1), so the oracle scores 1.0.
   - `fast_1` = correct and speedup > 1; its mean over tasks is KernelBench's fast_1.
@@ -48,8 +48,7 @@ datasets/kernelbench/                          # or datasets/kernelbench-verifie
 │   ├── task.toml                              # name = "kernelbench/kernelbench-l1-019-relu"
 │   ├── instruction.md                         # upstream prompt + agent addendum
 │   ├── environment/
-│   │   ├── Dockerfile                         # pytorch 2.9.1 / CUDA 12.8 + pinned upstream graders
-│   │   ├── docker-compose.yaml                # 1 x NVIDIA GPU reservation
+│   │   ├── Dockerfile                         # pytorch 2.9.1 / CUDA 12.8 + pinned upstream graders (src/ only)
 │   │   ├── reference.py                       # visible reference (input-stripped for blind tasks)
 │   │   └── check.py                           # local self-check (absent for blind tasks)
 │   ├── solution/
@@ -79,7 +78,7 @@ src/kernelbench/
     └── task-template/
         ├── task.toml
         ├── instruction.md
-        ├── environment/{Dockerfile, docker-compose.yaml, check.py}
+        ├── environment/{Dockerfile, check.py}
         ├── solution/solve.sh
         └── tests/{test.sh, grade.py}
 ```
@@ -95,11 +94,11 @@ After the datasets are published:
 harbor run -d kernelbench/kernelbench
 harbor run -d kernelbench/kernelbench-verified
 
-# An agent and model
-harbor run -d kernelbench/kernelbench-verified -a codex -m "openai/<model>" -n 8
+# An agent and model (local Docker: -n 1 to avoid GPU-0 contention; cloud GPU backends: e.g. -n 8)
+harbor run -d kernelbench/kernelbench-verified -a codex -m "openai/<model>" -n 1
 ```
 
-Every trial needs one NVIDIA GPU, so set `-n` to at most the number of GPUs on the host.
+Every trial needs one dedicated NVIDIA GPU. On local Docker, keep `-n 1` (`n_concurrent_trials: 1`) because Docker's `count: 1` reservation binds independent containers to physical GPU 0; on cloud GPU backends with isolated GPU sandboxes (Modal, GKE, Prime), you can scale `-n` up.
 
 ### Using Job Configurations
 
@@ -132,7 +131,7 @@ Flags:
 - `--output-dir`: where to write tasks (default: `datasets/<variant>` at the repo root)
 - `--limit`: generate only the first N tasks
 - `--overwrite`: regenerate tasks that already exist
-- `--task-ids`: only these tasks, e.g. `kernelbench-l1-019 kernelbench-verified-l3-035`
+- `--task-ids`: only these task IDs or full task directory slugs, e.g. `kernelbench-l1-019` or `kernelbench-l1-019-relu`
 - `--variant`: `kernelbench` (default) or `kernelbench-verified`
 - `--levels`: subset of `1 2 3`
 - `--source-dir`: where the pinned upstream repos are checked out
@@ -158,7 +157,7 @@ harbor run -c src/kernelbench/run_kernelbench-verified.yaml -a <agent> -m "<mode
 - **Upstream bug, patched in the image.** In both repos, `_process_input_tensor` casts every input tensor to the eval precision. This turns int64 class labels into floats, so problems with integer inputs (e.g. L1-95 CrossEntropyLoss) fail even for the reference. The Dockerfile patches the line so that only floating-point tensors are cast, and the TF32 baseline in `grade.py` casts the same way. Without the patch, the oracle cannot reach 100%. The KernelBench bug is reported as [ScalingIntelligence/KernelBench#151](https://github.com/ScalingIntelligence/KernelBench/issues/151), with open fixes in #152 and #185. KernelBench-Verified carries the same code (`src/eval.py`).
 - **Excluded tasks.** L2-66 is excluded from both datasets (training-mode dropout, unscoreable). L2-23/80/83 are excluded from `kernelbench-verified` only, following its leaderboard. `kernelbench` keeps them for fidelity to the original, but they are degenerate: the output is constant zero, so returning zeros is "correct" and arbitrarily fast. L2-80 has been seen at more than 500× speedup.
 - **Prompt addendum.** Both upstream prompts are kept verbatim. The appended agent section (output path, `check.py`, hardware, and for KernelBench-Verified a note that grading uses hidden inputs and a TF32 baseline) is a prompt modification and will be applied identically on the original side for parity.
-- **Agent environment.** Agents get network access, one GPU, 16 CPUs, 256 GB RAM, and a 60-minute limit (90 minutes for L3). L1-45 materializes a 16 GB input, so lower memory limits kill the reference.
+- **Agent environment.** Agents run with `[agent].network_mode = "no-network"` (Harbor automatically allows the configured model API host on API-key runs; for OAuth/subscription CLI auth such as Codex `auth.json`, pass `--allow-agent-host chatgpt.com`), one GPU, 16 CPUs, 256 GB RAM, and a 60-minute limit (90 minutes for L3). L1-45 materializes a 16 GB input, so lower memory limits kill the reference.
 - **Timing noise.** Speedups come from 100 CUDA-event trials on a dedicated GPU. Across two full oracle runs on H100, the oracle's speedup (ideally 1.0) had a median of 1.00 and a 5th percentile of 0.98. On `kernelbench-verified`, the oracle (fp32 PyTorch) is slower than the TF32 baseline on matmul- and conv-heavy problems; that is expected and does not affect its `reward` (= correct).
 - **Model refusals.** Claude Code with Claude Opus 5.5 / Sonnet 5.5 refused about a third of the tasks under the provider's usage-policy classifier (`AgentSafetyRefusalError`), including plain matmul problems. This is a property of the model, not of the tasks; it should be considered when choosing a parity model.
 - **Hardware.** Tasks declare `gpu_types = ["H100"]` and the instruction mentions sm_90. Kernels are compiled for whatever GPU is present, but timings and speedups are only comparable on the same GPU model.
@@ -179,8 +178,8 @@ uv sync
 
 - **`could not select device driver "nvidia"`:** the NVIDIA Container Toolkit is missing, or Docker is not configured to use it.
 - **Verifier killed with no reward:** the container hit its memory limit. Keep `memory_mb = 262144` (L1-45 needs a 16 GB input).
-- **`eval returned None`:** the upstream grader could not take its compile lock. Re-run the trial.
-- **Trials waiting on GPUs:** each trial reserves one GPU. Lower `n_concurrent_trials` to the number of GPUs.
+- **`eval returned None`:** the upstream grader could not take its compile lock; `grade.py` exits non-zero without publishing a zero reward so it is preserved as an infrastructure failure. Re-run the trial.
+- **GPU-0 contention on local Docker:** keep `n_concurrent_trials: 1` when running locally with Docker. Use a cloud GPU backend for multi-trial parallelism.
 
 ## Citation
 
