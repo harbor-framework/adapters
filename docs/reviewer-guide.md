@@ -8,7 +8,7 @@ Before posting, read the existing discussion. If someone has already raised the 
 
 **Long quotes must be linked.** Quote at most two short lines in a review or reply. For anything longer, link directly to the original comment, code at the reviewed commit, or run log and summarize the relevant point in your own words.
 
-**If you use AI to draft a review comment, say how you used it.** Before posting, make sure you understand the finding well enough to explain it yourself. If the author would have to guess what went wrong or what to do next, rewrite the comment in your own words.
+**AI-assisted review comments must be easy to understand on the first read.** If you use AI to draft a comment, say how you used it. Before posting, verify each finding and make sure you can explain it yourself. Cut boilerplate and repetition. Rewrite vague or jargon-heavy passages so the author can tell what you found, why it matters, and what to do next.
 
 ## 1. Check structural validation and read the bot report
 
