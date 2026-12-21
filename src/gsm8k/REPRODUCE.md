@@ -19,7 +19,8 @@ Panel generation may download the public dataset. With the panel archive and evi
 
 GSM8K publishes the number extracted from the first answer marker. The omitted free-form text prevents independent re-extraction of that number. Full completions, operational metadata, agent trajectories and historical CSVs are excluded. Completion hashes support comparison with retained originals. The paired task digests predate the resource and pre-grading cleanup changes. The prompt and scoring rules are unchanged.
 
-## Repeat generation
+The checker pins two independent SHA-256 summaries. One covers the historical map of task names to paired digests. The other covers the rebuilt panel's paths and file hashes. The two builds differ in `task.toml` and `tests/test.sh`. An offline check verifies the submitted records against these pins. It cannot prove independent sampling from public hashes alone.
 
+## Repeat generation
 
 Use `gpt-4.1-mini-2025-04-14`, no tools, one user turn, temperature 0 and a 768-token budget. See [paired runner commands](PARITY.md) for the original and Harbor runners. Keep all scored replies, including zeroes. Reconcile missing requests before retrying infrastructure failures. Report CLI trials separately.

@@ -1,14 +1,14 @@
 [
   {
     "adapter_name": "gsm8k",
-    "agent": "gsm8k-paired-chat@0.1.0",
+    "agent": "gsm8k-answer-replay@1.0.0",
     "model": "gpt-4.1-mini-2025-04-14",
     "date": "2026-12-20",
     "adapted_benchmark_size": 8792,
     "parity_benchmark_size": 132,
     "number_of_runs": 3,
-    "notes": "Three independent paired rounds on the fixed test panel. No tools, temperature 0, 768 tokens and the OpenAI first-marker extractor. The second response was submitted via native Harbor 0.30.0 answer replay. Scores are percentages with sample SEM. CLI smoke checks are separate. See REPRODUCE.md for version boundaries and access.",
-    "original_parity_repo": "https://github.com/stein-wang0226/adapters/tree/343137682feab30947c180e81a989b1e4d36704c/src/gsm8k",
+    "notes": "Three paired rounds with independent host-side calls, temperature 0, 768 tokens, no tools and the pinned first-marker extractor. Harbor 0.30.0 replayed the second extracted answer. The fork hosts the comparison runner. Standard CLI scores are separate. Scores are percentages with sample SEM. See REPRODUCE.md for version boundaries and evidence limits.",
+    "original_parity_repo": "https://github.com/stein-wang0226/adapters/tree/550ae60347386902c5b00ee08c403b7664552f50/src/gsm8k",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/150"
     ],
