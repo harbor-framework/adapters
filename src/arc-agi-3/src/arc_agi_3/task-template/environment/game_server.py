@@ -68,6 +68,7 @@ def _serialize(frame_data):
         "win_levels": frame_data.win_levels,
         "available_actions": frame_data.available_actions,
         "full_reset": bool(getattr(frame_data, "full_reset", False)),
+        "action_budget_reached": _level_action_budget_reached(),
     }
 
 

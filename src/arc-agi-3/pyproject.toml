@@ -20,6 +20,12 @@ parity = [
     "numpy>=2.3.2",
 ]
 
+[dependency-groups]
+dev = [
+    "pytest>=8.4.1",
+    "arcengine==0.9.3",
+]
+
 [project.scripts]
 arc-agi-3 = "arc_agi_3.main:main"
 

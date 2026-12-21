@@ -66,10 +66,17 @@ def read_actions():
         try:
             frame = post("/action", action)
         except urllib.error.HTTPError as e:
-            print(json.dumps({ "error": e.read().decode() }), flush=True)
+            print(e.read().decode(), flush=True)
+
+            if e.code == 409:  # Level's action budget is used up
+                return
+
             continue
 
         print(json.dumps(frame), flush=True)
+
+        if frame.get("action_budget_reached"):
+            return
 
 
 def one_shot(args):

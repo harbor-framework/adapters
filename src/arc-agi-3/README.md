@@ -10,7 +10,7 @@ This adapter converts [ARC-AGI-3](https://arcprize.org/arc-agi/3), the ARC Prize
 - **Dataset size**: 25 tasks (one per game) from the ARC-AGI-3 public set
 - **Provenance**: [ARC Prize Foundation](https://arcprize.org/arc-agi/3), [ARC-AGI Toolkit](https://github.com/arcprize/ARC-AGI), [arc-agi-3-benchmarking](https://github.com/arcprize/arc-agi-3-benchmarking)
 - **License**: MIT
-- **Source**: [HuggingFace: nullcolonelkernel/arc-agi-3-public](https://huggingface.co/datasets/nullcolonelkernel/arc-agi-3-public) (pinned to revision `0e0cfda05208530c56a773e21335c783526d0844`)
+- **Source**: [HuggingFace: nullcolonelkernel/arc-agi-3-public](https://huggingface.co/datasets/nullcolonelkernel/arc-agi-3-public) (pinned to revision `0e0cfda05208530c56a773e21335c783526d0844`), a snapshot of the 25 public games downloaded with the [ARC-AGI Toolkit](https://github.com/arcprize/ARC-AGI) and uploaded on 12/18/2026
 
 This adapter includes all 25 games found in the dataset's `environment_files/` directory. Each game runs in an isolated sidecar container that the agent can only reach through a thin proxy, so (a) the agent can't read the game's implementation, and (b) the actions log used for grading is written only by the game.
 
@@ -65,10 +65,10 @@ arc-agi-3/
 
 ```bash
 # Use oracle agent (reference solution)
-uv run harbor run -d arc-agi-3
+uv run harbor run -d arcprize/arc-agi-3
 
 # Use your specified agent and model
-uv run harbor run -d arc-agi-3 -a <agent_name> -m "<model_name>"
+uv run harbor run -d arcprize/arc-agi-3 -a <agent_name> -m "<model_name>"
 ```
 
 ### Using Job Configurations
@@ -172,21 +172,19 @@ The `parity` extra installs Harbor and the agent's other dependencies. `--agent-
 - Parity fork: [nullcolonelkernel/arc-agi-3-benchmarking](https://github.com/nullcolonelkernel/arc-agi-3-benchmarking)
 - Adapter PR: [harbor-framework/adapters#35](https://github.com/harbor-framework/adapters/pull/35)
 
-## Oracle Verification
-
-`solve.sh` replays a recorded action sequence for each game through `play.py`, so it is graded exactly like an agent. All 25 games have oracle solutions, and each oracle receives reward 1.0. The recordings were created by playing every game manually in a local browser viewer and logging the actions. They use at most as many actions as the human baselines on all levels, so each game's RHAE reaches 1.0.
-
 ## Notes & Caveats
 
+- **Hugging Face Dataset**: A pinned mirror is used instead of downloading through the toolkit at generation time because the toolkit always fetches the latest game versions (while a fixed revision locks the generated tasks and oracle solutions)
+- **Oracle verification**: `solve.sh` replays a recorded action sequence for each game through `play.py`, so it is graded exactly like an agent. All 25 games have oracle solutions, and each oracle receives reward 1.0. The recordings were created by playing every game manually in a local browser viewer and logging the actions. They use at most as many actions as the human baselines on all levels, so each game's RHAE reaches 1.0.
 - **Parity experiments not yet run**: See [Comparison with Original Benchmark (Parity)](#comparison-with-original-benchmark-parity) above
 - **Game source is hidden from the agent**: Each game's implementation and metadata are only built into the `game` sidecar and verifier images, not the agent's container image
 - **Competition mode**: This adapter matches upstream's competition mode, where a reset only restarts the current level and counts as an action (so RHAE scores aren't inflated by full resets)
-- **Level action budgets**: The game server enforces a limit on the number of actions per level and stops a game when the budget is used up
+- **Level action budgets**: The game server allows at most `ceil(5.0 * human baseline)` actions per level (upstream's `MAX_ACTIONS_BASELINE_MULTIPLIER`) and stops a game when the budget is used up
 - **Runtime limit**: This adapter uses 4 hours for agent timeout, and the parity agent and original-side run both set upstream's `MAX_RUNTIME_SECONDS` to the same limit (in practice, the level action budgets usually end games first)
 - **RHAE scale**: Harbor rewards are 0–1 while upstream reports 0–100
 - **Restricted network access**: The agent's network is limited to the `game` sidecar and the run's model API (otherwise the public game source and oracle solutions would be downloadable), which requires a Docker host whose kernel supports nftables `fib inet` rules (see [Troubleshooting](#troubleshooting) below)
 - **Requires Docker Compose v2+**: The sidecar architecture relies on `docker compose`'s `depends_on: condition: service_healthy`
-- **Small download**: The full dataset is ~61KB
+- **Small download**: The full dataset is ~4 MB
 
 ## Installation / Prerequisites
 
@@ -196,7 +194,7 @@ uv sync
 ```
 
 - Docker (with Compose v2+) installed and running, on a host that supports Harbor's network allowlist (e.g., Colima on macOS)
-- Harbor installed and working (see main repository README)
+- Harbor 0.30.0 or later installed and working
 - Network access to Hugging Face for the dataset download (or use `--dataset-root` with a local copy)
 
 ## Troubleshooting

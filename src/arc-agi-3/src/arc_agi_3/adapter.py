@@ -44,7 +44,7 @@ def _task_id_from_metadata(metadata: dict) -> str:
 
 def resolve_dataset_root(dataset_root: Path | None = None, dataset_cache_dir: Path = DEFAULT_DATASET_CACHE_DIR, overwrite: bool = False) -> Path:
     """
-    Download the pinned arc-agi-3-public Hugging Face dataset (~61KB total)
+    Download the pinned arc-agi-3-public Hugging Face dataset (~4 MB total)
     locally and return its directory, or return `dataset_root` if given.
     """
     if dataset_root is not None:

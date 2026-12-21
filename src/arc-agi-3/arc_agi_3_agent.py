@@ -7,7 +7,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import shlex
+import shutil
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -99,6 +102,10 @@ class HarborEnvironmentWrapper(EnvironmentWrapper):
 class ArcAgi3Agent(BaseAgent):
     """Uses upstream's ARC-AGI-3 `manual_rolling` standard harness against a Harbor task."""
 
+    def __init__(self, *args: Any, extra_env: dict[str, str] | None = None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._extra_env = extra_env or {}
+
     @staticmethod
     def name() -> str:
         return "arc-agi-3-agent"
@@ -117,6 +124,9 @@ class ArcAgi3Agent(BaseAgent):
 
         arc_env = HarborEnvironmentWrapper(environment, asyncio.get_running_loop(), info)
         arc_env._set_last_response(observation)
+
+        # Upstream runs on the host and reads its API keys from os.environ
+        os.environ.update(self._extra_env)
 
         agent = BenchmarkingAgent(
             card_id="harbor",
@@ -142,6 +152,15 @@ class ArcAgi3Agent(BaseAgent):
             error = f"{type(e).__name__}: {e}"
             agent.cleanup()
 
+        # Keep upstream's run logs
+        run_dir = Path(agent.run_dir)
+
+        if run_dir.is_dir():
+            try:
+                run_dir = Path(shutil.move(run_dir, self.logs_dir / "benchmarking"))
+            except OSError:
+                logger.exception(f"{agent.game_id}: could not move {run_dir} into {self.logs_dir}")
+
         usage = agent.run_record.total_usage
         context.n_input_tokens = usage.prompt_tokens
         context.n_output_tokens = usage.completion_tokens
@@ -152,5 +171,5 @@ class ArcAgi3Agent(BaseAgent):
             "model_config_id": self.model_name,
             "exit_reason": agent.exit_reason.value,
             "error": error,
-            "run_dir": str(agent.run_dir),
+            "run_dir": str(run_dir),
         }
