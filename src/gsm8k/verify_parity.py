@@ -11,21 +11,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 EXPERIMENT, = json.loads((ROOT / "parity_experiment.json").read_bytes())
-GSM = EXPERIMENT["adapter_name"] == "gsm8k"
 SIDES = ("original", "harbor")
 
 
 def request(text):
-    if GSM:
-        marker = "\n\nWrite the final number on its own in "
-        suffix = "\n\nSolve the problem. End with a line in the format #### NUMBER."
-    else:
-        marker = "\n\nWrite exactly one uppercase letter (A, B, C, or D) to "
-        suffix = "\n\nRespond with exactly one uppercase letter (A, B, C, or D)."
+    marker = "\n\nWrite the final number on its own in "
+    suffix = "\n\nSolve the problem. End with a line in the format #### NUMBER."
     question, found, _ = text.rpartition(marker)
     if not found:
         raise ValueError("Unexpected task instruction")
-    body = {"model": EXPERIMENT["model"], "temperature": 0, "max_completion_tokens": 768 if GSM else 4,
+    body = {"model": EXPERIMENT["model"], "temperature": 0, "max_completion_tokens": 768,
             "messages": [{"role": "user", "content": question + suffix}]}
     return json.dumps(body, sort_keys=True).encode()
 
@@ -70,14 +65,28 @@ def load_scores(folder):
     return scores
 
 
+# Independent pins for the recorded replay version and the rebuilt panel.
+PAIRED_DIGESTS = "8515380f05d14b458462e4ebae9d593f6d1c995a31b93af4bace88113308544e"
+PANEL_FILES = "742b858a038e7a0cfa3eeebf0fdc5ec11bcbbf6475b5b4cb6011c0b46e37b039"
+
+
+def fingerprint(mapping):
+    return hashlib.sha256(json.dumps(mapping, sort_keys=True).encode()).hexdigest()
+
+
 def panel_answers(archive):
-    answers = {}
+    answers, files = {}, {}
     with tarfile.open(archive) as tasks:
         for member in tasks:
-            if member.name.endswith("/tests/gold.txt"):
-                name = Path(member.name).parents[1].name
-                assert name not in answers
-                answers[name] = tasks.extractfile(member).read().decode().rstrip("\n")
+            path = Path(member.name)
+            if member.isdir() or path.name.startswith("._") or path.as_posix() in ("manifest.json", "dataset.toml"):
+                continue
+            assert member.isfile() and str(path) not in files
+            data = tasks.extractfile(member).read()
+            files[str(path)] = hashlib.sha256(data).hexdigest()
+            if str(path).endswith("/tests/gold.txt"):
+                answers[path.parts[0]] = data.decode().rstrip("\n")
+    assert fingerprint(files) == PANEL_FILES, "Unexpected panel files or task content"
     assert len(answers) == EXPERIMENT["parity_benchmark_size"]
     return answers
 
@@ -86,13 +95,8 @@ def check_prediction(row, gold):
     value = row["prediction"]
     completion = row["completion_sha256"]
     assert re.fullmatch("[0-9a-f]{64}", completion)
-    if GSM:
-        assert re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", value)
-        submitted = hashlib.sha256(value.encode()).hexdigest()
-    else:
-        letters = {hashlib.sha256(x.encode()).hexdigest(): x for x in "ABCD"}
-        assert letters.get(completion) == value
-        submitted = completion
+    assert re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", value)
+    submitted = hashlib.sha256(value.encode()).hexdigest()
     assert row["reward"] == int(value == gold)
     if row["side"] == "harbor":
         assert row["answer_sha256"] == submitted
@@ -113,6 +117,7 @@ def public_scores(folder, archive):
             assert digests.setdefault(name, row["task_digest"]) == row["task_digest"]
             check_prediction(row, answers[name])
             scores[key] = (row["reward"], row["request_sha256"])
+    assert fingerprint(digests) == PAIRED_DIGESTS, "Unexpected paired task digests"
     assert len(scores) == len(ROUNDS) * len(SIDES) * len(answers)
     return scores
 

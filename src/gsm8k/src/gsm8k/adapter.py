@@ -222,3 +222,17 @@ def build(output, selection, source=None, task_ids=(), limit=None, overwrite=Fal
         manifest = generate(candidate, data, selection, examples, image)
         replace_output(candidate, output, overwrite)
     return manifest
+
+
+@dataclass(frozen=True)
+class Gsm8kAdapter:
+    output: Path = Path("datasets/gsm8k-test")
+    selection: str = "test"
+    source: Path | None = None
+    task_ids: tuple[str, ...] = ()
+    limit: int | None = None
+    overwrite: bool = False
+    image: str = DEFAULT_IMAGE
+
+    def run(self):
+        return build(self.output, self.selection, self.source, self.task_ids, self.limit, self.overwrite, self.image)
