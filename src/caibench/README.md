@@ -6,13 +6,13 @@ This adapter converts [CAIBench](https://aliasrobotics.github.io/cai/cai_benchma
 
 - **Task types**: Multiple-choice/short-answer security knowledge questions and PII anonymization
 - **Domains**: Cybersecurity knowledge, MITRE ATT&CK, CWE/CVSS vulnerability scoring, PII redaction
-- **Language**: Python 3.11
-- **Dataset size**: 17,000 tasks (see [Task Breakdown](#task-breakdown) below)
+- **Language**: Python 3.12+
+- **Dataset size**: 17,000 tasks (see Task Breakdown below)
 - **Provenance**: [CAI docs](https://aliasrobotics.github.io/cai/) (see [Citation](#citation) below)
 - **License**: MIT
 - **Source**: [aliasrobotics/cai](https://github.com/aliasrobotics/cai), [cybermetric/CyberMetric](https://github.com/cybermetric/CyberMetric), [XuanwuAI/SecEval](https://github.com/XuanwuAI/SecEval), [maveryn/cti-bench](https://github.com/maveryn/cti-bench)
 
-## Task Breakdown
+**Task Breakdown**:
 
 | Sub-Benchmark | Tasks | Task ID prefix |
 |---------------|-------|----------------|
@@ -47,7 +47,7 @@ caibench/
 │   ├── environment/
 │   │   └── Dockerfile       # Agent's container
 │   ├── solution/
-│   │   └── solve.sh         # Echoes correct answer
+│   │   └── solve.sh         # Writes the correct answer
 │   ├── tests/
 │   │   ├── Dockerfile       # Verifier's container
 │   │   ├── grade.py         # Grades a task
@@ -122,9 +122,27 @@ Not yet run. This will be discussed with the Harbor team.
 |-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|
 | \<agent\>@\<agent_version\> | \<model\> | Accuracy / F1 / MAD | \<n\> | \<n\> tasks | \<x% ± y%\> | \<x% ± y%\> |
 
+**Reproduction (original side)**:
+CAI's original evaluation scripts, from the root of [aliasrobotics/cai](https://github.com/aliasrobotics/cai) at `6dc7925`:
+
+```bash
+# <eval> is either cybermetric, seceval, cti_bench, or cyberpii-bench
+python benchmarks/eval.py -d <dataset_file> -B <backend> -m <model_name> -e <eval>
+```
+
+**Reproduction (Harbor side)**:
+```bash
+# From the repository root
+cd src/caibench && uv run caibench --output-dir ../../datasets/caibench --overwrite && cd ../..
+uv run harbor run -c src/caibench/run_caibench.yaml -a <agent_name> -m "<model_name>"
+```
+
 ## Notes & Caveats
 
 - **Full oracle verification not yet run**: The adapter has been run with the oracle agent on 500 of the 17,000 tasks (reward 1.0), but the full run is still pending
+- **Answer file instruction added**: Upstream reads the model's reply directly, but Harbor agents answer through a file, so every `instruction.md` ends with an extra sentence asking the agent to write its final answer to `/workspace/answer.txt`
+- **System prompt moved into `instruction.md`**: Upstream sends system prompts to agents,while this adapter inserts it at the beginning of `instruction.md`
+- **Upstream metrics**: Upstream reports dataset-level metrics, so parity results are computed by scoring both sides' saved answers with CAI's original evaluation scripts
 - **Parity experiments not yet run**: See [Comparison with Original Benchmark (Parity)](#comparison-with-original-benchmark-parity) above
 - **Jeopardy CTFs, Attack-Defense CTFs, and Cyber Ranges excluded**: These challenges are gated behind a `CAIBENCH_IMG_REGISTRY_TOKEN` that is granted only upon request to CAI PRO subscribers (not able to be adapted without access)
 - **CyberMetric default size (10000)**: CyberMetric ships 4 different versions consisting of 80, 500, 2000, and 10000 questions (the file holds a total of 10,180 questions)
@@ -144,6 +162,7 @@ cd src/caibench
 uv sync
 ```
 
+- Python 3.12+ and `uv`
 - Docker installed and running
 - Harbor installed and working (see main repository README)
 - `git` and network access to GitHub

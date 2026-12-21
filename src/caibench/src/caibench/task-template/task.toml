@@ -20,6 +20,7 @@ environment_mode = "separate"
 
 [agent]
 timeout_sec = {agent_timeout_sec}
+network_mode = "allowlist"
 
 [environment]
 build_timeout_sec = 600.0
