@@ -10,10 +10,10 @@
         "size": 321,
         "harness": "agent",
         "supported_agents": [
-          "None"
+          "swe-agent"
         ],
         "adaptable": true,
-        "notes": "297 cell-comparison and 24 visualization tasks evaluated with SWE-agent scripts and SpreadsheetBench 2 evaluators. All include upstream reference workbooks."
+        "notes": "297 cell-comparison and 24 visualization tasks evaluated with SWE-agent scripts (SWE-agent/config/spreadsheet.yaml) and SpreadsheetBench 2 evaluators. Upstream releases input and golden reference workbooks for all 321 tasks."
       }
     ],
     "harbor_adapter": [
@@ -33,7 +33,7 @@
           "None"
         ],
         "parity_costs": "$1832.92",
-        "notes": "Three independent Claude Code 2.1.322 + Sonnet 4.6 (immutable pinned first-party snapshot ID claude-sonnet-4-6, released 2026-02-17) runs per side on Harbor 0.23.0 (321/321 Oracle re-verified on Harbor 0.28.0) across all 321 tasks (26.06% \u00b1 0.42 pp original vs 27.00% \u00b1 0.85 pp Harbor binary accuracy; run-score ranges overlap). The 297 numeric tasks use binary cell-comparison accuracy; the 24 visual tasks use the upstream checklist threshold (score > 0.7), a shared portable renderer, and VLM_MODEL=mlx-community/GLM-4.6V-Flash-4bit (revision bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e)."
+        "notes": "Scenario 2 parity (upstream ships SWE-agent scripts without a Harbor-compatible CLI agent; zero custom benchmark agent added under src/spreadsheetbench-2/): three independent Claude Code 2.1.322 + Sonnet 4.6 (immutable pinned first-party snapshot ID claude-sonnet-4-6, released 2026-02-17, medium effort, 24 turns, 1800s timeout matching [agent] timeout_sec = 1800) runs per side on Harbor 0.23.0 (321/321 Oracle re-verified on Harbor 0.28.0) across all 321 tasks (26.06% \u00b1 0.42 pp original vs 27.00% \u00b1 0.85 pp Harbor binary accuracy; run-score ranges overlap). Default Oracle packages reference workbooks for 297 numeric + 5 visual tasks and Python chart solvers for 19 visual tasks. The 297 numeric tasks use binary cell-comparison accuracy; the 24 visual tasks use the upstream checklist threshold (score > 0.7), a shared portable renderer, and VLM_MODEL=mlx-community/GLM-4.6V-Flash-4bit (revision bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e)."
       }
     ]
   }

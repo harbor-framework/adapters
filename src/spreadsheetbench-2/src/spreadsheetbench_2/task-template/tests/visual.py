@@ -1,6 +1,7 @@
 import os
 import posixpath
 import shutil
+import subprocess
 import zipfile
 import zlib
 from xml.etree import ElementTree as ET
@@ -68,13 +69,33 @@ class LinuxExporter:
         self.office = office
         self.allow_sunburst = allow_sunburst
         self.renderer = "libreoffice"
+        self.invalid_reason = None
 
     def export_charts(self, xlsx_path, prefix):
-        self.office("charts", xlsx_path, self.workdir)
+        try:
+            self.office("charts", xlsx_path, self.workdir)
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode == 65:
+                self.invalid_reason = "LibreOffice could not open the submitted workbook"
+                return []
+            raise
         charts = [str(p) for p in sorted(self.workdir.glob("chart-*.png")) if p.stat().st_size]
         if self.allow_sunburst and not charts and self.expected == 1:
             target = self.workdir / "chart-001.png"
-            fallback_sunburst(xlsx_path, target)
+            try:
+                fallback_sunburst(xlsx_path, target)
+            except (
+                zipfile.BadZipFile,
+                zlib.error,
+                EOFError,
+                ET.ParseError,
+                LookupError,
+                ValueError,
+                KeyError,
+                StopIteration,
+            ):
+                self.invalid_reason = "Invalid XLSX chart data"
+                return []
             self.renderer = "ooxml-sunburst"
             charts = [str(target)]
         if len(charts) != self.expected:
@@ -131,6 +152,8 @@ def evaluate(record, output, tmp, office, backend="portable"):
         result = evaluator.evaluate_task(judge.normalize_task(record))
     finally:
         evaluator.close()
+    if exporter is not None and exporter.invalid_reason is not None:
+        return 0.0, {"reason": exporter.invalid_reason}
     if result.status != "success" or result.num_charts < chart_count:
         raise RuntimeError(result.error or "Incomplete chart rendering")
     renderer = (

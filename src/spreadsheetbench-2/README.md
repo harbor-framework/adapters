@@ -2,7 +2,7 @@
 
 ## Overview
 
-Generate all 321 tasks from the pinned SpreadsheetBench 2 release. All 321 include the original input workbook and a reference workbook for the Harbor oracle. [Benchmark](https://github.com/RUCKBReasoning/SpreadsheetBench-2) · [Dataset](https://huggingface.co/datasets/KAKA22/SpreadsheetBench-v2)
+Generate all 321 tasks from the pinned SpreadsheetBench 2 release. All 321 tasks include the original input workbook and a packaged Harbor oracle solution (297 numeric reference workbooks, 5 visualization reference workbooks, and 19 visualization Python chart solvers). [Benchmark](https://github.com/RUCKBReasoning/SpreadsheetBench-2) · [Dataset](https://huggingface.co/datasets/KAKA22/SpreadsheetBench-v2)
 
 ## What is SpreadsheetBench 2?
 
@@ -23,18 +23,41 @@ For numeric tasks, LibreOffice refreshes formula caches with iterative calculati
 | `tests/` | The category's original grader and private comparison data |
 | `solution/` | Oracle entry point and the reference workbook, chart or solver for supported tasks |
 
-Harbor transfers `/workspace/output/` to a fresh verifier. Reference workbooks and checklists stay outside the agent image. `task.toml` sets `network_mode = "public"` in `[environment]` so in-container CLI agents (such as `claude-code`) can reach their model provider API and install auxiliary Python analysis/plotting libraries on demand (matching the unrestricted original benchmark), while `[verifier]` runs in `environment_mode = "separate"` so `golden.xlsx`, checklists, and `VLM_*` credentials never enter the agent container.
+Harbor transfers `/workspace/output/` to a fresh separate verifier container. Reference workbooks and checklists stay outside the agent image, and `tests/grade.py` rejects symlinked or non-regular submissions before evaluation.
 
-## Run Evaluation
+## Run Evaluation / Harness
+
+### Running with Datasets Registry
+
+```bash
+# Run Oracle verification on the registered Harbor dataset
+harbor run --yes -d ruckbreasoning/spreadsheetbench-2 -a oracle
+
+# Evaluate Harbor's built-in Claude Code 2.1.322 CLI agent with the 321-task parity flags (Harbor 0.28+)
+harbor run --yes -d ruckbreasoning/spreadsheetbench-2 \
+  -a claude-code -m anthropic/claude-sonnet-4-6 \
+  --ak version=2.1.322 \
+  --ak max_turns=24 \
+  --ak reasoning_effort=medium \
+  --ak allowed_tools=Bash,Read,Write,Edit,Glob,Grep
+```
+
+### Using Job Configurations
 
 ```bash
 uv run spreadsheetbench-2 --split numeric --limit 3 --output-dir datasets/spreadsheetbench-2
 harbor run --yes -c run_spreadsheetbench-2.yaml
 ```
 
-For visualization, make `VLM_API_KEY` available to the Harbor process (pass `--yes` on Harbor `0.26+` / `0.28.0` to auto-confirm forwarding `[verifier.env]` variables). **Judge required to reproduce the published scores:** all published Oracle (`321/321` binary `ACC = 1.0`) and 3-round Parity (`26.06%` vs `27.00%` binary `ACC`; `79.06%` vs `81.05%` chart checklist) numbers were scored with **`VLM_MODEL=mlx-community/GLM-4.6V-Flash-4bit`** (revision `bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e`) served over an OpenAI-compatible `VLM_BASE_URL` reachable from the verifier container (with `VLM_API_KEY` set to a local placeholder). When `VLM_MODEL` and `VLM_BASE_URL` are unset, `tests/visual.py` preserves upstream SpreadsheetBench 2's unmodified cloud default (`glm-4.6v` on `open.bigmodel.cn`) for registry users holding a Zhipu API key; because absolute checklist pass rates differ across VLM judges, evaluations compared directly against the published parity table should set `VLM_MODEL=mlx-community/GLM-4.6V-Flash-4bit`. The agent container receives none of these variables. Numeric grading runs offline. Set a regular agent and model in Harbor for agent evaluation.
+### Running Individual Trial
 
-## Usage
+```bash
+harbor trial start -p datasets/spreadsheetbench-2/ssb2-debugging-01-01 -a oracle
+```
+
+For visualization, make `VLM_API_KEY` available to the Harbor process (pass `--yes` on Harbor `0.26+` / `0.28.0+` to auto-confirm forwarding `[verifier.env]` variables). **Judge required to reproduce the published scores:** all published Oracle (`321/321` binary `ACC = 1.0`) and 3-round Parity (`26.06%` vs `27.00%` binary `ACC`; `79.06%` vs `81.05%` chart checklist) numbers were scored with **`VLM_MODEL=mlx-community/GLM-4.6V-Flash-4bit`** (revision `bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e`) served over an OpenAI-compatible `VLM_BASE_URL` reachable from the verifier container (with `VLM_API_KEY` set to a local placeholder). When `VLM_MODEL` and `VLM_BASE_URL` are unset, `tests/visual.py` preserves upstream SpreadsheetBench 2's unmodified cloud default (`glm-4.6v` on `open.bigmodel.cn`) for registry users holding a Zhipu API key; because absolute checklist pass rates differ across VLM judges, evaluations compared directly against the published parity table should set `VLM_MODEL=mlx-community/GLM-4.6V-Flash-4bit`. The agent container receives none of these variables. Numeric grading runs completely offline (`[verifier] network_mode = "no-network"`).
+
+## Usage: Create Task Directories
 
 ```bash
 uv run spreadsheetbench-2 --output-dir datasets/full
@@ -44,22 +67,33 @@ uv run spreadsheetbench-2 --task-ids ssb2-debugging-01-01 --output-dir datasets/
 
 Use `--data-dir` for the extracted `spreadsheetbench-v2/` directory and `--source-dir` for the evaluator Git checkout at `a7bdc2d358e052d35a94768e1f487c0d9e9c0011`. The default fetches data revision `5a2215ed4121945ab09d8723df2995602090b042` and verifies the ZIP SHA-256. Each task ID includes its category. `--overwrite` replaces an existing generated task of the same identity.
 
-For an oracle run with separately verified visual deliverables, pass `--visual-reference-dir references`. Place one `answer.xlsx` or `answer.png` in each matching task directory, such as `references/ssb2-visualization-task-133/`. Eighteen tasks draw their charts from the input workbook. Task 95 produces a portfolio bubble chart, task 96 draws the three-ring expense sunburst, task 126 creates two editable earnings charts, task 129 plots six valuation ranges, task 131 calculates and draws an EBITDA waterfall, task 132 draws four labeled forecast charts, task 133 builds a battery gauge, task 134 plots six ellipse vertices clockwise, task 1411527 adds an editable invoice-count burndown chart, task 1417365 stacks quarterly sales by year, task 1420776 plots four measurements over time, task 1422635 draws a scatter plot with thresholds, task 1423401 draws five grouped column charts, task 1426290 calculates and charts patrol durations, task 1431124 creates a Service Area forecast dashboard, task 1433875 plots monthly orders with the data table in the chart, task 1434951 plots two sales series with Year and Month axes, and task 1437004 builds a three-chart dashboard. Task 1428419 includes a verified PNG from the first Claude Code and Sonnet 4.6 Harbor parity run. The default solver uses that PNG for the pinned workbook and regenerates the charts for a changed workbook. All other tasks without a chart solver or supplied reference use the released workbook. The verifier grades each deliverable through the standard submission path.
+For an oracle run with separately verified visual deliverables, pass `--visual-reference-dir references`. Place one `answer.xlsx` or `answer.png` in each matching task directory, such as `references/ssb2-visualization-task-133/`. Nineteen visualization tasks package Python chart solvers (`18` drawing directly from `/workspace/input.xlsx` plus `1428419` using a verified PNG for the pinned workbook and regenerating charts for modified workbooks): Task 95 produces a portfolio bubble chart, task 96 draws the three-ring expense sunburst (`expense_breakdown.py` -> `answer.png`), task 126 creates two editable earnings charts, task 129 plots six valuation ranges, task 131 calculates and draws an EBITDA waterfall, task 132 draws four labeled forecast charts, task 133 builds a battery gauge, task 134 plots six ellipse vertices clockwise, task 1411527 adds an editable invoice-count burndown chart, task 1417365 stacks quarterly sales by year, task 1420776 plots four measurements over time, task 1422635 draws a scatter plot with thresholds, task 1423401 draws five grouped column charts, task 1426290 calculates and charts patrol durations, task 1431124 creates a Service Area forecast dashboard, task 1433875 plots monthly orders with the data table in the chart, task 1434951 plots two sales series with Year and Month axes, and task 1437004 builds a three-chart dashboard. The remaining five visualization tasks and all 297 numeric tasks package the released reference workbook (`1419935` via `oracles/volleyball.py`). The verifier grades each deliverable through the standard submission path.
 
-## Comparison with Original Benchmark
+## Comparison with Original Benchmark (Parity)
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Performance | Harbor Performance |
 | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code 2.1.322 | Claude Sonnet 4.6 | Binary accuracy | 3 per side | 321 | 26.06% ± 0.42 pp | 27.00% ± 0.85 pp |
 
-Across three independent 321-task runs per side on Harbor `0.23.0` (medium effort, 24 turns, 1,800-second rollout timeout, with Anthropic's immutable pinned first-party snapshot ID `claude-sonnet-4-6` [`canonicalModel: "claude-sonnet-4-6"`, `provider: "firstParty"`, released `2026-02-17`; Anthropic retired `-YYYYMMDD` suffixes starting with Claude 4.6]), the original harness scored `25.23%` (81/321), `26.48%` (85/321), and `26.48%` (85/321), while Harbor scored `26.48%` (85/321), `25.86%` (83/321), and `28.66%` (92/321). The observed run-score ranges overlap (`[25.23%, 26.48%]` vs `[25.86%, 28.66%]`), and the table reports `mean ± sample SEM`. For the 24 chart tasks, the 3-run mean checklist scores were `79.06% ± 0.56 pp` (`80.11%`, `78.85%`, `78.21%`) on the original harness and `81.05% ± 1.94 pp` (`78.61%`, `79.68%`, `84.88%`) on Harbor, using the same portable renderer and `mlx-community/GLM-4.6V-Flash-4bit` (`bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e`) judge. In Round 1, both sides passed 68 of the same tasks (13 original-only, 17 Harbor-only). [Paired results](parity_experiment.json) · [Original-side parity fork](https://github.com/jweihe/SpreadsheetBench-2/tree/harbor-parity/harbor_parity)
+**Scenario 2 parity design (`added_agents = ["None"]`):** Upstream SpreadsheetBench 2 ships SWE-agent scripts (`SWE-agent/config/spreadsheet.yaml`) and has no Harbor-compatible CLI agent, so the original benchmark was forked at [`jweihe/SpreadsheetBench-2@4a5b53d52d1965cfb0e6db784c6c3dc8481d5c69`](https://github.com/jweihe/SpreadsheetBench-2/tree/4a5b53d52d1965cfb0e6db784c6c3dc8481d5c69/harbor_parity) to run standard **`claude-code@2.1.322`** (`claude -p --model claude-sonnet-4-6 --no-session-persistence --output-format json --max-turns 24 --effort medium --permission-mode dontAsk --strict-mcp-config --setting-sources "" --tools Bash,Read,Write,Edit,Glob,Grep --allowedTools Bash Read Write Edit Glob Grep`). No custom benchmark agent is added under `src/spreadsheetbench-2/`. On `harbor==0.23.0` (which predated Harbor `0.28+`'s `ClaudeCodeOptions` for `--max-turns`, `--effort`, `--allowedTools`, and cached standalone binary upload), `harbor_parity/agent.py` (`PairedClaude`) uploaded that exact pinned `claude-code@2.1.322` Linux CLI binary into each container without custom tools or prompt changes; on Harbor `0.28+`, Harbor's built-in `-a claude-code` passes the identical CLI flags natively via `--ak` (and `task.toml` ships `[agent] timeout_sec = 1800` matching the 1,800-second parity timeout).
+
+Across three independent 321-task runs per side on Harbor `0.23.0` (medium effort, 24 turns, 1,800-second rollout timeout, with Anthropic's immutable pinned first-party snapshot ID `claude-sonnet-4-6` [`canonicalModel: "claude-sonnet-4-6"`, `provider: "firstParty"`, released `2026-02-17`; Anthropic retired `-YYYYMMDD` suffixes starting with Claude 4.6]), the original harness scored `25.23%` (81/321), `26.48%` (85/321), and `26.48%` (85/321), while Harbor scored `26.48%` (85/321), `25.86%` (83/321), and `28.66%` (92/321). The observed run-score ranges overlap (`[25.23%, 26.48%]` vs `[25.86%, 28.66%]`), and the table reports `mean ± sample SEM`. For the 24 chart tasks, the 3-run mean checklist scores were `79.06% ± 0.56 pp` (`80.11%`, `78.85%`, `78.21%`) on the original harness and `81.05% ± 1.94 pp` (`78.61%`, `79.68%`, `84.88%`) on Harbor, using the same portable renderer and `mlx-community/GLM-4.6V-Flash-4bit` (`bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e`) judge. In Round 1, both sides passed 68 of the same tasks (13 original-only, 17 Harbor-only). [Paired results](parity_experiment.json) · [Pinned original-side parity fork (`4a5b53d`)](https://github.com/jweihe/SpreadsheetBench-2/tree/4a5b53d52d1965cfb0e6db784c6c3dc8481d5c69/harbor_parity)
 
 ```bash
-# Clone the paired parity harness (includes PairedClaude + original-side runner)
-git clone -b harbor-parity https://github.com/jweihe/SpreadsheetBench-2.git /tmp/ssb2-parity
+# Clone the pinned Scenario 2 parity fork commit
+git clone https://github.com/jweihe/SpreadsheetBench-2.git /tmp/ssb2-parity
+git -C /tmp/ssb2-parity checkout 4a5b53d52d1965cfb0e6db784c6c3dc8481d5c69
 
-# Harbor side (3 independent 321-task runs with claude-code@2.1.322, 24 turns, medium effort, 1800s timeout)
+# Harbor side — Harbor 0.28+ built-in Claude Code 2.1.322 invocation with exact parity flags (1800s timeout in task.toml)
 uv run spreadsheetbench-2 --output-dir datasets/spreadsheetbench-2
+harbor run --yes -p datasets/spreadsheetbench-2 \
+  -a claude-code -m anthropic/claude-sonnet-4-6 \
+  --ak version=2.1.322 \
+  --ak max_turns=24 \
+  --ak reasoning_effort=medium \
+  --ak allowed_tools=Bash,Read,Write,Edit,Glob,Grep
+
+# Harbor side — exact Harbor 0.23.0 offline standalone claude-2.1.322 binary uploader used in the archived runs
 PYTHONPATH=/tmp/ssb2-parity/harbor_parity \
   PARITY_CLAUDE_BINARY=/path/to/claude-2.1.322-linux \
   PARITY_AGENT_URL=http://host.docker.internal:19765 \
@@ -67,10 +101,7 @@ PYTHONPATH=/tmp/ssb2-parity/harbor_parity \
   harbor run --yes -p datasets/spreadsheetbench-2 \
     --agent-import-path agent:PairedClaude -m claude-sonnet-4-6
 
-# (Standard Harbor built-in Claude Code invocation without the custom parity binary wrapper)
-harbor run --yes -p datasets/spreadsheetbench-2 -a claude-code -m anthropic/claude-sonnet-4-6
-
-# Original side (3 independent 321-task runs via jweihe/SpreadsheetBench-2@harbor-parity)
+# Original side (3 independent 321-task runs via jweihe/SpreadsheetBench-2@4a5b53d)
 PARITY_CLAUDE_BINARY=/path/to/claude-2.1.322-linux \
   PARITY_AGENT_URL=http://host.docker.internal:19765 \
   PARITY_MODEL=claude-sonnet-4-6 \
@@ -119,6 +150,14 @@ On three identical images, the upstream CLI and the generated verifier agreed on
 
 ## Notes & Caveats
 
+**Container isolation, egress allowlist, and symlink hardening:** All spreadsheet and plotting libraries (`LibreOffice Calc/Draw`, `python3-uno`, `openpyxl`, `pandas`, `numpy`, `matplotlib`, `Pillow`, `xlsxwriter`) are pre-installed in `environment/Dockerfile`. `task.toml` sets `[agent] timeout_sec = 1800` and `[agent] network_mode = "allowlist"` restricting agent egress to model-provider API endpoints (`api.anthropic.com`, `api.openai.com`, `openrouter.ai`, `*.openrouter.ai`, `generativelanguage.googleapis.com`, `api.deepseek.com`, `dashscope.aliyuncs.com`, `open.bigmodel.cn`) so agents cannot download public golden workbooks from `github.com` or `huggingface.co` (matching SpreadsheetBench 2 Verified's model-API-only egress rule; the archived `harbor==0.23.0` parity runs executed before Harbor supported per-host allowlists and used `network_mode = "public"`, with archived trajectories showing zero accesses to dataset repositories or archives). `[verifier]` runs with `environment_mode = "separate"` (`network_mode = "no-network"` on all 297 numeric tasks and `"public"` only on the 24 VLM-judged visualization tasks), and `tests/grade.py` checks `lstat` / `is_symlink()` before resolving paths so symlinked or non-regular submissions score `0.0` without following links into `/tests`.
+
+**Invalid submission vs. infrastructure error boundaries:** Missing outputs, symlinks or non-regular files, non-ZIP files, workbooks that LibreOffice starts cleanly on yet cannot open (`office.py` exit code `65` on **both** numeric and visualization tasks), and visualization workbooks with missing charts, malformed OOXML relationship/chart XML, or unknown XML declaration encodings (`LookupError` at the submitted XML parse boundary) all write `reward = 0.0`. LibreOffice startup failures/timeouts (`office.py` non-`65` exit) and VLM judge/network errors raise uncaught exceptions so Harbor records them as verifier infrastructure errors rather than wrong answers.
+
+The public numeric scorer assigns zero to a comparison component with an empty denominator. Identical workbooks can therefore earn zero on some tasks.
+
+The portable backend exported all 38 attached charts from the 24 released visualization workbooks. LibreOffice 7.4.7.2 exported 37 charts. When an agent submits an `.xlsx` workbook for Task 96, `chartex.py` reads the submitted workbook's chart relationships, linked values, category labels, title and colors to draw its native ChartEx sunburst (shading and label placement approximate the Excel rendering); Task 96's packaged default Oracle runs `oracles/expense_breakdown.py` to emit the allowed `answer.png` sunburst directly (`28/29` under `GLM-4.6V-Flash-4bit`). Unsupported layouts and incomplete chart exports fail verification. For Task 95, the reference solver reads all nine products and scales the bubble areas by market size. Its PNG passed all 28 checklist items in a Harbor oracle trial with GLM-4.6V-Flash-4bit. In fresh default Harbor tasks, the references for 1420776 and 1423401 passed all 22 and all 91 checklist items, respectively, with the same judge.
+
 **Packaged release & known upstream numeric grading defects (42 tasks):** This adapter packages the September 2026 release archive (`spreadsheetbench-v2-09-10.zip` at [`KAKA22/SpreadsheetBench-v2@5a2215ed4121945ab09d8723df2995602090b042`](https://huggingface.co/datasets/KAKA22/SpreadsheetBench-v2/tree/5a2215ed4121945ab09d8723df2995602090b042)) paired with upstream evaluator commit [`a7bdc2d358e052d35a94768e1f487c0d9e9c0011`](https://github.com/RUCKBReasoning/SpreadsheetBench-2/tree/a7bdc2d358e052d35a94768e1f487c0d9e9c0011) (predating upstream's December 3, 2026 [SpreadsheetBench 2 Verified](https://spreadsheetbench.github.io/blog/spreadsheetbench-2-verified/) revision). In this release, **42 numeric tasks** reject agent-saved workbooks that write the reference cell edits via `openpyxl` without Excel's pre-saved formula caches under **both** the upstream evaluator and Harbor, due to circular formulas whose Calc recalculation differs from Excel's cached values or Excel What-If Data Tables:
 - `debugging-02-01` through `debugging-02-09` (`9` tasks; all of `debugging-02` except `debugging-02-10`),
 - `debugging-07-01` and `debugging-07-03` through `debugging-07-10` (`9` tasks; all of `debugging-07` except `debugging-07-02`),
@@ -129,12 +168,6 @@ On three identical images, the upstream CLI and the generated verifier agreed on
 On `financial-model-08-01` through `financial-model-08-05`, `office.py` matches upstream `evaluation/open_spreadsheet.py` by loading workbooks under `soffice --headless` without `Hidden=True` so uncached circular formulas recalculate to `30,000,000` identically across both graders.
 
 **Prompt framing vs. `SWE-agent/config/spreadsheet.yaml`:** Each generated `instruction.md` combines the task's verbatim `instruction` from `dataset.json` with the harness-neutral file path contract (`Read /workspace/input.xlsx and save the completed workbook as /workspace/output/answer.xlsx.`, plus `/workspace/output/answer.png` on Visualization tasks). It intentionally omits the SWE-agent-specific wrapper prompt in [`SWE-agent/config/spreadsheet.yaml#L12-L13`](https://github.com/RUCKBReasoning/SpreadsheetBench-2/blob/a7bdc2d358e052d35a94768e1f487c0d9e9c0011/SWE-agent/config/spreadsheet.yaml#L12-L13), including its general reminder to modify only the required cells, even though numeric grading penalizes unintended edits outside target ranges via `regression_accuracy`. Both the original-side parity runner and Harbor received the byte-identical `instruction.md` text across all three 321-task paired rounds.
-
-**Invalid submission vs. infrastructure error boundaries:** Missing outputs, non-ZIP files, workbooks that LibreOffice starts cleanly on yet cannot open (`office.py` exit code `65`), and visualization workbooks with missing charts, malformed OOXML relationship XML, or unknown XML declaration encodings (`LookupError` at the submitted XML parse boundary) all write `reward = 0.0`. LibreOffice startup failures/timeouts (`office.py` non-`65` exit) and VLM judge/network errors raise uncaught exceptions so Harbor records them as verifier infrastructure errors rather than wrong answers.
-
-The public numeric scorer assigns zero to a comparison component with an empty denominator. Identical workbooks can therefore earn zero on some tasks.
-
-The portable backend exported all 38 attached charts from the 24 released visualization workbooks. LibreOffice 7.4.7.2 exported 37 charts. For Task 96, `chartex.py` uses the submitted workbook's chart relationships, linked values, category labels, title and colors to draw its native ChartEx sunburst. Shading and label placement approximate the Excel rendering. Unsupported layouts and incomplete chart exports fail verification. The default oracle submits the released workbook for Task 96. For Task 95, the reference solver reads all nine products and scales the bubble areas by market size. Its PNG passed all 28 checklist items in a Harbor oracle trial with GLM-4.6V-Flash-4bit. In fresh default Harbor tasks, the references for 1420776 and 1423401 passed all 22 and all 91 checklist items, respectively, with the same judge.
 
 The Task 1422635 solver writes the editable workbook with three formula-based groups and reference lines at 7 and 12. It also produces the allowed PNG submission. The PNG earned 39/39 in a fresh Harbor oracle trial with GLM-4.6V-Flash-4bit.
 

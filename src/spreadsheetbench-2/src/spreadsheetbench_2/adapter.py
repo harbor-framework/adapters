@@ -183,7 +183,7 @@ class SpreadsheetBench2Adapter:
         if visual:
             path = stage / "task.toml"
             path.write_text(
-                path.read_text()
+                path.read_text().replace('network_mode = "no-network"', 'network_mode = "public"')
                 + '\n[verifier.env]\nVLM_API_KEY = "${VLM_API_KEY}"\n'
                 + 'VLM_MODEL = "${VLM_MODEL:-}"\nVLM_BASE_URL = "${VLM_BASE_URL:-}"\n'
             )

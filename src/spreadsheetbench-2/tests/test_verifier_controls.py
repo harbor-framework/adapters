@@ -1,21 +1,24 @@
-"""Unit tests for SpreadsheetBench 2 verifier invalid-submission and infra-error boundaries."""
+"""Unit tests for SpreadsheetBench 2 verifier invalid-submission, symlink, network, and infra-error boundaries."""
 
 import importlib.util
+import json
+import os
 import subprocess
 import sys
 import tempfile
+import tomllib
 import types
 import unittest
 import zipfile
 from pathlib import Path
 
-TEMPLATE_TESTS = (
+TEMPLATE_DIR = (
     Path(__file__).resolve().parents[1]
     / "src"
     / "spreadsheetbench_2"
     / "task-template"
-    / "tests"
 )
+TEMPLATE_TESTS = TEMPLATE_DIR / "tests"
 
 
 def _load_module(name: str, path: Path):
@@ -24,6 +27,54 @@ def _load_module(name: str, path: Path):
     assert spec.loader is not None
     spec.loader.exec_module(module)
     return module
+
+
+def _write_minimal_chart_xlsx(path: Path) -> None:
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr(
+            "_rels/.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+            "</Relationships>",
+        )
+        zf.writestr(
+            "xl/workbook.xml",
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        )
+        zf.writestr(
+            "xl/_rels/workbook.xml.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+            "</Relationships>",
+        )
+        zf.writestr(
+            "xl/worksheets/sheet1.xml",
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<drawing r:id="rId1"/></worksheet>',
+        )
+        zf.writestr(
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>'
+            "</Relationships>",
+        )
+        zf.writestr(
+            "xl/drawings/drawing1.xml",
+            '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
+            'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<c:chart r:id="rId1"/></xdr:wsDr>',
+        )
+        zf.writestr(
+            "xl/drawings/_rels/drawing1.xml.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/>'
+            "</Relationships>",
+        )
+        zf.writestr("xl/charts/chart1.xml", "<c:chartSpace/>")
 
 
 class VisualSubmissionBoundaryTests(unittest.TestCase):
@@ -37,18 +88,42 @@ class VisualSubmissionBoundaryTests(unittest.TestCase):
             def __init__(self, *args, **kwargs):
                 pass
 
-        class FailingEvaluator:
-            def __init__(self, *args, **kwargs):
+        class _EvalResult:
+            def __init__(self, status="error", error="export error", num_charts=0, acc=0.0):
+                self.status = status
+                self.error = error
+                self.num_charts = num_charts
+                self.acc = acc
+
+            def to_dict(self):
+                return {"status": self.status, "error": self.error, "acc": self.acc}
+
+        class RealisticEvaluator:
+            """Mirrors upstream VisualChecklistEvaluator.evaluate_task: invokes _chart_exporter.export_charts
+            inside a try/except Exception block before calling the VLM judge."""
+
+            def __init__(self, work_dir, client):
+                self.work_dir = Path(work_dir)
                 self._chart_exporter = None
 
             def evaluate_task(self, task):
+                xlsx = self.work_dir / f"{task['id']}_output.xlsx"
+                if xlsx.is_file() and self._chart_exporter is not None:
+                    try:
+                        charts_dir = self.work_dir / "charts"
+                        charts_dir.mkdir(parents=True, exist_ok=True)
+                        exported = self._chart_exporter.export_charts(str(xlsx), prefix="1_chart")
+                        if not exported:
+                            return _EvalResult(status="error", error="XLSX has no chart objects to export")
+                    except Exception as exc:
+                        return _EvalResult(status="error", error=f"Chart export failed: {exc}")
                 raise ConnectionError("Judge endpoint unreachable")
 
             def close(self):
                 pass
 
         stub_judge.VlmJudge = FailingJudge
-        stub_judge.VisualChecklistEvaluator = FailingEvaluator
+        stub_judge.VisualChecklistEvaluator = RealisticEvaluator
         stub_judge.normalize_task = lambda rec: rec
         sys.modules["judge"] = stub_judge
         cls.visual = _load_module("ssb2_visual_under_test", TEMPLATE_TESTS / "visual.py")
@@ -82,61 +157,59 @@ class VisualSubmissionBoundaryTests(unittest.TestCase):
             self.assertEqual(reward, 0.0)
             self.assertEqual(details["reason"], "Invalid XLSX drawing relationships")
 
+    def test_visual_unopenable_workbook_exit_65_scores_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "answer.xlsx"
+            _write_minimal_chart_xlsx(p)
+
+            def exit65_office(op, src, dst):
+                raise subprocess.CalledProcessError(65, ["office.py"])
+
+            old = os.environ.get("VLM_API_KEY")
+            os.environ["VLM_API_KEY"] = "test-key"
+            try:
+                reward, details = self.visual.evaluate({"id": "95"}, p, Path(tmp), exit65_office)
+                self.assertEqual(reward, 0.0)
+                self.assertIn("could not open", details["reason"])
+            finally:
+                if old is None:
+                    os.environ.pop("VLM_API_KEY", None)
+                else:
+                    os.environ["VLM_API_KEY"] = old
+
+    def test_visual_libreoffice_startup_failure_exit_1_propagates_as_infra_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "answer.xlsx"
+            _write_minimal_chart_xlsx(p)
+
+            def exit1_office(op, src, dst):
+                raise subprocess.CalledProcessError(1, ["office.py"])
+
+            old = os.environ.get("VLM_API_KEY")
+            os.environ["VLM_API_KEY"] = "test-key"
+            try:
+                with self.assertRaises(RuntimeError):
+                    self.visual.evaluate({"id": "95"}, p, Path(tmp), exit1_office)
+            finally:
+                if old is None:
+                    os.environ.pop("VLM_API_KEY", None)
+                else:
+                    os.environ["VLM_API_KEY"] = old
+
     def test_judge_error_propagates_without_false_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "answer.xlsx"
-            with zipfile.ZipFile(p, "w") as zf:
-                zf.writestr(
-                    "_rels/.rels",
-                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-                    "</Relationships>",
-                )
-                zf.writestr(
-                    "xl/workbook.xml",
-                    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-                    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-                    '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
-                )
-                zf.writestr(
-                    "xl/_rels/workbook.xml.rels",
-                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-                    "</Relationships>",
-                )
-                zf.writestr(
-                    "xl/worksheets/sheet1.xml",
-                    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-                    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-                    '<drawing r:id="rId1"/></worksheet>',
-                )
-                zf.writestr(
-                    "xl/worksheets/_rels/sheet1.xml.rels",
-                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>'
-                    "</Relationships>",
-                )
-                zf.writestr(
-                    "xl/drawings/drawing1.xml",
-                    '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
-                    'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" '
-                    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-                    '<c:chart r:id="rId1"/></xdr:wsDr>',
-                )
-                zf.writestr(
-                    "xl/drawings/_rels/drawing1.xml.rels",
-                    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/>'
-                    "</Relationships>",
-                )
-                zf.writestr("xl/charts/chart1.xml", "<c:chartSpace/>")
-            import os
+            _write_minimal_chart_xlsx(p)
+
+            def ok_office(op, src, dst):
+                Path(dst).mkdir(parents=True, exist_ok=True)
+                (Path(dst) / "chart-001.png").write_bytes(b"\x89PNG\r\n\x1a\nfake")
 
             old = os.environ.get("VLM_API_KEY")
             os.environ["VLM_API_KEY"] = "test-key"
             try:
                 with self.assertRaises(ConnectionError):
-                    self.visual.evaluate({"id": "95"}, p, Path(tmp), lambda *a: None)
+                    self.visual.evaluate({"id": "95"}, p, Path(tmp), ok_office)
             finally:
                 if old is None:
                     os.environ.pop("VLM_API_KEY", None)
@@ -194,6 +267,58 @@ class NumericOfficeErrorBoundaryTests(unittest.TestCase):
             }
             with self.assertRaises(subprocess.CalledProcessError):
                 self.numeric.evaluate(record, sub, tmp_path, fake_office)
+
+
+class GradeSymlinkAndTemplatePolicyTests(unittest.TestCase):
+    def test_grade_rejects_symlinked_answer_xlsx_and_png_before_resolve(self):
+        grade_mod = _load_module("ssb2_grade_under_test", TEMPLATE_TESTS / "grade.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            golden = tmp_path / "golden.xlsx"
+            golden.write_bytes(b"PK\x03\x04golden")
+            out_dir = tmp_path / "output"
+            out_dir.mkdir()
+            sym_xlsx = out_dir / "answer.xlsx"
+            os.symlink(golden, sym_xlsx)
+            self.assertEqual(
+                grade_mod._check_regular_submission(sym_xlsx),
+                "Symlinked submission not allowed",
+            )
+
+            # End-to-end subprocess check ensuring grade.py writes 0.0 without calling numeric.evaluate
+            logs_dir = tmp_path / "logs"
+            stage_tests = tmp_path / "tests"
+            stage_tests.mkdir()
+            (stage_tests / "grade.py").write_text(
+                (TEMPLATE_TESTS / "grade.py").read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            (stage_tests / "record.json").write_text(
+                json.dumps({"id": "01_01", "category": "Debugging"}), encoding="utf-8"
+            )
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(stage_tests / "grade.py"),
+                    "--output",
+                    str(sym_xlsx),
+                    "--logs",
+                    str(logs_dir),
+                ],
+                check=True,
+            )
+            self.assertEqual(float((logs_dir / "reward.txt").read_text().strip()), 0.0)
+            details = json.loads((logs_dir / "details.json").read_text())
+            self.assertIn("Symlinked", details["reason"])
+
+    def test_task_toml_enforces_allowlist_1800s_timeout_and_offline_default_verifier(self):
+        cfg = tomllib.loads((TEMPLATE_DIR / "task.toml").read_text(encoding="utf-8"))
+        self.assertEqual(cfg["agent"]["timeout_sec"], 1800)
+        self.assertEqual(cfg["agent"]["network_mode"], "allowlist")
+        for blocked in ("github.com", "huggingface.co", "pypi.org"):
+            self.assertNotIn(blocked, cfg["agent"]["allowed_hosts"])
+        self.assertEqual(cfg["verifier"]["environment_mode"], "separate")
+        self.assertEqual(cfg["verifier"]["network_mode"], "no-network")
+        self.assertNotIn("network_mode", cfg["environment"])
 
 
 if __name__ == "__main__":
