@@ -12,6 +12,14 @@ dependencies = [
     "huggingface-hub>=0.20.0",
 ]
 
+[project.optional-dependencies]
+parity = [
+    "harbor==0.30.0",
+    "arc-agi>=0.9.9",
+    "arcengine==0.9.3",
+    "numpy>=2.3.2",
+]
+
 [project.scripts]
 arc-agi-3 = "arc_agi_3.main:main"
 

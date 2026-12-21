@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 PLAY = "/workspace/play.py"
 EXEC_TIMEOUT_SEC = 300
-UPSTREAM_COMMIT = "7b168692d72a61629a8c7d89ed89dc08b5b0ade0"
+BENCHMARKING_COMMIT = "3ed4dabaa755588800b2ebfeeb9b70965407fa4d"
 
 
 class ActionBudgetReached(RuntimeError):
@@ -148,7 +148,7 @@ class ArcAgi3Agent(BaseAgent):
         context.n_cache_tokens = usage.cached_tokens
         context.cost_usd = usage.cost or None
         context.metadata = {
-            "upstream_commit": UPSTREAM_COMMIT,
+            "benchmarking_commit": BENCHMARKING_COMMIT,
             "model_config_id": self.model_name,
             "exit_reason": agent.exit_reason.value,
             "error": error,

@@ -103,10 +103,16 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         try:
-            _frame = _game.perform_action(action)
+            next_frame = _game.perform_action(action)
         except Exception as e:
             self._json(400, { "error": str(e) })
             return
+
+        if not next_frame.frame:
+            self._json(400, { "error": f"Action had no effect because the game state is {next_frame.state.value}." })
+            return
+
+        _frame = next_frame
 
         _actions_log.write(json.dumps(body) + "\n")
         _actions_log.flush()

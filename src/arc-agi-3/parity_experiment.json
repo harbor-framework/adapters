@@ -8,7 +8,7 @@
     "parity_benchmark_size": 25,
     "number_of_runs": null,
     "notes": "Not yet run. This will be discussed with the Harbor team.",
-    "original_parity_repo": null,
+    "original_parity_repo": "https://github.com/nullcolonelkernel/arc-agi-3-benchmarking",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/35"
     ],

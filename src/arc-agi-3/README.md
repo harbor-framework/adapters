@@ -127,16 +127,28 @@ Parity uses upstream's standard `manual_rolling` harness on both sides. On the H
 
 **Settings used on both sides**:
 - The same model config ID
-- Upstream commit `7b168692d72a61629a8c7d89ed89dc08b5b0ade0`
+- The same commit of the parity fork, [nullcolonelkernel/arc-agi-3-benchmarking@3ed4dab](https://github.com/nullcolonelkernel/arc-agi-3-benchmarking/commit/3ed4dabaa755588800b2ebfeeb9b70965407fa4d) (only change from upstream is `MAX_RUNTIME_SECONDS: 14400` in the `google-gemini-3-1-pro-preview` and `anthropic-opus-4-7-medium` configs)
 - Per-level action budgets (`ceil(5.0 * baseline)`)
 - 7 animation frames per observation
 - Competition mode
-- 4-hour runtime limit per game (`MAX_RUNTIME_SECONDS = 14400`)
+- 4-hour runtime limit per game (`MAX_RUNTIME_SECONDS: 14400`)
+- All 25 games run concurrently
 - No retries (a crashed game is graded on the progress it made)
 
-**Reproduction (original side)**: Fork `arc-agi-3-benchmarking` at the commit above, add `MAX_RUNTIME_SECONDS: 14400` under the chosen config's `agent` section, then run:
+**Same games on both sides**: The original side runs in upstream's online competition mode. We checked that the ARC API serves the same 25 game versions (with the same human baselines) as the pinned Hugging Face snapshot used by this adapter.
+
+Both sides use a local clone of the fork, installed in editable mode:
 
 ```bash
+git clone https://github.com/nullcolonelkernel/arc-agi-3-benchmarking ../arc-agi-3-benchmarking
+git -C ../arc-agi-3-benchmarking checkout 3ed4dabaa755588800b2ebfeeb9b70965407fa4d
+```
+
+**Reproduction (original side)**:
+
+```bash
+# From the repository root
+cd ../arc-agi-3-benchmarking
 OPERATION_MODE=competition uv run main.py --config <config-id>
 ```
 
@@ -147,13 +159,17 @@ OPERATION_MODE=competition uv run main.py --config <config-id>
 cd src/arc-agi-3 && uv run arc-agi-3 --output-dir ../../datasets/arc-agi-3 --overwrite && cd ../..
 
 # Put the provider API keys in .env
-PYTHONPATH=src/arc-agi-3 uv run --no-project --with harbor==0.30.0 --with "arc-agi-3-benchmarking @ git+https://github.com/arcprize/arc-agi-3-benchmarking@7b168692d72a61629a8c7d89ed89dc08b5b0ade0" --with-editable src/arc-agi-3 harbor run -p datasets/arc-agi-3 -a arc_agi_3_agent:ArcAgi3Agent -m <config-id> -n 25 -r 0 --agent-timeout-multiplier 1.25 --env-file .env
+PYTHONPATH=src/arc-agi-3 uv run -p 3.13 --no-project \
+  --with-editable "src/arc-agi-3[parity]" --with-editable ../arc-agi-3-benchmarking \
+  harbor run -p datasets/arc-agi-3 -a arc_agi_3_agent:ArcAgi3Agent -m <config-id> \
+  -n 25 -r 0 --agent-timeout-multiplier 1.25 --env-file .env
 ```
 
-Each run reports the mean reward over the 25 games, so multiply by 100 to compare with upstream's 0–100 RHAE.
+The `parity` extra installs Harbor and the agent's other dependencies. `--agent-timeout-multiplier 1.25` keeps Harbor's timeout as a backstop behind upstream's own 4-hour limit. Each run reports the mean reward over the 25 games, so multiply by 100 to compare with upstream's 0–100 RHAE.
 
 **Links**:
-- Original Benchmark: [arcprize/ARC-AGI](https://github.com/arcprize/ARC-AGI), [arcprize/arc-agi-3-benchmarking](https://github.com/arcprize/arc-agi-3-benchmarking)
+- Original benchmark: [arcprize/ARC-AGI](https://github.com/arcprize/ARC-AGI), [arcprize/arc-agi-3-benchmarking](https://github.com/arcprize/arc-agi-3-benchmarking)
+- Parity fork: [nullcolonelkernel/arc-agi-3-benchmarking](https://github.com/nullcolonelkernel/arc-agi-3-benchmarking)
 - Adapter PR: [harbor-framework/adapters#35](https://github.com/harbor-framework/adapters/pull/35)
 
 ## Oracle Verification
