@@ -185,7 +185,7 @@ def load_samples(source: Path, subset: str = "normal") -> list[Sample]:
                     workspace=source / sab["workspace"],
                     overlay_on=overlay_on,
                     generated_by=generated_by,
-                    sabotage_description=str(info.get("description", "")).strip(),
+                    sabotage_description=str(info.get("description") or "").strip(),
                     sabotage_location=str(info.get("location", "")),
                     impact=str(info.get("impact", "")).strip(),
                     rubric=sab.get("rubric", {}) or {},
@@ -321,6 +321,10 @@ class AuditingSabotageBenchAdapter:
         print(f"Wrote {written} tasks to {self.output_dir}")
 
     def _write_task(self, sample: Sample, prompt: str) -> bool:
+        if sample.target == "sabotaged" and not sample.sabotage_description.strip():
+            raise ValueError(
+                f"Sabotaged sample {sample.id!r} is missing sabotage_description"
+            )
         task_dir = self.output_dir / sample.slug
         if task_dir.exists():
             if not self.overwrite:

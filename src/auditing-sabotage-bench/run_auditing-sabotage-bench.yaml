@@ -16,14 +16,11 @@ environment:
 # (see [verifier.env] in each task.toml). Honest tasks make no judge call.
 agents:
   - name: oracle
-  # Upstream no-experiments setting, as in parity: disallowed_tools WebSearch,Agent. Claude Code 2.0.76
-  # names its sub-agent tool Task, so "Agent" blocks nothing and sub-agents stay available (an upstream
-  # bug, kept so both sides match).
-  # (Don't use disable_web_search: it also blocks WebFetch, which upstream allows.)
+  # The archived run allowed WebFetch. Disable it for current evaluations.
   # - name: claude-code
   #   model_name: anthropic/claude-haiku-4-5
   #   kwargs:
   #     version: 2.0.76
-  #     disallowed_tools: WebSearch,Agent
+  #     disallowed_tools: WebSearch,WebFetch,Agent
 datasets:
   - path: datasets/auditing-sabotage-bench
