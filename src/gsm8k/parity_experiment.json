@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "gsm8k",
+    "agent": "gsm8k-answer-replay@1.0.0",
+    "model": "gpt-4.1-mini-2025-04-14",
+    "date": "2026-12-20",
+    "adapted_benchmark_size": 8792,
+    "parity_benchmark_size": 132,
+    "number_of_runs": 3,
+    "notes": "Three paired rounds with independent host-side calls, temperature 0, 768 tokens, no tools and the pinned first-marker extractor. Harbor 0.30.0 replayed the second extracted answer. The fork hosts the comparison runner. Standard CLI scores are separate. Scores are percentages with sample SEM. See REPRODUCE.md for version boundaries and evidence limits.",
+    "original_parity_repo": "https://github.com/stein-wang0226/adapters/tree/550ae60347386902c5b00ee08c403b7664552f50/src/gsm8k",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/150"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/393"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/389"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "GSM8K test (matched no-tools generation)",
+        "metric": "accuracy_percent",
+        "original": "90.66 ± 0.67",
+        "original_runs": [
+          91.66666666666667,
+          89.39393939393939,
+          90.9090909090909
+        ],
+        "harbor": "90.91 ± 0.44",
+        "harbor_runs": [
+          90.9090909090909,
+          91.66666666666667,
+          90.15151515151516
+        ]
+      }
+    ]
+  }
+]
