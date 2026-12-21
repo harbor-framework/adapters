@@ -223,3 +223,21 @@ def build(source, output, *, task_ids=None, limit=None, coverage=False, selectio
             raise FileExistsError(output)
         replace_output(candidate, output)
     return manifest
+
+
+@dataclass(frozen=True)
+class MmluAdapter:
+    output: Path = Path("datasets/mmlu-test")
+    selection: str = "test"
+    source: Path | None = None
+    task_ids: tuple[str, ...] = ()
+    limit: int | None = None
+    overwrite: bool = False
+    image: str = DEFAULT_IMAGE
+    coverage: bool = False
+
+    def run(self):
+        return build(
+            self.source, self.output, selection=self.selection, task_ids=self.task_ids or None,
+            limit=self.limit, coverage=self.coverage, overwrite=self.overwrite, image=self.image,
+        )

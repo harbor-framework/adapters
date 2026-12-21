@@ -4,11 +4,10 @@ import argparse
 from pathlib import Path
 import sys
 
-from .adapter import DEFAULT_IMAGE, LETTERS, build
+from .adapter import DEFAULT_IMAGE, LETTERS, MmluAdapter
 
 CASES = (*LETTERS, "oracle", "empty", "multiple")
 
-RUNS = Path("runs")
 PARITY_IDS = Path(__file__).with_name("parity-ids.txt")
 
 
@@ -18,7 +17,7 @@ def cli():
     generate = commands.add_parser("build", help="Generate tasks without running a model")
     generate.add_argument("--source", type=Path)
     generate.add_argument("--image", default=DEFAULT_IMAGE, help="Task image pinned by digest")
-    generate.add_argument("--output-dir", type=Path, default=RUNS / "mmlu-test")
+    generate.add_argument("--output-dir", type=Path, default=MmluAdapter.output)
     generate.add_argument("--split", choices=("test", "parity"), default="test")
     generate.add_argument("--overwrite", action="store_true")
     select = generate.add_mutually_exclusive_group()
@@ -54,8 +53,12 @@ def main():
             if args.coverage:
                 parser.error("--split parity uses the frozen task IDs or an explicit --task-ids list")
             args.task_ids = PARITY_IDS.read_text(encoding="utf-8").splitlines()
-        result = build(args.source, args.output_dir.absolute(), limit=args.limit, task_ids=args.task_ids,
-                       coverage=args.coverage, image=args.image, selection=args.split, overwrite=args.overwrite)
+        adapter = MmluAdapter(
+            output=args.output_dir.absolute(), source=args.source, selection=args.split,
+            task_ids=tuple(args.task_ids or ()), limit=args.limit, coverage=args.coverage,
+            image=args.image, overwrite=args.overwrite,
+        )
+        result = adapter.run()
         print(f'{result["task_count"]} tasks across {result["subject_count"]} subjects: {args.output_dir.resolve()}')
     elif args.command == "accept":
         from .acceptance import run

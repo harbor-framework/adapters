@@ -44,3 +44,25 @@ def test_mixed_ids(tmp_path, monkeypatch):
 def test_invalid_panel_options(tmp_path, monkeypatch, args):
     with pytest.raises(SystemExit):
         generate(tmp_path, monkeypatch, "--split", "parity", *args)
+
+
+def test_original_protocol():
+    from mmlu.adapter import Example
+    from mmlu.original import request, score
+
+    item = Example("sample", 1, "Pick", ("a", "b", "c", "d"), "A")
+    body = request(item)
+    assert body["max_completion_tokens"] == 4 and body["temperature"] == 0
+    assert body["messages"] == [{"role": "user", "content": (
+        "Pick\n\nA. a\nB. b\nC. c\nD. d\n\nRespond with exactly one uppercase letter (A, B, C, or D)."
+    )}]
+    assert all(score(r, "A") for r in ("A", "A\n", "A\r\n"))
+    assert not any(score(r, "A") for r in ("", " A", "A ", "a", "B", "A\n\n"))
+
+
+def test_default_build(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "sample_test.csv").write_text("First,a,b,c,d,A\n")
+    monkeypatch.setattr(sys, "argv", ["mmlu", "--source", str(tmp_path)])
+    main.main()
+    assert (tmp_path / "datasets/mmlu-test/mmlu-test-sample-00001/task.toml").is_file()
