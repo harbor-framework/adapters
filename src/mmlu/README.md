@@ -92,7 +92,7 @@ Both sides independently sampled one response per question at temperature 0 with
 | Paired chat with native answer replay | `gpt-4.1-mini-2025-04-14` | Accuracy (%) | 3 | 570 per round | 78.95 ± 0.00 | 78.60 ± 0.18 |
 
 We report the mean and sample SEM across rounds. Each round uses the same ten IDs per subject ranked by SHA-256 of `mmlu-parity-panel-v1/<task ID>`. The earlier mixed-date recovery series is historical and excluded.
-The [experiment record](parity_experiment.json) contains the run percentages. The [evidence index](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/390) points to a private, sanitized snapshot available on request.
+The [experiment record](parity_experiment.json) contains the run percentages. The [evidence index](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/390) links the [public score records](https://huggingface.co/datasets/steinwang/harbor-parity-gsm8k-mmlu-public/tree/6493b3ae65c266b7aa580ca314ba307570b3ca20/adapters/mmlu) and their SHA-256 manifest. See [offline verification](REPRODUCE.md) for the scope of the redactions.
 
 The paired runs used `826353a`. Compared with `77715b2`, the task files differ only in resource settings and pre-grading cleanup. The question, answer, image, solution and grading code are unchanged. A separate mini-swe-agent CLI trial on the updated Debian task wrote `/app/output/answer.txt` and ran the isolated offline verifier. CLI trials are excluded from paired scores.
 

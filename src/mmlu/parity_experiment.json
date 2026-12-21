@@ -8,7 +8,7 @@
     "parity_benchmark_size": 570,
     "number_of_runs": 3,
     "notes": "Three independent paired rounds on the fixed test panel. No tools, temperature 0, four tokens and zero-shot generation. The second response was submitted via native Harbor 0.30.0 answer replay. Scores are percentages with sample SEM. CLI smoke checks are separate. See REPRODUCE.md for version boundaries and access.",
-    "original_parity_repo": "https://github.com/stein-wang0226/adapters/tree/codex/mmlu-wip/src/mmlu",
+    "original_parity_repo": "https://github.com/stein-wang0226/adapters/tree/13f9eebdb222076758b1595ef456ece695f6c9ef/src/mmlu",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/163"
     ],
