@@ -98,19 +98,24 @@ def test_images_pin_base_tools_and_commit(tmp_path):
     assert {"mcp==2.3.0", "fastmcp==4.1.2", "httpx2==2.16.0"} <= set(pins)
 
 
-def test_task_env_requires_only_openai_api_key(tmp_path):
-    # Harbor refuses to start a trial when a ``${VAR}`` template has no default
-    # and VAR is unset on the host; only the user-simulator key is mandatory.
-    import re
+def test_simulator_settings_reach_only_the_sidecar(tmp_path):
+    """Adapter review of 65ce019, finding 1: Harbor writes task.toml's
+    ``[environment].env`` into the main (agent) service's environment, so the
+    task declares none. The sidecar's user simulator reads its key, endpoint and
+    model from the shell that runs harbor, through Compose interpolation."""
+    import yaml
 
     p = generate(tmp_path, ["task_001"])[0]
     cfg = tomllib.loads((p / "task.toml").read_text())
-    required = {
-        m.group(1)
-        for value in cfg["environment"]["env"].values()
-        if (m := re.fullmatch(r"\$\{([^}:]+)(:-.*)?\}", value)) and m.group(2) is None
-    }
-    assert required == {"OPENAI_API_KEY"}
+    assert "env" not in cfg["environment"]
+    compose = yaml.safe_load((p / "environment/docker-compose.yaml").read_text())
+    assert compose["services"][SIDECAR]["environment"] == [
+        "OPENAI_API_KEY=${OPENAI_API_KEY:-}",
+        "OPENAI_BASE_URL=${OPENAI_BASE_URL:-}",
+        "TAU_REC_USER_MODEL=${TAU_REC_USER_MODEL:-gpt-5.4-mini-2026-03-17}",
+    ]
+    main_service = compose["services"]["main"]
+    assert "environment" not in main_service and "env_file" not in main_service
     # The scorer makes no model calls: the verifier gets no keys at all.
     assert "env" not in cfg["verifier"]
     assert "env" not in cfg["verifier"]["environment"]
@@ -166,8 +171,12 @@ def test_verifier_is_separate_and_reads_only_the_sidecar_artifact(tmp_path):
     assert "COPY . /tests/" in (p / "tests/Dockerfile").read_text()
 
 
-# Agent-visible text must not name the benchmark (checklist 14b).
+# Agent-visible text must not name the benchmark or say that the agent is being
+# evaluated (checklist 13b).
 BENCHMARK_NAME = re.compile(r"tau[-_ ]?rec|τ", re.IGNORECASE)
+EVAL_CONTEXT = re.compile(
+    r"parity|harness|scripted|reference agent|\btrials?\b", re.IGNORECASE
+)
 
 
 def test_main_image_and_agent_visible_files_carry_no_gold_or_benchmark_name(
@@ -175,7 +184,9 @@ def test_main_image_and_agent_visible_files_carry_no_gold_or_benchmark_name(
 ):
     """C1/I2: the agent's container is built from environment/Dockerfile alone
     (plus constraints.txt); instruction.md and the MCP server entry are what an
-    agent is shown. None of them carries gold data or names the benchmark."""
+    agent is shown, and its environment gets task.toml's [environment].env
+    (Harbor writes it into main). None of them carries gold data or names the
+    benchmark, and the instruction and MCP entry describe no evaluation harness."""
     paths = generate(tmp_path)
     answers = json.loads((ROOT / "data" / "answers.json").read_text())
     for p in paths:
@@ -192,6 +203,7 @@ def test_main_image_and_agent_visible_files_carry_no_gold_or_benchmark_name(
             ).read_text(),
             "instruction.md": (p / "instruction.md").read_text(),
             "mcp_servers": json.dumps(cfg["environment"]["mcp_servers"]),
+            "main service env": json.dumps(cfg["environment"].get("env", {})),
         }
         gold = {
             *answers[p.name]["reachable_solutions"],
@@ -202,6 +214,9 @@ def test_main_image_and_agent_visible_files_carry_no_gold_or_benchmark_name(
             assert p.name not in text, (p.name, name)  # the upstream task id
             assert not any(item in text for item in gold), (p.name, name)
             assert "answers" not in text, (p.name, name)
+        for name in ("instruction.md", "mcp_servers"):
+            found = EVAL_CONTEXT.findall(visible[name])
+            assert not found, (p.name, name, found)
         assert "simulated" not in visible["instruction.md"]
 
 

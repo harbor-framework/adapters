@@ -267,7 +267,7 @@ async def test_agent_error_fails_trial_as_native(monkeypatch, tmp_path):
         monkeypatch, script, 20, raises=litellm.BadRequestError
     )
     assert native_trace.stop_reason is None
-    with pytest.raises(ToolError, match="trial failed: BadRequestError: "):
+    with pytest.raises(ToolError, match="conversation failed: BadRequestError: "):
         await run_bridged(monkeypatch, tmp_path, script, 20)
     bridged_trace = ConversationTrace.model_validate_json(
         (tmp_path / "trace.json").read_text()
@@ -361,7 +361,7 @@ async def test_runner_main_over_http(monkeypatch, tmp_path, scenario):
     assert summary["cost_usd"] > 0
     assert len(summary["api_calls"]) == len(native_requests)
     if raises is not None:
-        assert "trial failed: BadRequestError" in summary["metadata"]["error"]
+        assert "conversation failed: BadRequestError" in summary["metadata"]["error"]
 
 
 def test_summary_without_prices():

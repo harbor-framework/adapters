@@ -130,7 +130,9 @@ async def test_tool_listing(tmp_path):
     }
     for name, definition in native.items():
         assert tools[name].input_schema == definition["parameters"]
-        assert tools[name].description == definition["description"]
+        # Native text, except upstream wording that tells the agent it is in a trial.
+        assert tools[name].description == server._neutral(definition["description"])
+    assert "This ends the conversation." in tools["recommend"].description
 
 
 async def test_get_agent_setup(tmp_path):
@@ -206,7 +208,7 @@ async def test_cancel_mid_trial_leaves_trace(tmp_path):
         "get_metadata",
     ]
     assert saved.stop_reason is None
-    with pytest.raises(SessionError, match="trial failed"):
+    with pytest.raises(SessionError, match="conversation failed"):
         await s.submit(RESPONSES[2])
 
 
@@ -538,7 +540,7 @@ async def test_reported_agent_error_is_not_marked(tmp_path):
     marker: the trial scores as its trace does, so an agent cannot void it."""
     s = session(tmp_path)
     await s.start()
-    with pytest.raises(SessionError, match="trial failed: APIError: provider down"):
+    with pytest.raises(SessionError, match="conversation failed: APIError: provider down"):
         await asyncio.wait_for(s.report_error("APIError", "provider down"), timeout=5)
     assert s.trial_error is None
     assert "trial_error" not in json.loads((tmp_path / "t.json").read_text())
@@ -570,12 +572,19 @@ def test_startup_requires_key(monkeypatch, capsys):
     assert "OPENAI_API_KEY is not set" in capsys.readouterr().err
 
 
-async def test_agent_visible_server_surface_does_not_name_the_benchmark(tmp_path):
-    """I2: the MCP server name and every tool description an agent is shown
-    (native tools keep their native text) carry no benchmark name."""
+async def test_agent_visible_server_surface_names_neither_benchmark_nor_evaluation(
+    tmp_path,
+):
+    """I2 and adapter review finding 2: the MCP server name and every tool
+    description an agent is shown carry no benchmark name and do not say the
+    agent is being evaluated (no parity or scripted harness, reference agent or
+    trial). Native tools otherwise keep their native text."""
     import re
 
     pattern = re.compile(r"tau[-_ ]?rec|τ", re.IGNORECASE)
+    evaluation = re.compile(
+        r"parity|harness|scripted|reference agent|\btrials?\b", re.IGNORECASE
+    )
     async with Client(server.build_server(session(tmp_path))) as client:
         tools = await client.list_tools()
         server_name = client.server_info.name
@@ -583,6 +592,21 @@ async def test_agent_visible_server_surface_does_not_name_the_benchmark(tmp_path
     for tool in tools:
         text = json.dumps([tool.name, tool.description, tool.input_schema])
         assert not pattern.search(text), tool.name
+        assert not evaluation.search(text), (tool.name, evaluation.findall(text))
+
+
+def test_agent_setup_keeps_native_tool_text_for_the_parity_agent(tmp_path):
+    """The parity agent rebuilds tau-Rec's own agent from get_agent_setup, so the
+    neutral wording on the MCP surface leaves the native definitions it gets
+    unchanged."""
+    s = session(tmp_path)
+
+    def descriptions(definitions):
+        return {d["function"]["name"]: d["function"]["description"] for d in definitions}
+
+    setup = descriptions(s.agent_setup()["tool_definitions"])
+    assert setup == descriptions(s.toolkit.tool_definitions())
+    assert "This ends the trial." in setup["recommend"]
 
 
 def test_trace_defaults_to_the_sidecar_only_path():
