@@ -151,6 +151,7 @@ dataset = "tiny-v2"
         )
 
     def test_standalone_separate_verifier(self):
+        (self.task.parent / "metric.py").write_text("raise RuntimeError()")
         (self.task / "task.toml").write_text(
             '[verifier]\nenvironment_mode = "separate"'
         )
@@ -167,8 +168,48 @@ dataset = "tiny-v2"
         )
         result = json.loads((self.root / "plan.json").read_text())
         self.assertEqual(result["ids"], ["case.1"])
+        self.assertEqual(result["files"], 6)
         self.assertEqual(result["comparison"], "pending")
         self.assertTrue((self.root / "selected/case.1/task.toml").is_file())
+
+        trial = self.root / "jobs" / "case.1__trial"
+        trial.mkdir(parents=True)
+        write_json(
+            trial / "result.json",
+            {
+                "task_id": {"path": "selected/case.1"},
+                "verifier_result": {"rewards": {"reward": 0}},
+            },
+        )
+        self.assertTrue(summarize(self.root, self.root / "jobs"))
+        self.assertIn(
+            "Reviewer decision pending", (self.root / "summary.md").read_text()
+        )
+        self.assertEqual(
+            json.loads((self.root / "scores.json").read_text())[0]["status"],
+            "needs review",
+        )
+        result["expected"] = 1
+        write_json(self.root / "plan.json", result)
+        self.assertFalse(summarize(self.root, self.root / "jobs"))
+        result["expected"] = 0
+        result["comparison"] = "different"
+        write_json(self.root / "plan.json", result)
+        self.assertFalse(summarize(self.root, self.root / "jobs"))
+
+    def test_legacy_generator(self):
+        self.spec.write_text('[project]\nrequires-python = ">=3.13"\n')
+        script = self.project / "run_adapter.py"
+        for flag in ("--task-dir", "--output-dir"):
+            script.write_text(f'parser.add_argument(\n    "{flag}",\n)\n')
+            config = settings(self.project)
+            self.assertEqual(config["python"], "3.13")
+            self.assertEqual(
+                config["generator"], ["python", "run_adapter.py", flag, "/tasks"]
+            )
+        script.write_text('"--task-dir",\n"--output-dir",\n')
+        with self.assertRaisesRegex(ValueError, "unique"):
+            settings(self.project)
 
     def test_unsupported_runtime(self):
         spec = self.task / "task.toml"

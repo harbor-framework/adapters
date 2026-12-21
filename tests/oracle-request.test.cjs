@@ -112,3 +112,7 @@ test("ambiguous, incomplete and unsafe paths start no trials", async () => {
     assert.deepEqual(f.outputs, {});
   }
 });
+
+test("angle brackets around a dataset PR are valid Markdown", () => {
+  assert.equal(linkedRevision("<" + url + "232>", ""), "pull/232");
+});

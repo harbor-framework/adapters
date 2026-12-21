@@ -98,11 +98,30 @@ def settings(project):
     if len(scripts) == 1:
         default = next(iter(scripts))
     command = options.get("command", default)
-    if not command or command not in scripts:
+    if not scripts and command is None:
+        # Older locked projects often expose a standalone generator.
+        runner = project / "run_adapter.py"
+        if not runner.is_file() or runner.is_symlink():
+            raise ValueError("No project script or run_adapter.py")
+        flags = set(
+            re.findall(
+                r"""^\s*["'](--output-dir|--task-dir)["']\s*,""",
+                runner.read_text(),
+                re.MULTILINE,
+            )
+        )
+        if len(flags) != 1:
+            raise ValueError("Cannot identify a unique output flag for run_adapter.py")
+        invocation = ["python", "run_adapter.py"]
+        output_flag = flags.pop()
+    elif command and command in scripts:
+        invocation = [command]
+        output_flag = "--output-dir"
+    else:
         raise ValueError("Select one project script in [tool.harbor.oracle].command")
     dataset = options.get("dataset", project.name)
     metric = options.get("metric", "reward")
-    for name in (project.name, command, dataset, metric):
+    for name in (project.name, invocation[0], dataset, metric):
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", name):
             raise ValueError("Invalid identifier in adapter settings")
     args = options.get("args", [])
@@ -119,7 +138,10 @@ def settings(project):
     ):
         raise ValueError("Expected a finite full-credit score")
     return {
-        "generator": [command, *args, "--output-dir", "/tasks"],
+        "python": "3.13"
+        if data.get("project", {}).get("requires-python") == ">=3.13"
+        else "3.12",
+        "generator": [*invocation, *args, output_flag, "/tasks"],
         "dataset_name": dataset,
         "upstream": upstream,
         "metric": metric,
@@ -157,7 +179,7 @@ def generate(project, tasks):
             f"{tasks.resolve()}:/tasks",
             "-w",
             "/tmp",
-            "ghcr.io/astral-sh/uv:python3.12-bookworm-slim",
+            f"ghcr.io/astral-sh/uv:python{config['python']}-bookworm-slim",
             "sh",
             "-ec",
             'cp -R /source project; cd project; exec uv run --frozen "$@"',
@@ -230,7 +252,8 @@ def plan(args):
     files.pop("dataset.toml", None)
     names = []
     for task in sorted(root.iterdir()):
-        if task.is_file() and task.name == "dataset.toml":
+        # Keep dataset-level files such as metric.py in the diff, outside the sample.
+        if task.is_file():
             continue
         if not task.is_dir() or not (task / "task.toml").is_file():
             raise ValueError("Expected a directory per generated task")
@@ -365,8 +388,32 @@ def summarize(out, job):
     expected = (
         run["expected"] if run["expected"] is not None else "unknown (review needed)"
     )
+    # Separate successful collection from an actual full-credit check.
+    complete = counts["full"] == len(rows) or (
+        run["expected"] is None and counts["needs review"] == len(rows)
+    )
+    ok = complete and run["comparison"] != "different"
+    pending = []
+    if not run["upstream"]:
+        pending.append("upstream revision")
+    if run["expected"] is None:
+        pending.append("expected score")
+    if run["comparison"] == "pending":
+        pending.append("dataset comparison")
+    if not ok:
+        verdict = "Check incomplete or results differ. Inspect the task table and diff."
+    elif pending:
+        verdict = "**Evidence collected. Reviewer decision pending** — " + ", ".join(
+            pending
+        )
+        print("::warning::Reviewer decision pending for " + ", ".join(pending))
+    else:
+        verdict = (
+            "All selected scores match the declared target and the full export matches."
+        )
     summary = [
         f"## {run['adapter']} · oracle · {run.get('scope', 'selection')}",
+        verdict,
         f"Adapter {run['sha']} · Declared upstream {run['upstream'] or 'unconfirmed'} · Dataset {run['dataset'] or 'pending'}",
         f"Comparison **{run['comparison']}** · {run['files']} files",
         " · ".join(f"{k} {v}" for k, v in run.get("differences", {}).items()),
@@ -379,11 +426,7 @@ def summarize(out, job):
         "Download oracle-evidence for the selection, file comparison when available, scores and trial logs.",
     ]
     (out / "summary.md").write_text("\n\n".join(filter(None, summary)) + "\n")
-    return (
-        counts["full"] == len(rows)
-        and run["comparison"] == "match"
-        and bool(run["upstream"])
-    )
+    return ok
 
 
 def main():

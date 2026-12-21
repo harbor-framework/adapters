@@ -29,6 +29,7 @@ jobs:
             await require('./.github/scripts/oracle-request.cjs').handle({ github, context, core })
 
   oracle:
+    name: Collect oracle evidence
     needs: request
     if: needs.request.outputs.sha != '' && github.run_attempt == 1
     runs-on: ubuntu-latest

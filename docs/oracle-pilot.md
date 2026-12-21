@@ -6,11 +6,11 @@ The reply links to the Actions run for the PR commit. If the adapter or dataset 
 
 ## How do I connect an adapter?
 
-For a standard adapter, CI runs `uv run --frozen <script> --output-dir /tasks` in a clean copy of its project. It uses the script named after the directory or the only entry in `[project.scripts]`. Commit the project's `uv.lock`. Generate one directory per task and keep run configs outside the export.
+You can collect scores without adding any CI settings to the adapter. For a standard adapter, CI runs `uv run --frozen <script> --output-dir /tasks` in a clean copy of its project. It uses the script named after the directory or the only entry in `[project.scripts]`. For locked projects without a console script, CI also recognizes a top-level `run_adapter.py` with a single `--output-dir` or `--task-dir` flag. Both paths need `uv.lock`. Generate one directory per task and keep run configs outside the export.
 
 Link one public [dataset PR](https://github.com/harbor-framework/harbor-datasets/pulls) or a dataset tree at a full commit SHA in the PR description or adapter README. CI compares the entire export with `datasets/<adapter>`, excluding the registry's top-level `dataset.toml`. Missing or conflicting links leave the comparison pending.
 
-In the adapter's `pyproject.toml`, declare the upstream commit the generator uses and the full-credit score from its rubric. For a binary task these two lines under the table heading are enough.
+For an optional automatic score check, use the adapter's `pyproject.toml` to declare the upstream commit the generator uses and the full-credit score from its rubric. For a binary task these two lines under the table heading are enough.
 
 ```toml
 [tool.harbor.oracle]
@@ -37,7 +37,7 @@ Here CI runs `uv run --frozen export-tasks generate --split test --output-dir /t
 - Compare the adapter and dataset commits with the PRs. Open `diff.json` in the `oracle-evidence` artifact to see missing, extra or changed files and task IDs.
 - Read the selected count and scores. CI runs the latest stable Harbor CLI on all tasks up to 500. For larger exports it samples 500 distinct IDs using the adapter commit as the seed. `plan.json` records the selection and command.
 - Open `tasks.md` or `scores.json` for individual results and logs. A reference answer that earns 1 out of 2 falls short. A timeout is unscored. A missing expectation needs review. A task that never started stays on the list.
-- The check passes only when the full export matches, the upstream revision is declared and every selected reference answer earns the expected score. A pending comparison or missing expectation keeps the check open even when trials return scores. Try one to five tasks yourself and follow up on any differences before parity.
+- A green job means CI collected the scores and found no mismatch in the checks it could perform. If the upstream revision, expected score or dataset is missing, CI flags the decision for a reviewer. You can review the raw scores against upstream without asking the author to add settings. A known score mismatch, a file diff, an unscored task or an incomplete run fails the job. Try one to five tasks yourself before parity.
 
 ## What can run here?
 

@@ -5,7 +5,7 @@ const dataset = "https://github.com/harbor-framework/harbor-datasets";
 function linkedRevision(readme, body) {
   const refs = new Set();
   for (const match of (readme + "\n" + body).matchAll(
-    /https:\/\/github\.com\/harbor-framework\/harbor-datasets\/(pull\/[1-9]\d*|tree\/[a-f0-9]{40})(?=[\s)#/?.,]|$)/g
+    /https:\/\/github\.com\/harbor-framework\/harbor-datasets\/(pull\/[1-9]\d*|tree\/[a-f0-9]{40})(?=[\s>)#/?.,]|$)/g
   )) refs.add(match[1]);
   return refs.size === 1 ? [...refs][0] : null;
 }
