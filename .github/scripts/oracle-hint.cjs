@@ -1,6 +1,7 @@
 // Work from public, commit-pinned text only. No model output enters another job.
 function evidence(files) {
   const result = { args: [], rubric: [] };
+  const rewardWrites = [];
   const declared = { args: [], rubric: [] };
   for (const [file, text] of Object.entries(files)) {
     const lines = text.split(/\r?\n/);
@@ -13,6 +14,7 @@ function evidence(files) {
       }
       if (!line || /token|secret|password|api.key|bearer|private.key|https?:\/\//i.test(line)) continue;
       const ref = { file, line: start, text: line.slice(0, 200) };
+      if (file.endsWith("test.sh") && /\/reward\.txt/.test(line)) rewardWrites.push(ref);
       if (file === "pyproject.toml") {
         if (line.startsWith("[")) inOracleTable = /^\[tool\.harbor\.oracle\]\s*(#.*)?$/.test(line);
         if (inOracleTable && /^(args|command)\s*=/.test(line)) declared.args.push(ref);
@@ -34,7 +36,7 @@ function evidence(files) {
     const seen = new Set();
     result[key] = result[key].filter(x => !seen.has(x.text) && seen.add(x.text)).slice(0, 12);
   }
-  return { ...result, declared };
+  return { ...result, declared, rewardWrites };
 }
 
 async function getEvidence(github, repository, sha, name) {
@@ -87,6 +89,40 @@ async function suggest(payload, env, request) {
   return selection;
 }
 
+// Read literal values from source lines. Never accept flags or scores from model text.
+function runOptions(refs, picked) {
+  const options = [];
+  const lines = picked.args?.length ? picked.args : refs.args;
+  const hasArgs = refs.declared?.args.some(x => /^args\s*=/.test(x.text));
+  // A language or surface example often exports only a subset. Leave those to the reviewer.
+  const splits = new Set();
+  if (!hasArgs) {
+    for (const {file, text} of lines) {
+      if (file !== "README.md" || !/--(?:output[-_]dir|task-dir|output-path)\b/.test(text) ||
+          /--(?:limit|task-ids?|ids|subset|categories|sample|num-tasks|language|surface)\b|\b(?:parity|smoke|pilot|lite)\b/i.test(text)) continue;
+      for (const match of text.matchAll(/(?:^|\s)--split[ =]([\w.-]+)(?=\s|$)/g)) splits.add(match[1]);
+    }
+  }
+  const [split] = splits;
+  if (splits.size === 1 && ["full", "all", "evaluation", "validation", "test"].includes(split)) {
+    options.push("split=" + split);
+  }
+
+  const writes = refs.rewardWrites ?? [];
+  const scores = writes.map(x => x.text.match(/^echo\s+["']?([01])(?:\.0+)?["']?\s*>\s*\/logs\/verifier\/reward\.txt$/)?.[1]);
+  if (!refs.declared?.rubric.length && new Set(writes.map(x => x.file)).size === 1 &&
+      scores.includes("0") && scores.includes("1") && !scores.includes(undefined)) {
+    options.push("expected=1");
+  } else if (!refs.declared?.rubric.length && !writes.length) {
+    const rows = picked.rubric?.length ? picked.rubric : refs.rubric;
+    const targets = new Set(rows.map(row => row.text.match(
+      /\bfull credit\s*(?:=|:|is)\s*([1-9]\d{0,5}(?:\.\d{1,8})?)(?:[.]?$|\s+points?\b)/i
+    )?.[1]).filter(Boolean));
+    if (targets.size === 1) options.push("expected=" + [...targets][0]);
+  }
+  return options;
+}
+
 async function recommend({github, core}, env = process.env, request = fetch) {
   const { ADAPTER: name, CHOICES: raw = "", HEAD_SHA: sha, GITHUB_REPOSITORY: repo } = env;
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(name) ||
@@ -118,6 +154,8 @@ async function recommend({github, core}, env = process.env, request = fetch) {
     const complete = key === "args" ? /^args\s*=/ : /^expected\s*=/;
     unresolved[key] = !explicit.some(row => complete.test(row.text)) && refs[key].length > 1 ? refs[key] : [];
   }
+  const defaults = runOptions(refs, {});
+  if (defaults.includes("expected=1") && refs.rewardWrites?.length) unresolved.rubric = [];
   let picked = {};
   if (enabled && (unresolved.args.length || unresolved.rubric.length || unresolved.options.length)) {
     try {
@@ -126,10 +164,20 @@ async function recommend({github, core}, env = process.env, request = fetch) {
       core.warning("Model suggestion unavailable. Review the source links manually.");
     }
   }
+  const settings = runOptions(refs, picked);
   for (const key of ["args","rubric"]) {
     const label = key === "args" ? "Generation arguments" : "Scoring evidence";
     const candidates = picked[key]?.length ? picked[key] : refs[key].slice(0, 3);
     const chosen = [...(refs.declared?.[key] ?? []).slice(0, 2), ...candidates];
+    if (key === "rubric" && settings.includes("expected=1")) {
+      const one = refs.rewardWrites?.find(x => /echo\s+["']?1/.test(x.text));
+      if (one && !chosen.includes(one)) chosen.push(one);
+    }
+    if (key === "args" && settings.some(x => x.startsWith("split="))) {
+      const split = settings.find(x => x.startsWith("split=")).slice(6);
+      const source = refs.args.find(row => row.text.replace("--split=", "--split ").includes("--split " + split));
+      if (source && !chosen.includes(source)) chosen.push(source);
+    }
     summary.addHeading(label + (picked[key]?.length ? " (includes AI suggestions)" : " (source candidates)"), 3);
     if (!chosen.length) summary.addRaw("Check manually. No supported evidence found.").addEOL();
     for (const item of chosen) {
@@ -139,14 +187,22 @@ async function recommend({github, core}, env = process.env, request = fetch) {
       summary.addCodeBlock(item.text.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;"));
     }
   }
-  const choice = options.length === 1 ? options[0].id : picked.dataset;
-  if (choice) {
-    summary.addRaw(picked.dataset ? "AI suggestion. Verify the dataset revision." : "One candidate remains. Check its scope.");
+  const choice = /^[1-9]\d{0,8}$/.test(env.DATASET_NUMBER) ? Number(env.DATASET_NUMBER) :
+    options.length === 1 ? options[0].id : picked.dataset;
+  if (raw && !choice) summary.addRaw("Select the dataset PR manually before comparing the exports.").addEOL();
+  if (picked.dataset) summary.addRaw("Verify the suggested dataset PR.").addEOL();
+  if (sources) {
+    summary.addHeading("Review before running", 3);
+    summary.addRaw("Confirm the task set and the maximum score against upstream. Edit the command before posting it on the PR.").addEOL();
+    if (!settings.some(x => x.startsWith("expected=")) && !refs.declared?.rubric.some(x => /^expected\s*=/.test(x.text))) {
+      summary.addRaw("Add expected=NUMBER if all tasks share a known full-credit score.").addEOL();
+    }
+    summary.addCodeBlock(["/check-adapter-oracle", choice && "dataset=" + choice,
+      "sha=" + sha, ...settings].filter(Boolean).join(" "));
+  } else if (choice) {
     summary.addCodeBlock("/check-adapter-oracle dataset=" + choice);
-  } else if (raw) {
-    summary.addRaw("Verify the scope and select the dataset PR manually.");
   }
   await summary.write();
 }
 
-module.exports = { evidence, recommend };
+module.exports = { evidence, recommend, runOptions };

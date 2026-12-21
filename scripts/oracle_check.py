@@ -99,6 +99,28 @@ def standalone(project):
             raise ValueError("Standalone generator needs a dependency environment")
 
 
+def review_options():
+    """Only explicit reviewer inputs may fill in missing run settings."""
+    values = json.loads(os.environ.get("REVIEW_OPTIONS", "{}"))
+    if not isinstance(values, dict) or values.keys() - {
+        "split",
+        "language",
+        "surface",
+        "metric",
+        "expected",
+    }:
+        raise ValueError("Unknown reviewer option")
+    for key, value in values.items():
+        if key == "expected":
+            if type(value) not in (float, int) or not 0 < value < 1_000_000:
+                raise ValueError("Invalid expected score")
+        elif not isinstance(value, str) or not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", value
+        ):
+            raise ValueError(f"Invalid reviewer option: {key}")
+    return values
+
+
 def settings(project):
     """Read data only. Never import an adapter in the runner process."""
     spec = project / "pyproject.toml"
@@ -158,7 +180,11 @@ def settings(project):
     else:
         raise ValueError("Select one project script in [tool.harbor.oracle].command")
     dataset = options.get("dataset", project.name)
-    metric = options.get("metric", "reward")
+    reviewed = review_options()
+    for key in ("metric", "expected"):
+        if key in reviewed and key in options and reviewed[key] != options[key]:
+            raise ValueError(f"Reviewer and adapter disagree on {key}")
+    metric = reviewed.get("metric", options.get("metric", "reward"))
     for name in (project.name, invocation[0], dataset, metric):
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", name):
             raise ValueError("Invalid identifier in adapter settings")
@@ -167,15 +193,24 @@ def settings(project):
         isinstance(a, str) and "\0" not in a for a in args
     ):
         raise ValueError("Expected a list of generator arguments")
+    for key in ("split", "language", "surface"):
+        if key in reviewed:
+            flag = f"--{key}"
+            if any(arg.split("=", 1)[0] == flag for arg in args):
+                raise ValueError(f"Generator already specifies {flag}")
+            args.extend([flag, reviewed[key]])
     upstream = options.get("upstream")
     if upstream is not None and not re.fullmatch("[a-f0-9]{40}", upstream):
         raise ValueError("Provide a full upstream commit")
-    expected = options.get("expected")
+    expected = reviewed.get("expected", options.get("expected"))
     if expected is not None and (
-        type(expected) not in (int, float) or not math.isfinite(expected)
+        type(expected) not in (int, float)
+        or not math.isfinite(expected)
+        or expected <= 0
     ):
-        raise ValueError("Expected a finite full-credit score")
+        raise ValueError("The pilot requires a positive full-credit score")
     return {
+        "reviewed": reviewed,
         "dependencies": environment,
         "python": "3.13"
         if data.get("project", {}).get("requires-python") == ">=3.13"
@@ -429,6 +464,25 @@ def run_controls(out, selected, jobs):
             print(f"{probe} control exited with status {result.returncode}", flush=True)
 
 
+def copy_logs(trial, target):
+    target.mkdir(parents=True, exist_ok=True)
+    for name in (
+        "trial.log",
+        "exception.txt",
+        "verifier/test-stdout.txt",
+        "verifier/reward.txt",
+        "verifier/reward.json",
+        "verifier/structured_output.json",
+    ):
+        src = trial / name
+        if (
+            src.is_file()
+            and not src.is_symlink()
+            and src.resolve().is_relative_to(trial.resolve())
+        ):
+            shutil.copyfile(src, target / src.name)
+
+
 def control_report(out, jobs, run, rows):
     manifest = out / "controls.json"
     if not manifest.is_file():
@@ -446,6 +500,7 @@ def control_report(out, jobs, run, rows):
             and not paths[0].is_symlink()
             and not paths[0].parent.is_symlink()
         ):
+            copy_logs(paths[0].parent, out / "controls" / probe)
             try:
                 trial = json.loads(paths[0].read_text())
                 if Path(trial["task_id"]["path"]).name == name:
@@ -528,22 +583,7 @@ def summarize(out, job, controls=False):
             )
         seen.add(task)
         target = out / "trials" / trial.name
-        target.mkdir(parents=True, exist_ok=True)
-        for name in (
-            "trial.log",
-            "exception.txt",
-            "verifier/test-stdout.txt",
-            "verifier/reward.txt",
-            "verifier/reward.json",
-            "verifier/structured_output.json",
-        ):
-            src = trial / name
-            if (
-                src.is_file()
-                and not src.is_symlink()
-                and src.resolve().is_relative_to(trial.resolve())
-            ):
-                shutil.copyfile(src, target / src.name)
+        copy_logs(trial, target)
         rows[task].update(
             status=status,
             observed=score,
@@ -606,6 +646,9 @@ def summarize(out, job, controls=False):
         f"## {run['adapter']} · oracle · {run.get('scope', 'selection')}",
         verdict,
         control_summary,
+        f"Reviewer settings: `{json.dumps(run['reviewed'], sort_keys=True)}`"
+        if run.get("reviewed")
+        else "",
         f"Adapter {run['sha']} · Declared upstream {run['upstream'] or 'unconfirmed'} · Dataset {run['dataset'] or 'pending'}",
         f"Comparison **{run['comparison']}** · {run['files']} files",
         " · ".join(f"{k} {v}" for k, v in run.get("differences", {}).items()),

@@ -163,6 +163,8 @@ class ProjectTests(unittest.TestCase):
         name = self.task.name
         trial = self.root / "jobs/empty/result"
         trial.mkdir(parents=True)
+        (trial / "exception.txt").write_text("build failed")
+        (trial / "trial.log").symlink_to(self.spec)
         settings = {"expected": None, "metric": "reward"}
         ref = {name: {"observed": 1}}
         for score, code, label in [
@@ -186,6 +188,41 @@ class ProjectTests(unittest.TestCase):
             ok, summary = control_report(self.root, self.root / "jobs", settings, ref)
             self.assertEqual(ok, label == "zero credit")
             self.assertIn(label, summary)
+        copied = self.root / "controls/empty"
+        self.assertEqual((copied / "exception.txt").read_text(), "build failed")
+        self.assertFalse((copied / "trial.log").exists())
+
+    def test_reviewer_options_reach_generation_and_scoring(self):
+        options = {"split": "evaluation", "metric": "points", "expected": 2}
+        with patch.dict(os.environ, REVIEW_OPTIONS=json.dumps(options)):
+            config = settings(self.project)
+        self.assertEqual(
+            config["generator"],
+            ["make-tasks", "--split", "evaluation", "--output-dir", "/tasks"],
+        )
+        self.assertEqual(config["reviewed"], options)
+        data = {"verifier_result": {"rewards": {"points": 1, "reward": 1}}}
+        self.assertEqual(
+            evaluate(data, config["expected"], config["metric"])[0], "short"
+        )
+
+    def test_reviewer_options_cannot_override_the_project_or_inject_flags(self):
+        self.spec.write_text(
+            self.spec.read_text()
+            + '[tool.harbor.oracle]\nargs=["--split=train"]\nexpected=2\n'
+        )
+        for options in [
+            {"expected": 1},
+            {"split": "test"},
+            {"language": "--bad"},
+            {"command": "other"},
+            {"expected": True},
+        ]:
+            with (
+                patch.dict(os.environ, REVIEW_OPTIONS=json.dumps(options)),
+                self.assertRaises(ValueError),
+            ):
+                settings(self.project)
 
     def test_defaults_do_not_infer_a_pass(self):
         config = settings(self.project)

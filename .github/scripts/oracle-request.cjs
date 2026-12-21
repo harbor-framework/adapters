@@ -1,5 +1,21 @@
 // Only this job has write access. It never checks out the contributor's code.
-const command = /^\/check-adapter-oracle(?: dataset=([1-9]\d{0,8}))?(?: resolve=([a-f0-9]{40}))?$/;
+// A bare comment only asks for a plan. Execution always names the reviewed commit.
+const command = /^\/check-adapter-oracle(?: dataset=([1-9]\d{0,8}))?(?: (sha|resolve)=([a-f0-9]{40})((?: [a-z]+=[A-Za-z0-9_.-]{1,64})*))?$/;
+
+function parseOptions(input) {
+  const settings = {};
+  for (const part of input.trim().split(" ").filter(Boolean)) {
+    const [key, value] = part.split("=");
+    if (Object.hasOwn(settings, key)) return null;
+    if (key === "expected" && /^\d{1,6}(?:\.\d{1,8})?$/.test(value) && Number(value) > 0) {
+      settings.expected = Number(value);
+    } else if (["split", "language", "surface", "metric"].includes(key) &&
+        /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(value)) {
+      settings[key] = value;
+    } else return null;
+  }
+  return settings;
+}
 const dataset = "https://github.com/harbor-framework/harbor-datasets";
 
 function references(text) {
@@ -47,8 +63,12 @@ async function handle({ github, context, core }) {
   }
   const sha = pr.head.sha;
   if (!/^[0-9a-f]{40}$/.test(sha)) throw Error("Missing PR commit");
-  if (match[2] && (match[2] !== sha || process.env.ALLOW_RESOLUTION !== "true")) {
-    return reply("Dependency resolution is disabled or the requested commit is stale. No trials started.");
+  const [, datasetNumber, mode, pin, input = ""] = match;
+  const settings = parseOptions(input);
+  if (!settings) return reply("Use split, language, surface, metric or a positive expected score once each. No trials started.");
+  if (pin && pin !== sha) return reply("The PR changed. Check the new commit before running it.");
+  if (mode === "resolve" && process.env.ALLOW_RESOLUTION !== "true") {
+    return reply("Dependency resolution is disabled. No trials started.");
   }
   async function read(file) {
     try {
@@ -61,7 +81,7 @@ async function handle({ github, context, core }) {
       return "";
     }
   }
-  let choices = match[1] ? ["pull/" + match[1]] : [];
+  let choices = datasetNumber ? ["pull/" + datasetNumber] : [];
   if (!choices.length) {
     const readme = await read("README.md");
     const body = pr.body || "";
@@ -95,14 +115,17 @@ async function handle({ github, context, core }) {
     }
   }
   const current = await pulls.get(params);
-  if (current.data.head.sha !== sha || current.data.state !== "open") {
+  if (current.data.head.sha !== sha || current.data.state !== "open" ||
+      current.data.base.ref !== context.payload.repository.default_branch) {
     throw Error("PR changed. Request a new check on the current revision.");
   }
   if (multiple && revision) core.setOutput("baseline", "true");
   if (multiple && !revision) {
     core.setOutput("choices", choices.map(c => c.split("/")[1]).join(","));
   }
-  if (match[2]) core.setOutput("resolve", sha);
+  if (mode === "resolve") core.setOutput("resolve", sha);
+  if (pin) core.setOutput("approved", JSON.stringify(settings));
+  if (datasetNumber) core.setOutput("datasetNumber", datasetNumber);
   core.setOutput("name", name);
   core.setOutput("sha", sha);
   core.setOutput("dataset", revision);
@@ -110,7 +133,9 @@ async function handle({ github, context, core }) {
   const label = multiple ? "Registry baseline (please confirm the revision)" : "Dataset";
   const status = revision ? "[" + label + "](" + dataset + "/tree/" + revision + ")" :
     "Dataset comparison pending. A reviewer can select a PR with `/check-adapter-oracle dataset=NUMBER`.";
-  await reply(`[${name} oracle run](` + run + ") for " + sha + ". " + status);
+  const labelRun = pin ? "oracle run" : "review plan";
+  const next = pin ? "" : " No contributor code will run. Check the linked settings before posting the run command.";
+  await reply(`[${name} ${labelRun}](` + run + ") for " + sha + ". " + status + next);
 }
 
 module.exports = { handle, candidates };

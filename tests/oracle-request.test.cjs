@@ -251,3 +251,62 @@ test("extract first and only ask about ambiguous evidence from the pinned source
     if (mode==="pick") assert.doesNotMatch(summary,/--limit 2|reward = 0/);
   }
 });
+
+test("the plan only becomes executable after a writer confirms the exact commit", async () => {
+  const plan = fixture();
+  await handle(plan);
+  assert.equal(plan.outputs.approved, undefined);
+  assert.match(plan.posted[0], /review plan/);
+  for (const suffix of ["split=evaluation expected=1", ""]) {
+    const f = fixture();
+    f.context.payload.comment.body += (" sha=" + sha + " " + suffix).trimEnd();
+    await handle(f);
+    assert.deepEqual(JSON.parse(f.outputs.approved), suffix ? {split:"evaluation",expected:1} : {});
+  }
+  for (const extra of [" sha=" + "b".repeat(40), " expected=1", " sha=" + sha + " expected=0",
+    " sha=" + sha + " split=all split=train", " sha=" + sha + " command=other",
+    " sha=" + sha + " split=--other", " sha=" + sha + " language=../path"]) {
+    const f = fixture();
+    f.context.payload.comment.body += extra;
+    await handle(f);
+    assert.equal(f.outputs.approved, undefined);
+  }
+});
+
+test("draft commands use only literal, bounded options from the cited sources", () => {
+  const {evidence,runOptions} = require("../.github/scripts/oracle-hint.cjs");
+  const files = {
+    "README.md":"uv run demo generate --output-dir tasks --split evaluation",
+    "tests/test.sh":"echo 0 > /logs/verifier/reward.txt\necho 1 > /logs/verifier/reward.txt"
+  };
+  assert.deepEqual(runOptions(evidence(files), {}), ["split=evaluation","expected=1"]);
+  for (const arg of ["--split lite", "--split parity", "--split test --limit 3", "--language go"]) {
+    assert.deepEqual(runOptions(evidence({"README.md":"demo --output-dir x " + arg}), {}), []);
+  }
+  const refs = evidence({"README.md":files["README.md"] + "\ndemo --output-dir t --split test\nFull credit is 2 points."});
+  assert.deepEqual(runOptions(refs,{}),["expected=2"]);
+  assert.deepEqual(runOptions(refs,{args:[refs.args[1]]}),["split=test","expected=2"]);
+  assert.deepEqual(runOptions(evidence({...files,"tests/test.sh":files["tests/test.sh"]+"\necho 0.5 > /logs/verifier/reward.txt"}),{}),["split=evaluation"]);
+});
+
+test("a plan for Index produces a command the same repository accepts", async () => {
+  const f = fixture();
+  const commands = [];
+  f.context.repo.owner = "harbor-index";
+  f.core.summary = {
+    addHeading(){return this;}, addLink(){return this;}, addEOL(){return this;},
+    addRaw(){return this;}, addCodeBlock(x){commands.push(x);return this;}, async write(){}
+  };
+  f.github.rest.git = {
+    getTree:async p => {
+      assert.equal(p.owner,"harbor-index");
+      return {data:{tree:[{type:"blob",path:"src/tiny-demo/README.md",size:100,sha:"file"}]}};
+    },
+    getBlob:async () => ({data:{content:Buffer.from("demo --output-dir tasks --split test\nFull credit is 2 points.").toString("base64")}})
+  };
+  await recommend(f,{ADAPTER:"tiny-demo",HEAD_SHA:sha,GITHUB_REPOSITORY:"harbor-index/adapters",DATASET_NUMBER:"123"});
+  f.context.payload.comment.body = commands.at(-1);
+  await handle(f);
+  assert.equal(f.outputs.datasetNumber,"123");
+  assert.deepEqual(JSON.parse(f.outputs.approved),{split:"test",expected:2});
+});

@@ -7,13 +7,15 @@ permissions: {}
 
 jobs:
   request:
-    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/check-adapter-oracle')
+    if: github.event.issue.pull_request && !github.event.repository.private && startsWith(github.event.comment.body, '/check-adapter-oracle')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: write
     outputs:
+      approved: ${{ steps.request.outputs.approved }}
+      datasetNumber: ${{ steps.request.outputs.datasetNumber }}
       resolve: ${{ steps.request.outputs.resolve }}
       name: ${{ steps.request.outputs.name }}
       sha: ${{ steps.request.outputs.sha }}
@@ -36,7 +38,7 @@ jobs:
   suggest:
     name: Find generation arguments and scoring rules
     needs: request
-    if: needs.request.outputs.sha != '' && github.run_attempt == 1 && !github.event.repository.private
+    if: needs.request.outputs.sha != '' && github.run_attempt == 1 && needs.request.outputs.approved == ''
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -51,6 +53,7 @@ jobs:
         env:
           HEAD_SHA: ${{ needs.request.outputs.sha }}
           ADAPTER: ${{ needs.request.outputs.name }}
+          DATASET_NUMBER: ${{ needs.request.outputs.datasetNumber }}
           CHOICES: ${{ needs.request.outputs.choices }}
           ORACLE_HINT_MODEL: ${{ vars.ORACLE_HINT_MODEL }}
           ORACLE_HINT_KEY: ${{ vars.ORACLE_HINT_ENABLED == 'true' && secrets.ORACLE_HINT_KEY || '' }}
@@ -61,11 +64,12 @@ jobs:
   oracle:
     name: Collect oracle evidence
     needs: request
-    if: needs.request.outputs.sha != '' && github.run_attempt == 1
+    if: needs.request.outputs.approved != '' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 135
     permissions: {}
     env:
+      REVIEW_OPTIONS: ${{ needs.request.outputs.approved }}
       APPROVED_RESOLUTION: ${{ needs.request.outputs.resolve }}
       ADAPTER: ${{ needs.request.outputs.name }}
       HEAD_SHA: ${{ needs.request.outputs.sha }}
@@ -96,7 +100,7 @@ jobs:
         shell: bash
         timeout-minutes: 15
         run: |
-          env -i HOME="$HOME" PATH="$PATH" HEAD_SHA="$HEAD_SHA" APPROVED_RESOLUTION="$APPROVED_RESOLUTION" \
+          env -i HOME="$HOME" PATH="$PATH" REVIEW_OPTIONS="$REVIEW_OPTIONS" HEAD_SHA="$HEAD_SHA" APPROVED_RESOLUTION="$APPROVED_RESOLUTION" \
             python scripts/oracle_check.py --out evidence generate \
             --project "source/src/$ADAPTER" --tasks generated 2>&1 | sed 's/^/generate | /'
       - name: Check the runtime, compare files and record the selection
