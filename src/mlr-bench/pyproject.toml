@@ -1,0 +1,36 @@
+[project]
+name = "harbor-mlr-bench-adapter"
+version = "0.1.0"
+description = "Harbor adapter for MLR-Bench: open-ended ML research benchmark"
+readme = "README.md"
+authors = [
+    { name = "Achintya P", email = "apaninga@berkeley.edu" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "datasets>=4.8.5",
+    "litellm==1.104.1",
+    "openai>=1.0.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+# Needed only for the custom MlrBenchAgent (Harbor-side parity runs).
+harbor = ["harbor==0.28.0"]
+
+[project.scripts]
+mlr-bench = "mlr_bench.main:main"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/mlr_bench", "/oracle_papers", "/parity_subset.txt"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mlr_bench"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"oracle_papers" = "mlr_bench/oracle_papers"
+"parity_subset.txt" = "mlr_bench/parity_subset.txt"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
