@@ -9,13 +9,19 @@
         "split": "train",
         "size": 7473,
         "harness": "llm",
-        "adaptable": true
+        "adaptable": true,
+        "supported_agents": [
+          "None"
+        ]
       },
       {
         "split": "test",
         "size": 1319,
         "harness": "llm",
-        "adaptable": true
+        "adaptable": true,
+        "supported_agents": [
+          "None"
+        ]
       }
     ],
     "harbor_adapter": [
@@ -31,9 +37,11 @@
         "parity_matching_agents": [
           "gsm8k-paired-chat@0.1.0+gpt-4.1-mini-2025-04-14"
         ],
-        "parity_unmatching_agents": [],
+        "parity_unmatching_agents": [
+          "None"
+        ],
         "parity_costs": "$0.1935264",
-        "notes": "Three paired rounds. Estimated list price for returned responses only at $0.40, $0.10 and $1.60 per million input, cached input and output tokens. Registry pending."
+        "notes": "Three paired rounds on 132 of 1,319 test tasks (10.01%). The sampling rate uses all 8,792 adapted tasks (1.50%). Estimated list price for returned responses only at $0.40, $0.10 and $1.60 per million input, cached input and output tokens. Registry pending."
       }
     ]
   }

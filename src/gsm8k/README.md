@@ -20,10 +20,6 @@ GSM8K is a set of English grade-school math problems. The source contains 7,473 
 
 Each task includes `task.toml`, `instruction.md`, `environment/Dockerfile`, `solution/solve.sh`, and `tests/`. The dataset directory includes `dataset.toml` and a source manifest.
 
-## Installation / Prerequisites
-
-Install `uv`, Python 3.12, and a functioning Docker or Podman backend. Harbor 0.30 requires an engine kernel with `CONFIG_NFT_FIB_INET` for the offline verifier. The adapter requires Harbor >=0.27.0. The lockfile selects 0.30.0. Run `uv run pytest` from the adapter directory.
-
 ## Usage
 
 From this adapter directory, run:
@@ -51,7 +47,7 @@ Both sides independently sampled one response per question at temperature 0 with
 | --- | --- | --- | ---: | ---: | --- | --- |
 | Paired chat with native answer replay | `gpt-4.1-mini-2025-04-14` | Accuracy (%) | 3 | 132 per round | 90.66 ± 0.67 | 90.91 ± 0.44 |
 
-We report the mean and sample SEM across rounds. The earlier single run over all 1,319 test items is historical and excluded from the three rounds.
+The panel covers 132 of 1,319 test tasks (10.01%). The metadata uses all 8,792 adapted tasks as its denominator (1.50%). We report the mean and sample SEM across rounds. The earlier single run over all 1,319 test items is historical and excluded from the three rounds.
 The [experiment record](parity_experiment.json) contains the run percentages. The [evidence index](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/389) links the [public score records](https://huggingface.co/datasets/steinwang/harbor-parity-gsm8k-mmlu-public/tree/6493b3ae65c266b7aa580ca314ba307570b3ca20/adapters/gsm8k) and their SHA-256 manifest. See [offline verification](REPRODUCE.md) for the scope of the redactions.
 
 The paired runs used `fae3f45`. Compared with `bf29fd8`, the task files differ only in resource settings and pre-grading cleanup. The question, answer, image, solution and grading code are unchanged. A separate mini-swe-agent CLI trial on the updated Debian task wrote `/app/output/answer.txt` and ran the isolated offline verifier. CLI trials are excluded from paired scores.
@@ -66,7 +62,13 @@ Use `--split parity` on both `gsm8k` and `python -m gsm8k.parity` to select the 
 
 ## Notes & Caveats
 
+On Harbor 0.30.0, all 1,319 test tasks scored 1 with Oracle and 0 with NOP. [Registry PR #393](https://github.com/harbor-framework/harbor-datasets/pull/393) tracks the train split separately. The paired comparison uses host-side answer extraction and native replay. It does not measure live tool use.
+
 The Harbor prompt asks for a single number in `/app/output/answer.txt`. The verifier uses exact matching after stripping surrounding whitespace and valid thousands separators. The original completion extractor accepts answers embedded in additional text.
+
+## Installation / Prerequisites
+
+Install `uv`, Python 3.12, and a functioning Docker or Podman backend. Harbor 0.30 requires an engine kernel with `CONFIG_NFT_FIB_INET` for the offline verifier. The adapter requires Harbor >=0.27.0. The lockfile selects 0.30.0. Run `uv run pytest` from the adapter directory.
 
 ## Troubleshooting
 
