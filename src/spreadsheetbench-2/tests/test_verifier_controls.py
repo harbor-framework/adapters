@@ -157,6 +157,38 @@ class VisualSubmissionBoundaryTests(unittest.TestCase):
             self.assertEqual(reward, 0.0)
             self.assertEqual(details["reason"], "Invalid XLSX drawing relationships")
 
+    def test_encrypted_zip_entry_scores_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "answer.xlsx"
+            with zipfile.ZipFile(p, "w") as zf:
+                zf.writestr("_rels/.rels", b"<Relationships/>")
+            # Set general purpose bit 0 (encrypted) in both local and central directory headers.
+            raw = bytearray(p.read_bytes())
+            raw[6] |= 0x01
+            cd_offset = raw.index(b"PK\x01\x02")
+            raw[cd_offset + 8] |= 0x01
+            p.write_bytes(bytes(raw))
+            reward, details = self.visual.evaluate({"id": "95"}, p, Path(tmp), lambda *a: None)
+            self.assertEqual(reward, 0.0)
+            self.assertEqual(details["reason"], "Invalid XLSX drawing relationships")
+
+    def test_unsupported_zip_compression_method_scores_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "answer.xlsx"
+            with zipfile.ZipFile(p, "w") as zf:
+                zf.writestr("_rels/.rels", b"<Relationships/>")
+            # Mark compression method as 9 (Deflate64, unsupported by Python zipfile -> NotImplementedError).
+            raw = bytearray(p.read_bytes())
+            raw[8] = 9
+            raw[9] = 0
+            cd_offset = raw.index(b"PK\x01\x02")
+            raw[cd_offset + 10] = 9
+            raw[cd_offset + 11] = 0
+            p.write_bytes(bytes(raw))
+            reward, details = self.visual.evaluate({"id": "95"}, p, Path(tmp), lambda *a: None)
+            self.assertEqual(reward, 0.0)
+            self.assertEqual(details["reason"], "Invalid XLSX drawing relationships")
+
     def test_visual_unopenable_workbook_exit_65_scores_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "answer.xlsx"
@@ -319,6 +351,112 @@ class GradeSymlinkAndTemplatePolicyTests(unittest.TestCase):
         self.assertEqual(cfg["verifier"]["environment_mode"], "separate")
         self.assertEqual(cfg["verifier"]["network_mode"], "no-network")
         self.assertNotIn("network_mode", cfg["environment"])
+
+
+class OfficeNonSpreadsheetTests(unittest.TestCase):
+    def test_non_spreadsheet_document_raises_document_open_error_and_closes(self):
+        # Provide minimal uno stubs so office.py can be unit-tested on the host without UNO.
+        class _UnoException(Exception):
+            pass
+
+        class _NoConnectException(Exception):
+            pass
+
+        class _PropertyValue:
+            def __init__(self, name, handle, value, state):
+                self.Name = name
+                self.Value = value
+
+        closed = {"flag": False}
+
+        class _FakeWriterDoc:
+            def supportsService(self, service):
+                return service == "com.sun.star.text.TextDocument"
+
+            def close(self, deliver_ownership):
+                closed["flag"] = bool(deliver_ownership)
+
+        class _FakeDesktop:
+            def loadComponentFromURL(self, *args):
+                return _FakeWriterDoc()
+
+        class _FakeResolver:
+            def resolve(self, _):
+                ctx = types.SimpleNamespace()
+                ctx.ServiceManager = types.SimpleNamespace(
+                    createInstanceWithContext=lambda name, c: _FakeDesktop()
+                )
+                return ctx
+
+        class _FakeLocal:
+            ServiceManager = types.SimpleNamespace(
+                createInstanceWithContext=lambda name, c: _FakeResolver()
+            )
+
+        class _FakeProc:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def poll(self):
+                return None
+
+            def terminate(self):
+                pass
+
+            def wait(self, timeout=None):
+                return 0
+
+            def kill(self):
+                pass
+
+        saved = {}
+        fake_modules = {
+            "uno": types.SimpleNamespace(
+                getComponentContext=lambda: _FakeLocal(),
+                systemPathToFileUrl=lambda s: f"file://{s}",
+            ),
+            "com": types.ModuleType("com"),
+            "com.sun": types.ModuleType("com.sun"),
+            "com.sun.star": types.ModuleType("com.sun.star"),
+            "com.sun.star.beans": types.SimpleNamespace(PropertyValue=_PropertyValue),
+            "com.sun.star.connection": types.SimpleNamespace(
+                NoConnectException=_NoConnectException
+            ),
+            "com.sun.star.document": types.ModuleType("com.sun.star.document"),
+            "com.sun.star.document.MacroExecMode": types.SimpleNamespace(NEVER_EXECUTE=0),
+            "com.sun.star.document.UpdateDocMode": types.SimpleNamespace(NO_UPDATE=0),
+            "com.sun.star.uno": types.SimpleNamespace(Exception=_UnoException),
+        }
+        for name, mod in fake_modules.items():
+            saved[name] = sys.modules.get(name)
+            sys.modules[name] = mod
+
+        try:
+            office_mod = _load_module(
+                "ssb2_office_under_test", TEMPLATE_DIR / "environment" / "office.py"
+            )
+            orig_popen = office_mod.subprocess.Popen
+            office_mod.subprocess.Popen = lambda *a, **kw: _FakeProc()
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    src = Path(tmp) / "answer.xlsx"
+                    dst = Path(tmp) / "out.xlsx"
+                    src.write_bytes(b"fake docx/odt bytes")
+                    with self.assertRaises(office_mod.DocumentOpenError):
+                        office_mod.process("recalc", src, dst)
+                    self.assertTrue(closed["flag"])
+                    self.assertEqual(office_mod.EXIT_CANNOT_OPEN, 65)
+            finally:
+                office_mod.subprocess.Popen = orig_popen
+        finally:
+            for name, prev in saved.items():
+                if prev is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = prev
 
 
 if __name__ == "__main__":

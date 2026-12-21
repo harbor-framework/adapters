@@ -98,6 +98,10 @@ def process(operation, source, destination):
                 if doc is None:
                     raise DocumentOpenError(f"LibreOffice could not open {source}")
                 try:
+                    if not doc.supportsService("com.sun.star.sheet.SpreadsheetDocument"):
+                        raise DocumentOpenError(
+                            f"LibreOffice did not open {source} as a spreadsheet"
+                        )
                     doc.IsIterationEnabled = True
                     doc.IterationCount = 100
                     doc.IterationEpsilon = 0.0001
