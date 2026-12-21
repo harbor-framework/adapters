@@ -130,6 +130,23 @@ For a self-review, ask your coding agent to follow
 [review-adapter](skills/review-adapter/SKILL.md). This local entry loads the full
 review guide from the same automation commit as CI, so it needs access to GitHub.
 
+## Licensing
+
+This repository follows the [REUSE specification](https://reuse.software/) for
+machine-readable copyright and licensing information.
+
+- Project license: [Apache-2.0](LICENSE). Full license texts live in `LICENSES/`.
+- Per-file declarations: `REUSE.toml`. A catch-all block covers the whole tree with
+  Apache-2.0. Targeted blocks after it record third-party code and data copied into the
+  repository, with the license and copyright holders that the upstream project states.
+- Verification: `uvx --from reuse reuse lint` (also run in CI by `.github/workflows/reuse.yml`).
+
+New files need no per-file SPDX header; the catch-all block covers them. When an adapter
+copies or ports upstream code, prompts or data, keep the upstream LICENSE and headers in
+place and add a targeted block to `REUSE.toml` naming the upstream license and copyright
+holders. Check that license before copying: non-commercial (`-NC`) and share-alike (`-SA`)
+terms carry over to the copied material and cannot be relabeled as Apache-2.0.
+
 ## Citation
 
 If you use **Harbor adapters** in academic work, please cite the paper:
