@@ -80,7 +80,7 @@ def load_game_metadata(game_id: str, dataset_root: Path | None = None, dataset_c
     module = game_id.split("-")[0]
     cached_game_dir = Path(dataset_cache_dir) / HF_REVISION / "environment_files" / module
 
-    if dataset_root is None and cached_game_dir.is_dir():
+    if dataset_root is None and any(cached_game_dir.glob("*/metadata.json")):
         game_dir = cached_game_dir
     else:
         game_dir = resolve_dataset_root(dataset_root, dataset_cache_dir) / "environment_files" / module

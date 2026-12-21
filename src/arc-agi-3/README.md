@@ -169,7 +169,7 @@ PYTHONPATH=src/arc-agi-3 uv run -p 3.13 --no-project \
 
 The `parity` extra installs Harbor and the agent's other dependencies. `--agent-timeout-multiplier 1.25` keeps Harbor's timeout as a backstop behind upstream's own 4-hour limit. Each run reports the mean reward over the 25 games, so multiply by 100 to compare with upstream's 0–100 RHAE.
 
-A game that crashes mid-play is graded on the progress it made. But, a trial that fails before its first action (e.g., a missing API key or a wrong config ID) also gets a reward of 0, even though the game never started. The trial must be rerun instead of counted (these trials show an exception and an empty `/app/actions.jsonl` artifact).
+A game that crashes mid-play is graded on the progress it made. But, a trial that fails before its first action (e.g., a missing API key or a wrong config ID, or a rejected first model call) also gets a reward of 0, even though the game never started. The trial must be rerun instead of counted (these trials show up as exceptions, with an empty `/app/actions.jsonl` artifact).
 
 **Links**:
 - Original benchmark: [arcprize/ARC-AGI](https://github.com/arcprize/ARC-AGI), [arcprize/arc-agi-3-benchmarking](https://github.com/arcprize/arc-agi-3-benchmarking)

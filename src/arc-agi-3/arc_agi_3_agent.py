@@ -140,6 +140,7 @@ class ArcAgi3Agent(BaseAgent):
 
         agent.MAX_RUNTIME_SECONDS = AGENT_TIMEOUT_SEC
         error = None
+        failed_before_first_action = None
 
         try:
             await asyncio.to_thread(agent.main)
@@ -151,6 +152,9 @@ class ArcAgi3Agent(BaseAgent):
             logger.exception(f"{agent.game_id}: upstream agent failed")
             error = f"{type(e).__name__}: {e}"
             agent.cleanup()
+
+            if agent.action_counter == 0:
+                failed_before_first_action = e
 
         # Keep upstream's run logs
         run_dir = Path(agent.run_dir)
@@ -173,3 +177,6 @@ class ArcAgi3Agent(BaseAgent):
             "error": error,
             "run_dir": str(run_dir),
         }
+
+        if failed_before_first_action is not None:
+            raise failed_before_first_action
