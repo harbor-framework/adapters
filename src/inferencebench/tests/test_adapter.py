@@ -3,6 +3,7 @@
 uv run pytest tests/
 """
 
+import asyncio
 import hashlib
 import importlib.util
 import io
@@ -2952,6 +2953,51 @@ class TestContinuationLoop:
         await agent.run("the prompt", self.environment, Mock())
         assert (tmp_path / "claude-code.0.txt").read_text() == body
         assert (tmp_path / "claude-code.1.txt").read_text() == last.read_text() == ""
+
+    @async_test
+    @pytest.mark.parametrize("exit_code", [0, 124, 137])
+    async def test_archive_failure_preserves_cli_outcome(self, agent, monkeypatch, exit_code):
+        from inferencebench import agents
+
+        agent._deadline = 600
+        self.steps = [1 if exit_code == 0 else -1]
+        self.exit_code = exit_code
+        execute = agent._exec
+
+        async def lose_sandbox(environment, command, **kwargs):
+            if "cp -f " in command:
+                raise ConnectionError("private transport details")
+            return await execute(environment, command, **kwargs)
+
+        monkeypatch.setattr(agent, "_exec", lose_sandbox)
+        monkeypatch.setattr(agent, "logger", Mock())
+        status = await agent._phase("the prompt", False, self.environment, Mock())
+        assert status == {0: agents.FINISHED, 124: agents.TIMED_OUT, 137: agents.FAILED}[exit_code]
+        if exit_code == 137:
+            assert "137" in str(agent._error)
+        agent.logger.warning.assert_called_once()
+        warning = str(agent.logger.warning.call_args)
+        assert "claude-code.0.txt" in warning and "private transport details" not in warning
+
+    @async_test
+    @pytest.mark.parametrize(
+        "cli_error, archive_error",
+        [
+            (ConnectionError("CLI disconnected"), ConnectionError("archive disconnected")),
+            (asyncio.CancelledError(), ConnectionError("archive disconnected")),
+            (None, asyncio.CancelledError()),
+        ],
+    )
+    async def test_archive_preserves_transport_errors_and_cancellation(
+        self, agent, monkeypatch, cli_error, archive_error
+    ):
+        agent._in_phase = True
+        agent._deadline = 600
+        monkeypatch.setattr(agent, "_exec", AsyncMock(side_effect=[cli_error, archive_error]))
+        expected = cli_error or archive_error
+        with pytest.raises(type(expected)) as caught:
+            await agent.exec_as_agent(self.environment, "claude --verbose --print")
+        assert caught.value is expected
 
     @async_test
     async def test_container_timeout_wins_even_with_host_time_remaining(self, agent) -> None:

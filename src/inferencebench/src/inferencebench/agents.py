@@ -124,10 +124,14 @@ class ClaudeCodeUntilDeadline(ClaudeCode):
                 transcript = shlex.quote((self.environment_logs_dir / "claude-code.txt").as_posix())
                 kept = shlex.quote((self.environment_logs_dir / f"claude-code.{self._phases}.txt").as_posix())
                 self._phases += 1
-                await super().exec_as_agent(
-                    environment,
-                    command=f"if test -f {transcript}; then cp -f {transcript} {kept}; fi",
-                )
+                try:
+                    await super().exec_as_agent(
+                        environment,
+                        command=f"if test -f {transcript}; then cp -f {transcript} {kept}; fi",
+                    )
+                except Exception as error:  # noqa: BLE001 - archiving must preserve the CLI outcome
+                    # Provider errors can include sensitive request details.
+                    self.logger.warning("Could not archive %s (%s)", kept, type(error).__name__)
 
     async def _phase(
         self, prompt: str, resume: bool, environment: BaseEnvironment, context: AgentContext
