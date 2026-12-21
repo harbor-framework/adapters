@@ -76,11 +76,14 @@ def resolve_dataset_root(dataset_root: Path | None = None, dataset_cache_dir: Pa
 
 
 def load_game_metadata(game_id: str, dataset_root: Path | None = None, dataset_cache_dir: Path = DEFAULT_DATASET_CACHE_DIR) -> dict:
-    """
-    Return a game's metadata.json from the pinned dataset.
-    """
-    root = resolve_dataset_root(dataset_root, dataset_cache_dir)
-    game_dir = root / "environment_files" / game_id.split("-")[0]
+    """Return a game's metadata.json from the pinned dataset."""
+    module = game_id.split("-")[0]
+    cached_game_dir = Path(dataset_cache_dir) / HF_REVISION / "environment_files" / module
+
+    if dataset_root is None and cached_game_dir.is_dir():
+        game_dir = cached_game_dir
+    else:
+        game_dir = resolve_dataset_root(dataset_root, dataset_cache_dir) / "environment_files" / module
 
     return ArcAgi3Adapter._read_metadata(ArcAgi3Adapter._version_dir(game_dir) / "metadata.json")
 
