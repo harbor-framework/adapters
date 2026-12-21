@@ -10,6 +10,8 @@ Before posting, read the existing discussion. If someone has already raised the 
 
 **AI-assisted review comments must be easy to understand on the first read.** If you use AI to draft a comment, say how you used it. Before posting, verify each finding and make sure you can explain it yourself. Cut boilerplate and repetition. Rewrite vague or jargon-heavy passages so the author can tell what you found, why it matters, and what to do next.
 
+For examples, common questions and a short checklist, see the optional [review comment skill](../skills/write-review-comment/SKILL.md).
+
 ## 1. Check structural validation and read the bot report
 
 Start the code review once structural validation passes. If the report is missing or out of date, ask someone with access to run `/review-adapter`. Read the report and coverage table, including which revision and files the bot checked. A pre-parity review can identify changes the author should make before spending time on an experiment. A post-parity review should also cover the results and artifacts in step 5. Follow each finding back to the code. Check the author's fix or explain in the thread why the finding does not apply.
