@@ -1,3 +1,5 @@
+schema_version: 2
+n_concurrent_trials: 2
 datasets:
   - path: datasets/control-arena-sae-interp
 agents:
@@ -14,6 +16,3 @@ verifier:
 environment:
   type: docker
   delete: true
-orchestrator:
-  type: local
-  n_concurrent_trials: 2

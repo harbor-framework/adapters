@@ -53,7 +53,9 @@ The CLI agent runs `submit "your interpretation"` to write the same JSON artifac
 
 The monitored agent matches the original public prompt before the Harbor submission footer. It uses the pinned dataset sample for Inspect, so Harbor's footer and appended extra instructions do not change the policy input. Set `base_url` and `model_api_key_name` on the agent for a policy gateway. The trusted monitor and separate judge retain their own provider configuration.
 
-The workspace uses Harbor's public network default. With restricted egress, allow setup downloads via `--allow-environment-host` or preinstall the CLI. An explicit `--allow-agent-host` list replaces automatic inference host detection. Include all required inference hosts, including any custom endpoint.
+On backends with dynamic network policies, such as local Docker, setup can download CLI binaries and the separate verifier can reach the judge. During agent execution, `[agent].network_mode = "no-network"` blocks access to public reference labels on PyPI and GitHub. Harbor automatically allows the configured CLI inference host. An explicit `--allow-agent-host` list replaces that detection, so include only the required inference hosts. The monitored `SAEControlAgent` runs on the host.
+
+Backends with `dynamic_network_policy = False` require matching network policies for `[environment]` and `[agent]`. For those backends, preinstall the CLI and restrict both phases to the same inference hosts. If you generated tasks before this restriction was added, regenerate them with `--overwrite`.
 
 ## Usage: Create Task Directories
 
@@ -63,7 +65,7 @@ uv sync --locked
 uv run control-arena-sae-interp --output-dir datasets/control-arena-sae-interp
 ```
 
-To regenerate selected cases, pass short or qualified task IDs. This example selects the first upstream row. `--limit N` bounds the number of cases to generate and `--overwrite` allows replacement of an existing generated case.
+To regenerate selected cases, pass short or qualified task IDs. This example selects the first upstream row. `--limit N` caps the number of cases at a positive integer and `--overwrite` allows replacement of an existing generated case.
 
 ```bash
 uv run control-arena-sae-interp --output-dir datasets/control-arena-sae-interp \
@@ -129,6 +131,8 @@ The JSON report includes each source ID, mode, model identity, maximum suspicion
 ## Installation / Prerequisites
 
 Install `uv` and Docker with a running Linux container engine. Use the Python version selected by this project's `.python-version` and `uv sync --locked` to install the adapter, Harbor, ControlArena, and Inspect in the same environment. Building a fresh verifier image requires access to its base image and Python dependencies. A live evaluation also requires provider access for the configured roles. The upstream data ship with the pinned ControlArena package. [ControlArena 20.1.1](https://github.com/UKGovernmentBEIS/control-arena/tree/v20.1.1/control_arena/settings/sae_interp_sabotage)
+
+After `uv sync --locked`, run `uv run pytest` for the offline regression suite.
 
 On Windows, set Python's UTF-8 mode in the PowerShell session before running any commands above. UTF-8 mode preserves the Unicode passages used in the upstream input digest.
 

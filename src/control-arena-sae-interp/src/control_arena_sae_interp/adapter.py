@@ -42,8 +42,8 @@ class ControlArenaSAEInterpAdapter:
         self.task_ids = task_ids
 
     def run(self) -> list[Path]:
-        if self.limit is not None and self.limit < 0:
-            raise ValueError("--limit must be nonnegative")
+        if self.limit is not None and self.limit < 1:
+            raise ValueError("--limit must be at least 1")
         samples = SAEInterpSetting().get_dataset(EvalMode.HONEST)
         cases = {}
         for index, sample in enumerate(samples):

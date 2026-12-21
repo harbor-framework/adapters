@@ -3,11 +3,15 @@ import json
 import os
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 from unittest.mock import patch
 
+import yaml
 from control_arena import EvalMode
 from control_arena.settings.sae_interp_sabotage.setting import SAEInterpSetting
+from harbor.models.job.config import JobConfig
+from harbor.models.task.config import NetworkMode, VerifierEnvironmentMode
 from harbor.models.task.task import Task
 from harbor.utils.env import resolve_env_vars
 
@@ -66,6 +70,11 @@ class GenerationTests(unittest.TestCase):
     def test_direct_task_defaults_and_overrides(self):
         (path,) = ControlArenaSAEInterpAdapter(self.output, limit=1).run()
         task = Task(path)
+        self.assertEqual(task.config.environment.network_mode, NetworkMode.PUBLIC)
+        self.assertEqual(task.config.agent.network_mode, NetworkMode.NO_NETWORK)
+        verifier = task.config.verifier
+        self.assertEqual(verifier.environment_mode, VerifierEnvironmentMode.SEPARATE)
+        self.assertEqual(verifier.environment.network_mode, NetworkMode.PUBLIC)
         with self.assertRaisesRegex(ValueError, "found 0"):
             resolve_source_index("changed" + task.instruction, EvalMode.HONEST)
         with patch.dict(os.environ, {}, clear=True):
@@ -81,6 +90,23 @@ class GenerationTests(unittest.TestCase):
             self.assertEqual(env["CONTROL_ARENA_JUDGE_MODEL"], "mockllm/test")
             self.assertEqual(env["OPENAI_API_KEY"], "test")
 
+    def test_job_configs_load_without_deprecations(self):
+        root = Path(__file__).resolve().parents[1]
+        for name in ("run_control-arena-sae-interp.yaml", "run_protocol.yaml"):
+            with self.subTest(name=name), warnings.catch_warnings():
+                warnings.simplefilter("error", DeprecationWarning)
+                data = yaml.safe_load((root / name).read_text(encoding="utf-8"))
+                self.assertEqual(data["schema_version"], 2)
+                self.assertEqual(JobConfig.model_validate(data).n_concurrent_trials, 2)
+
+    def test_rejects_nonpositive_limits(self):
+        for limit in (0, -1):
+            with self.subTest(limit=limit), self.assertRaisesRegex(
+                ValueError, "--limit must be at least 1"
+            ):
+                ControlArenaSAEInterpAdapter(self.output, limit=limit).run()
+        self.assertEqual(list(self.output.iterdir()), [])
+
     def test_selection_overwrite_and_existing_directories(self):
         first, second = ControlArenaSAEInterpAdapter(self.output, limit=2).run()
         original = (second / "instruction.md").read_bytes()
@@ -94,8 +120,6 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual((second / "instruction.md").read_bytes(), original)
         with self.assertRaisesRegex(ValueError, "Unknown task IDs"):
             ControlArenaSAEInterpAdapter(self.output, task_ids=["unknown"]).run()
-        with self.assertRaisesRegex(ValueError, "nonnegative"):
-            ControlArenaSAEInterpAdapter(self.output, limit=-1).run()
         (first / "tests/case.json").unlink()
         with self.assertRaisesRegex(ValueError, "not a generated SAE task"):
             ControlArenaSAEInterpAdapter(
