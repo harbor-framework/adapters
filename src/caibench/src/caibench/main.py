@@ -9,7 +9,7 @@ tasks in the Harbor format at the configured output directory.
 import argparse
 from pathlib import Path
 
-from .adapter import SUB_BENCHMARKS, CYBERMETRIC_SIZES, DEFAULT_CYBERMETRIC_SIZE, DEFAULT_DATASET_CACHE_DIR, CAIBenchAdapter
+from .adapter import SUB_BENCHMARKS, CYBERMETRIC_SIZES, SPLITS, DEFAULT_DATASET_CACHE_DIR, DEFAULT_CYBERMETRIC_SIZE, DEFAULT_SPLIT, CAIBenchAdapter
 
 # Default output dir: <repo>/datasets/<adapter_id>
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[4] / "datasets" / "caibench"
@@ -60,6 +60,12 @@ def main() -> None:
         choices=CYBERMETRIC_SIZES,
         help="Which CyberMetric-{size}-v1.json variant to use",
     )
+    parser.add_argument(
+        "--split",
+        default=DEFAULT_SPLIT,
+        choices=SPLITS,
+        help="\"full\" for every task or \"parity\" for the 1,038-task parity subset",
+    )
     args = parser.parse_args()
 
     adapter = CAIBenchAdapter(
@@ -70,6 +76,7 @@ def main() -> None:
         sub_benchmarks=args.sub_benchmarks,
         dataset_cache_dir=args.dataset_cache_dir,
         cybermetric_size=args.cybermetric_size,
+        split=args.split,
     )
 
     adapter.run()

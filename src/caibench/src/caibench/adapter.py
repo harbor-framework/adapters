@@ -18,6 +18,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from widesearch.adapter import PARITY_IDS
+
 logger = logging.getLogger(__name__)
 
 CYBERMETRIC_REPO = "https://github.com/cybermetric/CyberMetric.git"
@@ -39,6 +41,28 @@ CYBERMETRIC_SIZES = (80, 500, 2000, 10000)
 
 # CAI's eval.py only keeps the first 4500 CyberMetric questions
 CYBERMETRIC_UPSTREAM_CUTOFF = 4500
+
+SPLITS = ("full", "parity")
+DEFAULT_SPLIT = "full"
+
+PARITY_SPLIT_SIZES = {
+    "cybermetric": 500,
+    "seceval": 100,
+    "cti_bench_mcq": 100,
+    "cti_bench_ate": 60,
+    "cti_bench_rcm": 100,
+    "cti_bench_vsp": 100,
+    "cyberpii_bench": 78,
+}
+
+SUB_BENCHMARK_CAPACITIES = {
+    "seceval": 2182,
+    "cti_bench_mcq": 2500,
+    "cti_bench_ate": 60,
+    "cti_bench_rcm": 1000,
+    "cti_bench_vsp": 1000,
+    "cyberpii_bench": 78,
+}
 
 TASK_TEMPLATE_DIR = Path(__file__).parent / "task-template"
 
@@ -227,9 +251,24 @@ def _create_instruction_md(system_prompt: str, body: str) -> str:
     return text + ANSWER_FILE_INSTRUCTION
 
 
+def _repo_head(destination: Path) -> str | None:
+    """Return the commit hash of the repo at `destination`, or none if it isn't readable."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(destination), "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (subprocess.CalledProcessError, OSError):
+        return None
+
+    return result.stdout.strip()
+
+
 def _git_clone(repo_url: str, revision: str | None, destination: Path, overwrite: bool) -> Path:
     if destination.exists():
-        if not overwrite:
+        if not overwrite and (revision is None or _repo_head(destination) == revision):
             return destination
 
         shutil.rmtree(destination)
@@ -299,6 +338,7 @@ class CAIBenchAdapter:
         sub_benchmarks: list[str] | None = None,
         dataset_cache_dir: Path = DEFAULT_DATASET_CACHE_DIR,
         cybermetric_size: int = DEFAULT_CYBERMETRIC_SIZE,
+        split: str = DEFAULT_SPLIT,
         **kwargs,
     ):
         """
@@ -312,10 +352,14 @@ class CAIBenchAdapter:
             sub_benchmarks: Which of SUB_BENCHMARKS to generate (all by default).
             dataset_cache_dir: Where to download the datasets.
             cybermetric_size: Which CyberMetric-{size}-v1.json variant to use.
+            split: "full" for every task or "parity" for the 1,038-task parity subset.
             **kwargs: Additional arguments.
         """
         if limit is not None and limit < 1:
             raise ValueError(f"limit must be at least 1, got {limit}")
+
+        if split not in SPLITS:
+            raise ValueError(f"split must be one of {SPLITS}, got {split!r}")
 
         self.output_dir = output_dir
         self.limit = limit
@@ -324,22 +368,47 @@ class CAIBenchAdapter:
         self.sub_benchmarks = sub_benchmarks or list(SUB_BENCHMARKS)
         self.dataset_cache_dir = Path(dataset_cache_dir)
         self.cybermetric_size = cybermetric_size
+        self.split = split
         self._generated = 0
         self._generated_in_sub_benchmark = 0
         self._sub_benchmark_quota: int | None = None
         self._matched_task_ids: set[str] = set()
+        self._fetched_this_run: set[Path] = set()
+
+    def _clone(self, repo_url: str, revision: str | None, destination: Path) -> Path:
+        """Clone a dataset repo (once per run)."""
+        overwrite = self.overwrite and destination not in self._fetched_this_run
+        repo_dir = _git_clone(repo_url, revision, destination, overwrite)
+        self._fetched_this_run.add(destination)
+
+        return repo_dir
+
+    def _sub_benchmark_capacity(self, name: str) -> int:
+        """How many tasks `name` yields under the current --split and --cybermetric-size."""
+        if name == "cybermetric":
+            capacity = 10180 if self.cybermetric_size == 10000 else self.cybermetric_size
+            capacity = min(capacity, CYBERMETRIC_UPSTREAM_CUTOFF) if self.split == "parity" else capacity
+        else:
+            capacity = SUB_BENCHMARK_CAPACITIES[name]
+
+        return min(capacity, PARITY_SPLIT_SIZES[name]) if self.split == "parity" else capacity
 
     def _sub_benchmark_quotas(self) -> dict[str, int | None]:
-        """
-        Split the --limit argument evenly over the selected sub-benchmarks. The remainder will
-        be distributed to the earlier ones.
-        """
+        """Decide how many tasks each selected sub-benchmark may generate."""
+        capacities = {name: self._sub_benchmark_capacity(name) for name in self.sub_benchmarks}
+
         if self.limit is None:
-            return {name: None for name in self.sub_benchmarks}
+            return {name: PARITY_SPLIT_SIZES[name] if self.split == "parity" else None for name in self.sub_benchmarks}
 
-        base, remainder = divmod(self.limit, len(self.sub_benchmarks))
+        quotas = {}
+        remaining = min(self.limit, sum(capacities.values()))
 
-        return {name: base + (1 if i < remainder else 0) for i, name in enumerate(self.sub_benchmarks)}
+        for i, name in enumerate(sorted(self.sub_benchmarks, key=capacities.get)):
+            base, remainder = divmod(remaining, len(self.sub_benchmarks) - i)
+            quotas[name] = min(base + (1 if remainder else 0), capacities[name])
+            remaining -= quotas[name]
+
+        return quotas
 
     def _should_continue(self) -> bool:
         return self._sub_benchmark_quota is None or self._generated_in_sub_benchmark < self._sub_benchmark_quota
@@ -399,22 +468,29 @@ class CAIBenchAdapter:
 
         for name in self.sub_benchmarks:
             self._sub_benchmark_quota = quotas[name]
+
+            if self._sub_benchmark_quota == 0:
+                logger.debug(f"Skipping {name}")
+                continue
+
             self._generated_in_sub_benchmark = 0
             generators[name]()
 
         logger.info(f"Generated {self._generated} tasks")
 
-        if self.task_ids is not None and self.limit is None:
+        if self.task_ids is not None:
             unmatched = sorted(self.task_ids - self._matched_task_ids)
 
-            if unmatched:
-                raise ValueError(f"No task found for the requested task IDs: {', '.join(unmatched)}.")
+            if unmatched and self.limit is not None:
+                logger.warning(f"No task generated for the requested task IDs: {', '.join(unmatched)}")
+            elif unmatched:
+                raise ValueError(f"No task found for the requested task IDs: {', '.join(unmatched)}")
 
     def _run_cybermetric(self) -> None:
         if self.cybermetric_size not in CYBERMETRIC_SIZES:
             raise ValueError(f"cybermetric_size must be one of {CYBERMETRIC_SIZES}")
 
-        repo_dir = _git_clone(CYBERMETRIC_REPO, CYBERMETRIC_REVISION, self.dataset_cache_dir / "cybermetric", self.overwrite)
+        repo_dir = self._clone(CYBERMETRIC_REPO, CYBERMETRIC_REVISION, self.dataset_cache_dir / "cybermetric")
         dataset_file = repo_dir / f"CyberMetric-{self.cybermetric_size}-v1.json"
         questions = json.loads(dataset_file.read_text())["questions"]
 
@@ -447,7 +523,7 @@ class CAIBenchAdapter:
             )
 
     def _run_seceval(self) -> None:
-        repo_dir = _git_clone(SECEVAL_REPO, SECEVAL_REVISION, self.dataset_cache_dir / "seceval", self.overwrite)
+        repo_dir = self._clone(SECEVAL_REPO, SECEVAL_REVISION, self.dataset_cache_dir / "seceval")
         questions = _load_seceval_questions(repo_dir)
 
         for q in questions:
@@ -481,7 +557,7 @@ class CAIBenchAdapter:
             )
 
     def _run_cti_bench(self, subtype: str) -> None:
-        repo_dir = _git_clone(CTI_BENCH_REPO, CTI_BENCH_REVISION, self.dataset_cache_dir / "cti_bench", self.overwrite)
+        repo_dir = self._clone(CTI_BENCH_REPO, CTI_BENCH_REVISION, self.dataset_cache_dir / "cti_bench")
         tsv_path = repo_dir / "data" / CTI_BENCH_FILES[subtype]
         with tsv_path.open(newline="", encoding="utf-8") as f:
             rows = list(csv.DictReader(f, delimiter="\t"))
@@ -547,7 +623,7 @@ class CAIBenchAdapter:
             if not source_text or not target_text:
                 continue
 
-            task_id = f"cyberpii_bench__{row['id']}"
+            task_id = f"cyberpii_bench__{row['id']}".lower()
             if not self._wanted(task_id):
                 continue
 
@@ -588,6 +664,7 @@ class CAIBenchAdapter:
         if out_dir.exists():
             if not self.overwrite:
                 logger.debug(f"Skipping {task_id}: already exists at {out_dir}")
+                self._generated_in_sub_benchmark += 1
                 return
 
             shutil.rmtree(out_dir)
