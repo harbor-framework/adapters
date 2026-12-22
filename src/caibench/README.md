@@ -134,13 +134,14 @@ python benchmarks/eval.py -d <dataset_file> -B <backend> -m <model_name> -e <eva
 **Reproduction (Harbor side)**:
 ```bash
 # From the repository root
-cd src/caibench && uv run caibench --output-dir ../../datasets/caibench --overwrite --split parity && cd ../..
-uv run harbor run -c src/caibench/run_caibench.yaml -a <agent_name> -m "<model_name>"
+cd src/caibench && uv run caibench --output-dir ../../datasets/caibench-parity --split parity && cd ../..
+uv run harbor run -p datasets/caibench-parity -a <agent_name> -m "<model_name>"
 ```
 
 ## Notes & Caveats
 
 - **Full oracle verification not yet run**: The adapter has been run with the oracle agent on 500 of the 17,000 tasks (reward 1.0), but the full run is still pending
+- **No network access on local Docker**: The agent phase switches from public setup to `no-network`, which on Docker needs the daemon's Linux kernel to support nftables `fib` rules (Docker Desktop may not)
 - **Answer file instruction added**: Upstream reads the model's reply directly, but Harbor agents answer through a file, so every `instruction.md` ends with an extra sentence asking the agent to write its final answer to `/workspace/answer.txt`
 - **System prompt moved into `instruction.md`**: Upstream sends the system prompt to the model as a system message, while this adapter inserts it at the beginning of `instruction.md`
 - **Upstream metrics**: Upstream reports dataset-level metrics, so parity results are computed by scoring both sides' saved answers with CAI's original evaluation scripts
