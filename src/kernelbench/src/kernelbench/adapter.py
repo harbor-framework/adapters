@@ -287,6 +287,9 @@ class KernelBenchAdapter:
         if p.blind:
             (env / "check.py").unlink()
         else:
+            (env / "check.py").write_text(
+                (env / "check.py").read_text().replace("__KB_VARIANT__", self.variant)
+            )
             copies.append("check.py")
         (env / "Dockerfile").write_text(
             (env / "Dockerfile")

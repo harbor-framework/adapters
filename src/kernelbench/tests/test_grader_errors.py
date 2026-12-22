@@ -1,4 +1,4 @@
-"""Verify grader failure handling, KBV baseline ordering, isolation, and adapter CLI behavior."""
+"""Verify grader isolation, failure classification, KBV baseline cleanup, and adapter config."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ class GraderFailureDistinctionTest(unittest.TestCase):
         with_solution: bool = True,
         with_hidden: bool = True,
         variant: str = "kernelbench",
+        preexisting_files: dict[str, str] | None = None,
     ) -> tuple[subprocess.CompletedProcess[str], Path]:
         tmp = Path(tempfile.mkdtemp(prefix="kb-grader-test-"))
         self.addCleanup(lambda: shutil.rmtree(tmp, ignore_errors=True))
@@ -43,6 +44,11 @@ class GraderFailureDistinctionTest(unittest.TestCase):
         (bin_dir / "python").symlink_to(sys.executable)
 
         verifier_dir = tmp / "verifier"
+        if preexisting_files:
+            verifier_dir.mkdir(parents=True, exist_ok=True)
+            for name, content in preexisting_files.items():
+                (verifier_dir / name).write_text(content)
+
         ref_path = tmp / "reference.py"
         ref_path.write_text("class Model:\n    pass\n")
         sol_path = tmp / "solution.py"
@@ -50,7 +56,7 @@ class GraderFailureDistinctionTest(unittest.TestCase):
             sol_path.write_text("class ModelNew:\n    pass\n")
         hidden_path = tmp / "hidden.py"
         if with_hidden:
-            hidden_path.write_text("# hidden inputs\n")
+            hidden_path.write_text("def get_hidden_inputs():\n    return [[1.0]]\n")
 
         env = os.environ.copy()
         env.update(
@@ -77,7 +83,9 @@ class GraderFailureDistinctionTest(unittest.TestCase):
     @staticmethod
     def _ok_torch_stub() -> str:
         return """
+        import os
         from contextlib import nullcontext
+        from pathlib import Path
 
         float32 = "float32"
 
@@ -95,6 +103,22 @@ class GraderFailureDistinctionTest(unittest.TestCase):
             @staticmethod
             def get_device_name(idx):
                 return "Stub-H100"
+
+            @staticmethod
+            def empty_cache():
+                vdir = os.environ.get("KB_VERIFIER_DIR")
+                if vdir:
+                    Path(vdir).mkdir(parents=True, exist_ok=True)
+                    with open(Path(vdir) / "cuda_events.log", "a") as f:
+                        f.write("empty_cache\\n")
+
+            @staticmethod
+            def reset_peak_memory_stats(device=None):
+                vdir = os.environ.get("KB_VERIFIER_DIR")
+                if vdir:
+                    Path(vdir).mkdir(parents=True, exist_ok=True)
+                    with open(Path(vdir) / "cuda_events.log", "a") as f:
+                        f.write("reset_peak_memory_stats\\n")
 
         class _Cudnn:
             allow_tf32 = False
@@ -133,6 +157,24 @@ class GraderFailureDistinctionTest(unittest.TestCase):
         self.assertFalse((verifier_dir / "reward.txt").exists())
         self.assertIn("ImportError", (verifier_dir / "grade.log").read_text())
 
+    def test_stale_details_json_removed_on_stage1_failure(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "kernelbench/__init__.py": "",
+                "kernelbench/eval.py": "raise ImportError('broken env')\n",
+            },
+            preexisting_files={
+                "details.json": '{"stale": true}',
+                "reward.json": '{"reward": 1}',
+                "reward.txt": "1",
+            },
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertFalse((verifier_dir / "details.json").exists())
+        self.assertFalse((verifier_dir / "reward.json").exists())
+        self.assertFalse((verifier_dir / "reward.txt").exists())
+
     def test_evaluator_startup_cuda_failure_does_not_write_zero_reward(self) -> None:
         proc, verifier_dir = self._run_test_sh(
             stub_files={
@@ -165,6 +207,7 @@ class GraderFailureDistinctionTest(unittest.TestCase):
                 "kernelbench/__init__.py": "",
                 "kernelbench/eval.py": """
                 def eval_kernel_against_ref(*args, **kwargs):
+                    print("[Eval] Lock file error during compilation, Please retry. Error: [Errno 2] No such file or directory: '/tmp/build/lock'")
                     return None
                 """,
             }
@@ -175,6 +218,26 @@ class GraderFailureDistinctionTest(unittest.TestCase):
         details = json.loads((verifier_dir / "details.json").read_text())
         self.assertTrue(details["infra_error"])
         self.assertEqual(details["error"], "eval returned None")
+
+    def test_kb_candidate_file_not_found_none_scores_zero(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "kernelbench/__init__.py": "",
+                "kernelbench/eval.py": """
+                def eval_kernel_against_ref(*args, **kwargs):
+                    print("[Eval] Lock file error during compilation, Please retry. Error: [Errno 2] No such file or directory: '/nonexistent/candidate_asset.bin'")
+                    return None
+                """,
+            }
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        reward = json.loads((verifier_dir / "reward.json").read_text())
+        self.assertEqual(reward["reward"], 0)
+        self.assertEqual((verifier_dir / "reward.txt").read_text().strip(), "0")
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertFalse(details.get("infra_error", False))
+        self.assertIn("FileNotFoundError", details["error"])
 
     def test_candidate_compile_error_scores_zero_and_exits_cleanly(self) -> None:
         proc, verifier_dir = self._run_test_sh(
@@ -221,13 +284,81 @@ class GraderFailureDistinctionTest(unittest.TestCase):
         reward = json.loads((verifier_dir / "reward.json").read_text())
         self.assertEqual(
             reward,
-            {"reward": 0, "correct": 0, "compiled": 0, "fast_1": 0, "speedup": 0},
+            {"reward": 0, "correct": 0, "compiled": 0, "fast_1": 0, "speedup": 0.0},
         )
         self.assertEqual((verifier_dir / "reward.txt").read_text().strip(), "0")
         details = json.loads((verifier_dir / "details.json").read_text())
         self.assertFalse(details["compiled"])
         self.assertFalse(details["correct"])
         self.assertIn("TypeError", details["error"])
+
+    def test_candidate_sys_exit_0_and_forged_reward_scores_zero(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "kernelbench/__init__.py": "",
+                "kernelbench/eval.py": """
+                import os, sys
+                from pathlib import Path
+
+                def eval_kernel_against_ref(*args, **kwargs):
+                    vdir = Path(os.environ["KB_VERIFIER_DIR"])
+                    (vdir / "reward.json").write_text('{"reward": 1, "correct": 1, "compiled": 1, "fast_1": 1, "speedup": 99.0}')
+                    (vdir / "reward.txt").write_text("1")
+                    sys.exit(0)
+                """,
+            }
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        reward = json.loads((verifier_dir / "reward.json").read_text())
+        self.assertEqual(reward["reward"], 0)
+        self.assertEqual((verifier_dir / "reward.txt").read_text().strip(), "0")
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertIn("SystemExit", details["error"])
+
+    def test_candidate_os_exit_0_and_forged_reward_scores_zero(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "kernelbench/__init__.py": "",
+                "kernelbench/eval.py": """
+                import os
+                from pathlib import Path
+
+                def eval_kernel_against_ref(*args, **kwargs):
+                    vdir = Path(os.environ["KB_VERIFIER_DIR"])
+                    (vdir / "reward.json").write_text('{"reward": 1, "correct": 1, "compiled": 1, "fast_1": 1, "speedup": 99.0}')
+                    (vdir / "reward.txt").write_text("1")
+                    os._exit(0)
+                """,
+            }
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        reward = json.loads((verifier_dir / "reward.json").read_text())
+        self.assertEqual(reward["reward"], 0)
+        self.assertEqual((verifier_dir / "reward.txt").read_text().strip(), "0")
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertIn("exited abnormally", details["error"])
+
+    def test_candidate_sys_exit_1_scores_zero_not_infra_error(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "kernelbench/__init__.py": "",
+                "kernelbench/eval.py": """
+                import sys
+
+                def eval_kernel_against_ref(*args, **kwargs):
+                    sys.exit(1)
+                """,
+            }
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        reward = json.loads((verifier_dir / "reward.json").read_text())
+        self.assertEqual(reward["reward"], 0)
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertFalse(details.get("infra_error", False))
+        self.assertIn("SystemExit: 1", details["error"])
 
     def test_missing_solution_scores_zero_and_exits_cleanly(self) -> None:
         proc, verifier_dir = self._run_test_sh(
@@ -248,7 +379,7 @@ class GraderFailureDistinctionTest(unittest.TestCase):
         details = json.loads((verifier_dir / "details.json").read_text())
         self.assertEqual(details["error"], "no /workspace/solution.py")
 
-    def test_kbv_measures_tf32_baseline_before_candidate_and_handles_sticky_cuda(
+    def test_kbv_measures_tf32_baseline_before_candidate_clears_cache_and_handles_sticky_cuda(
         self,
     ) -> None:
         proc, verifier_dir = self._run_test_sh(
@@ -261,50 +392,126 @@ class GraderFailureDistinctionTest(unittest.TestCase):
                 from pathlib import Path
                 import torch
 
-                ORDER = []
+                def _log(event):
+                    vdir = Path(os.environ["KB_VERIFIER_DIR"])
+                    vdir.mkdir(parents=True, exist_ok=True)
+                    with open(vdir / "order.txt", "a") as f:
+                        f.write(event + "\\n")
 
                 class _Model:
                     def to(self, *args, **kwargs):
                         return self
 
+                def load_hidden_inputs(path):
+                    _log("stage1_load_hidden")
+                    return [[torch.Tensor()]]
+
                 def load_original_model_and_inputs(ref, ns):
-                    ORDER.append("baseline_load")
+                    _log("baseline_load")
                     return _Model, lambda: [], lambda: [torch.Tensor()]
 
                 def set_seed(s):
                     pass
 
                 def time_execution_with_cuda_event(*args, **kwargs):
-                    ORDER.append("baseline_time")
+                    _log("baseline_time")
                     assert torch.get_float32_matmul_precision() == "high"
                     assert torch.backends.cudnn.allow_tf32 is True
                     return [2.0, 2.0]
 
                 def get_memory_stats(*args, **kwargs):
-                    ORDER.append("baseline_mem")
+                    _log("baseline_mem")
                     return {"peak_bytes": 1024}
 
                 def get_timing_stats(times):
                     return {"mean": sum(times) / len(times)}
 
                 def eval_kernel_against_ref(*args, **kwargs):
-                    ORDER.append("eval_candidate")
-                    Path(os.environ["KB_VERIFIER_DIR"]).mkdir(parents=True, exist_ok=True)
-                    (Path(os.environ["KB_VERIFIER_DIR"]) / "order.txt").write_text(",".join(ORDER))
+                    _log("eval_candidate")
+                    assert load_hidden_inputs("<hidden>") == [[1.0]]
                     raise RuntimeError("CUDA error: an illegal memory access was encountered")
                 """,
             },
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(
-            (verifier_dir / "order.txt").read_text(),
-            "baseline_load,baseline_time,baseline_mem,eval_candidate",
+            (verifier_dir / "order.txt").read_text().splitlines(),
+            [
+                "stage1_load_hidden",
+                "baseline_load",
+                "baseline_time",
+                "baseline_mem",
+                "eval_candidate",
+            ],
         )
+        cuda_events = (verifier_dir / "cuda_events.log").read_text().splitlines()
+        self.assertIn("empty_cache", cuda_events)
+        self.assertIn("reset_peak_memory_stats", cuda_events)
         reward = json.loads((verifier_dir / "reward.json").read_text())
         self.assertEqual(reward["reward"], 0)
         details = json.loads((verifier_dir / "details.json").read_text())
         self.assertEqual(details["baseline"], "torch_tf32")
         self.assertIn("illegal memory access", details["error"])
+
+    def test_kbv_broken_hidden_inputs_fails_in_stage1_as_infra(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            variant="kernelbench-verified",
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "src/__init__.py": "",
+                "src/eval.py": """
+                def load_hidden_inputs(path):
+                    return None
+                """,
+            },
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertFalse((verifier_dir / "reward.json").exists())
+        self.assertFalse((verifier_dir / "reward.txt").exists())
+        self.assertIn("[Hidden] FATAL:", (verifier_dir / "grade.log").read_text())
+
+    def test_kbv_hidden_fatal_in_stage2_routes_to_fail_infra(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            variant="kernelbench-verified",
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "src/__init__.py": "",
+                "src/eval.py": """
+                import torch
+
+                class _Model:
+                    def to(self, *args, **kwargs):
+                        return self
+
+                def load_hidden_inputs(path):
+                    return [[torch.Tensor()]]
+
+                def load_original_model_and_inputs(ref, ns):
+                    return _Model, lambda: [], lambda: [torch.Tensor()]
+
+                def set_seed(s):
+                    pass
+
+                def time_execution_with_cuda_event(*args, **kwargs):
+                    return [2.0]
+
+                def get_memory_stats(*args, **kwargs):
+                    return {"peak_bytes": 1024}
+
+                def get_timing_stats(times):
+                    return {"mean": 2.0}
+
+                def eval_kernel_against_ref(*args, **kwargs):
+                    raise RuntimeError("[Hidden] FATAL: use_hidden_tests=True but failed to load <hidden>")
+                """,
+            },
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertFalse((verifier_dir / "reward.json").exists())
+        self.assertFalse((verifier_dir / "reward.txt").exists())
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertTrue(details["infra_error"])
+        self.assertIn("[Hidden] FATAL:", details["error"])
 
     def test_kbv_compile_lock_returns_none_preserves_missing_attempt(self) -> None:
         proc, verifier_dir = self._run_test_sh(
@@ -318,6 +525,9 @@ class GraderFailureDistinctionTest(unittest.TestCase):
                 class _Model:
                     def to(self, *args, **kwargs):
                         return self
+
+                def load_hidden_inputs(path):
+                    return [[torch.Tensor()]]
 
                 def load_original_model_and_inputs(ref, ns):
                     return _Model, lambda: [], lambda: [torch.Tensor()]
@@ -367,7 +577,7 @@ class TemplateAndAdapterConfigTest(unittest.TestCase):
         self.assertFalse((TEMPLATE_DIR / "environment" / "docker-compose.yaml").exists())
 
         task_toml = (TEMPLATE_DIR / "task.toml").read_text()
-        self.assertIn('network_mode = "no-network"', task_toml)
+        self.assertEqual(task_toml.count('network_mode = "no-network"'), 2)
         self.assertIn("gpus = 1", task_toml)
         self.assertIn('environment_mode = "separate"', task_toml)
 
@@ -395,7 +605,9 @@ class TemplateAndAdapterConfigTest(unittest.TestCase):
             self.assertIn("n_samples: 1", cfg)
             self.assertIn("n_concurrent_trials: 1", cfg)
 
-    def test_task_ids_accepts_short_id_and_full_slug(self) -> None:
+    def test_task_ids_accepts_short_id_and_full_slug_and_renders_check_variant(
+        self,
+    ) -> None:
         cache_dir = Path.home() / ".cache" / "harbor-kernelbench"
         if not (cache_dir / "KernelBench" / ".git").exists():
             self.skipTest("local upstream cache not present")
@@ -406,8 +618,9 @@ class TemplateAndAdapterConfigTest(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp(prefix="kb-adapter-gen-"))
         self.addCleanup(lambda: shutil.rmtree(tmp, ignore_errors=True))
 
-        adapter = KernelBenchAdapter(
-            output_dir=tmp,
+        kb_out = tmp / "kb"
+        KernelBenchAdapter(
+            output_dir=kb_out,
             variant="kernelbench",
             levels=[1],
             task_ids=[
@@ -415,9 +628,8 @@ class TemplateAndAdapterConfigTest(unittest.TestCase):
                 "kernelbench-l1-002-standard-matrix-multiplication",
             ],
             source_dir=cache_dir,
-        )
-        adapter.run()
-        generated = sorted(p.name for p in tmp.iterdir() if p.is_dir())
+        ).run()
+        generated = sorted(p.name for p in kb_out.iterdir() if p.is_dir())
         self.assertEqual(
             generated,
             [
@@ -426,10 +638,26 @@ class TemplateAndAdapterConfigTest(unittest.TestCase):
             ],
         )
         self.assertFalse(
-            (tmp / generated[0] / "environment" / "docker-compose.yaml").exists()
+            (kb_out / generated[0] / "environment" / "docker-compose.yaml").exists()
         )
-        rendered_df = (tmp / generated[0] / "environment" / "Dockerfile").read_text()
-        self.assertIn("-exec rm -rf {} +", rendered_df)
+        self.assertIn(
+            'VARIANT = "kernelbench"',
+            (kb_out / generated[0] / "environment" / "check.py").read_text(),
+        )
+
+        kbv_out = tmp / "kbv"
+        KernelBenchAdapter(
+            output_dir=kbv_out,
+            variant="kernelbench-verified",
+            levels=[1],
+            task_ids=["kernelbench-verified-l1-001"],
+            source_dir=cache_dir,
+        ).run()
+        kbv_task = kbv_out / "kernelbench-verified-l1-001-square-matrix-multiplication"
+        self.assertIn(
+            'VARIANT = "kernelbench-verified"',
+            (kbv_task / "environment" / "check.py").read_text(),
+        )
 
 
 if __name__ == "__main__":

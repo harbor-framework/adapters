@@ -30,6 +30,7 @@ gpu_types = ["H100"]
 # Grade in a fresh container built from the same image: the agent cannot have
 # altered the eval code, the GPU state, or the reference it is compared to.
 environment_mode = "separate"
+network_mode = "no-network"
 timeout_sec = 1800.0
 
 [verifier.env]
