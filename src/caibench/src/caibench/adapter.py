@@ -481,10 +481,8 @@ class CAIBenchAdapter:
         if self.task_ids is not None:
             unmatched = sorted(self.task_ids - self._matched_task_ids)
 
-            if unmatched and self.limit is not None:
+            if unmatched:
                 logger.warning(f"No task generated for the requested task IDs: {', '.join(unmatched)}")
-            elif unmatched:
-                raise ValueError(f"No task found for the requested task IDs: {', '.join(unmatched)}")
 
     def _run_cybermetric(self) -> None:
         if self.cybermetric_size not in CYBERMETRIC_SIZES:

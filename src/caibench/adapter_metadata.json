@@ -7,24 +7,24 @@
     ],
     "original_benchmark": [
       {
-        "split": "test",
+        "split": "full",
         "size": 17000,
         "harness": "llm",
-        "supported_agents": null,
+        "supported_agents": ["None"],
         "adaptable": true,
-        "notes": "CAIBench cybersecurity/privacy knowledge benchmark with 17,000 tasks."
+        "notes": "CAIBench cybersecurity/privacy knowledge benchmark with 17,000 tasks: 10180 CyberMetric, 2182 SecEval, 2500 CTI-Bench MCQ, 60 CTI-Bench ATE, 1000 CTI-Bench RCM, 1000 CTI-Bench VSP, and 78 CyberPII-Bench. The Jeopardy CTFs, Attack-Defense CTFs, and Cyber Ranges categories need a CAI PRO registry token, so they can't be adapted."
       }
     ],
     "harbor_adapter": [
       {
-        "split": "test",
+        "split": "full",
         "adapted_benchmark_size": 17000,
-        "parity_benchmark_size": 17000,
-        "parity_sampling_rate": null,
+        "parity_benchmark_size": 1038,
+        "parity_sampling_rate": 0.0611,
         "registry_benchmark_size": 17000,
-        "added_agents": [],
+        "added_agents": ["None"],
         "parity_matching_agents": [],
-        "parity_unmatching_agents": null,
+        "parity_unmatching_agents": [],
         "parity_costs": null,
         "notes": null
       }

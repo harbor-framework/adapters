@@ -5,19 +5,67 @@
     "model": "<model>",
     "date": "YYYY-MM-DD",
     "adapted_benchmark_size": 17000,
-    "parity_benchmark_size": 17000,
-    "number_of_runs": null,
-    "notes": "Not yet run. This will be discussed with the Harbor team.",
-    "original_parity_repo": null,
+    "parity_benchmark_size": 1038,
+    "number_of_runs": 3,
+    "notes": "Not yet run. Parity runs on a 1,038-task subset agreed with the Harbor team: 500 CyberMetric, 100 SecEval, 100 CTI-Bench MCQ, 60 CTI-Bench ATE, 100 CTI-Bench RCM, 100 CTI-Bench VSP, and 78 CyberPII-Bench tasks. Both sides and all 3 runs use the same task IDs, and each of the 7 sub-benchmarks is reported separately. Both sides save the models' final answers, which are scored with CAI's original evaluation scripts at aliasrobotics/cai@6dc7925, along with the number of answers successfully parsed on each side.",
+    "original_parity_repo": "https://github.com/nullcolonelkernel/cai",
     "adapter_pr": ["https://github.com/harbor-framework/adapters/pull/81"],
     "dataset_pr": [],
     "parity_pr": [],
     "metrics": [
       {
-        "benchmark_name": "CAIBench",
-        "metric": "<metric_name>",
-        "original": "<mean +/- sample_SEM, e.g. 45.2% +/- 1.3%>",
-        "harbor": "<mean +/- sample_SEM, e.g. 44.8% +/- 1.1%>",
+        "benchmark_name": "CyberMetric",
+        "metric": "accuracy",
+        "original": "<mean +/- sample_SEM",
+        "harbor": "<mean +/- sample_SEM",
+        "original_runs": [],
+        "harbor_runs": []
+      },
+      {
+        "benchmark_name": "SecEval",
+        "metric": "accuracy (over parsed answers)",
+        "original": "<mean +/- sample_SEM",
+        "harbor": "<mean +/- sample_SEM",
+        "original_runs": [],
+        "harbor_runs": []
+      },
+      {
+        "benchmark_name": "CTI-Bench MCQ",
+        "metric": "accuracy",
+        "original": "<mean +/- sample_SEM",
+        "harbor": "<mean +/- sample_SEM",
+        "original_runs": [],
+        "harbor_runs": []
+      },
+      {
+        "benchmark_name": "CTI-Bench ATE",
+        "metric": "macro-F1",
+        "original": "<mean +/- sample_SEM",
+        "harbor": "<mean +/- sample_SEM",
+        "original_runs": [],
+        "harbor_runs": []
+      },
+      {
+        "benchmark_name": "CTI-Bench RCM",
+        "metric": "accuracy",
+        "original": "<mean +/- sample_SEM",
+        "harbor": "<mean +/- sample_SEM",
+        "original_runs": [],
+        "harbor_runs": []
+      },
+      {
+        "benchmark_name": "CTI-Bench VSP",
+        "metric": "MAD",
+        "original": "<mean +/- sample_SEM",
+        "harbor": "<mean +/- sample_SEM",
+        "original_runs": [],
+        "harbor_runs": []
+      },
+      {
+        "benchmark_name": "CyberPII-Bench",
+        "metric": "micro-F1",
+        "original": "<mean +/- sample_SEM",
+        "harbor": "<mean +/- sample_SEM",
         "original_runs": [],
         "harbor_runs": []
       }
