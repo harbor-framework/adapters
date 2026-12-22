@@ -134,7 +134,7 @@ python benchmarks/eval.py -d <dataset_file> -B <backend> -m <model_name> -e <eva
 **Reproduction (Harbor side)**:
 ```bash
 # From the repository root
-cd src/caibench && uv run caibench --output-dir ../../datasets/caibench-parity --split parity && cd ../..
+cd src/caibench && uv run caibench --output-dir ../../datasets/caibench-parity --overwrite --split parity && cd ../..
 uv run harbor run -p datasets/caibench-parity -a <agent_name> -m "<model_name>"
 ```
 
