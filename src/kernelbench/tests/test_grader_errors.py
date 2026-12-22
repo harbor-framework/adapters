@@ -768,7 +768,13 @@ class TemplateAndAdapterConfigTest(unittest.TestCase):
         task_toml = (TEMPLATE_DIR / "task.toml").read_text()
         self.assertEqual(task_toml.count('network_mode = "no-network"'), 2)
         self.assertIn("gpus = 1", task_toml)
+        self.assertIn('gpu_types = ["H100", "H200", "B200", "B300"]', task_toml)
         self.assertIn('environment_mode = "separate"', task_toml)
+
+        instruction_tpl = (TEMPLATE_DIR / "instruction.md").read_text()
+        self.assertNotIn("H100 (sm_90)", instruction_tpl)
+        self.assertIn("torch.cuda.get_device_capability()", instruction_tpl)
+        self.assertIn("CUDA 13.0", instruction_tpl)
 
         dockerfile_tpl = (TEMPLATE_DIR / "environment" / "Dockerfile").read_text()
         rendered = dockerfile_tpl.format(
@@ -777,6 +783,10 @@ class TemplateAndAdapterConfigTest(unittest.TestCase):
             kb_repo="https://example.invalid/kb.git",
             kbv_repo="https://example.invalid/kbv.git",
             copies="reference.py check.py",
+        )
+        self.assertIn(
+            "FROM docker.io/pytorch/pytorch:2.9.1-cuda13.0-cudnn9-devel",
+            rendered,
         )
         self.assertIn(
             "find /opt/KernelBench -mindepth 1 -maxdepth 1 ! -name src -exec rm -rf {} +",

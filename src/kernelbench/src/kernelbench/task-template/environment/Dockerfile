@@ -1,4 +1,4 @@
-FROM docker.io/pytorch/pytorch:2.9.1-cuda12.8-cudnn9-devel
+FROM docker.io/pytorch/pytorch:2.9.1-cuda13.0-cudnn9-devel
 
 RUN apt-get update && apt-get install -y --no-install-recommends git tmux asciinema \
     && rm -rf /var/lib/apt/lists/*

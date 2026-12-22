@@ -31,7 +31,7 @@ KernelBench ([Ouyang et al., 2025](https://arxiv.org/abs/2502.10517)) measures w
 - **Pinned upstream graders.** `tests/grade.py` calls each benchmark's pinned `eval_kernel_against_ref` (carrying only the one-line `_process_input_tensor` integer-tensor fix in `Dockerfile`) with that benchmark's own settings: 5 correctness trials, 100 CUDA-event timing trials, fp32. For KernelBench-Verified, Stage 1 validates `tests/hidden.py` and times the TF32 reference baseline (with the same timer and inputs) in a dedicated worker process that exits to release CUDA memory before Stage 2 evaluates the candidate against the hidden inputs.
 - **Separate, offline, privilege-isolated verifier.** `verifier.environment_mode = "separate"` and `verifier.network_mode = "no-network"`, so grading runs offline in a fresh container built from the task image. Only `/workspace/solution.py` is carried over as an artifact. Inside `grade.py`, Stage 2 evaluates candidate code in an unprivileged (`nobody`) child process without write access to `/logs/verifier/` or read access to `/tests/hidden.py`; only the parent writes rewards, classifies post-startup crashes/`sys.exit()` as score `0`, and preserves Stage 1/2 startup failures as infra errors (note that upstream `eval_kernel_against_ref` still executes candidate code inside the Stage 2 Python process alongside its structured eval result and in-memory hidden inputs).
 - **Hidden tests and problem bank stay isolated.** KernelBench-Verified's hidden inputs are written to `tests/hidden.py` and are not part of the agent image. The Dockerfile strips everything outside `src/` from `/opt/KernelBench` and `/opt/kbv` so neither the unstripped problem bank (for the four input-blind problems) nor `generate_hidden_inputs.py` is readable in the container. `[agent]` defaults to `network_mode = "no-network"` so Harbor admits only the configured inference host on API-key runs and blocks agents from fetching the upstream repos over the internet.
-- **One GPU per trial.** `task.toml` declares `gpus = 1` and `gpu_types = ["H100"]`, because timing is only meaningful if the kernel has the card to itself. On local Docker (where `count: 1` binds containers to physical GPU 0), keep `n_concurrent_trials: 1`; on cloud GPU backends (e.g. Modal, GKE, Prime) where each trial gets an isolated GPU sandbox, increase concurrency.
+- **One GPU per trial (Hopper & Blackwell).** `task.toml` declares `gpus = 1` and `gpu_types = ["H100", "H200", "B200", "B300"]` (with `H100` first as the default on cloud backends that pick the first entry), because timing is only meaningful if the kernel has the card to itself. On local Docker (where `count: 1` binds containers to physical GPU 0), keep `n_concurrent_trials: 1`; on cloud GPU backends (e.g. Modal, GKE, Prime) where each trial gets an isolated GPU sandbox, increase concurrency.
 - **Rewards** (`/logs/verifier/reward.json`):
   - `reward` = `correct` (0/1), so the oracle scores 1.0.
   - `fast_1` = correct and speedup > 1; its mean over tasks is KernelBench's fast_1.
@@ -48,7 +48,7 @@ datasets/kernelbench/                          # or datasets/kernelbench-verifie
 │   ├── task.toml                              # name = "kernelbench/kernelbench-l1-019-relu"
 │   ├── instruction.md                         # upstream prompt + agent addendum
 │   ├── environment/
-│   │   ├── Dockerfile                         # pytorch 2.9.1 / CUDA 12.8 + pinned upstream graders (src/ only)
+│   │   ├── Dockerfile                         # pytorch 2.9.1 / CUDA 13.0 + pinned upstream graders (src/ only)
 │   │   ├── reference.py                       # visible reference (input-stripped for blind tasks)
 │   │   └── check.py                           # local self-check (absent for blind tasks)
 │   ├── solution/
@@ -162,14 +162,14 @@ harbor run -c src/kernelbench/run_kernelbench-verified.yaml -a <agent> -m "<mode
 - **Agent environment.** Agents run with `[agent].network_mode = "no-network"` (Harbor automatically allows the configured model API host on API-key runs; for OAuth/subscription CLI auth such as Codex `auth.json`, pass `--allow-agent-host chatgpt.com`), one GPU, 16 CPUs, 256 GB RAM, and a 60-minute limit (90 minutes for L3). L1-45 materializes a 16 GB input, so lower memory limits kill the reference.
 - **Timing noise.** Speedups come from 100 CUDA-event trials on a dedicated GPU. Across two full oracle runs on H100, the oracle's speedup (ideally 1.0) had a median of 1.00 and a 5th percentile of 0.98. On `kernelbench-verified`, the oracle (fp32 PyTorch) is slower than the TF32 baseline on matmul- and conv-heavy problems; that is expected and does not affect its `reward` (= correct).
 - **Model refusals.** Claude Code with Claude Opus 5.5 / Sonnet 5.5 refused about a third of the tasks under the provider's usage-policy classifier (`AgentSafetyRefusalError`), including plain matmul problems. This is a property of the model, not of the tasks; it should be considered when choosing a parity model.
-- **Hardware.** Tasks declare `gpu_types = ["H100"]` and the instruction mentions sm_90. Kernels are compiled for whatever GPU is present, but timings and speedups are only comparable on the same GPU model.
+- **Hardware.** The task image uses `pytorch/pytorch:2.9.1-cuda13.0-cudnn9-devel` (supporting both Hopper `sm_90` — H100/H200 — and Blackwell `sm_100`/`sm_103` — B200/B300; requires NVIDIA host driver R580+ or CUDA 13 forward compatibility), and `task.toml` declares `gpu_types = ["H100", "H200", "B200", "B300"]`. The instruction asks the agent to inspect the attached GPU via `nvidia-smi` / `torch.cuda.get_device_capability()`. Kernels are compiled for whatever GPU is present, and timings/speedups (including parity runs) are only comparable on the same GPU model.
 
 ## Installation / Prerequisites
 
-- Docker with the NVIDIA Container Toolkit and at least one NVIDIA GPU (H100 for comparable numbers)
+- Docker with the NVIDIA Container Toolkit and at least one NVIDIA GPU (≥80 GB VRAM recommended, e.g. H100/H200/B200/B300; NVIDIA host driver R580+ for CUDA 13.0)
 - Harbor CLI (`uv tool install harbor`)
 - `git` and network access for task generation and image builds (pip, GitHub)
-- The first image build pulls `pytorch/pytorch:2.9.1-cuda12.8-cudnn9-devel` (about 10 GB). All tasks share every layer except the final `COPY`.
+- The first image build pulls `pytorch/pytorch:2.9.1-cuda13.0-cudnn9-devel`. All tasks share every layer except the final `COPY`.
 
 ```bash
 cd src/kernelbench
