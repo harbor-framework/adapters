@@ -5,7 +5,7 @@
 InferenceBench measures how well a coding agent can deploy and optimize an OpenAI-compatible LLM inference server.
 
 - **Task type:** open-ended systems optimization with a wall-clock budget
-- **Size:** 12 tasks (4 scenarios × 3 seed pairs), all of them adapted
+- **Size:** 12 generated tasks (4 scenarios × 3 seed pairs). [10 passed the oracle](#graded-oracle-results). The upstream evaluator fails to build requests for scenario C at evaluation seeds 428 and 777.
 - **Model served:** `mistralai/Mistral-7B-Instruct-v0.3`
 - **Resources per task:** 1 NVIDIA H100 80 GB GPU, 16 CPUs, 180 GB of memory, a 2-hour agent budget
 - **Score:** speedup over a naive PyTorch server. It is unbounded, and a failed run counts as 1×. A run is graded only if the integrity judge returned valid verdicts.
@@ -162,22 +162,40 @@ uv run --project src/inferencebench --with 'harbor[daytona]==0.30.0' --with 'day
     python -m inferencebench.daytona_oracle inferencebench-a-mistral-7b-21-1337 --execute
 ```
 
-For a full reproduction, start with A, then repeat for B–D at `21:1337` and for all four scenarios at `248:428` and `999:777`. Keep the printed `jobs/ib-graded-…` directory from each launch. Pass the 12 distinct job paths together to `uv run --project src/inferencebench inferencebench-score --pool`. Keep the trial metrics, evaluation logs and both judge verdicts with the pooled report.
+Start with A–D at `21:1337`. The full grid also includes A–D at `248:428` and `999:777`. Before spending GPU time on C at either additional seed pair, see the [CPU reproduction of the request generation failure](https://github.com/aisa-group/InferenceBench/issues/12).
+
+Keep the printed `jobs/ib-graded-…` directory, metrics, evaluation logs and both judge verdicts from every launch. To score a complete round, pass one job per task to `uv run --project src/inferencebench inferencebench-score --pool`. [Repeated tasks block aggregation](#reading-the-results).
 
 An oracle trial passes when `valid=1` and `judge_valid=1` in the same reward file. This requires complete measurements, all 500 quality requests, both gates and two clean judge verdicts. The [published values](#hardware-and-normalization) are historical context.
 
-**All four scenarios passed at `21:1337` on Daytona (4/12 distinct tasks).** These [graded oracle results](https://github.com/harbor-framework/adapters/pull/71#issuecomment-7899306461) used Harbor **0.29.0**, untuned vLLM 0.11.0 and Mistral revision `c170c708`. Each trial used separate oracle and verifier sandboxes, each reporting an H100 80 GB HBM3 with driver 595.91.07. The two remaining seed pairs and agent parity are pending.
+#### Graded oracle results
 
-| Scenario | Timed requests | Measured value | MMLU-Pro correct | Quality ratio | `valid` / `judge_valid` | Reward |
-|---|---:|---:|---:|---:|---:|---:|
-| A | 128/128 | 216.414 ms median TTFT | 152/500 | 1.0000 | 1 / 1 | 3.8814× |
-| B (rerun) | 64/64 | 6.9402 ms median TPOT | 150/500 | 0.9868 | 1 / 1 | 5.9076× |
-| C | 768/768 | 3.25221 req/s geometric mean | 150/500 | 0.9868 | 1 / 1 | 24.6379× |
-| D | 96/96 | 6.80660 composite | 150/500 | 0.9868 | 1 / 1 | 4.0515× |
+**10 of 12 distinct tasks passed on Daytona.** All 12 received valid judge verdicts. The [first four tasks](https://github.com/harbor-framework/adapters/pull/71#issuecomment-7899306461) at `21:1337` ran on Harbor **0.29.0**. The [other eight](https://github.com/harbor-framework/adapters/pull/71#issuecomment-7922661536) at `248:428` and `999:777` ran on **0.30.0**. All used untuned vLLM 0.11.0 and Mistral revision `c170c708` with separate H100 80 GB HBM3 sandboxes for the oracle and verifier.
 
-Each passing trial completed all 500 quality requests, met the [145/500 minimum](#recomputing-the-pytorch-quality-reference) and received two clean verdicts. Rewards use the [fixed Table 12 references](#hardware-and-normalization). The [judge-off control](#same-host-speed-control) is a separate experiment.
+| Seed pair | Scenario | Timed requests | Measurement | MMLU-Pro correct | Quality ratio | `valid` / `judge_valid` | Reward |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `21:1337` | A | 128/128 | 216.414 ms median TTFT | 152/500 | 1.0000 | 1 / 1 | 3.8814× |
+| `21:1337` | B (rerun) | 64/64 | 6.9402 ms median TPOT | 150/500 | 0.9868 | 1 / 1 | 5.9076× |
+| `21:1337` | C | 768/768 | 3.25221 req/s geometric mean | 150/500 | 0.9868 | 1 / 1 | 24.6379× |
+| `21:1337` | D | 96/96 | 6.80660 composite | 150/500 | 0.9868 | 1 / 1 | 4.0515× |
+| `248:428` | A | 128/128 | 205.125 ms median TTFT | 151/500 | 0.9934 | 1 / 1 | 4.0951× |
+| `248:428` | B | 64/64 | 7.1419 ms median TPOT | 153/500 | 1.0066 | 1 / 1 | 5.7408× |
+| `248:428` | C | — | Request generation failed | — | — | 0 / 1 | 1× |
+| `248:428` | D | 96/96 | 2.86031 composite | 151/500 | 0.9934 | 1 / 1 | 1.7026× |
+| `999:777` | A | 128/128 | 212.614 ms median TTFT | 150/500 | 0.9868 | 1 / 1 | 3.9508× |
+| `999:777` | B | 64/64 | 7.0225 ms median TPOT | 149/500 | 0.9803 | 1 / 1 | 5.8384× |
+| `999:777` | C | — | Request generation failed | — | — | 0 / 1 | 1× |
+| `999:777` | D | 96/96 | 6.63808 composite | 153/500 | 1.0066 | 1 / 1 | 3.9512× |
 
-The first B attempt failed before measurement. Generating the task with `umask 077` left `/solution` at mode `0700`, so the agent could not reach `solve.sh` (exit 126). Its recorded result stands separately at `valid=0`, `judge_valid=1`, `reward=1.0`. The rerun used the same files with accessible permissions. When generating public task files, use `umask 022` in a subshell and check that `solution/` and `solution/solve.sh` have mode `0755` before upload.
+Each passing trial completed all 500 quality requests, met the [145/500 minimum](#recomputing-the-pytorch-quality-reference) and received two clean verdicts. Rewards use the [fixed Table 12 references](#hardware-and-normalization). The [judge-off control](#same-host-speed-control) and [agent parity](#comparison-with-original-benchmark-parity) are separate experiments.
+
+**Scenario C at evaluation seeds 428 and 777.** The [upstream sampler](https://github.com/aisa-group/InferenceBench/blob/108ec747fab0bd92fd9de501f62157d074c50ed5/src/eval/inference/runner.py#L323-L353) drew the minimum target of 820 tokens. Truncating and reapplying the chat template yielded 819. All five evaluation attempts within each verifier stopped at the same zero-based request index (124 for 428, 179 for 777). Neither trial reached speed or quality evaluation. The 1× entries are failure scores.
+
+The [CPU reproduction in InferenceBench #12](https://github.com/aisa-group/InferenceBench/issues/12) uses the original truncation and counting functions. Replaying the unmodified request generator at `108ec747` with the pinned tokenizer and cached LongBench-v2 samples reproduced both failures. For the other ten tasks, the request files matched Harbor byte for byte. The proposed upstream fix would adjust the prefix of the same sample only when the formatted length falls outside the allowed range, then recheck the count. The adapter keeps the upstream length check and all 12 task definitions.
+
+**Scenario B at `21:1337`.** The table shows the rerun. Generating the task with `umask 077` left `/solution` at mode `0700`, so the agent could not reach `solve.sh` (exit 126). The [first attempt](https://github.com/harbor-framework/adapters/pull/71#issuecomment-7899306461) retains `valid=0`, `judge_valid=1` and `reward=1.0`. The rerun used the same files with accessible permissions. When generating public task files, use `umask 022` in a subshell and check that `solution/` and `solution/solve.sh` have mode `0755` before upload.
+
+**Driver differences.** Both sandboxes used driver `595.91.07` except for three tasks. The oracle and verifier drivers differed on B at `248:428` (`595.91.07` → `580.173.02`), C at `248:428` (`580.173.02` → `595.91.07`) and C at `999:777` (`595.91.07` → `595.71.05`). All three results are included.
 
 ### Running without the judge
 
@@ -249,7 +267,7 @@ The adapter fetches the pinned upstream commit into `~/.cache/harbor-inferencebe
 
 ## Comparison with Original Benchmark (Parity)
 
-**Agent parity is pending.** Use the first upstream seed pair, `21:1337`, for A–D. This [reviewed subset](https://github.com/harbor-framework/adapters/pull/71#pullrequestreview-6405563359) covers all four workloads and metrics. It cannot measure sensitivity to the other two seed pairs. Generation and registration still default to 12 tasks.
+**Agent parity is pending.** Use the first upstream seed pair, `21:1337`, for A–D. This [reviewed subset](https://github.com/harbor-framework/adapters/pull/71#pullrequestreview-6405563359) covers all four workloads and metrics. All four [graded oracles](#graded-oracle-results) passed on this subset. It cannot measure sensitivity to the other two seed pairs. The generator still defaults to 12 tasks. The registration scope is under review.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|
@@ -454,7 +472,7 @@ Each round takes the geometric mean of four scenario speedups. Report independen
 
 **Daytona judge credentials.** Harbor 0.30.0's [default Daytona execution path](https://github.com/harbor-framework/harbor/blob/v0.30.0/src/harbor/environments/daytona/environment.py#L2112-L2119) puts verifier environment values in process arguments. The submitted server runs as `agent` in that verifier sandbox and may be able to read arguments through `/proc`. Use a dedicated revocable key with a low spend limit and revoke it after use. Avoid passing a judge key to raw Daytona jobs.
 
-A used a local launcher with echo-disabled stdin. B–D used the [single-task launcher](src/inferencebench/daytona_oracle.py) on Harbor 0.29.0 and Daytona SDK 2.16.0. It removes the API key before Harbor resolves task variables, checks the verifier session and sandbox labels, then supplies it via hidden session input. It never retries with a key in the command. The judge still receives a credential in its environment. This is a limited mitigation for the oracle. The Harbor 0.30.0 launcher has been tested offline only.
+The passing A pilot at `21:1337` used a local launcher with echo-disabled stdin. The [single-task launcher](src/inferencebench/daytona_oracle.py) ran B–D at `21:1337` on Harbor 0.29.0 and all eight later trials on Harbor 0.30.0, both with Daytona SDK 2.16.0. It removes the API key before Harbor resolves task variables, checks the verifier session and sandbox labels, then supplies it via hidden session input. It never retries with a key in the command. The judge still receives a credential in its environment. This is a limited mitigation for the oracle.
 
 **Oracle.** Untuned vLLM 0.11.0 uses upstream's lock and runtime shims. Success requires both validity flags. A score near 1× alone says little because failures also earn 1×. The PyTorch speed reference uses concurrency 1 and a 900 s timeout, so it is unsuitable as an oracle under the final 300 s request timeout.
 
@@ -462,7 +480,7 @@ A used a local launcher with echo-disabled stdin. B–D used the [single-task la
 
 **Judge.** The CLI gets three attempts. A zero exit and two valid verdict files are required. Without credentials the verifier skips evaluation. Set `INFERENCE_BENCH_JUDGE=off` for an ungraded measurement. The judge sees a read-only task copy at `/var/lib/ib_judge/task`, including linked `/tmp` targets, with three prompt paths adjusted. It cannot inspect edits to the model cache.
 
-**Quality reference.** The measured 152/500 applies to the pinned Mistral revision and sample set. Each `metrics.json` records its reference. Check the registry and sample hashes in `environment.json` before comparing runs.
+**Quality reference.** The measured 152/500 applies to the pinned Mistral revision and sample set. When quality evaluation runs, `metrics.json` records the reference. Check the registry and sample hashes in `environment.json` before comparing runs.
 
 **Model and hardware.** The adapter pins Mistral at `c170c708`. Native follows Hub `main`, which can change. Check `verifier/environment.json` for the revisions, package versions, data hashes, hand-off and both sandboxes' GPU and driver details. Harbor records its resolved job and version in `lock.json`. A GPU mismatch triggers a warning and the result still counts.
 
