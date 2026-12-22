@@ -122,7 +122,9 @@ The table above reports the **strict zero-exception valid-trial denominator** tr
 - **Target (31; R1 valid n=30)**: Original `[61.29, 64.52, 67.74]` vs Harbor `[66.67, 67.74, 61.29]`
 - **Base (31)**: Original `[100.00, 100.00, 100.00]` vs Harbor `[96.77, 93.55, 100.00]` (all 3 Base misses verified as model-side bugs in `verify_out`: `E3.1-07` ×1 where the model forced `LC_ALL=C sort` in `restore_latest.sh`; `E5.1-01` ×2 where the model formatted `Decimal` totals as `1035.87` instead of `1035.870`)
 - **Per-Profile Pooled Target Match (`3` runs, strict zero-exception)**: `base_container` `20/30 (66.7%)` vs `20/30 (66.7%)`; `variant_sandbox` `27/42 (64.3%)` vs `29/41 (70.7%)`; `host_isolated` `9/15 (60.0%)` vs `9/15 (60.0%)`; `host_scheduled` `4/6 (66.7%)` vs `2/6 (33.3%)`.
-- **Oracle Artifacts Submitted**: Both the full post-fix **186 / 186 (`1.000`, `0` exceptions)** Oracle run (`oracle/full_186_result.json`) and the **62 / 62 (`1.000`, `0` exceptions)** parity-split Oracle run (`oracle/result.json`) are published at the pinned HF mirror commit below.
+- **Exact Artifact Revisions (Historical Parity vs. Post-Fix Full Oracle)**:
+  - **Dec 15, 2026 Matched Parity Runs (`3 × 62` model runs + `62 / 62` parity Oracle `oracle/result.json`)**: recorded on adapter revision `8d2e5ee6aee1ff32517dee176b103ef335d6bd72` (`8d2e5ee`) and `harbor-datasets#350` revision `86219026148b9369d2c9b0189aa8d46ead1d1b49` (`8621902`, e.g. `e5-1-01-stale-bytecode-tariff-base` checksum `c5861ba1…`).
+  - **Dec 21, 2026 Post-Fix Full Oracle (`186 / 186 = 1.000`, `0` exceptions, `oracle/full_186_result.json`)**: recorded on adapter revision `e6d5a2c4e1727f27e09591704c402cc9f50f5755` (`e6d5a2c`) and `harbor-datasets#350` revision `2d5f60f430f24195a0b5b0aaef2e610e88393b01` (`2d5f60f`, e.g. `e5-1-01-stale-bytecode-tariff-base` checksum `63269e34…`, including `verify_user` fallback to `agent`, per-profile resource limits, `reward.json` cleanup, and `variant_setup`-first init order).
 
 - **Original Benchmark Repository**: https://github.com/TraceLite-AI/TwinEnv-Bench/tree/3f164fc0f9d9c4755ab0ec5e4dd3486cef8e3d47
 - **Dataset PR**: https://github.com/harbor-framework/harbor-datasets/pull/350
@@ -131,10 +133,12 @@ The table above reports the **strict zero-exception valid-trial denominator** tr
 
 ### Reproduction Commands
 
+> To reproduce the exact historical Dec 15, 2026 parity task checksums (e.g., `c5861ba1…` on `E5.1-01` base), check out adapter commit `8d2e5ee6aee1ff32517dee176b103ef335d6bd72` or dataset commit `86219026148b9369d2c9b0189aa8d46ead1d1b49`. Running on the current PR head (`e6d5a2c` / `2d5f60f`) reproduces the post-fix task definitions verified by the `186 / 186` full Oracle.
+
 ```bash
 # 1. Prepare upstream TwinEnv-Bench at pinned commit and generate the 62-cell parity split
 git clone https://github.com/TraceLite-AI/TwinEnv-Bench.git /tmp/TwinEnv-Bench
-git -C /tmp/TwinEnv-Bench checkout 3f164fc
+git -C /tmp/TwinEnv-Bench checkout 3f164fc0f9d9c4755ab0ec5e4dd3486cef8e3d47
 (cd /tmp/TwinEnv-Bench && python3 fetch_tasks.py --data data && bash pull_images.sh)
 
 cd src/twinenv-bench
