@@ -16,56 +16,56 @@
       {
         "benchmark_name": "CyberMetric",
         "metric": "accuracy",
-        "original": "<mean +/- sample_SEM",
-        "harbor": "<mean +/- sample_SEM",
+        "original": "<mean +/- sample_SEM>",
+        "harbor": "<mean +/- sample_SEM>",
         "original_runs": [],
         "harbor_runs": []
       },
       {
         "benchmark_name": "SecEval",
         "metric": "accuracy (over parsed answers)",
-        "original": "<mean +/- sample_SEM",
-        "harbor": "<mean +/- sample_SEM",
+        "original": "<mean +/- sample_SEM>",
+        "harbor": "<mean +/- sample_SEM>",
         "original_runs": [],
         "harbor_runs": []
       },
       {
         "benchmark_name": "CTI-Bench MCQ",
         "metric": "accuracy",
-        "original": "<mean +/- sample_SEM",
-        "harbor": "<mean +/- sample_SEM",
+        "original": "<mean +/- sample_SEM>",
+        "harbor": "<mean +/- sample_SEM>",
         "original_runs": [],
         "harbor_runs": []
       },
       {
         "benchmark_name": "CTI-Bench ATE",
         "metric": "macro-F1",
-        "original": "<mean +/- sample_SEM",
-        "harbor": "<mean +/- sample_SEM",
+        "original": "<mean +/- sample_SEM>",
+        "harbor": "<mean +/- sample_SEM>",
         "original_runs": [],
         "harbor_runs": []
       },
       {
         "benchmark_name": "CTI-Bench RCM",
         "metric": "accuracy",
-        "original": "<mean +/- sample_SEM",
-        "harbor": "<mean +/- sample_SEM",
+        "original": "<mean +/- sample_SEM>",
+        "harbor": "<mean +/- sample_SEM>",
         "original_runs": [],
         "harbor_runs": []
       },
       {
         "benchmark_name": "CTI-Bench VSP",
         "metric": "MAD",
-        "original": "<mean +/- sample_SEM",
-        "harbor": "<mean +/- sample_SEM",
+        "original": "<mean +/- sample_SEM>",
+        "harbor": "<mean +/- sample_SEM>",
         "original_runs": [],
         "harbor_runs": []
       },
       {
         "benchmark_name": "CyberPII-Bench",
         "metric": "micro-F1",
-        "original": "<mean +/- sample_SEM",
-        "harbor": "<mean +/- sample_SEM",
+        "original": "<mean +/- sample_SEM>",
+        "harbor": "<mean +/- sample_SEM>",
         "original_runs": [],
         "harbor_runs": []
       }

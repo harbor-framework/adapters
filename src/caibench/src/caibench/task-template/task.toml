@@ -18,9 +18,12 @@ category = "{category}"
 timeout_sec = {verifier_timeout_sec}
 environment_mode = "separate"
 
+[verifier.environment]
+network_mode = "no-network"
+
 [agent]
 timeout_sec = {agent_timeout_sec}
-network_mode = "allowlist"
+network_mode = "no-network"
 
 [environment]
 build_timeout_sec = 600.0
