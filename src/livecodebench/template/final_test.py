@@ -81,14 +81,12 @@ def _safe_equal(actual, expected):
                 return False
         return True
 
-    if ta is int and te is int:
-        return actual == expected
-
     if ta in (int, float) and te in (int, float):
-        fa, fe = float(actual), float(expected)
-        if not (math.isfinite(fa) and math.isfinite(fe)):
+        if (ta is float and not math.isfinite(actual)) or (
+            te is float and not math.isfinite(expected)
+        ):
             return False
-        return abs(fa - fe) < 1e-9
+        return actual == expected
 
     if ta is te:
         return actual == expected
