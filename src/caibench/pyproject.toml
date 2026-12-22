@@ -11,7 +11,10 @@ requires-python = ">=3.12"
 dependencies = []
 
 [dependency-groups]
-dev = ["pytest>=8.0"]
+dev = [
+    "cvss==3.4",
+    "pytest>=8.0",
+]
 
 [project.scripts]
 caibench = "caibench.main:main"
@@ -22,3 +25,9 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-name = "caibench"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "dataset: needs the datasets in the cache (opt in with CAIBENCH_DATASET_TESTS=1)",
+]

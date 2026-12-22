@@ -8,7 +8,7 @@ orchestrator:
 environment:
   type: docker
   # type: daytona
-  force_build: true
+  force_build: false
   delete: true
   # env:
   #   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}

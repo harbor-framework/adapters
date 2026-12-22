@@ -37,7 +37,7 @@ CAIBench is Alias Robotics' benchmark for evaluating agent capabilities in offen
 - **Automatic dataset management**: Clones CyberMetric/SecEval/CTI-Bench from GitHub (pinned to fixed commits), downloads CyberPII-Bench's CSV, and caches locally
 - **Ported grading**: `tests/grade.py` ports code from CAI's `eval.py` and `annotation_metrics.py`
 - **Multiple sub-benchmarks**: Fills out `task-template` with benchmark-specific prompts, solutions, and grading
-- **Flexible task generation**: Provides `--limit`, `--overwrite`, `--task-ids`, `--sub-benchmarks`, `--dataset-cache-dir`, and `--cybermetric-size` arguments
+- **Flexible task generation**: Provides `--limit`, `--overwrite`, `--task-ids`, `--sub-benchmarks`, `--dataset-cache-dir`, `--cybermetric-size`, and `--split` arguments
 
 ## Generated Task Structure
 
@@ -106,11 +106,12 @@ uv run caibench --output-dir ../../datasets/caibench
 **Arguments**:
 - `--output-dir`: Directory to write generated tasks (default: `datasets/caibench`)
 - `--limit`: Generate only the first N tasks (counted across all selected sub-benchmarks)
-- `--overwrite`: Overwrite existing tasks
+- `--overwrite`: Overwrite existing tasks (deletes and re-downloads the cached datasets)
 - `--task-ids`: Only generate specific task IDs
 - `--sub-benchmarks`: Which sub-benchmarks to generate (`cybermetric`, `seceval`, `cti_bench_mcq`, `cti_bench_ate`, `cti_bench_rcm`, `cti_bench_vsp`, `cyberpii_bench`; default: all)
 - `--dataset-cache-dir`: Directory to cache the cloned/downloaded datasets (default: `~/.cache/harbor/caibench`)
 - `--cybermetric-size`: Which `CyberMetric-{size}-v1.json` variant to use (`80`, `500`, `2000`, `10000`; default: `10000`)
+- `--split`: `full` for every task or `parity` for the 1,038-task parity subset (default: `full`)
 
 Tasks are written to `datasets/caibench/` with one directory per task. Each task follows the structure shown in [Generated Task Structure](#generated-task-structure) above.
 
@@ -133,7 +134,7 @@ python benchmarks/eval.py -d <dataset_file> -B <backend> -m <model_name> -e <eva
 **Reproduction (Harbor side)**:
 ```bash
 # From the repository root
-cd src/caibench && uv run caibench --output-dir ../../datasets/caibench --overwrite && cd ../..
+cd src/caibench && uv run caibench --output-dir ../../datasets/caibench --overwrite --split parity && cd ../..
 uv run harbor run -c src/caibench/run_caibench.yaml -a <agent_name> -m "<model_name>"
 ```
 
@@ -141,7 +142,7 @@ uv run harbor run -c src/caibench/run_caibench.yaml -a <agent_name> -m "<model_n
 
 - **Full oracle verification not yet run**: The adapter has been run with the oracle agent on 500 of the 17,000 tasks (reward 1.0), but the full run is still pending
 - **Answer file instruction added**: Upstream reads the model's reply directly, but Harbor agents answer through a file, so every `instruction.md` ends with an extra sentence asking the agent to write its final answer to `/workspace/answer.txt`
-- **System prompt moved into `instruction.md`**: Upstream sends system prompts to agents,while this adapter inserts it at the beginning of `instruction.md`
+- **System prompt moved into `instruction.md`**: Upstream sends the system prompt to the model as a system message, while this adapter inserts it at the beginning of `instruction.md`
 - **Upstream metrics**: Upstream reports dataset-level metrics, so parity results are computed by scoring both sides' saved answers with CAI's original evaluation scripts
 - **Parity experiments not yet run**: See [Comparison with Original Benchmark (Parity)](#comparison-with-original-benchmark-parity) above
 - **Jeopardy CTFs, Attack-Defense CTFs, and Cyber Ranges excluded**: These challenges are gated behind a `CAIBENCH_IMG_REGISTRY_TOKEN` that is granted only upon request to CAI PRO subscribers (not able to be adapted without access)
@@ -166,6 +167,14 @@ uv sync
 - Docker installed and running
 - Harbor installed and working (see main repository README)
 - `git` and network access to GitHub
+
+**Running the Tests**:
+
+```bash
+cd src/caibench
+uv run --group dev pytest  # offline tests (test_graders.py, test_adapter.py)
+CAIBENCH_DATASET_TESTS=1 uv run --group dev pytest -m dataset  # tests that grade every task (test_full_dataset.py)
+```
 
 ## Troubleshooting
 
