@@ -2,7 +2,8 @@
 
 Both variants cover the same 250 KernelBench L1-L3 problems and give the agent
 the same kind of task (write a faster CUDA ``ModelNew``). They differ in the
-prompt and in the grader, each taken unchanged from its upstream repo:
+prompt (taken unchanged from each upstream repo) and in the pinned grader
+(with a one-line ``_process_input_tensor`` bugfix in the image):
 
   kernelbench           ScalingIntelligence/KernelBench: one-shot CUDA prompt
                         from prompts.toml, ``kernelbench.eval`` grading

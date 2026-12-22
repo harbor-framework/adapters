@@ -26,6 +26,7 @@ class GraderFailureDistinctionTest(unittest.TestCase):
         stub_files: dict[str, str],
         with_solution: bool = True,
         with_hidden: bool = True,
+        hidden_content: str | None = None,
         variant: str = "kernelbench",
         preexisting_files: dict[str, str] | None = None,
     ) -> tuple[subprocess.CompletedProcess[str], Path]:
@@ -56,7 +57,11 @@ class GraderFailureDistinctionTest(unittest.TestCase):
             sol_path.write_text("class ModelNew:\n    pass\n")
         hidden_path = tmp / "hidden.py"
         if with_hidden:
-            hidden_path.write_text("def get_hidden_inputs():\n    return [[1.0]]\n")
+            hidden_path.write_text(
+                textwrap.dedent(hidden_content)
+                if hidden_content is not None
+                else "def get_hidden_inputs():\n    return [[1.0]]\n"
+            )
 
         env = os.environ.copy()
         env.update(
@@ -237,7 +242,191 @@ class GraderFailureDistinctionTest(unittest.TestCase):
         self.assertEqual((verifier_dir / "reward.txt").read_text().strip(), "0")
         details = json.loads((verifier_dir / "details.json").read_text())
         self.assertFalse(details.get("infra_error", False))
-        self.assertIn("FileNotFoundError", details["error"])
+        self.assertIn("candidate_asset.bin", details["error"])
+
+    def test_kb_candidate_block_size_filename_with_lock_substring_scores_zero(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "kernelbench/__init__.py": "",
+                "kernelbench/eval.py": """
+                def eval_kernel_against_ref(*args, **kwargs):
+                    print("[Eval] Lock file error during compilation, Please retry. Error: [Errno 2] No such file or directory: '/workspace/block_size.json'")
+                    return None
+                """,
+            }
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        reward = json.loads((verifier_dir / "reward.json").read_text())
+        self.assertEqual(reward["reward"], 0)
+        self.assertEqual((verifier_dir / "reward.txt").read_text().strip(), "0")
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertFalse(details.get("infra_error", False))
+        self.assertIn("block_size.json", details["error"])
+
+    def test_kb_candidate_runtime_error_with_lock_substring_scores_zero(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "kernelbench/__init__.py": "",
+                "kernelbench/eval.py": """
+                def eval_kernel_against_ref(*args, **kwargs):
+                    print("[Eval] Lock file error during compilation, Please retry. Error: ValueError: invalid block_size 0")
+                    return None
+                """,
+            }
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        reward = json.loads((verifier_dir / "reward.json").read_text())
+        self.assertEqual(reward["reward"], 0)
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertFalse(details.get("infra_error", False))
+        self.assertIn("invalid block_size", details["error"])
+
+    def test_kb_real_dot_lock_and_filebaton_errors_remain_infra(self) -> None:
+        for err_msg in (
+            "[Errno 17] File exists: '/tmp/torch_extensions/kernel.lock'",
+            "FileBaton timeout waiting for build directory",
+        ):
+            with self.subTest(err_msg=err_msg):
+                proc, verifier_dir = self._run_test_sh(
+                    stub_files={
+                        "torch.py": self._ok_torch_stub(),
+                        "kernelbench/__init__.py": "",
+                        "kernelbench/eval.py": f"""
+                        def eval_kernel_against_ref(*args, **kwargs):
+                            print("[Eval] Lock file error during compilation, Please retry. Error: {err_msg}")
+                            return None
+                        """,
+                    }
+                )
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertFalse((verifier_dir / "reward.json").exists())
+                self.assertFalse((verifier_dir / "reward.txt").exists())
+                details = json.loads((verifier_dir / "details.json").read_text())
+                self.assertTrue(details["infra_error"])
+
+    def test_stage2_worker_import_failure_before_ready_is_infra_error(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "kernelbench/__init__.py": "",
+                "kernelbench/eval.py": """
+                import sys
+
+                if "--worker-eval" in sys.argv:
+                    raise ImportError("unprivileged worker cannot import kernelbench.eval")
+
+                def eval_kernel_against_ref(*args, **kwargs):
+                    raise AssertionError("should fail before eval")
+                """,
+            }
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertFalse((verifier_dir / "reward.json").exists())
+        self.assertFalse((verifier_dir / "reward.txt").exists())
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertTrue(details["infra_error"])
+        self.assertIn("failed during startup", details["error"])
+
+    def test_stage2_worker_cuda_failure_before_ready_is_infra_error(self) -> None:
+        torch_stub = textwrap.dedent(self._ok_torch_stub()) + "\n" + textwrap.dedent(
+            """
+            import sys
+            _orig_get_device_name = _Cuda.get_device_name
+
+            @staticmethod
+            def _stage2_fail_get_device_name(idx):
+                if "--worker-eval" in sys.argv:
+                    raise RuntimeError("CUDA permission denied for nobody")
+                return _orig_get_device_name(idx)
+
+            _Cuda.get_device_name = _stage2_fail_get_device_name
+            """
+        )
+        proc, verifier_dir = self._run_test_sh(
+            stub_files={
+                "torch.py": torch_stub,
+                "kernelbench/__init__.py": "",
+                "kernelbench/eval.py": """
+                def eval_kernel_against_ref(*args, **kwargs):
+                    raise AssertionError("should fail before eval")
+                """,
+            }
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertFalse((verifier_dir / "reward.json").exists())
+        self.assertFalse((verifier_dir / "reward.txt").exists())
+        self.assertIn(
+            "CUDA permission denied for nobody", (verifier_dir / "grade.log").read_text()
+        )
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertTrue(details["infra_error"])
+        self.assertIn("failed during startup", details["error"])
+
+    def test_kbv_hidden_prob_path_rewritten_for_stage2_worker(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            variant="kernelbench-verified",
+            hidden_content="""
+            import importlib.util
+
+            _PROB_PATH = '/tests/reference.py'
+
+            def get_hidden_inputs():
+                spec = importlib.util.spec_from_file_location('_prob', _PROB_PATH)
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                return [[hasattr(mod, 'Model')]]
+            """,
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "src/__init__.py": "",
+                "src/eval.py": """
+                from types import SimpleNamespace
+                import torch
+
+                class _Model:
+                    def to(self, *args, **kwargs):
+                        return self
+
+                def load_hidden_inputs(path):
+                    # Stage 1 validates the file exists; Stage 2 replaces this with in-memory loader.
+                    return [[True]]
+
+                def load_original_model_and_inputs(ref, ns):
+                    return _Model, lambda: [], lambda: [torch.Tensor()]
+
+                def set_seed(s):
+                    pass
+
+                def time_execution_with_cuda_event(*args, **kwargs):
+                    return [4.0]
+
+                def get_memory_stats(*args, **kwargs):
+                    return {"peak_bytes": 2048}
+
+                def get_timing_stats(times):
+                    return {"mean": 4.0}
+
+                def eval_kernel_against_ref(*args, **kwargs):
+                    assert load_hidden_inputs("<hidden>") == [[True]]
+                    return SimpleNamespace(
+                        compiled=True,
+                        correctness=True,
+                        runtime=2.0,
+                        peak_memory=1024,
+                        metadata={},
+                    )
+                """,
+            },
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        reward = json.loads((verifier_dir / "reward.json").read_text())
+        self.assertEqual(reward["reward"], 1)
+        self.assertEqual(reward["fast_1"], 1)
+        self.assertEqual(reward["speedup"], 2.0)
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertEqual(details["mem_eff"], 2.0)
 
     def test_candidate_compile_error_scores_zero_and_exits_cleanly(self) -> None:
         proc, verifier_dir = self._run_test_sh(
@@ -604,6 +793,10 @@ class TemplateAndAdapterConfigTest(unittest.TestCase):
             self.assertNotIn("orchestrator:", cfg)
             self.assertIn("n_samples: 1", cfg)
             self.assertIn("n_concurrent_trials: 1", cfg)
+
+        pyproject = (ADAPTER_ROOT / "pyproject.toml").read_text()
+        self.assertIn("[dependency-groups]", pyproject)
+        self.assertIn("pytest", pyproject)
 
     def test_task_ids_accepts_short_id_and_full_slug_and_renders_check_variant(
         self,

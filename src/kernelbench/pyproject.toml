@@ -9,6 +9,9 @@ authors = [
 requires-python = ">=3.12"
 dependencies = ["tomli>=2.0"]
 
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
 [project.scripts]
 kernelbench = "kernelbench.main:main"
 

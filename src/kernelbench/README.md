@@ -4,7 +4,7 @@
 
 This adapter turns the 250 problems of [KernelBench](https://github.com/ScalingIntelligence/KernelBench) (levels 1-3) into Harbor tasks. Each task gives the agent a PyTorch reference architecture (`Model`) and asks for a faster drop-in replacement (`ModelNew`) built on custom CUDA kernels. The answer is compiled and graded on a GPU.
 
-The adapter produces two datasets from the same problems. They differ only in how a solution is graded, and both reuse the upstream grading code unchanged:
+The adapter produces two datasets from the same problems. They differ only in how a solution is graded, and both reuse the pinned upstream grading code (with a one-line patch to `_process_input_tensor` so integer tensors are not cast to float; see Notes & Caveats):
 
 | Dataset | Tasks | Grader | Correctness | Speed baseline |
 |---|---|---|---|---|
@@ -28,8 +28,8 @@ KernelBench ([Ouyang et al., 2025](https://arxiv.org/abs/2502.10517)) measures w
 ## Adapter Features
 
 - **Pinned upstream sources.** The adapter checks out both upstream repos at fixed commits into `~/.cache/harbor-kernelbench`; change the location with `--source-dir`. Prompts are produced by each benchmark's own prompt builder, called unmodified: the one-shot CUDA template in KernelBench's `prompts.toml`, and KernelBench-Verified's `prompt_generate_custom_cuda_from_prompt_template` together with its `strip_test_config` for the four input-blind problems.
-- **Upstream graders, unmodified.** `tests/grade.py` calls the upstream `eval_kernel_against_ref` with that benchmark's own settings: 5 correctness trials, 100 CUDA-event timing trials, fp32. For KernelBench-Verified it also passes the problem's hidden-test file. The TF32 baseline is timed in the same process, with the same timer and the same inputs.
-- **Separate, offline, privilege-isolated verifier.** `verifier.environment_mode = "separate"` and `verifier.network_mode = "no-network"`, so grading runs offline in a fresh container built from the task image. Only `/workspace/solution.py` is carried over as an artifact. Inside `grade.py`, trusted startup checks (and the TF32 baseline) run in a separate process that exits to release CUDA memory before untrusted candidate code runs in an unprivileged (`nobody`) child process without write access to `/logs/verifier/` or read access to `/tests/hidden.py`; only the parent writes rewards.
+- **Pinned upstream graders.** `tests/grade.py` calls each benchmark's pinned `eval_kernel_against_ref` (carrying only the one-line `_process_input_tensor` integer-tensor fix in `Dockerfile`) with that benchmark's own settings: 5 correctness trials, 100 CUDA-event timing trials, fp32. For KernelBench-Verified, Stage 1 validates `tests/hidden.py` and times the TF32 reference baseline (with the same timer and inputs) in a dedicated worker process that exits to release CUDA memory before Stage 2 evaluates the candidate against the hidden inputs.
+- **Separate, offline, privilege-isolated verifier.** `verifier.environment_mode = "separate"` and `verifier.network_mode = "no-network"`, so grading runs offline in a fresh container built from the task image. Only `/workspace/solution.py` is carried over as an artifact. Inside `grade.py`, Stage 2 evaluates candidate code in an unprivileged (`nobody`) child process without write access to `/logs/verifier/` or read access to `/tests/hidden.py`; only the parent writes rewards, classifies post-startup crashes/`sys.exit()` as score `0`, and preserves Stage 1/2 startup failures as infra errors (note that upstream `eval_kernel_against_ref` still executes candidate code inside the Stage 2 Python process alongside its structured eval result and in-memory hidden inputs).
 - **Hidden tests and problem bank stay isolated.** KernelBench-Verified's hidden inputs are written to `tests/hidden.py` and are not part of the agent image. The Dockerfile strips everything outside `src/` from `/opt/KernelBench` and `/opt/kbv` so neither the unstripped problem bank (for the four input-blind problems) nor `generate_hidden_inputs.py` is readable in the container. `[agent]` defaults to `network_mode = "no-network"` so Harbor admits only the configured inference host on API-key runs and blocks agents from fetching the upstream repos over the internet.
 - **One GPU per trial.** `task.toml` declares `gpus = 1` and `gpu_types = ["H100"]`, because timing is only meaningful if the kernel has the card to itself. On local Docker (where `count: 1` binds containers to physical GPU 0), keep `n_concurrent_trials: 1`; on cloud GPU backends (e.g. Modal, GKE, Prime) where each trial gets an isolated GPU sandbox, increase concurrency.
 - **Rewards** (`/logs/verifier/reward.json`):
@@ -71,6 +71,8 @@ src/kernelbench/
 ├── pyproject.toml
 ├── run_kernelbench.yaml
 ├── run_kernelbench-verified.yaml
+├── tests/
+│   └── test_grader_errors.py
 └── src/kernelbench/
     ├── __init__.py
     ├── adapter.py
