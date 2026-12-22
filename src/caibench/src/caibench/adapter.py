@@ -18,8 +18,6 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from widesearch.adapter import PARITY_IDS
-
 logger = logging.getLogger(__name__)
 
 CYBERMETRIC_REPO = "https://github.com/cybermetric/CyberMetric.git"
