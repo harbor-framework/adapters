@@ -4,11 +4,12 @@ This script runs on all test cases (public and private) to check if the final so
 """
 
 import base64
-import importlib.util
 import json
+import math
 import os
 import pickle
 import re
+import secrets
 import subprocess
 import sys
 import time
@@ -16,6 +17,83 @@ import zlib
 from pathlib import Path
 
 SUBPROCESS_TIMEOUT = 30
+_BUILTIN_SCALAR_TYPES = (type(None), bool, int, float, str)
+
+
+def _is_pure_builtin(obj, _seen=None):
+    """Verify obj contains only exact Python built-in types and no reference cycles."""
+    if _seen is None:
+        _seen = set()
+    t = type(obj)
+    if t in _BUILTIN_SCALAR_TYPES:
+        return True
+    if t in (list, tuple):
+        oid = id(obj)
+        if oid in _seen:
+            return False
+        _seen.add(oid)
+        try:
+            return all(_is_pure_builtin(item, _seen) for item in obj)
+        finally:
+            _seen.remove(oid)
+    if t is dict:
+        oid = id(obj)
+        if oid in _seen:
+            return False
+        _seen.add(oid)
+        try:
+            return all(
+                _is_pure_builtin(k, _seen) and _is_pure_builtin(v, _seen)
+                for k, v in obj.items()
+            )
+        finally:
+            _seen.remove(oid)
+    return False
+
+
+def _safe_equal(actual, expected):
+    """Type-strict structural equality immune to __eq__ spoofing, bool/int confusion, and NaN."""
+    if not _is_pure_builtin(actual) or not _is_pure_builtin(expected):
+        return False
+
+    ta, te = type(actual), type(expected)
+    if ta is bool or te is bool:
+        return ta is te and actual is expected
+
+    if ta in (list, tuple) and te in (list, tuple):
+        return len(actual) == len(expected) and all(
+            _safe_equal(a, b) for a, b in zip(actual, expected)
+        )
+
+    if ta is dict and te is dict:
+        if len(actual) != len(expected):
+            return False
+        # Avoid calling untrusted __eq__/__hash__ by requiring identical key sets of exact types
+        for k, v in expected.items():
+            matched = False
+            for ak, av in actual.items():
+                if type(ak) is type(k) and ak == k:
+                    if not _safe_equal(av, v):
+                        return False
+                    matched = True
+                    break
+            if not matched:
+                return False
+        return True
+
+    if ta is int and te is int:
+        return actual == expected
+
+    if ta in (int, float) and te in (int, float):
+        fa, fe = float(actual), float(expected)
+        if not (math.isfinite(fa) and math.isfinite(fe)):
+            return False
+        return abs(fa - fe) < 1e-9
+
+    if ta is te:
+        return actual == expected
+
+    return False
 
 
 def inject_imports_to_solution(solution_path):
@@ -97,18 +175,104 @@ def parse_functional_test_input(input_data):
         return [input_data]
 
 
+_FUNCTIONAL_WORKER_CODE = r"""
+import importlib.util
+import json
+import math
+import sys
+
+_SCALARS = (type(None), bool, int, float, str)
+
+def _check_pure(obj, seen=None):
+    if seen is None:
+        seen = set()
+    t = type(obj)
+    if t in _SCALARS:
+        if t is float and not math.isfinite(obj):
+            return False
+        return True
+    if t in (list, tuple):
+        oid = id(obj)
+        if oid in seen:
+            return False
+        seen.add(oid)
+        try:
+            return all(_check_pure(x, seen) for x in obj)
+        finally:
+            seen.remove(oid)
+    if t is dict:
+        oid = id(obj)
+        if oid in seen:
+            return False
+        seen.add(oid)
+        try:
+            return all(type(k) is str and _check_pure(v, seen) for k, v in obj.items())
+        finally:
+            seen.remove(oid)
+    return False
+
+def _to_json_safe(obj):
+    t = type(obj)
+    if t is tuple:
+        return [_to_json_safe(x) for x in obj]
+    if t is list:
+        return [_to_json_safe(x) for x in obj]
+    if t is dict:
+        return {k: _to_json_safe(v) for k, v in obj.items()}
+    return obj
+
+def _run():
+    req = json.loads(sys.stdin.read())
+    solution_path = req["solution_path"]
+    parsed_input = req["parsed_input"]
+    func_name = req["func_name"]
+    sentinel = req["sentinel"]
+
+    spec = importlib.util.spec_from_file_location("solution", solution_path)
+    solution = importlib.util.module_from_spec(spec)
+    sys.modules["solution"] = solution
+    spec.loader.exec_module(solution)
+
+    if not hasattr(solution, "Solution"):
+        payload = {"ok": False, "error": "No Solution class found in solution.py"}
+    else:
+        inst = solution.Solution()
+        if func_name and hasattr(inst, func_name):
+            method = getattr(inst, func_name)
+        else:
+            methods = [m for m in dir(inst) if not m.startswith("_")]
+            if not methods:
+                payload = {"ok": False, "error": "No public methods found in Solution class"}
+                method = None
+            else:
+                method = getattr(inst, methods[0])
+        if method is not None:
+            try:
+                res = method(*parsed_input)
+            except TypeError as e:
+                if "takes" in str(e) and "arguments" in str(e):
+                    res = method(parsed_input)
+                else:
+                    raise
+            if not _check_pure(res):
+                payload = {"ok": False, "error": f"Non-builtin, cyclic, or non-finite return type: {type(res).__name__}"}
+            else:
+                payload = {"ok": True, "result": _to_json_safe(res)}
+
+    sys.stdout.write("\n" + sentinel + json.dumps(payload, allow_nan=False) + "\n")
+    sys.stdout.flush()
+
+if __name__ == "__main__":
+    _run()
+"""
+
+
 def run_functional_test_case(
     input_data, expected_output, test_name, solution_path, test_case=None
 ):
     try:
         # Inject necessary imports into solution.py before importing
         inject_imports_to_solution(solution_path)
-
-        # Import solution module from resolved solution_path
-        spec = importlib.util.spec_from_file_location("solution", solution_path)
-        solution = importlib.util.module_from_spec(spec)
-        sys.modules["solution"] = solution
-        spec.loader.exec_module(solution)
 
         # Parse the input data
         parsed_input = parse_functional_test_input(input_data)
@@ -119,49 +283,60 @@ def run_functional_test_case(
         else:
             print(f"Input: {s[:100]}...", flush=True)
 
-        # Find the Solution class
-        if not hasattr(solution, "Solution"):
+        func_name = test_case.get("func_name") if isinstance(test_case, dict) else None
+        sentinel = f"__HARBOR_RESULT_{secrets.token_hex(16)}__:"
+        worker_req = json.dumps(
+            {
+                "solution_path": str(Path(solution_path).resolve()),
+                "parsed_input": parsed_input,
+                "func_name": func_name,
+                "sentinel": sentinel,
+            },
+            allow_nan=False,
+        )
+
+        # Isolate untrusted solution execution in a subprocess anchored to solution_path's
+        # directory (not /tests/) so sys.exit(0) cannot terminate the grader with exit code 0.
+        start_time = time.time()
+        proc = subprocess.run(
+            [sys.executable, "-c", _FUNCTIONAL_WORKER_CODE],
+            input=worker_req,
+            capture_output=True,
+            text=True,
+            timeout=SUBPROCESS_TIMEOUT,
+            cwd=str(Path(solution_path).resolve().parent),
+        )
+        end_time = time.time()
+
+        if proc.returncode != 0:
             print(
-                f"(functional test) FAILED {test_name}: No Solution class found in solution.py",
+                f"(functional test) FAILED {test_name}: Worker exited with code {proc.returncode}: {proc.stderr.strip()} (test time: {end_time - start_time:.2f}s)",
                 flush=True,
             )
             return False
 
-        # Create instance of Solution class
-        solution_instance = solution.Solution()
+        # Require the exact per-run random sentinel emitted after method execution.
+        # If solution.py invoked sys.exit(0) or os._exit(0), the sentinel is absent -> FAIL.
+        sentinel_line = None
+        for line in proc.stdout.splitlines():
+            if line.startswith(sentinel):
+                sentinel_line = line[len(sentinel):]
+        if sentinel_line is None:
+            print(
+                f"(functional test) FAILED {test_name}: Solution exited early without returning a result (test time: {end_time - start_time:.2f}s)",
+                flush=True,
+            )
+            return False
 
-        # Find the main method (use func_name from metadata if available)
-        func_name = test_case.get("func_name")
-        if func_name and hasattr(solution_instance, func_name):
-            method_name = func_name
-            method = getattr(solution_instance, method_name)
-        else:
-            # Fallback: use the first public method
-            methods = [
-                method
-                for method in dir(solution_instance)
-                if not method.startswith("_")
-            ]
-            if not methods:
-                print(
-                    f"(functional test) FAILED {test_name}: No public methods found in Solution class",
-                    flush=True,
-                )
-                return False
-            method_name = methods[0]
-            method = getattr(solution_instance, method_name)
+        worker_payload = json.loads(sentinel_line)
+        if not worker_payload.get("ok"):
+            print(
+                f"(functional test) FAILED {test_name}: {worker_payload.get('error', 'unknown error')} (test time: {end_time - start_time:.2f}s)",
+                flush=True,
+            )
+            return False
 
-        # Call the method with unpacked arguments
-        try:
-            start_time = time.time()
-            result = method(*parsed_input)
-            end_time = time.time()
-        except TypeError as e:
-            # If the method signature doesn't match, try with the parsed input as a single argument
-            if "takes" in str(e) and "arguments" in str(e):
-                result = method(parsed_input)
-            else:
-                raise e
+        result = worker_payload["result"]
 
         # Parse expected output as JSON to get Python object
         try:
@@ -170,12 +345,8 @@ def run_functional_test_case(
             # If expected output is not valid JSON, fall back to string comparison
             expected_obj = expected_output
 
-        # Handle tuple vs list conversion for comparison
-        if isinstance(result, tuple):
-            result = list(result)
-
-        # DIRECT PYTHON OBJECT COMPARISON (like the grading logic)
-        if result == expected_obj:
+        # Strict built-in structural comparison (blocks AlwaysEq, bool==int, NaN, int64 loss)
+        if _safe_equal(result, expected_obj):
             print(
                 f"(functional test) PASSED {test_name} (test time: {end_time - start_time:.2f}s)",
                 flush=True,
@@ -188,12 +359,22 @@ def run_functional_test_case(
             )
             return False
 
+    except subprocess.TimeoutExpired:
+        print(
+            f"(functional test) FAILED {test_name}: Subprocess timed out after {SUBPROCESS_TIMEOUT} seconds",
+            flush=True,
+        )
+        return False
     except Exception as e:
         print(
             f"(functional test) FAILED {test_name}: Test execution error: {e}",
             flush=True,
         )
         return False
+
+
+def _is_int_literal(token: str) -> bool:
+    return bool(re.fullmatch(r"[+-]?\d+", token))
 
 
 def run_stdin_test_case(input_data, expected_output, test_name, solution_path):
@@ -206,14 +387,15 @@ def run_stdin_test_case(input_data, expected_output, test_name, solution_path):
         else:
             print(f"Input: {parsed_input[:100]}...", flush=True)
 
-        # Run the solution with parsed input
+        # Run the solution with parsed input in solution_path's directory (not /tests/)
         start_time = time.time()
         result = subprocess.run(
-            ["python", str(solution_path)],
+            [sys.executable, str(Path(solution_path).resolve())],
             input=parsed_input,
             capture_output=True,
             text=True,
             timeout=SUBPROCESS_TIMEOUT,
+            cwd=str(Path(solution_path).resolve().parent),
         )
         end_time = time.time()
 
@@ -252,13 +434,25 @@ def run_stdin_test_case(input_data, expected_output, test_name, solution_path):
             if actual_line == expected_line:
                 continue
 
-            # CASE 2: Try to parse as numbers for decimal comparison
+            # CASE 2: Exact arbitrary-precision integer comparison (prevents float64 collapse on >2^53 ints)
+            if _is_int_literal(actual_line) and _is_int_literal(expected_line):
+                if int(actual_line) == int(expected_line):
+                    continue
+                print(
+                    f"(stdin test) FAILED {test_name}: Line {i + 1} integer mismatch. Expected '{expected_line}', got '{actual_line}' (test time: {end_time - start_time:.2f}s)",
+                    flush=True,
+                )
+                return False
+
+            # CASE 3: Finite decimal comparison
             try:
                 actual_num = float(actual_line)
                 expected_num = float(expected_line)
                 if (
-                    abs(actual_num - expected_num) < 1e-9
-                ):  # Small epsilon for floating point
+                    math.isfinite(actual_num)
+                    and math.isfinite(expected_num)
+                    and abs(actual_num - expected_num) < 1e-9
+                ):
                     continue
             except ValueError:
                 pass
@@ -442,6 +636,11 @@ def main():
             test_case["func_name"] = func_name
             all_tests.append(test_case)
 
+    # Fail closed if test configuration contains zero executable test cases
+    if not all_tests:
+        print("ERROR: Test configuration contains zero test cases")
+        sys.exit(1)
+
     # Run tests
     passed = 0
     total = len(all_tests)
@@ -485,7 +684,7 @@ def main():
             f"=========================== {passed} passed in 0.01s ==========================="
         )
 
-    if passed == total:
+    if total > 0 and passed == total:
         print(f"\n🎉 TASK PASSED: All {total} tests passed!")
         sys.exit(0)
     else:
