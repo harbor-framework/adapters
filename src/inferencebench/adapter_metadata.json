@@ -1,0 +1,35 @@
+[
+  {
+    "adapter_name": "inferencebench",
+    "adapter_builders": ["Yuanfan Chen (yuanfan0504@gmail.com)"],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 12,
+        "harness": "agent",
+        "supported_agents": [
+          "claude-code@2.1.258",
+          "codex@0.164.0",
+          "gemini-cli@0.39.1",
+          "opencode@1.14.28"
+        ],
+        "adaptable": true,
+        "notes": "4 scenarios x 3 seed pairs on Mistral-7B-Instruct-v0.3. The paper's other models and budgets are ablations and are not adapted."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 12,
+        "parity_benchmark_size": 4,
+        "parity_sampling_rate": 0.3333333333333333,
+        "registry_benchmark_size": 12,
+        "added_agents": ["inferencebench.agents:ClaudeCodeUntilDeadline"],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$946",
+        "notes": "Planned on Harbor 0.29.0. Scenario A sanity check on each side, then three matched rounds of A–D at 21:1337 per side and one separate Harbor-only stock claude-code round. Estimate for 30 agent trials includes about $544 in API usage and 93.75 H100-hours at $4.29/h. Excludes the same-host vLLM control, oracle pilot, quality calibration, storage and retries. No match decision yet for inferencebench.agents:ClaudeCodeUntilDeadline."
+      }
+    ]
+  }
+]

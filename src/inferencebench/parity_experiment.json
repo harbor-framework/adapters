@@ -1,0 +1,50 @@
+[
+  {
+    "adapter_name": "inferencebench",
+    "agent": "inferencebench.agents:ClaudeCodeUntilDeadline",
+    "model": "claude-sonnet-4-6",
+    "date": null,
+    "adapted_benchmark_size": 12,
+    "parity_benchmark_size": 4,
+    "number_of_runs": null,
+    "notes": "Pending. Compare upstream's Claude wrapper with ClaudeCodeUntilDeadline on Harbor 0.29.0, both on Claude Code 2.1.258. After the same-host vLLM control and separate A sanity checks, run three independent A–D rounds per side at 21:1337 with two hours per task. Use the same Table 12 constants and report raw primary metrics, quality ratios and valid rates. See README for launch and replacement rules.",
+    "original_parity_repo": null,
+    "adapter_pr": ["https://github.com/harbor-framework/adapters/pull/71"],
+    "dataset_pr": null,
+    "parity_pr": null,
+    "metrics": [
+      {
+        "benchmark_name": "InferenceBench",
+        "metric": "Aggregate speedup",
+        "original": null,
+        "harbor": null,
+        "original_runs": [],
+        "harbor_runs": []
+      }
+    ]
+  },
+  {
+    "adapter_name": "inferencebench",
+    "agent": "claude-code@2.1.258",
+    "model": "claude-sonnet-4-6",
+    "date": null,
+    "adapted_benchmark_size": 12,
+    "parity_benchmark_size": 4,
+    "number_of_runs": null,
+    "notes": "Pending Harbor-only diagnostic. One stock Claude Code round on A–D at 21:1337 without the continuation wrapper. No original counterpart, SEM or match decision. Excluded from the matched comparison.",
+    "original_parity_repo": null,
+    "adapter_pr": ["https://github.com/harbor-framework/adapters/pull/71"],
+    "dataset_pr": null,
+    "parity_pr": null,
+    "metrics": [
+      {
+        "benchmark_name": "InferenceBench",
+        "metric": "Aggregate speedup",
+        "original": null,
+        "harbor": null,
+        "original_runs": [],
+        "harbor_runs": []
+      }
+    ]
+  }
+]
