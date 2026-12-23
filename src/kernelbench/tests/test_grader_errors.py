@@ -283,6 +283,28 @@ class GraderFailureDistinctionTest(unittest.TestCase):
         self.assertFalse(details.get("infra_error", False))
         self.assertIn("invalid block_size", details["error"])
 
+    def test_kb_candidate_lock_prefix_filenames_score_zero(self) -> None:
+        for path in ("/workspace/lock.json", "/workspace/lock-params.json"):
+            with self.subTest(path=path):
+                proc, verifier_dir = self._run_test_sh(
+                    stub_files={
+                        "torch.py": self._ok_torch_stub(),
+                        "kernelbench/__init__.py": "",
+                        "kernelbench/eval.py": f"""
+                        def eval_kernel_against_ref(*args, **kwargs):
+                            print("[Eval] Lock file error during compilation, Please retry. Error: [Errno 2] No such file or directory: '{path}'")
+                            return None
+                        """,
+                    }
+                )
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                reward = json.loads((verifier_dir / "reward.json").read_text())
+                self.assertEqual(reward["reward"], 0)
+                self.assertEqual((verifier_dir / "reward.txt").read_text().strip(), "0")
+                details = json.loads((verifier_dir / "details.json").read_text())
+                self.assertFalse(details.get("infra_error", False))
+                self.assertIn(Path(path).name, details["error"])
+
     def test_kb_real_dot_lock_and_filebaton_errors_remain_infra(self) -> None:
         for err_msg in (
             "[Errno 17] File exists: '/tmp/torch_extensions/kernel.lock'",
@@ -369,10 +391,17 @@ class GraderFailureDistinctionTest(unittest.TestCase):
             variant="kernelbench-verified",
             hidden_content="""
             import importlib.util
+            import os
+            from pathlib import Path
 
             _PROB_PATH = '/tests/reference.py'
 
             def get_hidden_inputs():
+                prob = Path(_PROB_PATH).resolve()
+                work_home = Path(os.environ['HOME']).resolve()
+                work_tmp = Path(os.environ['TMPDIR']).resolve()
+                assert not prob.is_relative_to(work_home), f'ref inside HOME: {prob} in {work_home}'
+                assert not prob.is_relative_to(work_tmp), f'ref inside TMPDIR: {prob} in {work_tmp}'
                 spec = importlib.util.spec_from_file_location('_prob', _PROB_PATH)
                 mod = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(mod)
