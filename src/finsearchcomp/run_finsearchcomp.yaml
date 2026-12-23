@@ -1,0 +1,23 @@
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 4
+timeout_multiplier: 1.0
+quiet: false
+environment:
+  type: docker
+  force_build: true
+  delete: true
+agents:
+  - name: oracle
+
+# Parity agent (judge: export JUDGE_MODEL=openai/gpt-5.4 and OPENAI_API_KEY;
+# tasks: uv run finsearchcomp --split parity --output-dir ../../datasets/finsearchcomp-parity):
+# agents:
+#   - name: claude-code
+#     model_name: anthropic/claude-haiku-5-5
+#     kwargs:
+#       version: "2.1.329"
+#       disallowed_tools: WebSearch
+
+datasets:
+  - path: datasets/finsearchcomp
