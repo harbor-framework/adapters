@@ -28,6 +28,24 @@ KBV_REPO = "https://github.com/facebookresearch/kernel_bench_verified.git"
 KBV_REV = "3fdf6fec7372a4d0cb682635f00e7bdcbc55d50e"
 
 VARIANTS = ("kernelbench", "kernelbench-verified")
+SPLITS = ("full", "parity")
+
+# Fixed 30-task stratified parity subset shared by both variants:
+# 12 L1 + 12 L2 + 6 L3, pinning all 4 KBV input-blind tasks (L1-90/100, L3-35/47)
+# and filling the rest via deterministic random.Random(42) sampling over the 246
+# shared problems (excluding L2-23, L2-66, L2-80, L2-83).
+PARITY_PIDS: frozenset[tuple[int, int]] = frozenset(
+    {
+        # Level 1 (12)
+        (1, 4), (1, 14), (1, 15), (1, 18), (1, 29), (1, 32),
+        (1, 36), (1, 82), (1, 87), (1, 90), (1, 96), (1, 100),
+        # Level 2 (12)
+        (2, 4), (2, 5), (2, 12), (2, 29), (2, 31), (2, 56),
+        (2, 67), (2, 72), (2, 74), (2, 78), (2, 81), (2, 99),
+        # Level 3 (6)
+        (3, 13), (3, 35), (3, 43), (3, 46), (3, 47), (3, 48),
+    }
+)
 TEMPLATE = Path(__file__).parent / "task-template"
 
 # Degenerate problems KBV removes from its leaderboard (output is constant zero).
@@ -177,16 +195,19 @@ class KernelBenchAdapter:
         overwrite: bool = False,
         task_ids: list[str] | None = None,
         variant: str = "kernelbench",
+        split: str = "full",
         levels: list[int] | None = None,
         source_dir: Path | None = None,
         **kwargs,
     ):
         assert variant in VARIANTS, variant
+        assert split in SPLITS, split
         self.output_dir = Path(output_dir)
         self.limit = limit
         self.overwrite = overwrite
         self.task_ids = set(task_ids) if task_ids else None
         self.variant = variant
+        self.split = split
         self.levels = levels or [1, 2, 3]
         self.source_dir = Path(
             source_dir or Path.home() / ".cache" / "harbor-kernelbench"
@@ -219,6 +240,8 @@ class KernelBenchAdapter:
                 if (level, pid) in BOTH_EXCLUDED or (
                     verified and (level, pid) in KBV_EXCLUDED
                 ):
+                    continue
+                if self.split == "parity" and (level, pid) not in PARITY_PIDS:
                     continue
                 ref = f.read_text()
                 prompt_src = (

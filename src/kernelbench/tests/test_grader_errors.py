@@ -863,5 +863,42 @@ class TemplateAndAdapterConfigTest(unittest.TestCase):
         )
 
 
+    def test_parity_split_is_fixed_30_stratified_and_shared(self) -> None:
+        sys.path.insert(0, str(ADAPTER_ROOT / "src"))
+        from kernelbench.adapter import BOTH_EXCLUDED, KBV_EXCLUDED, PARITY_PIDS, KernelBenchAdapter
+
+        self.assertEqual(len(PARITY_PIDS), 30)
+        self.assertEqual(sum(1 for l, _ in PARITY_PIDS if l == 1), 12)
+        self.assertEqual(sum(1 for l, _ in PARITY_PIDS if l == 2), 12)
+        self.assertEqual(sum(1 for l, _ in PARITY_PIDS if l == 3), 6)
+        self.assertTrue({(1, 90), (1, 100), (3, 35), (3, 47)}.issubset(PARITY_PIDS))
+        self.assertTrue(PARITY_PIDS.isdisjoint(BOTH_EXCLUDED | KBV_EXCLUDED))
+
+        cache_dir = Path.home() / ".cache" / "harbor-kernelbench"
+        if not (cache_dir / "KernelBench" / ".git").exists():
+            return
+
+        kb_pids = {
+            (p.level, p.pid)
+            for p in KernelBenchAdapter(
+                output_dir=Path("/tmp/unused"),
+                variant="kernelbench",
+                split="parity",
+                source_dir=cache_dir,
+            ).problems()
+        }
+        kbv_pids = {
+            (p.level, p.pid)
+            for p in KernelBenchAdapter(
+                output_dir=Path("/tmp/unused"),
+                variant="kernelbench-verified",
+                split="parity",
+                source_dir=cache_dir,
+            ).problems()
+        }
+        self.assertEqual(kb_pids, PARITY_PIDS)
+        self.assertEqual(kbv_pids, PARITY_PIDS)
+
+
 if __name__ == "__main__":
     unittest.main()

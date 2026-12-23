@@ -135,6 +135,7 @@ Flags:
 - `--overwrite`: regenerate tasks that already exist
 - `--task-ids`: only these task IDs or full task directory slugs, e.g. `kernelbench-l1-019` or `kernelbench-l1-019-relu`
 - `--variant`: `kernelbench` (default) or `kernelbench-verified`
+- `--split`: `full` (default, 249/246 tasks) or `parity` (fixed 30-task stratified subset: 12 L1 / 12 L2 / 6 L3, including all 4 input-blind tasks)
 - `--levels`: subset of `1 2 3`
 - `--source-dir`: where the pinned upstream repos are checked out
 
@@ -142,23 +143,61 @@ Generation needs `git` and network access to GitHub. It does not need a GPU or t
 
 ## Comparison with Original Benchmark (Parity)
 
-Parity has not been run yet; the plan (agent, model, number of runs, subset) is being agreed with the Harbor team. The upstream harness is one-shot LLM generation with no agent loop, so the original side will be a fork of each upstream repo that runs the same agent CLI under the same instruction, image, GPU and timeout (Scenario 2 in the adapter guide). The proposed parity metrics are the per-task binary rates `correct` and `fast_1`. Mean speedup is not proposed: it is heavy-tailed (a single task can reach several hundred ×) and too noisy to use for a range-overlap test.
+Upstream KernelBench and KernelBench-Verified are one-shot LLM benchmarks with no built-in CLI agent harness, so parity follows **Scenario 2** in `docs/adapters.mdx`: an original-side fork ([`hqhq1025/KernelBench@harbor-parity`](https://github.com/hqhq1025/KernelBench/tree/harbor-parity)) runs the exact same pinned Codex CLI (`@openai/codex@0.179.0`), model (`openai/gpt-6.2-sol`, `reasoning_effort=medium`), task instruction, CUDA 13.0 base image (`pytorch/pytorch:2.9.1-cuda13.0-cudnn9-devel`), per-level timeout, and dedicated NVIDIA H100 80GB HBM3 GPU, then grades `/workspace/solution.py` directly via the pinned upstream evaluator in an offline container.
+
+Parity was evaluated across both variants on the fixed 30-task stratified `--split parity` subset (12 L1 / 12 L2 / 6 L3, pinning all 4 KernelBench-Verified input-blind tasks `L1-90`, `L1-100`, `L3-35`, `L3-47` and sampling the remaining 26 tasks deterministically with `random.Random(42)` from the 246 shared problems), with **2 runs per side per variant** (240 parity trials + 60 oracle trials, **0 exceptions**). Per-task binary rates (`compiled`, `correct`, `fast_1`) are compared as `mean ± sample SEM`; mean speedup is excluded from parity range checks because it is heavy-tailed.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|------------------|--------------|------------------------------|----------------------------|
-| TBD | TBD | correct | TBD | TBD | TBD | TBD |
+| codex@0.179.0 | openai/gpt-6.2-sol | KernelBench `compiled` | 2 | 30 / 249 (12.0%) | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 |
+| codex@0.179.0 | openai/gpt-6.2-sol | KernelBench `correct` | 2 | 30 / 249 (12.0%) | 0.9833 ± 0.0167 | 0.9667 ± 0.0000 |
+| codex@0.179.0 | openai/gpt-6.2-sol | KernelBench `fast_1` | 2 | 30 / 249 (12.0%) | 0.9000 ± 0.0000 | 0.9000 ± 0.0000 |
+| codex@0.179.0 | openai/gpt-6.2-sol | KernelBench-Verified `compiled` | 2 | 30 / 246 (12.2%) | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 |
+| codex@0.179.0 | openai/gpt-6.2-sol | KernelBench-Verified `correct` | 2 | 30 / 246 (12.2%) | 1.0000 ± 0.0000 | 1.0000 ± 0.0000 |
+| codex@0.179.0 | openai/gpt-6.2-sol | KernelBench-Verified `fast_1` | 2 | 30 / 246 (12.2%) | 0.9333 ± 0.0333 | 0.9500 ± 0.0167 |
+
+Oracle verification:
+- Full H100 oracle: **249/249 (`1.0000`)** on `kernelbench` and **246/246 (`1.0000`)** on `kernelbench-verified` (0 exceptions).
+- CUDA 13.0 `--split parity` oracle on H100 (Harbor `0.31.0`): **30/30 (`1.0000`)** on `kernelbench` and **30/30 (`1.0000`)** on `kernelbench-verified` (0 exceptions).
+- Blackwell `sm_103` (NVIDIA B300/B30Z) smoke check: **16/16** oracle tasks + real `load_inline` CUDA kernels + root→`nobody` isolation checks passed.
+
+Links:
+- Original benchmarks: [ScalingIntelligence/KernelBench](https://github.com/ScalingIntelligence/KernelBench) (`423217d`), [facebookresearch/kernel_bench_verified](https://github.com/facebookresearch/kernel_bench_verified) (`3fdf6fe`)
+- Original-side parity fork: [hqhq1025/KernelBench (`harbor-parity`)](https://github.com/hqhq1025/KernelBench/tree/harbor-parity)
+- Adapter PR: [harbor-framework/adapters#111](https://github.com/harbor-framework/adapters/pull/111)
+- Dataset PR: [harbor-framework/harbor-datasets#404](https://github.com/harbor-framework/harbor-datasets/pull/404)
+- Parity experiments PR: [harborframework/parity-experiments#401](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/401) (pinned public mirror while upstream is above HF's 1M-file limit: [`hqeric/kernelbench-parity-experiments@7b3b4fa4`](https://huggingface.co/datasets/hqeric/kernelbench-parity-experiments/tree/7b3b4fa4404763a583adc372b8d8b61067656409/adapters/kernelbench))
 
 Reproduction (Harbor side):
 
 ```bash
-harbor run -c src/kernelbench/run_kernelbench-verified.yaml -a <agent> -m "<model>"
+cd src/kernelbench
+uv run kernelbench --variant kernelbench          --split parity --output-dir ../../datasets/kernelbench-parity
+uv run kernelbench --variant kernelbench-verified --split parity --output-dir ../../datasets/kernelbench-verified-parity
+
+harbor run -p ../../datasets/kernelbench-parity          -a codex -m "openai/gpt-6.2-sol" --ak version=0.179.0 --ak reasoning_effort=medium -n 1
+harbor run -p ../../datasets/kernelbench-verified-parity -a codex -m "openai/gpt-6.2-sol" --ak version=0.179.0 --ak reasoning_effort=medium -n 1
+```
+
+Reproduction (Original side):
+
+```bash
+git clone -b harbor-parity https://github.com/hqhq1025/KernelBench.git
+cd KernelBench
+# See harbor_parity/README.md for image build and multi-GPU flags
+python3 harbor_parity/original_parity_runner.py \
+  --dataset-dir /path/to/datasets/kernelbench-verified-parity \
+  --variant kernelbench-verified \
+  --model gpt-6.2-sol \
+  --reasoning-effort medium \
+  --output-dir ./runs/kbv-run1
 ```
 
 ## Notes & Caveats
 
 - **Upstream bug, patched in the image.** In both repos, `_process_input_tensor` casts every input tensor to the eval precision. This turns int64 class labels into floats, so problems with integer inputs (e.g. L1-95 CrossEntropyLoss) fail even for the reference. The Dockerfile patches the line so that only floating-point tensors are cast, and the TF32 baseline in `grade.py` casts the same way. Without the patch, the oracle cannot reach 100%. The KernelBench bug is reported as [ScalingIntelligence/KernelBench#151](https://github.com/ScalingIntelligence/KernelBench/issues/151), with open fixes in #152 and #185. KernelBench-Verified carries the same code (`src/eval.py`).
 - **Excluded tasks.** L2-66 is excluded from both datasets (training-mode dropout, unscoreable). L2-23/80/83 are excluded from `kernelbench-verified` only, following its leaderboard. `kernelbench` keeps them for fidelity to the original, but they are degenerate: the output is constant zero, so returning zeros is "correct" and arbitrarily fast. L2-80 has been seen at more than 500× speedup.
-- **Prompt addendum.** Both upstream prompts are kept verbatim. The appended agent section (output path, `check.py`, hardware, and for KernelBench-Verified a note that grading uses hidden inputs and a TF32 baseline) is a prompt modification and will be applied identically on the original side for parity.
+- **Prompt addendum.** Both upstream prompts are kept verbatim. The appended agent section (output path, `check.py`, hardware, and for KernelBench-Verified a note that grading uses hidden inputs and a TF32 baseline) is a prompt modification and is applied identically on the original side for parity.
 - **Agent environment.** Agents run with `[agent].network_mode = "no-network"` (Harbor automatically allows the configured model API host on API-key runs; for OAuth/subscription CLI auth such as Codex `auth.json`, pass `--allow-agent-host chatgpt.com`), one GPU, 16 CPUs, 256 GB RAM, and a 60-minute limit (90 minutes for L3). L1-45 materializes a 16 GB input, so lower memory limits kill the reference.
 - **Timing noise.** Speedups come from 100 CUDA-event trials on a dedicated GPU. Across two full oracle runs on H100, the oracle's speedup (ideally 1.0) had a median of 1.00 and a 5th percentile of 0.98. On `kernelbench-verified`, the oracle (fp32 PyTorch) is slower than the TF32 baseline on matmul- and conv-heavy problems; that is expected and does not affect its `reward` (= correct).
 - **Model refusals.** Claude Code with Claude Opus 5.5 / Sonnet 5.5 refused about a third of the tasks under the provider's usage-policy classifier (`AgentSafetyRefusalError`), including plain matmul problems. This is a property of the model, not of the tasks; it should be considered when choosing a parity model.

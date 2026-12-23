@@ -9,7 +9,7 @@ in the Harbor format at the configured output directory.
 import argparse
 from pathlib import Path
 
-from .adapter import VARIANTS, KernelBenchAdapter
+from .adapter import SPLITS, VARIANTS, KernelBenchAdapter
 
 # Default output dir: <repo>/datasets/<variant>
 DATASETS_DIR = Path(__file__).resolve().parents[4] / "datasets"
@@ -50,6 +50,12 @@ def main() -> None:
         help="kernelbench (original grader) or kernelbench-verified (KBV grader)",
     )
     parser.add_argument(
+        "--split",
+        choices=SPLITS,
+        default="full",
+        help="full (all 249/246 tasks) or parity (fixed 30-task stratified subset: 12 L1 / 12 L2 / 6 L3)",
+    )
+    parser.add_argument(
         "--levels", type=int, nargs="+", choices=[1, 2, 3], default=[1, 2, 3]
     )
     parser.add_argument(
@@ -66,6 +72,7 @@ def main() -> None:
         limit=args.limit,
         task_ids=args.task_ids,
         variant=args.variant,
+        split=args.split,
         levels=args.levels,
         source_dir=args.source_dir,
     )
