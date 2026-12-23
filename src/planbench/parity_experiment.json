@@ -1,0 +1,265 @@
+[
+  {
+    "adapter_name": "planbench",
+    "agent": "codex@0.118.0",
+    "model": "gpt-6-luna",
+    "date": "2026-12-19",
+    "adapted_benchmark_size": 15568,
+    "parity_benchmark_size": 1563,
+    "number_of_runs": 3,
+    "notes": "The original three paired rounds finished on December 19 UTC. The original inputs came from 71dc1e4. The 2fcb0c8 VAL check left the prompts unchanged. Regraded 9,377 archived trials with both corrected scorers. Only 114 Logistics execution grades changed. The remaining original-side timeout received one retry on December 23, matching the Harbor timeout policy. The resulting 1,563 pairs per round cover 1,404 accuracy and 159 verification tasks. Accuracy and binary ranges overlap. The original with_type and with_explanation ranges remain disjoint. Original CLI settings, original runner first for all verification pairs. Harbor 0.27.0, Codex CLI 0.118.0, gpt-6-luna (undated model ID), web search disabled, 1,800 s, identical agent image and task text. https://huggingface.co/datasets/Yuxi-Cheng/planbench-parity-evidence/blob/320e718cf4eccd14e668055f88ee1e9c582365b1/adapters/planbench/results_collection/review-173/recovered.json",
+    "original_parity_repo": "https://github.com/Yuxi-Cheng/LLMs-Planning/tree/d7e213937fc89850352cfa25f4dbf5ead11f2cd3/harbor_parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/173"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/343"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/Yuxi-Cheng/planbench-parity-evidence/discussions/1",
+      "https://huggingface.co/datasets/Yuxi-Cheng/planbench-parity-evidence/discussions/3"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "PlanBench",
+        "metric": "accuracy",
+        "original": "0.611586 ± 0.013212",
+        "original_runs": [
+          0.6331908831908832,
+          0.5876068376068376,
+          0.613960113960114
+        ],
+        "harbor": "0.612298 ± 0.001943",
+        "harbor_runs": [
+          0.6111111111111112,
+          0.6096866096866097,
+          0.6160968660968661
+        ]
+      },
+      {
+        "benchmark_name": "PlanBench",
+        "metric": "binary",
+        "original": "0.740042 ± 0.016374",
+        "original_runs": [
+          0.710691823899371,
+          0.7672955974842768,
+          0.7421383647798742
+        ],
+        "harbor": "0.779874 ± 0.013092",
+        "harbor_runs": [
+          0.8050314465408805,
+          0.7735849056603774,
+          0.7610062893081762
+        ]
+      },
+      {
+        "benchmark_name": "PlanBench",
+        "metric": "with_type",
+        "original": "0.668763 ± 0.011672",
+        "original_runs": [
+          0.660377358490566,
+          0.6540880503144654,
+          0.6918238993710691
+        ],
+        "harbor": "0.714885 ± 0.013747",
+        "harbor_runs": [
+          0.7421383647798742,
+          0.7044025157232704,
+          0.6981132075471698
+        ]
+      },
+      {
+        "benchmark_name": "PlanBench",
+        "metric": "with_explanation",
+        "original": "0.591195 ± 0.003631",
+        "original_runs": [
+          0.5911949685534591,
+          0.5849056603773585,
+          0.5974842767295597
+        ],
+        "harbor": "0.628931 ± 0.013092",
+        "harbor_runs": [
+          0.6540880503144654,
+          0.610062893081761,
+          0.6226415094339622
+        ]
+      }
+    ]
+  },
+  {
+    "adapter_name": "planbench",
+    "agent": "codex@0.118.0",
+    "model": "gpt-6-luna",
+    "date": "2026-12-23",
+    "adapted_benchmark_size": 15568,
+    "parity_benchmark_size": 159,
+    "number_of_runs": 6,
+    "notes": "Six diagnostic rounds on the same 159 verification tasks, with the same CLI settings as the original three rounds and counterbalanced runner starts. Both earlier configurations requested low effort on the CLI. Offline replay showed the effort field was absent from both requests. All three verification ranges overlap. Harbor 0.27.0, Codex CLI 0.118.0, gpt-6-luna (undated model ID), web search disabled, 1,800 s, identical agent image and task text. https://huggingface.co/datasets/Yuxi-Cheng/planbench-parity-evidence/blob/320e718cf4eccd14e668055f88ee1e9c582365b1/adapters/planbench/results_collection/review-173/balanced.json",
+    "original_parity_repo": "https://github.com/Yuxi-Cheng/LLMs-Planning/tree/d7e213937fc89850352cfa25f4dbf5ead11f2cd3/harbor_parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/173"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/343"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/Yuxi-Cheng/planbench-parity-evidence/discussions/3"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "PlanBench",
+        "metric": "binary",
+        "original": "0.744235 ± 0.013554",
+        "original_runs": [
+          0.7421383647798742,
+          0.7861635220125787,
+          0.7484276729559748,
+          0.7610062893081762,
+          0.7421383647798742,
+          0.6855345911949685
+        ],
+        "harbor": "0.769392 ± 0.010853",
+        "harbor_runs": [
+          0.7735849056603774,
+          0.7232704402515723,
+          0.7924528301886793,
+          0.7924528301886793,
+          0.7547169811320755,
+          0.779874213836478
+        ]
+      },
+      {
+        "benchmark_name": "PlanBench",
+        "metric": "with_type",
+        "original": "0.701258 ± 0.009573",
+        "original_runs": [
+          0.6918238993710691,
+          0.7358490566037735,
+          0.6981132075471698,
+          0.7232704402515723,
+          0.6792452830188679,
+          0.6792452830188679
+        ],
+        "harbor": "0.708595 ± 0.009422",
+        "harbor_runs": [
+          0.7044025157232704,
+          0.6729559748427673,
+          0.7295597484276729,
+          0.7232704402515723,
+          0.6918238993710691,
+          0.7295597484276729
+        ]
+      },
+      {
+        "benchmark_name": "PlanBench",
+        "metric": "with_explanation",
+        "original": "0.645702 ± 0.010853",
+        "original_runs": [
+          0.6477987421383647,
+          0.6792452830188679,
+          0.6289308176100629,
+          0.6729559748427673,
+          0.6352201257861635,
+          0.610062893081761
+        ],
+        "harbor": "0.647799 ± 0.014063",
+        "harbor_runs": [
+          0.6289308176100629,
+          0.5911949685534591,
+          0.6918238993710691,
+          0.6666666666666666,
+          0.6540880503144654,
+          0.6540880503144654
+        ]
+      }
+    ]
+  },
+  {
+    "adapter_name": "planbench",
+    "agent": "codex@0.118.0",
+    "model": "gpt-6-luna",
+    "date": "2026-12-23",
+    "adapted_benchmark_size": 15568,
+    "parity_benchmark_size": 159,
+    "number_of_runs": 6,
+    "notes": "Six prespecified rounds on the same 159 verification tasks using explicit reasoning.effort=low. Each runner was dispatched first three times per task. Five rate-limited attempts across four tasks were retried. Three scored pairs changed order. One request timed out on a fifth task and succeeded on retry within the same trial. Initial requests matched apart from prompt_cache_key. All three verification ranges overlap. Harbor 0.27.0, Codex CLI 0.118.0, gpt-6-luna (undated model ID), web search disabled, 1,800 s, identical agent image and task text. https://huggingface.co/datasets/Yuxi-Cheng/planbench-parity-evidence/blob/320e718cf4eccd14e668055f88ee1e9c582365b1/adapters/planbench/results_collection/review-173/low.json",
+    "original_parity_repo": "https://github.com/Yuxi-Cheng/LLMs-Planning/tree/d7e213937fc89850352cfa25f4dbf5ead11f2cd3/harbor_parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/173"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/343"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/Yuxi-Cheng/planbench-parity-evidence/discussions/3"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "PlanBench",
+        "metric": "binary",
+        "original": "0.581761 ± 0.008079",
+        "original_runs": [
+          0.6037735849056604,
+          0.5786163522012578,
+          0.5471698113207547,
+          0.5974842767295597,
+          0.5786163522012578,
+          0.5849056603773585
+        ],
+        "harbor": "0.573375 ± 0.012932",
+        "harbor_runs": [
+          0.5471698113207547,
+          0.5534591194968553,
+          0.6289308176100629,
+          0.5786163522012578,
+          0.5849056603773585,
+          0.5471698113207547
+        ]
+      },
+      {
+        "benchmark_name": "PlanBench",
+        "metric": "with_type",
+        "original": "0.457023 ± 0.008065",
+        "original_runs": [
+          0.4528301886792453,
+          0.44654088050314467,
+          0.4276729559748428,
+          0.4591194968553459,
+          0.48427672955974843,
+          0.4716981132075472
+        ],
+        "harbor": "0.463312 ± 0.010974",
+        "harbor_runs": [
+          0.4591194968553459,
+          0.4591194968553459,
+          0.5094339622641509,
+          0.4276729559748428,
+          0.4716981132075472,
+          0.4528301886792453
+        ]
+      },
+      {
+        "benchmark_name": "PlanBench",
+        "metric": "with_explanation",
+        "original": "0.335430 ± 0.002652",
+        "original_runs": [
+          0.33962264150943394,
+          0.3270440251572327,
+          0.3270440251572327,
+          0.33962264150943394,
+          0.33962264150943394,
+          0.33962264150943394
+        ],
+        "harbor": "0.343816 ± 0.010974",
+        "harbor_runs": [
+          0.3333333333333333,
+          0.3333333333333333,
+          0.39622641509433965,
+          0.32075471698113206,
+          0.3333333333333333,
+          0.34591194968553457
+        ]
+      }
+    ]
+  }
+]

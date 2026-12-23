@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "planbench",
+    "adapter_builders": [
+      "Yuxi Cheng (363165801+Yuxi-Cheng@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 15568,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "All checked-in plan-bench prompt records with the documented source repairs."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 15568,
+        "parity_benchmark_size": 1563,
+        "parity_sampling_rate": 0.10039825282631037,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "codex@0.118.0+gpt-6-luna"
+        ],
+        "parity_costs": null,
+        "notes": "The three-round parity subset covers 1,404 accuracy and 159 verification tasks. Its accuracy and binary ranges overlap. The with_type and with_explanation ranges are disjoint, so the three-round comparison remains marked unmatched. All verification ranges overlap in the six diagnostic rounds with balanced starts. Six further verification rounds sent explicit low effort. All three verification ranges overlap. Registry publication is pending. Cost is unknown. https://huggingface.co/datasets/Yuxi-Cheng/planbench-parity-evidence/tree/320e718cf4eccd14e668055f88ee1e9c582365b1/adapters/planbench"
+      }
+    ]
+  }
+]
