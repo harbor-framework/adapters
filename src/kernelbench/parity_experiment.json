@@ -8,7 +8,7 @@
     "parity_benchmark_size": 30,
     "number_of_runs": 2,
     "notes": "Scenario 2 parity on the fixed 30-task stratified --split parity subset (12 L1 / 12 L2 / 6 L3, including all 4 KBV input-blind tasks) on dedicated NVIDIA H100 80GB HBM3 GPUs with pytorch/pytorch:2.9.1-cuda13.0-cudnn9-devel and reasoning_effort=medium. 0/120 exceptions across both sides. Per-task binary metrics (compiled, correct, fast_1) overlap cleanly; mean speedup is excluded from parity range checks because it is heavy-tailed.",
-    "original_parity_repo": "https://github.com/hqhq1025/KernelBench/tree/harbor-parity",
+    "original_parity_repo": "https://github.com/hqhq1025/KernelBench/tree/caade4a2ffe2e044b7b5cd0a2302a816fc2d4c76",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/111"
     ],
@@ -54,7 +54,7 @@
     "parity_benchmark_size": 30,
     "number_of_runs": 2,
     "notes": "Scenario 2 parity on the same fixed 30-task stratified --split parity subset (12 L1 / 12 L2 / 6 L3, including all 4 input-blind tasks) graded with hidden inputs and a PyTorch TF32 baseline on dedicated NVIDIA H100 80GB HBM3 GPUs with pytorch/pytorch:2.9.1-cuda13.0-cudnn9-devel and reasoning_effort=medium. 0/120 exceptions across both sides.",
-    "original_parity_repo": "https://github.com/hqhq1025/KernelBench/tree/harbor-parity",
+    "original_parity_repo": "https://github.com/hqhq1025/KernelBench/tree/caade4a2ffe2e044b7b5cd0a2302a816fc2d4c76",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/111"
     ],

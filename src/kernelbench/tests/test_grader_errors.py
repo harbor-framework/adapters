@@ -284,7 +284,15 @@ class GraderFailureDistinctionTest(unittest.TestCase):
         self.assertIn("invalid block_size", details["error"])
 
     def test_kb_candidate_lock_prefix_filenames_score_zero(self) -> None:
-        for path in ("/workspace/lock.json", "/workspace/lock-params.json"):
+        for path in (
+            "/workspace/lock.json",
+            "/workspace/lock-params.json",
+            "/workspace/lock-file.json",
+            "/workspace/lock_file.json",
+            "/workspace/lockfile.json",
+            "/workspace/filebaton.json",
+            "filebaton.json",
+        ):
             with self.subTest(path=path):
                 proc, verifier_dir = self._run_test_sh(
                     stub_files={
@@ -927,6 +935,21 @@ class TemplateAndAdapterConfigTest(unittest.TestCase):
         }
         self.assertEqual(kb_pids, PARITY_PIDS)
         self.assertEqual(kbv_pids, PARITY_PIDS)
+
+
+    def test_default_output_dir_separates_parity_split(self) -> None:
+        sys.path.insert(0, str(ADAPTER_ROOT / "src"))
+        from kernelbench.main import DATASETS_DIR, _default_output_dir
+
+        self.assertEqual(_default_output_dir("kernelbench", "full"), DATASETS_DIR / "kernelbench")
+        self.assertEqual(
+            _default_output_dir("kernelbench", "parity"),
+            DATASETS_DIR / "kernelbench-parity",
+        )
+        self.assertEqual(
+            _default_output_dir("kernelbench-verified", "parity"),
+            DATASETS_DIR / "kernelbench-verified-parity",
+        )
 
 
 if __name__ == "__main__":

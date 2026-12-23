@@ -15,13 +15,21 @@ from .adapter import SPLITS, VARIANTS, KernelBenchAdapter
 DATASETS_DIR = Path(__file__).resolve().parents[4] / "datasets"
 
 
+def _default_output_dir(variant: str, split: str) -> Path:
+    name = f"{variant}-parity" if split == "parity" else variant
+    return DATASETS_DIR / name
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--output-dir",
         type=Path,
         default=None,
-        help="Directory to write generated tasks (default: <repo>/datasets/<variant>)",
+        help=(
+            "Directory to write generated tasks "
+            "(default: <repo>/datasets/<variant>, or <repo>/datasets/<variant>-parity for --split parity)"
+        ),
     )
     parser.add_argument(
         "--limit",
@@ -67,7 +75,7 @@ def main() -> None:
     args = parser.parse_args()
 
     adapter = KernelBenchAdapter(
-        args.output_dir or DATASETS_DIR / args.variant,
+        args.output_dir or _default_output_dir(args.variant, args.split),
         overwrite=args.overwrite,
         limit=args.limit,
         task_ids=args.task_ids,

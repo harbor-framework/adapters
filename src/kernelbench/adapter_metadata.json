@@ -30,8 +30,8 @@
         "added_agents": ["None"],
         "parity_matching_agents": ["codex@0.179.0+openai/gpt-6.2-sol"],
         "parity_unmatching_agents": ["None"],
-        "parity_costs": "$58",
-        "notes": "L2-66 excluded (training-mode dropout; the reference fails its own check). Scenario 2 parity on fixed 30-task --split parity subset (2 runs/side, 120 trials total, 0 exceptions) on H100; ~29 USD Harbor + ~29 USD original."
+        "parity_costs": "$49",
+        "notes": "L2-66 excluded (training-mode dropout; the reference fails its own check). Scenario 2 parity on fixed 30-task --split parity subset (2 runs/side, 120 trials total, 0 exceptions) on H100; $23.91 recorded Harbor cost_usd (60 trials) + ~$25 estimated original side (comparable token volume)."
       },
       {
         "split": "kernelbench-verified",
@@ -42,8 +42,8 @@
         "added_agents": ["None"],
         "parity_matching_agents": ["codex@0.179.0+openai/gpt-6.2-sol"],
         "parity_unmatching_agents": ["None"],
-        "parity_costs": "$59",
-        "notes": "L2-66 and L2-23/80/83 excluded. Scenario 2 parity on same 30-task --split parity subset (2 runs/side, 120 trials total, 0 exceptions) on H100; ~29 USD Harbor + ~30 USD original."
+        "parity_costs": "$70",
+        "notes": "L2-66 and L2-23/80/83 excluded. Scenario 2 parity on same 30-task --split parity subset (2 runs/side, 120 trials total, 0 exceptions) on H100; $34.37 recorded Harbor cost_usd (60 trials) + ~$36 estimated original side (comparable token volume)."
       }
     ]
   }

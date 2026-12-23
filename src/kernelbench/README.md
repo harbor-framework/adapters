@@ -130,7 +130,7 @@ uv run kernelbench --variant kernelbench-verified --output-dir ../../datasets/ke
 ```
 
 Flags:
-- `--output-dir`: where to write tasks (default: `datasets/<variant>` at the repo root)
+- `--output-dir`: where to write tasks (default: `datasets/<variant>`, or `datasets/<variant>-parity` when `--split parity`)
 - `--limit`: generate only the first N tasks
 - `--overwrite`: regenerate tasks that already exist
 - `--task-ids`: only these task IDs or full task directory slugs, e.g. `kernelbench-l1-019` or `kernelbench-l1-019-relu`
@@ -143,9 +143,9 @@ Generation needs `git` and network access to GitHub. It does not need a GPU or t
 
 ## Comparison with Original Benchmark (Parity)
 
-Upstream KernelBench and KernelBench-Verified are one-shot LLM benchmarks with no built-in CLI agent harness, so parity follows **Scenario 2** in `docs/adapters.mdx`: an original-side fork ([`hqhq1025/KernelBench@harbor-parity`](https://github.com/hqhq1025/KernelBench/tree/harbor-parity)) runs the exact same pinned Codex CLI (`@openai/codex@0.179.0`), model (`openai/gpt-6.2-sol`, `reasoning_effort=medium`), task instruction, CUDA 13.0 base image (`pytorch/pytorch:2.9.1-cuda13.0-cudnn9-devel`), per-level timeout, and dedicated NVIDIA H100 80GB HBM3 GPU, then grades `/workspace/solution.py` directly via the pinned upstream evaluator in an offline container.
+Upstream KernelBench and KernelBench-Verified are one-shot LLM benchmarks with no built-in CLI agent harness, so parity follows **Scenario 2** in `docs/adapters.mdx`: an original-side fork ([`hqhq1025/KernelBench@caade4a2`](https://github.com/hqhq1025/KernelBench/tree/caade4a2ffe2e044b7b5cd0a2302a816fc2d4c76)) runs the exact same pinned Codex CLI (`@openai/codex@0.179.0`), model (`openai/gpt-6.2-sol`, `reasoning_effort=medium`), task instruction, CUDA 13.0 base image (`pytorch/pytorch:2.9.1-cuda13.0-cudnn9-devel`), per-level timeout, and dedicated NVIDIA H100 80GB HBM3 GPU, then grades `/workspace/solution.py` directly via the pinned upstream evaluator in an offline container.
 
-Parity was evaluated across both variants on the fixed 30-task stratified `--split parity` subset (12 L1 / 12 L2 / 6 L3, pinning all 4 KernelBench-Verified input-blind tasks `L1-90`, `L1-100`, `L3-35`, `L3-47` and sampling the remaining 26 tasks deterministically with `random.Random(42)` from the 246 shared problems), with **2 runs per side per variant** (240 parity trials + 60 oracle trials, **0 exceptions**). Per-task binary rates (`compiled`, `correct`, `fast_1`) are compared as `mean ± sample SEM`; mean speedup is excluded from parity range checks because it is heavy-tailed.
+Parity was evaluated across both variants on the fixed 30-task stratified `--split parity` subset (12 L1 / 12 L2 / 6 L3, pinning all 4 KernelBench-Verified input-blind tasks `L1-90`, `L1-100`, `L3-35`, `L3-47` and sampling the remaining 26 tasks deterministically with `random.Random(42)` from the 246 shared problems), with **2 runs per side per variant** (240 parity trials + 60 oracle trials, **0 exceptions**). Per-task binary rates (`compiled`, `correct`, `fast_1`) are compared as `mean ± sample SEM`; mean speedup is excluded from parity range checks because it is heavy-tailed. Recorded parity limitations: the original-side agent container runs with `--network=host` (vs Harbor's `no-network` allowlist) and without explicit per-container CPU/RAM caps, and `openai/gpt-6.2-sol` is an undated model alias.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|------------------|--------------|------------------------------|----------------------------|
@@ -163,7 +163,7 @@ Oracle verification:
 
 Links:
 - Original benchmarks: [ScalingIntelligence/KernelBench](https://github.com/ScalingIntelligence/KernelBench) (`423217d`), [facebookresearch/kernel_bench_verified](https://github.com/facebookresearch/kernel_bench_verified) (`3fdf6fe`)
-- Original-side parity fork: [hqhq1025/KernelBench (`harbor-parity`)](https://github.com/hqhq1025/KernelBench/tree/harbor-parity)
+- Original-side parity fork: [hqhq1025/KernelBench (`caade4a2`)](https://github.com/hqhq1025/KernelBench/tree/caade4a2ffe2e044b7b5cd0a2302a816fc2d4c76)
 - Adapter PR: [harbor-framework/adapters#111](https://github.com/harbor-framework/adapters/pull/111)
 - Dataset PR: [harbor-framework/harbor-datasets#404](https://github.com/harbor-framework/harbor-datasets/pull/404)
 - Parity experiments PR: [harborframework/parity-experiments#401](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/401) (pinned public mirror while upstream is above HF's 1M-file limit: [`hqeric/kernelbench-parity-experiments@7b3b4fa4`](https://huggingface.co/datasets/hqeric/kernelbench-parity-experiments/tree/7b3b4fa4404763a583adc372b8d8b61067656409/adapters/kernelbench))
