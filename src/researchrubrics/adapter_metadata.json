@@ -1,0 +1,32 @@
+[
+  {
+    "adapter_name": "researchrubrics",
+    "adapter_builders": [
+      "Jianing Yin (jianingyin@alumni.upenn.edu)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 101,
+        "harness": "None",
+        "supported_agents": ["None"],
+        "adaptable": true,
+        "notes": "101 deep-research prompts with 2,593 weighted expert rubrics. Upstream ships only the grading pipeline (LLM judge, Gemini 2.5 Pro via LiteLLM); reports were produced by external DR systems outside any harness."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 101,
+        "parity_benchmark_size": 10,
+        "parity_sampling_rate": 0.09900990099009901,
+        "registry_benchmark_size": 101,
+        "added_agents": ["None"],
+        "parity_matching_agents": ["codex@0.118.0+deepseek-v4-1-flash-261017"],
+        "parity_unmatching_agents": ["None"],
+        "parity_costs": "$60",
+        "notes": "Matched 10-task seed-42 stratified parity completed 2026-12-13 on Harbor 0.27.0 (cf4bd004): 3 runs per side, custom GuardedCodex wrapper over Codex 0.118.0 + DeepSeek V4.1 Flash, custom parity image with web search/fetch CLI, AGENTS.md, egress firewall, research_policy.md developer instructions, 32,768 output-token relay, 131,072 auto-compaction. Judge relay forwarded requests as gemini-3-pro-preview and gateway reported served_model=gemini-2.5-pro on all 1,558 successful calls (identical on both arms; 611 HTTP 429 retries recovered). Original 73.36% ± 0.46% vs Harbor 72.49% ± 1.16% (ranges overlap, MSE 0.00179, 0 timeouts). Registry tasks use the plain python:3.12-slim + curl image and stock agents and are not directly comparable to these parity numbers."
+      }
+    ]
+  }
+]
