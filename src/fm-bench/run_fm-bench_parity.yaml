@@ -1,0 +1,49 @@
+# Parity runs, Harbor side: the original FM-Bench harness (runner.llm_agent.LLMAgent)
+# against the task's game sidecar. From the repository root:
+#
+#   export FMBENCH_ROOT=/path/to/fm-bench      # checkout at the commit pinned in adapter.py
+#   PYTHONPATH=src/fm-bench/src uvx --from harbor \
+#       --with-requirements $FMBENCH_ROOT/requirements.txt \
+#       harbor run -c src/fm-bench/run_fm-bench_parity.yaml
+#
+# -k <runs> on the command line replaces n_samples. For another model, edit
+# model_name below or pass both
+#   --agent fm_bench.parity_agent:FMBenchParityAgent -m <model>
+# (-m alone does not replace the agent entry of a config file).
+schema_version: 2
+jobs_dir: jobs
+n_samples: 1
+n_concurrent_trials: 3
+
+environment:
+  type: docker
+  delete: true
+
+agents:
+  - import_path: fm_bench.parity_agent:FMBenchParityAgent
+    model_name: gemini-3-flash-preview
+
+datasets:
+  - path: datasets/fm-bench
+
+# A game that does not end by itself is not a parity sample.
+#
+# The original harness crashes when a model call fails after its retries (a
+# read timeout gets none); that run has no score. In Harbor the same failure
+# leaves the parity agent as FMBenchParityRunError. Harbor grades exceptions it
+# does not know and counts their reward, and the sidecar would settle the
+# unfinished game as abandoned, with a discounted score. The entries below turn
+# that off: no verifier run, no reward, and no automatic retry, so the failed
+# attempt stays in the job directory and the rerun is a new trial.
+#
+# The original harness has no wall-clock limit, so a trial that hits the task's
+# agent timeout is treated the same way.
+override_error_policy:
+  FMBenchParityRunError:
+    should_retry: false
+    should_grade: false
+    has_valid_reward: false
+  AgentTimeoutError:
+    should_retry: false
+    should_grade: false
+    has_valid_reward: false
