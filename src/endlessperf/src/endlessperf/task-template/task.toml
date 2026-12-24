@@ -1,0 +1,24 @@
+version = "1.0"
+
+[task]
+name = "endlessperf/{tid}"
+authors = [{{ name = "EndlessPerf Team" }}]
+
+[metadata]
+category = "software-engineering"
+difficulty = "hard"
+tags = ["performance", "{language}", "{track}"]
+task_id = "{tid}"
+revision = "{revision}"
+
+[agent]
+timeout_sec = 3600.0
+
+[verifier]
+timeout_sec = 21600.0
+
+[environment]
+build_timeout_sec = 5400.0
+cpus = 12
+memory_mb = 16384
+storage_mb = 32768

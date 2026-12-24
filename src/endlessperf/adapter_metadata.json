@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "endlessperf",
+    "adapter_builders": [
+      "Zixuan Ma (258640254+zixuanma-tech@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 46,
+        "harness": "agent",
+        "supported_agents": [
+          "claude-code@2.1.296"
+        ],
+        "adaptable": true,
+        "notes": "EndlessPerf 1.0. The public artifact provides tasks and CPB. Agent orchestration is external."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 46,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$0",
+        "notes": "Development snapshot. Registry publication and model parity are pending."
+      }
+    ]
+  }
+]
