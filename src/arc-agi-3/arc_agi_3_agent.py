@@ -10,6 +10,7 @@ import logging
 import os
 import shlex
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -116,7 +117,7 @@ class ArcAgi3Agent(BaseAgent):
     async def setup(self, environment: BaseEnvironment) -> None:
         return
 
-    async def run(self, _instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
+    async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
         task_id = environment.environment_name.split("__")[-1]  # e.g., `arc-agi-3__ar25-0c556536`
         metadata = await asyncio.to_thread(load_game_metadata, task_id)
         info = EnvironmentInfo(game_id=metadata["game_id"], baseline_actions=metadata["baseline_actions"])
@@ -142,8 +143,10 @@ class ArcAgi3Agent(BaseAgent):
         error = None
         failed_before_first_action = None
 
+        executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"arc-agi-3-{info.game_id}")
+
         try:
-            await asyncio.to_thread(agent.main)
+            await asyncio.get_running_loop().run_in_executor(executor, agent.main)
         except ActionBudgetReached as e:
             logger.info(f"{agent.game_id}: {e}")
             agent.exit_reason = ExitReason.ACTION_BUDGET
@@ -155,6 +158,8 @@ class ArcAgi3Agent(BaseAgent):
 
             if agent.action_counter == 0:
                 failed_before_first_action = e
+        finally:
+            executor.shutdown(wait=False)
 
         # Keep upstream's run logs
         run_dir = Path(agent.run_dir)

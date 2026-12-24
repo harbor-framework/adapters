@@ -184,7 +184,7 @@ A game that crashes mid-play is graded on the progress it made. But, a trial tha
 - **Game source is hidden from the agent**: Each game's implementation and metadata are only built into the `game` sidecar and verifier images, not the agent's container image
 - **Competition mode**: This adapter matches upstream's competition mode, where a reset only restarts the current level and counts as an action (so RHAE scores aren't inflated by full resets)
 - **Level action budgets**: The game server allows at most `ceil(5.0 * human baseline)` actions per level (upstream's `MAX_ACTIONS_BASELINE_MULTIPLIER`) and stops a game when the budget is used up
-- **Runtime limit**: This adapter uses 4 hours for agent timeout, and the parity agent and original-side run both set upstream's `MAX_RUNTIME_SECONDS` to the same limit (in practice, the level action budgets usually end games first)
+- **Runtime limit**: This adapter uses 4 hours for agent timeout, and the parity agent and original-side run both set upstream's `MAX_RUNTIME_SECONDS` to the same limit
 - **RHAE scale**: Harbor rewards are 0–1 while upstream reports 0–100
 - **Restricted network access**: The agent's network is limited to the `game` sidecar and the run's model API (otherwise the public game source and oracle solutions would be downloadable), which requires a Docker host whose kernel supports nftables `fib inet` rules (see [Troubleshooting](#troubleshooting) below)
 - **Requires Docker Compose v2+**: The sidecar architecture relies on `docker compose`'s `depends_on: condition: service_healthy`
@@ -204,7 +204,7 @@ uv sync
 ## Troubleshooting
 
 ### 1. Reward 0.0 After Winning
-- Confirm `docker compose logs game` shows the sidecar reporting `state: WIN`
+- Check the trial's verifier `metrics.json` and the `Final state:` line printed by `grade.py`
 - Possible that `play.py` did not reach it (e.g., malformed action JSON lines)
 - Confirm `/app/actions.jsonl` was collected and replayed correctly by `tests/grade.py`
 
