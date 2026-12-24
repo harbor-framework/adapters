@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "chess-puzzles",
+    "agent": "epoch-chess-v2@2.0.1-adapter-0.2.0",
+    "model": "anthropic/claude-haiku-5-5",
+    "date": "2026-12-01",
+    "adapted_benchmark_size": 100,
+    "parity_benchmark_size": 10,
+    "number_of_runs": 3,
+    "notes": "Three paired runs on ten predeclared puzzles using upstream 2.0.1 qa_agent, Inspect 0.3.273 and Harbor 0.27.0. The 65 recorded requests and responses use claude-haiku-5-5 through PPAPI. Upstream routing is unverified. Rounds 1 and 2 ran on 2026-11-26 UTC. Round 3 (2026-12-02 UTC) is flagged for comparability. First request bodies matched by puzzle, but API-reported input tokens including cache changed on both sides for 4 (611 to 672), 18 (612 to 675), 29 (619 to 674) and 36 (614 to 911), and on the original side only for 14 (607 to 904) and 82 (612 to 1120). All eight round 3 calls on 4, 18 and 29 lacked structured thinking blocks and had an aigw_ metadata.user_id prefix and null output_tokens_details. Original 29 returned plain text starting with [thinking]. Harbor 29 submitted after 12 output tokens. Original 36 mentioned Lichess on call 2 (907 s). Only submit_answer was offered and no search call was logged. A lookup and any routing change remain unverified. All three rounds remain in the metrics pending maintainer review of rounds 1 and 2 as primary evidence (original 0.30, 0.30 and Harbor 0.30, 0.20). Both sides used local token counting and a 64k output budget instead of 1M. See parity_settings.used.json. The full paired rerun of round 3 replaced an interrupted and recovered attempt under a predeclared plan. Earlier attempts, sanity and CLI checks are excluded. Mean \u00b1 sample SEM across runs. Paired-run accuracy MSE 0.006667. Per-puzzle results and limitations are in the README. Shared HF draft #343 links the complete evidence at https://huggingface.co/datasets/tyxalan/chess-puzzles-parity/tree/291865768d7e6535cd86127e2fc2f5df0f2726c1/adapters/chess-puzzles.",
+    "original_parity_repo": "https://github.com/epoch-research/chess-puzzles-mirror/tree/2c9416aac2a6b0731a3680eadfff3735fdaad396",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/109"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/342"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/343"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "Epoch AI Chess Puzzles v2.0.1",
+        "metric": "accuracy (0-1)",
+        "original": "0.266667 \u00b1 0.033333",
+        "harbor": "0.200000 \u00b1 0.057735",
+        "original_runs": [
+          0.3,
+          0.3,
+          0.2
+        ],
+        "harbor_runs": [
+          0.3,
+          0.2,
+          0.1
+        ]
+      }
+    ]
+  }
+]

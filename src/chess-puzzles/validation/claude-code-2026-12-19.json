@@ -1,0 +1,531 @@
+{
+  "scope": "One Harbor-only CLI generalization check on ten fixed puzzle IDs, separate from paired qa_agent parity. The initial trial at the CLI default response budget is reported separately.",
+  "date_utc": "2026-12-19",
+  "adapter_commit": "61d60d27c833791d695d92584aa822373dd31711",
+  "dataset_commit": "a54d85d472e07f61813798b3cabde9642193ff08",
+  "cli_files_verified": 90,
+  "upstream_commit": "2c9416aac2a6b0731a3680eadfff3735fdaad396",
+  "harbor": "0.27.0",
+  "agent": "claude-code",
+  "version": "2.1.352",
+  "cli_sha256": "c8cb45c2b0d99c8ff8c8d5c82bee3164a367da500de74635afb656278edf8588",
+  "docker_base": "python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2",
+  "host_platform": "Docker Desktop on macOS, linux/arm64 containers",
+  "model_alias": "anthropic/claude-haiku-5-5",
+  "gateway": "https://app.ppapi.ai",
+  "settings": {
+    "response_limit_env": 8192,
+    "reasoning_effort": "low",
+    "api_retries_env": 1
+  },
+  "disallowed_tools": [
+    "Bash",
+    "Agent",
+    "Task",
+    "WebSearch",
+    "WebFetch",
+    "NotebookEdit",
+    "CodeExecution"
+  ],
+  "timeout_s": 1800,
+  "harbor_retries": 0,
+  "verifier": "separate",
+  "recomputed_with": "inspect-ai 0.3.273 max_exact_score",
+  "runs": 1,
+  "concurrency": {
+    "first": 1,
+    "rest": 3
+  },
+  "valid_scores": 10,
+  "submitted": 3,
+  "correct": 0,
+  "wrong_with_submission": 3,
+  "missing": 7,
+  "exceptions": {
+    "OutputTokenExceededError": 8
+  },
+  "mean_reward": 0.0,
+  "untouched_paired_results": true,
+  "initial_attempt": {
+    "trial": "chess-puzzles-004__NCTRT65",
+    "id": 4,
+    "status": "missing_answer",
+    "error": "AgentTimeoutError",
+    "timeout_s": 1800,
+    "reward_valid": true,
+    "reward": 0,
+    "trial_result_sha256": "f454f2f3ae6922b232552d0749b4e85bfd2c0e3bcd0cb3cee14e1267913ec721",
+    "note": "Initial default-settings attempt. The stream was interrupted and the client retried. No submitted answer. Kept separately because settings then changed for all ten trials."
+  },
+  "puzzle_87_note": "The agent wrote c6c1 and then c6h1. Its output limit was reached after submission. The verifier graded c6h1, which differs from the reference c6c2.",
+  "exception_free": 2,
+  "jobs": {
+    "first": {
+      "start": "2026-12-19T23:14:21.597000+00:00",
+      "job": "first",
+      "ids": [
+        4
+      ],
+      "end": "2026-12-19T23:20:42.234765+00:00",
+      "returncode": 0,
+      "files_redacted": 0
+    },
+    "rest": {
+      "start": "2026-12-19T23:21:04.272870+00:00",
+      "job": "rest",
+      "ids": [
+        14,
+        15,
+        18,
+        29,
+        32,
+        36,
+        82,
+        87,
+        95
+      ],
+      "end": "2026-12-19T23:40:08.750331+00:00",
+      "returncode": 0,
+      "files_redacted": 0
+    }
+  },
+  "usage": {
+    "input_tokens": 87,
+    "cache_write_tokens": 421648,
+    "cache_read_tokens": 295034,
+    "output_tokens": 281942,
+    "thinking_tokens": 248725,
+    "note": "Claude Code final usage only. Missing terminal reports and unreported traffic are not estimated. Thinking is part of output. Actual billed cost unknown.",
+    "reports_available": 10
+  },
+  "trials": [
+    {
+      "puzzle_id": 4,
+      "job": "first",
+      "trial": "chess-puzzles-004__SWj3uvJ",
+      "reward": 0,
+      "reward_valid": true,
+      "submitted": null,
+      "target": "b2d2",
+      "status": "missing_answer",
+      "exception": "OutputTokenExceededError",
+      "duration_s": 378.102,
+      "agent_duration_s": 367.238,
+      "requested_model": "claude-haiku-5-5",
+      "message_models": [
+        "claude-haiku-5-5"
+      ],
+      "version": "2.1.352",
+      "terminal": "success",
+      "cli_error": true,
+      "tools": [],
+      "write_equals_artifact": null,
+      "turns": 4,
+      "api_retry_events": 0,
+      "session_api_errors": [],
+      "requests": 4,
+      "observed_request_params": [
+        [
+          "claude-haiku-5-5",
+          8192,
+          "low"
+        ]
+      ],
+      "input_tokens": 10,
+      "cache_write_tokens": 51916,
+      "cache_read_tokens": 13086,
+      "output_tokens": 32768,
+      "thinking_tokens": 32768,
+      "task_checksum": "b125046aaf95aa92b6fdefaad16ac3cebd5abeb9739b9010af1017c59e952a68",
+      "result_sha256": "988d1bc280cbfe1c0da96628b3a9138337eaf97e02c1850048ef450573f429c8",
+      "answer_sha256": null,
+      "stream_sha256": "cfd9ca4cd2c379abe824f37ca7cfa552e84b561889f54a8f998c40f42bbef92e"
+    },
+    {
+      "puzzle_id": 14,
+      "job": "rest",
+      "trial": "chess-puzzles-014__XRFVRzs",
+      "reward": 0,
+      "reward_valid": true,
+      "submitted": "g7e5",
+      "target": "f5d4",
+      "status": "scored",
+      "exception": null,
+      "duration_s": 350.335,
+      "agent_duration_s": 339.599,
+      "requested_model": "claude-haiku-5-5",
+      "message_models": [
+        "claude-haiku-5-5"
+      ],
+      "version": "2.1.352",
+      "terminal": "success",
+      "cli_error": false,
+      "tools": [
+        "Write"
+      ],
+      "write_equals_artifact": true,
+      "turns": 4,
+      "api_retry_events": 0,
+      "session_api_errors": [],
+      "requests": 4,
+      "observed_request_params": [
+        [
+          "claude-haiku-5-5",
+          8192,
+          "low"
+        ]
+      ],
+      "input_tokens": 8,
+      "cache_write_tokens": 38902,
+      "cache_read_tokens": 26261,
+      "output_tokens": 19471,
+      "thinking_tokens": 19349,
+      "task_checksum": "3b7053360ac5a6ee9505c9480777889b69550781e7285cbb361b493ea9a94d04",
+      "result_sha256": "e8434caaf7e733e346d2dc7dedab24cd70e24eacf155c61f3df046e31189f940",
+      "answer_sha256": "431d902dd4946d09a3dba364e8cdff3bcf107f24742b2604117040ae5a6360e8",
+      "stream_sha256": "e485cce3ac40c161d23be630d3d9762d5b831300bb77efaf2cf282276403c4ff"
+    },
+    {
+      "puzzle_id": 15,
+      "job": "rest",
+      "trial": "chess-puzzles-015__x5vJ5fH",
+      "reward": 0,
+      "reward_valid": true,
+      "submitted": null,
+      "target": "d7c6",
+      "status": "missing_answer",
+      "exception": "OutputTokenExceededError",
+      "duration_s": 331.931,
+      "agent_duration_s": 321.181,
+      "requested_model": "claude-haiku-5-5",
+      "message_models": [
+        "claude-haiku-5-5"
+      ],
+      "version": "2.1.352",
+      "terminal": "success",
+      "cli_error": true,
+      "tools": [],
+      "write_equals_artifact": null,
+      "turns": 4,
+      "api_retry_events": 0,
+      "session_api_errors": [],
+      "requests": 4,
+      "observed_request_params": [
+        [
+          "claude-haiku-5-5",
+          8192,
+          "low"
+        ]
+      ],
+      "input_tokens": 12,
+      "cache_write_tokens": 39008,
+      "cache_read_tokens": 25890,
+      "output_tokens": 32768,
+      "thinking_tokens": 32768,
+      "task_checksum": "2fdcc91c290ac3c703fbaef54f36597b3297e571d53ef9522c763acd3c6cc397",
+      "result_sha256": "08786fb9196340c4fde907d1902bf9c027112905196b8b2846a8221db0c8cd86",
+      "answer_sha256": null,
+      "stream_sha256": "3dc6685290df671988e027a52c7c0dbea454697bab8a38deb238458e50479739"
+    },
+    {
+      "puzzle_id": 18,
+      "job": "rest",
+      "trial": "chess-puzzles-018__FxQuBXr",
+      "reward": 0,
+      "reward_valid": true,
+      "submitted": null,
+      "target": "e8d7",
+      "status": "missing_answer",
+      "exception": "OutputTokenExceededError",
+      "duration_s": 371.578,
+      "agent_duration_s": 360.882,
+      "requested_model": "claude-haiku-5-5",
+      "message_models": [
+        "claude-haiku-5-5"
+      ],
+      "version": "2.1.352",
+      "terminal": "success",
+      "cli_error": true,
+      "tools": [],
+      "write_equals_artifact": null,
+      "turns": 4,
+      "api_retry_events": 0,
+      "session_api_errors": [],
+      "requests": 4,
+      "observed_request_params": [
+        [
+          "claude-haiku-5-5",
+          8192,
+          "low"
+        ]
+      ],
+      "input_tokens": 10,
+      "cache_write_tokens": 39003,
+      "cache_read_tokens": 26036,
+      "output_tokens": 32768,
+      "thinking_tokens": 32768,
+      "task_checksum": "8ba5b1e29551281957296f65b3a79b478741d7163077fa0d4e294a13b91aaace",
+      "result_sha256": "106bf6eacce45151dd78975af5ce587c0a64e1336e5c1465dc8e0416c5ce4515",
+      "answer_sha256": null,
+      "stream_sha256": "6905e6d6a7f4eb1bedddc3de80281ef7a689a0a1035b861d8d0a9a296f0c5a21"
+    },
+    {
+      "puzzle_id": 29,
+      "job": "rest",
+      "trial": "chess-puzzles-029__FZjgbv7",
+      "reward": 0,
+      "reward_valid": true,
+      "submitted": "g5g6",
+      "target": "a4f4",
+      "status": "scored",
+      "exception": null,
+      "duration_s": 18.688,
+      "agent_duration_s": 8.651,
+      "requested_model": "claude-haiku-5-5",
+      "message_models": [
+        "claude-haiku-5-5"
+      ],
+      "version": "2.1.352",
+      "terminal": "success",
+      "cli_error": false,
+      "tools": [
+        "Write"
+      ],
+      "write_equals_artifact": true,
+      "turns": 2,
+      "api_retry_events": 0,
+      "session_api_errors": [],
+      "requests": 2,
+      "observed_request_params": [
+        [
+          "claude-haiku-5-5",
+          8192,
+          "low"
+        ]
+      ],
+      "input_tokens": 2,
+      "cache_write_tokens": 16209,
+      "cache_read_tokens": 16068,
+      "output_tokens": 77,
+      "thinking_tokens": 0,
+      "task_checksum": "515f40df87ea32f3c20f00707209e3965c520d04b47c06ceb3ad8fd7912d1f54",
+      "result_sha256": "b2f33ca26a676c2490dec7ac483df3127068dc90866f256c03f86bb15b5e192b",
+      "answer_sha256": "ffe236610180dd3646ed61b0524b313a137f6703dfcb93e00db2fdf3d5cf0bb4",
+      "stream_sha256": "8f7128e8e96cf0ff29950db1f05a8733de8cb543f8e870ab10cebe14d2cce1e2"
+    },
+    {
+      "puzzle_id": 32,
+      "job": "rest",
+      "trial": "chess-puzzles-032__HcBfeMm",
+      "reward": 0,
+      "reward_valid": true,
+      "submitted": null,
+      "target": "e4f6",
+      "status": "missing_answer",
+      "exception": "OutputTokenExceededError",
+      "duration_s": 302.862,
+      "agent_duration_s": 292.064,
+      "requested_model": "claude-haiku-5-5",
+      "message_models": [
+        "claude-haiku-5-5"
+      ],
+      "version": "2.1.352",
+      "terminal": "success",
+      "cli_error": true,
+      "tools": [],
+      "write_equals_artifact": null,
+      "turns": 4,
+      "api_retry_events": 0,
+      "session_api_errors": [],
+      "requests": 4,
+      "observed_request_params": [
+        [
+          "claude-haiku-5-5",
+          8192,
+          "low"
+        ]
+      ],
+      "input_tokens": 12,
+      "cache_write_tokens": 38991,
+      "cache_read_tokens": 25890,
+      "output_tokens": 32768,
+      "thinking_tokens": 32768,
+      "task_checksum": "5deba354b70ac42405457abd280721efad26751c02f6f260dde5de6847e59522",
+      "result_sha256": "f47f125ecb7827cf9cb1670a2a70baa0f082e9ed66d2361c1a44f4b1ec475d7a",
+      "answer_sha256": null,
+      "stream_sha256": "5a13ff73ea20596af4fc453605b1affc8a9eb1636a9c15a64ffb3153ec92e59e"
+    },
+    {
+      "puzzle_id": 36,
+      "job": "rest",
+      "trial": "chess-puzzles-036__nzdtqR8",
+      "reward": 0,
+      "reward_valid": true,
+      "submitted": null,
+      "target": "g4h6",
+      "status": "missing_answer",
+      "exception": "OutputTokenExceededError",
+      "duration_s": 371.04,
+      "agent_duration_s": 360.66,
+      "requested_model": "claude-haiku-5-5",
+      "message_models": [
+        "claude-haiku-5-5"
+      ],
+      "version": "2.1.352",
+      "terminal": "success",
+      "cli_error": true,
+      "tools": [],
+      "write_equals_artifact": null,
+      "turns": 4,
+      "api_retry_events": 0,
+      "session_api_errors": [],
+      "requests": 4,
+      "observed_request_params": [
+        [
+          "claude-haiku-5-5",
+          8192,
+          "low"
+        ]
+      ],
+      "input_tokens": 10,
+      "cache_write_tokens": 51939,
+      "cache_read_tokens": 13096,
+      "output_tokens": 32768,
+      "thinking_tokens": 32768,
+      "task_checksum": "f2da2a8772c8a100c327a41b6212ed427ee536844f867eaadc89e757ed6c5489",
+      "result_sha256": "a77bf8071863100788a69149a80f7e0b686957fc5f2dd30c15c0ee97d939840a",
+      "answer_sha256": null,
+      "stream_sha256": "0bef1824ec4c881951659ac01a57c33502c68bbc5fcf40f1b201d2ef99462ac5"
+    },
+    {
+      "puzzle_id": 82,
+      "job": "rest",
+      "trial": "chess-puzzles-082__N5JfTNf",
+      "reward": 0,
+      "reward_valid": true,
+      "submitted": null,
+      "target": "c4e5",
+      "status": "missing_answer",
+      "exception": "OutputTokenExceededError",
+      "duration_s": 447.932,
+      "agent_duration_s": 436.848,
+      "requested_model": "claude-haiku-5-5",
+      "message_models": [
+        "claude-haiku-5-5"
+      ],
+      "version": "2.1.352",
+      "terminal": "success",
+      "cli_error": true,
+      "tools": [],
+      "write_equals_artifact": null,
+      "turns": 4,
+      "api_retry_events": 0,
+      "session_api_errors": [],
+      "requests": 4,
+      "observed_request_params": [
+        [
+          "claude-haiku-5-5",
+          8192,
+          "low"
+        ]
+      ],
+      "input_tokens": 8,
+      "cache_write_tokens": 65159,
+      "cache_read_tokens": 0,
+      "output_tokens": 32768,
+      "thinking_tokens": 32768,
+      "task_checksum": "83b351318de90ab7d382099deee381b337279b8294d046b7c53d6290e288e413",
+      "result_sha256": "098bc5d5290868702dd3119711b9c9f5197ee967d0170b305d2c8a207e955f85",
+      "answer_sha256": null,
+      "stream_sha256": "833ecaa1c577076441db0fdc0eb90ebdfc2b1f7df4e7a92563380831d652e497"
+    },
+    {
+      "puzzle_id": 87,
+      "job": "rest",
+      "trial": "chess-puzzles-087__8XZvncx",
+      "reward": 0,
+      "reward_valid": true,
+      "submitted": "c6h1",
+      "target": "c6c2",
+      "status": "scored",
+      "exception": "OutputTokenExceededError",
+      "duration_s": 168.131,
+      "agent_duration_s": 157.69,
+      "requested_model": "claude-haiku-5-5",
+      "message_models": [
+        "claude-haiku-5-5"
+      ],
+      "version": "2.1.352",
+      "terminal": "success",
+      "cli_error": true,
+      "tools": [
+        "Write",
+        "Read",
+        "Write"
+      ],
+      "write_equals_artifact": true,
+      "turns": 7,
+      "api_retry_events": 0,
+      "session_api_errors": [],
+      "requests": 7,
+      "observed_request_params": [
+        [
+          "claude-haiku-5-5",
+          8192,
+          "low"
+        ]
+      ],
+      "input_tokens": 7,
+      "cache_write_tokens": 41286,
+      "cache_read_tokens": 122817,
+      "output_tokens": 33018,
+      "thinking_tokens": 0,
+      "task_checksum": "9f5a164d08c775bf50d89e500594938250bb1ba2c7e367d3af9ec6249fff2d32",
+      "result_sha256": "a8e73f994442ae8f5994274aa36304167d48b1bd17453b80c6a97d3ea5605eae",
+      "answer_sha256": "6afde0c4145fa3ad68522f55a1003bed451e74b10eb14bdd3218e305923ef624",
+      "stream_sha256": "b51c15bf10a77c8286b9867ea1fe6ba16db13ae8fe89290090adb1336d60b3b8"
+    },
+    {
+      "puzzle_id": 95,
+      "job": "rest",
+      "trial": "chess-puzzles-095__TBUFsf4",
+      "reward": 0,
+      "reward_valid": true,
+      "submitted": null,
+      "target": "g1d4",
+      "status": "missing_answer",
+      "exception": "OutputTokenExceededError",
+      "duration_s": 420.27,
+      "agent_duration_s": 409.458,
+      "requested_model": "claude-haiku-5-5",
+      "message_models": [
+        "claude-haiku-5-5"
+      ],
+      "version": "2.1.352",
+      "terminal": "success",
+      "cli_error": true,
+      "tools": [],
+      "write_equals_artifact": null,
+      "turns": 4,
+      "api_retry_events": 0,
+      "session_api_errors": [],
+      "requests": 4,
+      "observed_request_params": [
+        [
+          "claude-haiku-5-5",
+          8192,
+          "low"
+        ]
+      ],
+      "input_tokens": 8,
+      "cache_write_tokens": 39235,
+      "cache_read_tokens": 25890,
+      "output_tokens": 32768,
+      "thinking_tokens": 32768,
+      "task_checksum": "2f024b74f2a875834ae4abe7816f6f3e35f0e288cd22b6b346f856bd9f2fb60c",
+      "result_sha256": "dc674f0cb9a3b65e032996410e176a26ba8c5f42dead9c0e804cece0681c16ef",
+      "answer_sha256": null,
+      "stream_sha256": "865ba3221a549d56370cea26b1bffc7492991a26f13883548529c293f7ef7978"
+    }
+  ]
+}

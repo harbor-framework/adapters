@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "chess-puzzles",
+    "adapter_builders": [
+      "Yuxuan Tang (tangalantt@gmail.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 100,
+        "harness": "agent",
+        "supported_agents": [
+          "qa_agent@2.0.1"
+        ],
+        "adaptable": true,
+        "notes": "Epoch AI Chess Puzzles v2. The Inspect qa_agent exposes only submit_answer. The CLI variant uses a separate file handoff."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 10,
+        "parity_sampling_rate": 0.1,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "epoch-chess-v2@2.0.1-adapter-0.2.0"
+        ],
+        "parity_matching_agents": [
+          "epoch-chess-v2@2.0.1-adapter-0.2.0+anthropic/claude-haiku-5-5"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": null,
+        "notes": "Both 100-puzzle variants passed the Harbor 0.27.0 oracle with separate grading. The paired comparison covers ten original-prompt puzzles with qa_agent. Separate ten-task CLI checks recorded 3 submissions and 0 correct with Claude Code, and 9 submissions and 1 correct with OpenCode. All trials are included. Registry publication and actual USD cost remain unconfirmed. See README for settings, evidence and limitations."
+      }
+    ]
+  }
+]

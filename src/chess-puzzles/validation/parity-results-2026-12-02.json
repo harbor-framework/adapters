@@ -1,0 +1,232 @@
+{
+  "adapter_name": "chess-puzzles",
+  "completed_date_pacific": "2026-12-01",
+  "completed_utc": "2026-12-02T07:34:55.090132+00:00",
+  "model": "anthropic/claude-haiku-5-5",
+  "agent": "epoch-chess-v2@2.0.1-adapter-0.2.0",
+  "sample_ids": [
+    4,
+    14,
+    15,
+    18,
+    29,
+    32,
+    36,
+    82,
+    87,
+    95
+  ],
+  "formal_attempts": 60,
+  "original": {
+    "runs": [
+      0.3,
+      0.3,
+      0.2
+    ],
+    "mean": 0.26666666666666666,
+    "sample_sem": 0.033333333333333326
+  },
+  "harbor": {
+    "runs": [
+      0.3,
+      0.2,
+      0.1
+    ],
+    "mean": 0.2,
+    "sample_sem": 0.057735026918962574
+  },
+  "paired_run_score_mse": {
+    "value": 0.006666666666666665,
+    "formula": "mean((original_runs[i] - harbor_runs[i]) ** 2), i=0..2",
+    "score_scale": "accuracy in [0,1]",
+    "unit": "squared accuracy",
+    "interpretation": "Supplemental descriptive statistic; not SEM, per-puzzle disagreement, or an acceptance threshold."
+  },
+  "per_puzzle": {
+    "4": {
+      "original": [
+        1,
+        0,
+        0
+      ],
+      "harbor": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    "14": {
+      "original": [
+        0,
+        0,
+        0
+      ],
+      "harbor": [
+        1.0,
+        1.0,
+        0.0
+      ]
+    },
+    "15": {
+      "original": [
+        0,
+        0,
+        0
+      ],
+      "harbor": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "18": {
+      "original": [
+        0,
+        0,
+        0
+      ],
+      "harbor": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "29": {
+      "original": [
+        0,
+        0,
+        0
+      ],
+      "harbor": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "32": {
+      "original": [
+        0,
+        1,
+        0
+      ],
+      "harbor": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "36": {
+      "original": [
+        1,
+        1,
+        1
+      ],
+      "harbor": [
+        1.0,
+        0.0,
+        1.0
+      ]
+    },
+    "82": {
+      "original": [
+        0,
+        0,
+        0
+      ],
+      "harbor": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "87": {
+      "original": [
+        0,
+        0,
+        0
+      ],
+      "harbor": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "95": {
+      "original": [
+        1,
+        1,
+        1
+      ],
+      "harbor": [
+        0.0,
+        1.0,
+        0.0
+      ]
+    }
+  },
+  "disagreements": [
+    {
+      "round": 1,
+      "original_only_correct": [
+        95
+      ],
+      "harbor_only_correct": [
+        14
+      ]
+    },
+    {
+      "round": 2,
+      "original_only_correct": [
+        32,
+        36
+      ],
+      "harbor_only_correct": [
+        14
+      ]
+    },
+    {
+      "round": 3,
+      "original_only_correct": [
+        95
+      ],
+      "harbor_only_correct": []
+    }
+  ],
+  "checks": {
+    "formal_attempts_complete": 60,
+    "initial_request_pairs_equal": 30,
+    "answer_handoff_and_scoring_verified": true,
+    "harbor_verifier": "separate"
+  },
+  "sanity": {
+    "attempts": 10,
+    "original_correct": 1,
+    "harbor_correct": 0,
+    "included_in_formal_statistics": false
+  },
+  "provenance": "Rounds 1 and 2 are unchanged. A full new paired round 3 replaced the earlier operator-interrupted/recovered round, under a plan recorded before execution and regardless of scores. Both sides ran all ten puzzles without operator cancellation; wrong answers and one refusal retain reward 0. Superseded attempts and their recovery records remain in the complete evidence archive, outside the final statistics.",
+  "round_3_observations": {
+    "sample_errors": 0,
+    "sample_limits": 0,
+    "operator_cancellations": 0,
+    "zero_content_responses": 0,
+    "refusals": 1,
+    "forced_submissions": 0,
+    "compactions": 0
+  },
+  "evidence": {
+    "archive": "complete-experiment-evidence.tar.gz",
+    "sha256": "7fbfef53e6f91025496db2fcf2d2f84cbc72fbbd25028f1d01ccdd2d4eb865d2",
+    "bytes": 4720413,
+    "publication_status": "Blocked: draft PR created, zero evidence files committed. Shared HF repository contains 1,347,979 files, above its 1,000,000-file limit.",
+    "submission_pr": "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/343"
+  },
+  "limitations": [
+    "Only the original-prompt qa_agent variant is covered; no standard CLI-agent results.",
+    "Shared 64k solver budget versus Epoch published 1M; shared local context estimate.",
+    "Provider alias does not independently verify a dated model backend.",
+    "Three-stage real probe, forced submission and compaction were not all exercised by the retained real-model cohort; offline checks are separate.",
+    "Only ten predeclared puzzles; score-range overlap alone does not establish equivalence.",
+    "Dataset publication, result publication and USD cost remain pending."
+  ]
+}
