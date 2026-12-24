@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the oracle and no-op agents on a dataset and report every deviation.
 
-The oracle must score 1.0 on every task and the no-op agent must score 0.0.
+Flag oracle scores below 1.0 and any no-op credit, including upstream partial credit.
 Each deviation is listed with its task ID, the error, and a rerun command.
 """
 

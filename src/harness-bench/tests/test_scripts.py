@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import compare_graders
@@ -172,3 +173,23 @@ def test_comparison_ignores_an_archive_planted_by_the_agent(tmp_path: Path):
         path.write_text("x")
     found = compare_graders.job_submissions([job], {"a"})
     assert found == [("a", "job:job", paths[1])]
+
+
+def test_compare_requires_submissions(monkeypatch, capsys):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "compare_graders.py",
+            "--source-dir",
+            ".",
+            "--dataset",
+            ".",
+            "--output",
+            "out.json",
+        ],
+    )
+    with pytest.raises(SystemExit) as exc:
+        compare_graders.main()
+    assert exc.value.code == 2
+    assert "--modes or --jobs" in capsys.readouterr().err

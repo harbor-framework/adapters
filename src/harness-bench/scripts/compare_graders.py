@@ -260,6 +260,8 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if not args.modes and not args.jobs:
+        parser.error("provide --modes or --jobs to select submissions")
     source = args.source_dir.resolve()
 
     manifest = json.loads((args.dataset / "manifest.json").read_text("utf-8"))["tasks"]
