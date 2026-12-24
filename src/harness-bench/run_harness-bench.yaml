@@ -1,0 +1,16 @@
+# Run from the repository root, after generating datasets/harness-bench:
+#   harbor run -c src/harness-bench/run_harness-bench.yaml
+# The oracle checks the tasks without a model. Replace it to evaluate an agent.
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 4
+timeout_multiplier: 1.0
+environment:
+  type: docker
+  delete: true
+agents:
+  - name: oracle
+  # - name: codex
+  #   model_name: openai/<model>
+datasets:
+  - path: datasets/harness-bench

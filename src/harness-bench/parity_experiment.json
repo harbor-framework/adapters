@@ -1,0 +1,30 @@
+[
+  {
+    "adapter_name": "harness-bench",
+    "agent": "not run",
+    "model": "not run",
+    "date": "not run",
+    "adapted_benchmark_size": 290,
+    "parity_benchmark_size": 0,
+    "number_of_runs": 0,
+    "notes": "Not run. No score exists for either side. The entry records the planned metrics only.",
+    "original_parity_repo": "https://github.com/Qihoo360/harness-bench/tree/4b68fac5826615b235aa4499af545d94d9d8fb8d",
+    "adapter_pr": null,
+    "dataset_pr": null,
+    "parity_pr": null,
+    "metrics": [
+      {
+        "benchmark_name": "Harness-Bench",
+        "metric": "Mean outcome score (%)",
+        "original": null,
+        "harbor": null
+      },
+      {
+        "benchmark_name": "Harness-Bench",
+        "metric": "Pass rate (%)",
+        "original": null,
+        "harbor": null
+      }
+    ]
+  }
+]

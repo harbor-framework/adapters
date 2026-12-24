@@ -1,0 +1,62 @@
+[
+  {
+    "adapter_name": "harness-bench",
+    "adapter_builders": [
+      "harvoy (https://github.com/harvoy)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "general",
+        "size": 274,
+        "harness": "agent",
+        "supported_agents": [
+          "openclaw",
+          "claude-code",
+          "codex",
+          "hermes",
+          "nanobot",
+          "goose",
+          "opencode"
+        ],
+        "adaptable": true,
+        "notes": "Release set standard274 at commit 4b68fac5826615b235aa4499af545d94d9d8fb8d. The hidden tests score the final workspace. 79 tasks declare an optional semantic judge."
+      },
+      {
+        "split": "multimodal",
+        "size": 26,
+        "harness": "agent",
+        "supported_agents": [
+          "openclaw",
+          "claude-code",
+          "codex",
+          "hermes",
+          "nanobot",
+          "goose",
+          "opencode"
+        ],
+        "adaptable": true,
+        "notes": "Suite multimodal26 at the same commit. The tests drive the built page in Chromium."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 290,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0.0,
+        "registry_benchmark_size": 290,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": null,
+        "notes": "264 of 274 general tasks and all 26 multimodal tasks. Excluded: 262, 263, 264 and 265 grade code in sibling containers through the host Docker socket; 256, 257, 261, 267, 272 and 273 carry license notes that limit use or redistribution to the original project. The unmodified upstream grader runs in a separate verifier container. registry_benchmark_size is the planned size; nothing is registered. Parity has not been run, so its cost is unknown."
+      }
+    ]
+  }
+]
