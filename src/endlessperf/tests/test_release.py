@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -10,7 +11,7 @@ from harbor.models.task.task import Task
 from endlessperf.adapter import EndlessPerfAdapter
 from endlessperf.aggregate import aggregate
 from endlessperf.release import catalog, harness, reference, release
-from endlessperf.verifier import make_plan, rewards
+from endlessperf.verifier import failure_ratio, make_plan, rewards
 
 
 class ReleaseTests(unittest.TestCase):
@@ -65,6 +66,37 @@ class ReleaseTests(unittest.TestCase):
                     self.assertTrue(all(w["hidden"] for w in plan["workloads"]))
             self.assertEqual(fixed, 6)
             self.assertEqual(workloads, 139)
+
+    def test_replay_published_scores(self):
+        with release(os.getenv("ENDLESSPERF_SOURCE")) as root:
+            data = catalog(root)
+            board = json.loads((root / "results/board46.json").read_text())
+            expected = {row["name"]: row["fuzz"] for row in board}
+            systems = {}
+            for cell in data["cells"]:
+                status = "fuzz_failed" if cell["fuzz"] == "fail" else cell["st"]
+                ratio = (
+                    cell["r"]
+                    if status == "pass"
+                    else failure_ratio(
+                        status, data["human_task_ref"][cell["task"]], cell["S_ref"]
+                    )
+                )
+                # Per-task fallback references are rounded to four decimals,
+                # and some published ratios are rounded to six decimals.
+                rounding = 0.0000005
+                if status == "fail" and cell["S_ref"] is None:
+                    anchor = data["human_task_ref"][cell["task"]]
+                    rounding += 1 / (anchor - 0.00005) - 1 / anchor
+                self.assertAlmostEqual(ratio, cell["r_fuzz"], delta=rounding)
+                systems.setdefault(cell["name"], []).append(
+                    {"reward": int(status == "pass"), "ratio": ratio}
+                )
+            self.assertEqual(len(systems), 16)
+            for name, rows in systems.items():
+                self.assertAlmostEqual(
+                    aggregate(rows)["endlessperf"], expected[name], delta=0.01
+                )
 
     def test_config(self):
         config = JobConfig.model_validate(

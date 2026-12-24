@@ -77,6 +77,18 @@ def make_plan(root, cpb, task, work, *, timed, build_cpus, slot_base, smt_offset
     return plan
 
 
+def failure_ratio(status, baseline, session_reference):
+    # Standard failures can have a valid reference measurement. Frozen Fuzz
+    # failures and absent patches use the published Human-Fixed task anchor.
+    if session_reference and status not in {
+        "fuzz_failed",
+        "fuzz_incomplete",
+        "no_patch",
+    }:
+        return 1.0 / session_reference
+    return 1.0 / baseline
+
+
 def rewards(cpb, task, directory, raw, baseline, timed):
     arms = raw["arms"]
     if (
@@ -113,7 +125,11 @@ def rewards(cpb, task, directory, raw, baseline, timed):
         status = "p99_guard_failed"
     if status == "ok" and score["reference_score_source"] != "same_session":
         raise RuntimeError("Missing same-session Human-Fixed measurement")
-    ratio = score["ratio_to_reference"] if status == "ok" else 1.0 / baseline
+    ratio = (
+        score["ratio_to_reference"]
+        if status == "ok"
+        else failure_ratio(status, baseline, score.get("reference_score"))
+    )
     return {"reward": float(status == "ok"), "ratio": ratio}, status
 
 

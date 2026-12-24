@@ -82,7 +82,7 @@ To compare a single patch, use the same base, candidate diff, repaired reference
 
 The standalone in-container `tests/test.sh` runs public build and unit tests only. Use the job YAML for EndlessPerf evaluation. The agent container runs with Docker networking disabled. An installed coding agent needs its tools and model transport provisioned separately. The verifier launches sibling containers on the host. No Docker socket is mounted into the agent.
 
-The scorer uses a same-session reference on successful trials. Failed submissions receive the base speed relative to the published task reference. Infrastructure errors remain missing. The three tasks without a frozen corpus are libvips, Okio and Ktor 001.
+The scorer uses a same-session reference on successful trials. Standard failures use the same-session reference when available. Missing patches, Frozen Fuzz failures and failures without a measured reference use the published Human-Fixed task anchor. Infrastructure errors remain missing. The three tasks without a frozen corpus are libvips, Okio and Ktor 001.
 
 ## Installation / Prerequisites
 
