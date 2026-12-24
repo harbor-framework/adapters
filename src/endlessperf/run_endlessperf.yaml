@@ -1,0 +1,26 @@
+datasets:
+  - path: ./datasets/endlessperf
+agents:
+  - name: oracle
+  # For a model run, replace the oracle entry with your installed agent.
+  # - name: claude-code
+  #   model_name: <model-id>
+environment:
+  type: docker
+  delete: true
+verifier:
+  import_path: endlessperf.verifier:EndlessPerfVerifier
+  kwargs:
+    timed: true
+    # source: /path/to/EndlessPerf-Preview
+    # For an eight-core AMD slot, set the first CPU and sibling offset.
+    # slot_base: 0
+    # smt_offset: 128
+    # build_cpus: "16-23"
+metrics:
+  - type: uv-script
+    kwargs:
+      script_path: src/endlessperf/aggregate.py
+n_concurrent_trials: 1
+retry:
+  max_retries: 0
