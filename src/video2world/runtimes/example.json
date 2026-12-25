@@ -1,0 +1,36 @@
+{
+  "sim": {
+    "image": "video2world-sim:df0e00b",
+    "python": "/usr/local/bin/python3",
+    "mounts": [
+      {
+        "type": "bind",
+        "source": "/path/to/video2world-data/assets/maniskill/recorded-path-target",
+        "target": "/recorded/upstream/mesh/path"
+      }
+    ]
+  },
+  "twin": {
+    "image": "video2world-twin:df0e00b",
+    "python": "/usr/local/bin/python3",
+    "twin_python": "/usr/local/bin/python3"
+  },
+  "isaac": {
+    "image": "video2world-isaac:5.1.0",
+    "python": "/usr/local/bin/python",
+    "isaac_python": "/isaac-sim/python.sh",
+    "robodojo_source": "/opt/RoboDojo",
+    "mounts": [
+      {
+        "type": "bind",
+        "source": "/path/to/RoboDojo",
+        "target": "/opt/RoboDojo"
+      },
+      {
+        "type": "bind",
+        "source": "/path/to/video2world-data/assets/robodojo/Assets",
+        "target": "/opt/RoboDojo/Assets"
+      }
+    ]
+  }
+}
