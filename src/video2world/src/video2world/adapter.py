@@ -194,8 +194,8 @@ class Video2WorldAdapter:
             shutil.copytree(TEMPLATE, task)
             public = task / "environment/public"
             public.mkdir()
-            env = dict(
-                os.environ,
+            env = {k: v for k, v in os.environ.items() if not k.startswith("V2W_")}
+            env.update(
                 PYTHONPATH=str(self.upstream),
                 V2W_DATA=str(self.data),
                 V2W_AGENT_LOCAL=str(Path(tmp) / "agent-local"),
@@ -292,7 +292,7 @@ class Video2WorldAdapter:
                     json.dumps(service, indent=2) + "\n"
                 )
             (task / "environment/docker-compose.yaml").write_text(
-                yaml.safe_dump(self._compose(config), sort_keys=False)
+                yaml.safe_dump(self._compose(config, row["sample"]), sort_keys=False)
             )
             (task / "tests/docker-compose.yaml").write_text(
                 yaml.safe_dump(self._verifier_compose(config), sort_keys=False)
@@ -333,16 +333,36 @@ class Video2WorldAdapter:
             **GPU,
         }
 
-    def _compose(self, config: Runtime) -> dict:
-        checker = self._evaluation_runtime(config)
-        checker.update(
-            {
-                "image": config.image,
-                "entrypoint": [config.python, "/adapter/service.py", "serve"],
-            }
-        )
-        checker["volumes"].extend(
-            [
+    def _compose(self, config: Runtime, sample: str) -> dict:
+        checker = {
+            "image": config.image,
+            "working_dir": "/opt/video2world",
+            "entrypoint": [config.python, "/adapter/service.py", "serve"],
+            "volumes": [
+                {
+                    "type": "bind",
+                    "source": str(self.upstream),
+                    "target": "/opt/video2world",
+                    "read_only": True,
+                },
+                {
+                    "type": "bind",
+                    "source": str(self.data / "manifest.json"),
+                    "target": "/data/manifest.json",
+                    "read_only": True,
+                },
+                {
+                    "type": "bind",
+                    "source": str(self.data / "assets/robots"),
+                    "target": "/data/assets/robots",
+                    "read_only": True,
+                },
+                {
+                    "type": "bind",
+                    "source": str(self.data / "samples" / sample / "meta.json"),
+                    "target": f"/data/samples/{sample}/meta.json",
+                    "read_only": True,
+                },
                 {
                     "type": "bind",
                     "source": "${CONTEXT_DIR}/evaluator_service.py",
@@ -355,8 +375,16 @@ class Video2WorldAdapter:
                     "target": "/adapter/config.json",
                     "read_only": True,
                 },
-            ]
-        )
+            ],
+            "environment": {
+                "V2W_DATA": "/data",
+                "NVIDIA_DRIVER_CAPABILITIES": "all",
+                "PYTHONDONTWRITEBYTECODE": "1",
+                **config.environment,
+            },
+            "shm_size": "4gb",
+            **GPU,
+        }
         return {
             "services": {
                 "main": {

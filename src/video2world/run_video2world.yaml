@@ -1,8 +1,8 @@
 jobs_dir: jobs
-n_attempts: 1
-orchestrator:
-  type: local
-  n_concurrent_trials: 1
+n_samples: 1
+n_concurrent_trials: 1
+retry:
+  max_retries: 0
 environment:
   type: docker
   delete: true

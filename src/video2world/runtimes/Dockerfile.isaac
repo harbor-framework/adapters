@@ -18,6 +18,7 @@ RUN test -x /isaac-sim/python.sh && ln -s /isaac-sim /opt/IsaacLab/_isaac_sim
 RUN /isaac-sim/python.sh -m pip install --no-input --no-cache-dir \
     toml fastapi numpy packaging typing_extensions filelock websockets scipy warp-lang \
     opencv-python-headless 'imageio[ffmpeg]' trimesh rtree h5py shapely omegaconf transforms3d PyYAML
+RUN printf '#!/bin/sh\nexec /isaac-sim/python.sh "$@"\n' > /usr/local/bin/python && chmod +x /usr/local/bin/python
 RUN cd /opt/IsaacLab && ./isaaclab.sh --install none
 RUN /isaac-sim/python.sh - <<'PYTHON'
 from pathlib import Path
