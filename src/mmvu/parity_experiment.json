@@ -1,0 +1,24 @@
+[
+  {
+    "adapter_name": "mmvu",
+    "agent": "not run",
+    "model": "not run",
+    "date": "not run",
+    "adapted_benchmark_size": 1000,
+    "parity_benchmark_size": 0,
+    "number_of_runs": 0,
+    "notes": "Parity pending. Accuracy is the planned metric.",
+    "original_parity_repo": "https://github.com/yale-nlp/MMVU/tree/4d54223d912f498707c105ab645a921abce6e39a",
+    "adapter_pr": null,
+    "dataset_pr": null,
+    "parity_pr": null,
+    "metrics": [
+      {
+        "benchmark_name": "MMVU validation",
+        "metric": "Accuracy (%)",
+        "original": null,
+        "harbor": null
+      }
+    ]
+  }
+]

@@ -1,0 +1,2338 @@
+{
+ "repository": "yale-nlp/MMVU",
+ "revision": "b937f414a87e9012acba49d95669020b24fa9ee9",
+ "videos": {
+  "videos/Art/0.mp4": {
+   "sha256": "8e86681dda193a237155645e1b3e27c084655d9e077987c66e1f5191b89bd7af",
+   "size": 926267
+  },
+  "videos/Art/1.mp4": {
+   "sha256": "3416d6cde711875297318492f69aff16d47c6fe6d6f5164cb50db5e698f5f98b",
+   "size": 296038
+  },
+  "videos/Art/10.mp4": {
+   "sha256": "279ad7e739fde89a78c2820bc4273ac06685eeec018efd11f75d0eb33b114057",
+   "size": 17425364
+  },
+  "videos/Art/11.mp4": {
+   "sha256": "f49720936464ddaea20cf2533f1bf972061980bb38c245a2af92ff6439096292",
+   "size": 2382959
+  },
+  "videos/Art/12.mp4": {
+   "sha256": "9f940168157c683cf1554fedb25b7a736bc386405fc408b006b0e242f3683af9",
+   "size": 2764016
+  },
+  "videos/Art/13.mp4": {
+   "sha256": "22dbe474eade26ff24de4222d8fe336e2dd00b91ce2e97a6148e059666a42147",
+   "size": 912789
+  },
+  "videos/Art/2.mp4": {
+   "sha256": "1419a8d5f4fc551a4a885e777d98df3286984ae8e90995f744719dc7c017a7ec",
+   "size": 1693296
+  },
+  "videos/Art/3.mp4": {
+   "sha256": "0b87efaabaa87eaec0af24983740c14b745e34587218221f46073d26b378796a",
+   "size": 1990751
+  },
+  "videos/Art/4.mp4": {
+   "sha256": "8b837cb2e500681f7ff8285efe64a517e8826b712edcd94ffdff1185ae133c06",
+   "size": 2331520
+  },
+  "videos/Art/5.mp4": {
+   "sha256": "4cfa6086670f4ee7652d1111bce1d4e52d3b021ab4f4a26c70c86ef3bf477a4e",
+   "size": 3235882
+  },
+  "videos/Art/6.mp4": {
+   "sha256": "362f14798360520f79a3aba0ff83521fbb0d90eb349029395d2b386b071d05e5",
+   "size": 974502
+  },
+  "videos/Art/7.mp4": {
+   "sha256": "362f14798360520f79a3aba0ff83521fbb0d90eb349029395d2b386b071d05e5",
+   "size": 974502
+  },
+  "videos/Art/8.mp4": {
+   "sha256": "cb946761eea02786609ea1ad421e508ace1c5839869b37cc04b635bd62ceb8ad",
+   "size": 412177
+  },
+  "videos/Art/9.mp4": {
+   "sha256": "69501b6e0110f9444076db13798a9b687bb088f61584b8ff21c2daa7d6ec7620",
+   "size": 1347127
+  },
+  "videos/Astronomy/0.mp4": {
+   "sha256": "c2435c886003e80bd401398d74aaffded0e0de5e626c84286af42654b9b7734a",
+   "size": 99614
+  },
+  "videos/Astronomy/1.mp4": {
+   "sha256": "6a89e4fb999f2333978c00ef3c7f8173cb9507d2f45acf503bd3e18c5a100493",
+   "size": 675275
+  },
+  "videos/Astronomy/2.mp4": {
+   "sha256": "c2435c886003e80bd401398d74aaffded0e0de5e626c84286af42654b9b7734a",
+   "size": 99614
+  },
+  "videos/Astronomy/3.mp4": {
+   "sha256": "321f747367d257d3e5b5751564dc79f6d7f8d419f855c551dd0e36733500b11a",
+   "size": 402141
+  },
+  "videos/Astronomy/4.mp4": {
+   "sha256": "26a654f0b3bf56bc0355e24b2bc9600c4500b2ae4974ca6cd9c0ec2d70be2438",
+   "size": 301055
+  },
+  "videos/Astronomy/5.mp4": {
+   "sha256": "ac7007837559808825e0809f1c96fe971938f99d147f31d14ced948b341376d0",
+   "size": 95332
+  },
+  "videos/Astronomy/6.mp4": {
+   "sha256": "a96e275a59741bdd2912833efe5f5ff6889163fb6e823fee8796bfa29aa1a4a5",
+   "size": 224054
+  },
+  "videos/Astronomy/7.mp4": {
+   "sha256": "826d62256b3348b7379eb44a65d9e78500c698f1bcb4d0f945de24f36ac9cb3a",
+   "size": 226954
+  },
+  "videos/Astronomy/8.mp4": {
+   "sha256": "9b8e49dea511180e329fa452bea3d54c47c2942801ab404a780fa5d62f14ad85",
+   "size": 24509
+  },
+  "videos/Basic_Medicine/0.mp4": {
+   "sha256": "721186c35f04795a76b1491a80222dbea036c69fb3ae1fd4de39ebf8ee6747c2",
+   "size": 2237235
+  },
+  "videos/Basic_Medicine/1.mp4": {
+   "sha256": "7a85f3e3f226c3f3705e82697e2d052214eefb74dc46b06c7c63120255def5a9",
+   "size": 3580810
+  },
+  "videos/Basic_Medicine/10.mp4": {
+   "sha256": "2a7713f0fc9f3f9a0ff036da524295b41c907127de9223dc2d241de4763731ab",
+   "size": 1877421
+  },
+  "videos/Basic_Medicine/11.mp4": {
+   "sha256": "2f1a9dba122e27c892d8608d27d424e5a8899eebad9fc3ad26e1de01a7b0ed99",
+   "size": 2005251
+  },
+  "videos/Basic_Medicine/12.mp4": {
+   "sha256": "a152b62a7e509bd802e802faab2d85478b8850c4bd4a79161b0b1cccd849de13",
+   "size": 3477368
+  },
+  "videos/Basic_Medicine/13.mp4": {
+   "sha256": "808f2b7e56a6cc8a5210f6a8700a54e18142893df4db9e40bb53ba419161087e",
+   "size": 1485974
+  },
+  "videos/Basic_Medicine/14.mp4": {
+   "sha256": "755d263e8c59ca6bd752443601802222789925fb5089f6f9c02a6a4da9432c82",
+   "size": 1434205
+  },
+  "videos/Basic_Medicine/15.mp4": {
+   "sha256": "aa2f7417be553796e0f2bc226c22cd703f2cea74b9693cea9db21b2c93399504",
+   "size": 819223
+  },
+  "videos/Basic_Medicine/16.mp4": {
+   "sha256": "92311426c18e497cdd658c2befc5ccefb31e943e0a55bd6a938cd927bd3cf9c2",
+   "size": 6875404
+  },
+  "videos/Basic_Medicine/17.mp4": {
+   "sha256": "5f59340884d95251c194afb6273a31e9b0797a61472a0b0717efcccc927b0dda",
+   "size": 987005
+  },
+  "videos/Basic_Medicine/18.mp4": {
+   "sha256": "c8ad8bdf1456d9bb67d1f466cbf8c2d4812e88d3e52e1782c2ac79392b9eb957",
+   "size": 1941931
+  },
+  "videos/Basic_Medicine/19.mp4": {
+   "sha256": "6f038b999c7ad6b3b0262e6c3acca6fc6eb3b04df67f0a065fe9d954b22087ac",
+   "size": 136843
+  },
+  "videos/Basic_Medicine/2.mp4": {
+   "sha256": "16ad1386e22875b2380b3c7244f233720f57c57b8afc18b415def073c87aa400",
+   "size": 1657196
+  },
+  "videos/Basic_Medicine/20.mp4": {
+   "sha256": "c8ad8bdf1456d9bb67d1f466cbf8c2d4812e88d3e52e1782c2ac79392b9eb957",
+   "size": 1941931
+  },
+  "videos/Basic_Medicine/21.mp4": {
+   "sha256": "b74285e75da091d06d0dfa1618c4ee8ded0d8c175548ef63354a935d58229730",
+   "size": 2560713
+  },
+  "videos/Basic_Medicine/22.mp4": {
+   "sha256": "57f12a1070a6f6fb6849e190cc96e5f7a101b1d1d80ed8c36f6ea568aa59ec24",
+   "size": 3354276
+  },
+  "videos/Basic_Medicine/23.mp4": {
+   "sha256": "d3355c21f2d0f722f8dc64999e8fc8a5d1f0f6bb3c8d6ff841257574f25a9a08",
+   "size": 313950
+  },
+  "videos/Basic_Medicine/24.mp4": {
+   "sha256": "0076080e1b664c215fffb72415c1f7a97779333513c578c53d265a51068c8c3c",
+   "size": 2436748
+  },
+  "videos/Basic_Medicine/25.mp4": {
+   "sha256": "556c4d3798cfaf10810f2dc51ea281e71da8086829cbd0b05546b32ea4b00c99",
+   "size": 7428500
+  },
+  "videos/Basic_Medicine/26.mp4": {
+   "sha256": "b68b75d33924d4b924b8bcdd1c77d5614c015c066a4ff8a5dab2ce1a82791c2a",
+   "size": 908268
+  },
+  "videos/Basic_Medicine/3.mp4": {
+   "sha256": "21b052f4dd4c309dce6323b77fd69064abeb5b5b1b859b3d4dd5abf7828eed58",
+   "size": 4411802
+  },
+  "videos/Basic_Medicine/4.mp4": {
+   "sha256": "32096b8959579981f2344a94855de399cd0e6b6bb8a9abc2224a361c54b409b8",
+   "size": 581980
+  },
+  "videos/Basic_Medicine/5.mp4": {
+   "sha256": "81228f4b225c094b7c34764a6b5ce06acef8ccbb6c73a9d85ed2e3d4e9f5b050",
+   "size": 551634
+  },
+  "videos/Basic_Medicine/6.mp4": {
+   "sha256": "b38f3597266f36078ad677af6617b14f5e73d75f38bd173eecf4237c3c153b68",
+   "size": 687645
+  },
+  "videos/Basic_Medicine/7.mp4": {
+   "sha256": "2d41e7935dc078f44ddb5914795d426f0e861fc90355c6820342ea0a5c5ece90",
+   "size": 2463979
+  },
+  "videos/Basic_Medicine/8.mp4": {
+   "sha256": "25e3a0fbb22b7fdc8678a9fae302af04359c13239fa256b8d04299099f1db3da",
+   "size": 426515
+  },
+  "videos/Basic_Medicine/9.mp4": {
+   "sha256": "1a9a32c78045350250d82a36c1545a8d9ea3cd8f024d5a407a8603e3a9bd1887",
+   "size": 783266
+  },
+  "videos/Biology/0.mp4": {
+   "sha256": "18b7ecf09a6f2736ada427333e44163d9085b56580a825eb3ccfc877441c174d",
+   "size": 1051058
+  },
+  "videos/Biology/1.mp4": {
+   "sha256": "832211bc4aaf209a3eedbd7f8c5f07ac2cd3d863853314cc08b7904f9ec917ea",
+   "size": 1319740
+  },
+  "videos/Biology/10.mp4": {
+   "sha256": "0fe75652e920b2c937c2dee2a7c3a9672b2394224110599ce6ed4d67024e0885",
+   "size": 1954836
+  },
+  "videos/Biology/2.mp4": {
+   "sha256": "08974bc6f2d7d985e9ac0598ec850f29042690a230c8d7b3ea7dab0707c59891",
+   "size": 1973369
+  },
+  "videos/Biology/3.mp4": {
+   "sha256": "18b7ecf09a6f2736ada427333e44163d9085b56580a825eb3ccfc877441c174d",
+   "size": 1051058
+  },
+  "videos/Biology/4.mp4": {
+   "sha256": "45bd14230c5568e87969c8626a85ea4205b93a2d91266c1a689e8bef8e3766a8",
+   "size": 730325
+  },
+  "videos/Biology/5.mp4": {
+   "sha256": "563a10827a426d45e1210ae5b8213cdcba3cc4ab2eb079080ce08be6c16bfe37",
+   "size": 1104612
+  },
+  "videos/Biology/6.mp4": {
+   "sha256": "a214b53668ad0ac5348ebf40fdc81793e73ecad6a44b8f3ba268165fa6479fff",
+   "size": 1758862
+  },
+  "videos/Biology/7.mp4": {
+   "sha256": "218393648cc9d08d499a7e5e27312f39ae75590b681066c2bfd382630e5f3edc",
+   "size": 2288208
+  },
+  "videos/Biology/8.mp4": {
+   "sha256": "cf869081780a867f78e12dc839402c321b78722d25cc564f06d816e926b525b1",
+   "size": 401080
+  },
+  "videos/Biology/9.mp4": {
+   "sha256": "109b6d3ad7861f03f25d9b78437ecf0f534d1eb36d93a6924239dfdfba0ed384",
+   "size": 1912522
+  },
+  "videos/Biomedical_Engineering/0.mp4": {
+   "sha256": "94bcd8c02f05fc106685e25eaca86e20020e81d7c3930799a65c126800e51dac",
+   "size": 2258176
+  },
+  "videos/Biomedical_Engineering/1.mp4": {
+   "sha256": "e3022fae232dd690485c881ad82d20dc9667dee3e811c94222c4f45329354696",
+   "size": 3326664
+  },
+  "videos/Biomedical_Engineering/10.mp4": {
+   "sha256": "b0f5d181e99f5ac4f47e81b3b41dd5da424ba433ed8deab109af67b6be5414e0",
+   "size": 170893
+  },
+  "videos/Biomedical_Engineering/11.mp4": {
+   "sha256": "c1bf912f0b39d45d9cad9508ea2e262c1e34d053a4c0e2d4973e6420811443bb",
+   "size": 12947573
+  },
+  "videos/Biomedical_Engineering/12.mp4": {
+   "sha256": "986df66e3b577fb2f15ca5f85600375aee225f460597da4092933177c74846ed",
+   "size": 1494263
+  },
+  "videos/Biomedical_Engineering/13.mp4": {
+   "sha256": "64561325cb6a9ed0d28f159896dbdad7d204e81a01ee5ee19fe2cd5fb706c948",
+   "size": 5466455
+  },
+  "videos/Biomedical_Engineering/14.mp4": {
+   "sha256": "8f5e4c794cdc6cb9a692cdfa08e2f4a8dde4b5ddf48706fb186ca944efe97ce8",
+   "size": 4008720
+  },
+  "videos/Biomedical_Engineering/15.mp4": {
+   "sha256": "0f2dd02dbcfcc1bf33c8f3754e82a41ae16d944b1bb60933f6c39534e9d3c113",
+   "size": 4419139
+  },
+  "videos/Biomedical_Engineering/16.mp4": {
+   "sha256": "3aee493e7ecc0747d3018cf9d49333176f804d075eade06a2615100859220276",
+   "size": 1425107
+  },
+  "videos/Biomedical_Engineering/17.mp4": {
+   "sha256": "c34087ccd3653d5b61153c4120f62a57cb775f5e179686b086a44f47d646a053",
+   "size": 5305412
+  },
+  "videos/Biomedical_Engineering/18.mp4": {
+   "sha256": "0a52c7d51dcdb4f6b3946e02b190ab179df1050e1536d99eaded628150dfc84d",
+   "size": 650423
+  },
+  "videos/Biomedical_Engineering/19.mp4": {
+   "sha256": "d754fac9e0c50acb39e7cae52d34bc24ace4313865f6c917d89cfa559b01dc98",
+   "size": 2710643
+  },
+  "videos/Biomedical_Engineering/2.mp4": {
+   "sha256": "4bce61f443cdee440186f54df88ab0fdc61f5936a30dd595bc6a0810a2c7e6cd",
+   "size": 4333271
+  },
+  "videos/Biomedical_Engineering/20.mp4": {
+   "sha256": "d49fa3e564c5b392549c0720d6c304223682eb40e28549560af3d5e4ff562ea5",
+   "size": 2846927
+  },
+  "videos/Biomedical_Engineering/21.mp4": {
+   "sha256": "34aac5847beab5dd95948765d0230f6239a1d940fcdd86f272a9ef33498b3efc",
+   "size": 771258
+  },
+  "videos/Biomedical_Engineering/22.mp4": {
+   "sha256": "7489b3a00a1e272a3ee5d7779bd52d42492a92d8cbf2b6dc2798f378b92f627b",
+   "size": 7466784
+  },
+  "videos/Biomedical_Engineering/23.mp4": {
+   "sha256": "3f5c5201dde13cdb51a3c67ba9b7b9e16e631432b6e5c2e186c56d057eabf1a3",
+   "size": 3943041
+  },
+  "videos/Biomedical_Engineering/24.mp4": {
+   "sha256": "a314d006f6480d04ec313b31cabb8116104a5aaed3ad17717f76c0c39ee7eda0",
+   "size": 1155604
+  },
+  "videos/Biomedical_Engineering/25.mp4": {
+   "sha256": "899eb9fc2b1b7f2692b70797b8eb90e51d0f7a6ee4b3b39e29ee05f92e2f43ed",
+   "size": 2316806
+  },
+  "videos/Biomedical_Engineering/26.mp4": {
+   "sha256": "a85a4dae565c3b72424e7d4814eb7dd9a284d366989a63b6f5dd15ff80ae3f7d",
+   "size": 5145705
+  },
+  "videos/Biomedical_Engineering/3.mp4": {
+   "sha256": "c159302db7e81359c8ff273b4ae037c210d58ecbcb268c69d15dad46db745f3a",
+   "size": 918734
+  },
+  "videos/Biomedical_Engineering/4.mp4": {
+   "sha256": "dc1caa38504ecd3953a211a0eb956fce6ce8a20b06b4f7f154270684cde04a16",
+   "size": 364737
+  },
+  "videos/Biomedical_Engineering/5.mp4": {
+   "sha256": "dec30700c376f7f710fbecd2cf87e33669692468c190aa04169a334b43771e37",
+   "size": 1245279
+  },
+  "videos/Biomedical_Engineering/6.mp4": {
+   "sha256": "862244bc0bfa0f258672f6d8baa5e893b928b41bce86784a7fba535702a18e1a",
+   "size": 5572431
+  },
+  "videos/Biomedical_Engineering/7.mp4": {
+   "sha256": "8efb560f3ddcecc76aa545a1442b8f76bed9b2bcd8317c652cc129062242a9a9",
+   "size": 376271
+  },
+  "videos/Biomedical_Engineering/8.mp4": {
+   "sha256": "d94b1e242db95a1bdde7e80e8b34490518e18913b540447006465153682f0e23",
+   "size": 5048688
+  },
+  "videos/Biomedical_Engineering/9.mp4": {
+   "sha256": "52448179679af83043385205d795510d112be7d068b090a09f2ab70784c6a381",
+   "size": 1056526
+  },
+  "videos/Chemistry/0.mp4": {
+   "sha256": "4e32425772ed4d950475ece0521629b4f09b26ad4d7f0dc860d09722e2a03fe0",
+   "size": 2176900
+  },
+  "videos/Chemistry/1.mp4": {
+   "sha256": "154fdefb5c837dee4838437ac4bdb926291838915aa5b655e8d90430f81ae578",
+   "size": 509870
+  },
+  "videos/Chemistry/10.mp4": {
+   "sha256": "d320087ca6b596f949f3a1f5f544b893cda39f8b9f9e1b129233095d9a7b3044",
+   "size": 2099683
+  },
+  "videos/Chemistry/2.mp4": {
+   "sha256": "616f45112c3b34dc2ce2dac5f42ac418a042bf45d1c63f8e73dad1e031fd3e67",
+   "size": 1182757
+  },
+  "videos/Chemistry/3.mp4": {
+   "sha256": "3f1580f13eefb6813ab3c03f48be01cd6227e25a4f72bccf38ceb2eaa3d8a7be",
+   "size": 2193157
+  },
+  "videos/Chemistry/4.mp4": {
+   "sha256": "fe9e25d4fba72edd0f687d81a64a967e300a125e98afe32824def54751fb3d7a",
+   "size": 2094838
+  },
+  "videos/Chemistry/5.mp4": {
+   "sha256": "154fdefb5c837dee4838437ac4bdb926291838915aa5b655e8d90430f81ae578",
+   "size": 509870
+  },
+  "videos/Chemistry/6.mp4": {
+   "sha256": "1f8782d0379c0049aec00160e224b7a98b1fa675540f5d71b48988975bea8e55",
+   "size": 1303629
+  },
+  "videos/Chemistry/7.mp4": {
+   "sha256": "d320087ca6b596f949f3a1f5f544b893cda39f8b9f9e1b129233095d9a7b3044",
+   "size": 2099683
+  },
+  "videos/Chemistry/8.mp4": {
+   "sha256": "81bf1a9676f35ab4f3c34dd35315861c064f20ba543dffff2932883df7d67c2c",
+   "size": 432391
+  },
+  "videos/Chemistry/9.mp4": {
+   "sha256": "d71dbcc25105e345c6de44e7849644e6a8bb0af9e5211b96625a2167792124f2",
+   "size": 2200098
+  },
+  "videos/Civil_Engineering/0.mp4": {
+   "sha256": "85d19dc4d2ee115a58cc7400e0e99df4fbe1e97d0dbbd6ec1857c394b323711c",
+   "size": 2749466
+  },
+  "videos/Civil_Engineering/1.mp4": {
+   "sha256": "81f7159f751fb1347e6e101952e0f4b13f791411417f412eb5c4e02fed4df1a6",
+   "size": 1694315
+  },
+  "videos/Civil_Engineering/10.mp4": {
+   "sha256": "49d53907b9ce0481a5a5a7f74a0d1cde39bedb478a48378bc78d18adc32ccf69",
+   "size": 1621438
+  },
+  "videos/Civil_Engineering/11.mp4": {
+   "sha256": "87cae50cddb5ea6f320e68f728d91ebe5cfe99e40ceb113b324c0e756fe6bc56",
+   "size": 2301651
+  },
+  "videos/Civil_Engineering/12.mp4": {
+   "sha256": "678ac875161e6d58313b0a9720fe552372aea87e4b3ae8e8df77cd3e3f36cfbd",
+   "size": 2478781
+  },
+  "videos/Civil_Engineering/13.mp4": {
+   "sha256": "0510643aceb9ef48a3de1942c912eb0e91a0ad474790a998de28aec781b43e99",
+   "size": 2744816
+  },
+  "videos/Civil_Engineering/14.mp4": {
+   "sha256": "143e9bc3c572799b7c4f7356d299ff0953fa0c505dc3192094884fc8b108a8b2",
+   "size": 2679530
+  },
+  "videos/Civil_Engineering/15.mp4": {
+   "sha256": "4e6579b1567dcc37b1d9b2d5fe2f6e8746c5a1812582f8bd10ee2e23fd17cb01",
+   "size": 2370422
+  },
+  "videos/Civil_Engineering/16.mp4": {
+   "sha256": "14f5b6316a365c125615f8afdd3c433d73c9b47cf20a2e3f28565ef6732cfd16",
+   "size": 1958963
+  },
+  "videos/Civil_Engineering/17.mp4": {
+   "sha256": "7b63fd98a40a8b8bd99113971f834ad145d49bc0e95439b1aa2afd593d914f1f",
+   "size": 4514332
+  },
+  "videos/Civil_Engineering/18.mp4": {
+   "sha256": "5e617769bafc082842022a2944b40411804e93adeb35c852489b94cd8a43ca95",
+   "size": 2372048
+  },
+  "videos/Civil_Engineering/19.mp4": {
+   "sha256": "c38e6c2105652e246d83996ee25016304fcd01a8a2c97f905f25aef0aa80efe3",
+   "size": 3075251
+  },
+  "videos/Civil_Engineering/2.mp4": {
+   "sha256": "991f85c1835f9519a6a08907da8dace0014fc098d8d04758114629383bfeaa86",
+   "size": 3181287
+  },
+  "videos/Civil_Engineering/20.mp4": {
+   "sha256": "66a739a02e3e279ba8aa28791c8f6d8ddaea17f8a9cf9f8176b559b8fe2ac360",
+   "size": 1976538
+  },
+  "videos/Civil_Engineering/21.mp4": {
+   "sha256": "7a5df3376e5d5de1362f0194de70cf87f78b58d5299a55e9f426019d85597bbf",
+   "size": 1413903
+  },
+  "videos/Civil_Engineering/22.mp4": {
+   "sha256": "6b1c6f4b4dfaf44522f2a6fa94fd7dca4755c41a8725d6384be3492375d783d2",
+   "size": 1392293
+  },
+  "videos/Civil_Engineering/23.mp4": {
+   "sha256": "d1d4bd48ab93eac41298cfe75c299b7d83b92b5280c53dc97fbc5f71e11face1",
+   "size": 3075562
+  },
+  "videos/Civil_Engineering/24.mp4": {
+   "sha256": "fb23a8633ef2d5396f203be10219439bb1732d4fb54487689334666cd4c37599",
+   "size": 2159406
+  },
+  "videos/Civil_Engineering/25.mp4": {
+   "sha256": "f138b35cacfe3eb6bfa9e3326a33d9d09d2062623df59c124cd7ec988e7c9771",
+   "size": 2595962
+  },
+  "videos/Civil_Engineering/26.mp4": {
+   "sha256": "0d79adf94e2cd9ccf4027b4daf6ff8d63801b3e3091e5137ee3ad071eb5f9c85",
+   "size": 2357574
+  },
+  "videos/Civil_Engineering/3.mp4": {
+   "sha256": "86051ea72e2657b50c3c7cc4aa9e7e7d7ecfd7976665f210ce11390953d6cd66",
+   "size": 600131
+  },
+  "videos/Civil_Engineering/4.mp4": {
+   "sha256": "04bad1728e198303a5f9ec617a34aa964088cf342ec3bef0f096b1a291250d33",
+   "size": 1147856
+  },
+  "videos/Civil_Engineering/5.mp4": {
+   "sha256": "ac641708eca51e3b58453cd325043bde564a6e5de669163d3f8ef3748c59035c",
+   "size": 1436182
+  },
+  "videos/Civil_Engineering/6.mp4": {
+   "sha256": "bbf9c3bae16ccda4ca6070c936c8918358cecc5499a6164f9d28428a7139ab66",
+   "size": 2434157
+  },
+  "videos/Civil_Engineering/7.mp4": {
+   "sha256": "ac926192c4a0496901d13284d301aeb61118e3be620ee9e637547e81b36879d1",
+   "size": 2274622
+  },
+  "videos/Civil_Engineering/8.mp4": {
+   "sha256": "afbab1ef7e3a4957b389366d5629694ab260ccbdb480fe4cbd0e160f5a7204c5",
+   "size": 1120141
+  },
+  "videos/Civil_Engineering/9.mp4": {
+   "sha256": "85fb28a6d7bada8bef2526c5cc7b6edca0c1e944bb36df8cb30e28775fef3901",
+   "size": 3201546
+  },
+  "videos/Clinical_Medicine/0.mp4": {
+   "sha256": "b2f57f483430bdef3f322370800101ff03324dae336170946b6c068ca2d5b3d0",
+   "size": 1398521
+  },
+  "videos/Clinical_Medicine/1.mp4": {
+   "sha256": "f8916dd2530c5ea1f04d9243fba277d55b54089b813114a166e1edaa0fe26478",
+   "size": 3513929
+  },
+  "videos/Clinical_Medicine/10.mp4": {
+   "sha256": "aa718177ff60b27dd981de565d4b53476a3b3799c0a1326ad5f3a768766c71db",
+   "size": 709557
+  },
+  "videos/Clinical_Medicine/11.mp4": {
+   "sha256": "249766229f7ae3a7e428b8589d9aefeb005acc58b635bf2704705911e40dbd6d",
+   "size": 553741
+  },
+  "videos/Clinical_Medicine/12.mp4": {
+   "sha256": "ecaf755afb8282e36c4ecdfc2a8540277afad4d68943546dbc3b4ac0670ad83e",
+   "size": 144192
+  },
+  "videos/Clinical_Medicine/13.mp4": {
+   "sha256": "cb47338eefc91b17c3258a3e22b933f96096f7ec1b373c39ad940e07d9eca513",
+   "size": 125652
+  },
+  "videos/Clinical_Medicine/14.mp4": {
+   "sha256": "bef2313256509ed69d9eea1ad7383ada54cd67f07d3ff81a43da633760c0658d",
+   "size": 994262
+  },
+  "videos/Clinical_Medicine/15.mp4": {
+   "sha256": "2566e38d7282de2aa141db3e95b4af84fa02c940034749073af9bc4c395cba39",
+   "size": 240404
+  },
+  "videos/Clinical_Medicine/16.mp4": {
+   "sha256": "58978bf7ff4f4d046e85c2ff0512aacf8eb6a8354f13ab584335ee8f9d8adaa2",
+   "size": 123304
+  },
+  "videos/Clinical_Medicine/17.mp4": {
+   "sha256": "8da2b79f351c84b8fcf2622d51c615389e96fec820dcacd6f91ff144371f6cea",
+   "size": 1459878
+  },
+  "videos/Clinical_Medicine/18.mp4": {
+   "sha256": "8202f9f6549d879277d83df3f7a82dcb88d473cfd935755e22ff9912d5e2b3ca",
+   "size": 104957
+  },
+  "videos/Clinical_Medicine/19.mp4": {
+   "sha256": "09f1a06ccbca5015484ea6089e0bbbc49d58e8cbad229e01cebd974a47907d81",
+   "size": 90094
+  },
+  "videos/Clinical_Medicine/2.mp4": {
+   "sha256": "3cba38c9fe7925394d435ec7b07c9fe3eead59e3597eabfa8de3a56a97f51a34",
+   "size": 2083607
+  },
+  "videos/Clinical_Medicine/20.mp4": {
+   "sha256": "8c00ebf75d952a7a4d9348d5ee4dfc51e13bb61de55ab03b83491dac611a6455",
+   "size": 205169
+  },
+  "videos/Clinical_Medicine/21.mp4": {
+   "sha256": "d24b439bdda323e36a47ca2d33dfc26291c72ba8258212cfa258288a920a9205",
+   "size": 171307
+  },
+  "videos/Clinical_Medicine/22.mp4": {
+   "sha256": "09f1a06ccbca5015484ea6089e0bbbc49d58e8cbad229e01cebd974a47907d81",
+   "size": 90094
+  },
+  "videos/Clinical_Medicine/23.mp4": {
+   "sha256": "09f1a06ccbca5015484ea6089e0bbbc49d58e8cbad229e01cebd974a47907d81",
+   "size": 90094
+  },
+  "videos/Clinical_Medicine/24.mp4": {
+   "sha256": "d8f324202e97ac9b80985e6bbe806764aa69f06d91736a6638cfdd7848f5e12d",
+   "size": 366984
+  },
+  "videos/Clinical_Medicine/25.mp4": {
+   "sha256": "b30d57a6503a7cfd870f76b652b5ba36eab20108361fe030177be784e822dae8",
+   "size": 841260
+  },
+  "videos/Clinical_Medicine/26.mp4": {
+   "sha256": "e3626eec4e01b0136e637f225aae797a4d7b9a5fb668f014dd9b0f8c7c463528",
+   "size": 219319
+  },
+  "videos/Clinical_Medicine/27.mp4": {
+   "sha256": "8435d51e501d8e3e52bfb0e8b32ed2df6555e8d6991ecb8d3e3d9ada4e0217cc",
+   "size": 803423
+  },
+  "videos/Clinical_Medicine/28.mp4": {
+   "sha256": "ebf8f64b515155fdb4e352ec44dbdb35130cb5ca7c177000c5dc8b5676592a54",
+   "size": 216434
+  },
+  "videos/Clinical_Medicine/29.mp4": {
+   "sha256": "579bd7d4f146750ccd630f17b7a6c2caa0c2a643185b21a036e9078b548e512b",
+   "size": 46898
+  },
+  "videos/Clinical_Medicine/3.mp4": {
+   "sha256": "e766a9e791f1430d286c556c66eca097243b30a53acf1476d17c8ce7ad3de87e",
+   "size": 1713874
+  },
+  "videos/Clinical_Medicine/30.mp4": {
+   "sha256": "cb01ed593d5cb32ea5f664425db89509230675eef174341af462ada95a469dd1",
+   "size": 530500
+  },
+  "videos/Clinical_Medicine/31.mp4": {
+   "sha256": "f8916dd2530c5ea1f04d9243fba277d55b54089b813114a166e1edaa0fe26478",
+   "size": 3513929
+  },
+  "videos/Clinical_Medicine/32.mp4": {
+   "sha256": "b2f57f483430bdef3f322370800101ff03324dae336170946b6c068ca2d5b3d0",
+   "size": 1398521
+  },
+  "videos/Clinical_Medicine/33.mp4": {
+   "sha256": "a5d427553d14c6412bb3c5da3e8c57f62a6e4b4691fb06f6ebad2fb32f393f98",
+   "size": 428102
+  },
+  "videos/Clinical_Medicine/34.mp4": {
+   "sha256": "a04a80b9059cacf0d6ead0fddb5ded4732359fa1f17f69a5ace207463ed1cee7",
+   "size": 1656900
+  },
+  "videos/Clinical_Medicine/35.mp4": {
+   "sha256": "b7cc41a6974392dbcaa0394cfab6566ed2f1c252056a4548adb77083e1d5b83a",
+   "size": 262061
+  },
+  "videos/Clinical_Medicine/36.mp4": {
+   "sha256": "487041ae7a90739745d6e4bac8fbcd2680b69b8c6c041363246cbf4987658f6b",
+   "size": 802265
+  },
+  "videos/Clinical_Medicine/37.mp4": {
+   "sha256": "cd8183da66692695e8b7aeb14f55af57acc62b2e887a5e96b48dbfd2b49a3d62",
+   "size": 189554
+  },
+  "videos/Clinical_Medicine/4.mp4": {
+   "sha256": "5c8c102014506607a8833139bd148071169d51c73dd6aa981eb990c09e47fe51",
+   "size": 749981
+  },
+  "videos/Clinical_Medicine/5.mp4": {
+   "sha256": "3636dc0afbb6216e824187180f0a7652c0009e918c94ccbea3c0dc54def58a8a",
+   "size": 535015
+  },
+  "videos/Clinical_Medicine/6.mp4": {
+   "sha256": "dc80b713346745a34e84703ca5e4c5d76fb087541f113a463350ed48dff65634",
+   "size": 737188
+  },
+  "videos/Clinical_Medicine/7.mp4": {
+   "sha256": "cb01ed593d5cb32ea5f664425db89509230675eef174341af462ada95a469dd1",
+   "size": 530500
+  },
+  "videos/Clinical_Medicine/8.mp4": {
+   "sha256": "579bd7d4f146750ccd630f17b7a6c2caa0c2a643185b21a036e9078b548e512b",
+   "size": 46898
+  },
+  "videos/Clinical_Medicine/9.mp4": {
+   "sha256": "d89de0cd0b69b177d1844f0e305fc4d75b0d2d31904c6a471f9239c0f44e5b5b",
+   "size": 454731
+  },
+  "videos/Computer_Science/0.mp4": {
+   "sha256": "678acbf3bcfdd89f04bc0f8a84746d0ce127baf454953ae095bdb7444df451d3",
+   "size": 68634
+  },
+  "videos/Computer_Science/1.mp4": {
+   "sha256": "60f0ca0eaeefb8e0e4fa5e153195a990bc05188494faca30d5d19286adf1a0cb",
+   "size": 1725699
+  },
+  "videos/Computer_Science/10.mp4": {
+   "sha256": "3b555074ee5a254a7fae3c3f8ad6ecf79a9eb8676ac359c201bf0725a45fed8e",
+   "size": 920686
+  },
+  "videos/Computer_Science/11.mp4": {
+   "sha256": "f20e4b856a3aa564decf87a0460b1899e5d847904aaad94ef2e9c4a78c588f34",
+   "size": 162708
+  },
+  "videos/Computer_Science/12.mp4": {
+   "sha256": "0647bf37c193aa265e035731cbbfa93f5b7db1192c5f6cffa08d173081db9f0a",
+   "size": 579954
+  },
+  "videos/Computer_Science/13.mp4": {
+   "sha256": "689bd7a34bdbbc7c7a7fcaea2b4978b9b47cc7015803df6778d6476ee68133de",
+   "size": 1254441
+  },
+  "videos/Computer_Science/14.mp4": {
+   "sha256": "8b2fe250391bd33b2334478209a07d009f46fceb76bda974920355bd12adf207",
+   "size": 31834
+  },
+  "videos/Computer_Science/15.mp4": {
+   "sha256": "aec3fba685ed4257f7f612574182c3a74878369d13f5d7a745a46bd63e3eaa5c",
+   "size": 181632
+  },
+  "videos/Computer_Science/16.mp4": {
+   "sha256": "4e17889fa69f6d26181e722ade1b22453cec3eeee21699779342249c8e3357f4",
+   "size": 668854
+  },
+  "videos/Computer_Science/17.mp4": {
+   "sha256": "b65c7fc0c148048835798c50363b2975ab251fbb6feec0d16dd516fe9f576404",
+   "size": 526771
+  },
+  "videos/Computer_Science/18.mp4": {
+   "sha256": "125d0a3247a452a8e39f571497b90ced947d1bdf91ce6dabdf96b3279bb43e54",
+   "size": 372457
+  },
+  "videos/Computer_Science/19.mp4": {
+   "sha256": "b0cfd901c37e2e02c6951e7e6765852e90cec5f0bae63879eb0d5a7361ac8673",
+   "size": 262072
+  },
+  "videos/Computer_Science/2.mp4": {
+   "sha256": "d9c9999237b26bf885e414f1f21818ee928eb68b69b688a203ee2ed00c90a3bc",
+   "size": 297424
+  },
+  "videos/Computer_Science/20.mp4": {
+   "sha256": "63209f18a201cad23ce595d91b984185a84c3a49a3af26a10e9cc21cfb25bffd",
+   "size": 91367
+  },
+  "videos/Computer_Science/21.mp4": {
+   "sha256": "678acbf3bcfdd89f04bc0f8a84746d0ce127baf454953ae095bdb7444df451d3",
+   "size": 68634
+  },
+  "videos/Computer_Science/22.mp4": {
+   "sha256": "69b8a8030b0b624b531b8512f5d27567f0bf0be340502347cf8f5044d3746805",
+   "size": 1465543
+  },
+  "videos/Computer_Science/23.mp4": {
+   "sha256": "acb1ef9b79e81136903ad53c21d9dea1c97b81220a52c6fa444f1dbfda94bb3d",
+   "size": 248202
+  },
+  "videos/Computer_Science/24.mp4": {
+   "sha256": "c906f38ac5020566a60cb51a154a466e9f3ddc8d707b0c9fb5812356e2f41ab0",
+   "size": 1369619
+  },
+  "videos/Computer_Science/25.mp4": {
+   "sha256": "b6dcbc658a2559b87cdff74f34efb33dac74fea86cd1731638ce5613c3859f36",
+   "size": 606739
+  },
+  "videos/Computer_Science/26.mp4": {
+   "sha256": "b0b32381701abcf5f1641748d046eb57f786f0f6ead6668c2c123cc38477b7f2",
+   "size": 586946
+  },
+  "videos/Computer_Science/27.mp4": {
+   "sha256": "7722fa28ffc3ac7a0aa30dac78109f3fed4e8dd58023468c0d45160394233b84",
+   "size": 236757
+  },
+  "videos/Computer_Science/28.mp4": {
+   "sha256": "83cdc97f2f91ce490fcbf9a0b984c41b843fb5ff0448296bc121ba5841a0cdd0",
+   "size": 44972
+  },
+  "videos/Computer_Science/29.mp4": {
+   "sha256": "0c2b37f78382e67510c3cee503f2f250f238debe52544a0cca3c257318916918",
+   "size": 268284
+  },
+  "videos/Computer_Science/3.mp4": {
+   "sha256": "9502ebe8d9508e8822df57450edf1f83c82f928fce7f54a92689615e258e4c14",
+   "size": 942546
+  },
+  "videos/Computer_Science/30.mp4": {
+   "sha256": "3e3974f5f4caf232a11eebf7bc8b365e3e1e74afc644caf4fde79e1dd4cf8a6a",
+   "size": 788049
+  },
+  "videos/Computer_Science/31.mp4": {
+   "sha256": "0a604d2c7bf7f7b081a6762e97a6e530d8235b5c1b0ec8381838536d2602b0c6",
+   "size": 279794
+  },
+  "videos/Computer_Science/32.mp4": {
+   "sha256": "9afeb36932f40138456f1cd912bd7efa5ac4dc0e66b0a9378e4366d1817f482e",
+   "size": 484989
+  },
+  "videos/Computer_Science/33.mp4": {
+   "sha256": "8fc1b67ca8eeedb6ab044511c249b55d885999f640fa88f19bc5a9e093cdc0c0",
+   "size": 754507
+  },
+  "videos/Computer_Science/34.mp4": {
+   "sha256": "0ed2c75040270ed01d857234bd5d9fc57b647857031c571e409e24809d158967",
+   "size": 432577
+  },
+  "videos/Computer_Science/35.mp4": {
+   "sha256": "1a43e5fd527d3b234a898625e833a4037e16e741491088704efbb86389cea4a6",
+   "size": 987882
+  },
+  "videos/Computer_Science/36.mp4": {
+   "sha256": "e8effb1115366885a3f3e56c28ee8517c2e246acfa252a65fc0a904558dd1442",
+   "size": 1423368
+  },
+  "videos/Computer_Science/37.mp4": {
+   "sha256": "85ad4fcc19890eb54bbf48db689cf7c782c1a8fe44904818924696a055255940",
+   "size": 3051035
+  },
+  "videos/Computer_Science/38.mp4": {
+   "sha256": "27661f2e80756ed0297753292adcc32706623d15719b5f94d6867e05cb991b60",
+   "size": 471046
+  },
+  "videos/Computer_Science/39.mp4": {
+   "sha256": "66b4b9535713fb2bc3c24fa8d32d208fa6671e1bdc85b13063253959de519501",
+   "size": 280620
+  },
+  "videos/Computer_Science/4.mp4": {
+   "sha256": "5e472e4f668d82f92ea12790227ab3837c09a97519b3cfd6e11d084ce0ee25b6",
+   "size": 68134
+  },
+  "videos/Computer_Science/40.mp4": {
+   "sha256": "319aa449e42718466d2c779b69c4c5dc6a9a8d0b551d83c0a2b34dbab9a7b75d",
+   "size": 139877
+  },
+  "videos/Computer_Science/41.mp4": {
+   "sha256": "702b8369a05075e2f889a5e23444f63b05bbbb157268e11a8d97d4e2a42f9f4c",
+   "size": 179896
+  },
+  "videos/Computer_Science/42.mp4": {
+   "sha256": "dcebc7bf5b37505aa3c45771fdf26b1b03524bbe7296d0685fa15182303f8007",
+   "size": 10582842
+  },
+  "videos/Computer_Science/43.mp4": {
+   "sha256": "c1edcb5cca4aed2f92579a7bc684757e11bc789b1e9893cfc118466237d02e4a",
+   "size": 7286027
+  },
+  "videos/Computer_Science/44.mp4": {
+   "sha256": "1604f1e08199300254c1487c64c747e1c378762c3d96129e80375054b3e9eaec",
+   "size": 802565
+  },
+  "videos/Computer_Science/45.mp4": {
+   "sha256": "e052f1dc2b370779a74620ee4e66013f979b189d4800775544d93afa6fa6fb38",
+   "size": 3460733
+  },
+  "videos/Computer_Science/46.mp4": {
+   "sha256": "360d138efd7b624da027d90980939490e43ed8e2ceafac6df66677bf94a53b35",
+   "size": 463446
+  },
+  "videos/Computer_Science/47.mp4": {
+   "sha256": "d6b0e32ab0273b521986259b581e8aba9fb94949aae9ba220181fb4355bc3692",
+   "size": 746949
+  },
+  "videos/Computer_Science/48.mp4": {
+   "sha256": "cac5467b66476b9c50dadb53959c96431dd4505f0c9dfed4ff56c17f2e433d26",
+   "size": 238176
+  },
+  "videos/Computer_Science/49.mp4": {
+   "sha256": "3ab00b44084e7a7752485964ee020423a0b6e6c2884281f4bcab4e0830ea4edd",
+   "size": 797906
+  },
+  "videos/Computer_Science/5.mp4": {
+   "sha256": "ef1db87c44d8128cb7fad92d5c7afb71e3a7c875b11ac6194cce79385bffab06",
+   "size": 534342
+  },
+  "videos/Computer_Science/50.mp4": {
+   "sha256": "d9e844d4823ae2bc85b4e6fd3eb086612f6a2a4962385e4f98a2d55137b17b27",
+   "size": 70954
+  },
+  "videos/Computer_Science/51.mp4": {
+   "sha256": "270cc7ab0a61275a380cc9e5ea05844d523d4804e64f743e897cd79aefdc7dee",
+   "size": 138762
+  },
+  "videos/Computer_Science/6.mp4": {
+   "sha256": "f8f1b6f29b852f06b3a1609a833386efc6d496227e9084173028d675f8e5812b",
+   "size": 135729
+  },
+  "videos/Computer_Science/7.mp4": {
+   "sha256": "1c1f58fce3bcae1d41b4ba9f036d3d1059f1cec36aff4d88a037968462528592",
+   "size": 280486
+  },
+  "videos/Computer_Science/8.mp4": {
+   "sha256": "dee71c692712952e2bdcab0fdb4b0323fa4d5f9701f8b7cf960f88e5f660d8fb",
+   "size": 272536
+  },
+  "videos/Computer_Science/9.mp4": {
+   "sha256": "9d3b7503a33f79e3cbd6c49a4eb2d75b75f66b5cb73941dbc2a7fc599efabb2f",
+   "size": 250146
+  },
+  "videos/Dentistry/0.mp4": {
+   "sha256": "64da9c220fcaf01ee54bac7b8f2d99c8074579b9110255d6c376a80490ff4885",
+   "size": 1450729
+  },
+  "videos/Dentistry/1.mp4": {
+   "sha256": "3c8a86dd4cda7212613e9b0297c96772fb0c9662c560737d148160313a3d4e7b",
+   "size": 4991216
+  },
+  "videos/Dentistry/2.mp4": {
+   "sha256": "b68b75d33924d4b924b8bcdd1c77d5614c015c066a4ff8a5dab2ce1a82791c2a",
+   "size": 908268
+  },
+  "videos/Dentistry/3.mp4": {
+   "sha256": "ccfcaa95c26d10a4b41b94c32d72745e3cd88f75290f1bec0952ad1d7aad560f",
+   "size": 15458552
+  },
+  "videos/Dentistry/4.mp4": {
+   "sha256": "b68b75d33924d4b924b8bcdd1c77d5614c015c066a4ff8a5dab2ce1a82791c2a",
+   "size": 908268
+  },
+  "videos/Dentistry/5.mp4": {
+   "sha256": "152e322508a7bd7899fcec6642d31a1fec6da44fbc44f515c8de3f90dabe6d4c",
+   "size": 536192
+  },
+  "videos/Dentistry/6.mp4": {
+   "sha256": "3570aa0d9ca9275c125fc3ceb67e80dbfdef395ae3b14e0f4f498710c862f10d",
+   "size": 355617
+  },
+  "videos/Dentistry/7.mp4": {
+   "sha256": "8c5c9228ce072a228e56367834d51f1b20776eb4efc6cc9c00a897bebec69eba",
+   "size": 660405
+  },
+  "videos/Dentistry/8.mp4": {
+   "sha256": "36d5ccd21ff4b3f2ae8dc80338c5796b71e4c794622385fc60f7ed0842d8298e",
+   "size": 1240161
+  },
+  "videos/Dentistry/9.mp4": {
+   "sha256": "34b53b5f71f77b98153ee1b6b8e8bf9e412dbadf732a9c7977aaaa35a1e17c5d",
+   "size": 4620772
+  },
+  "videos/Economics/0.mp4": {
+   "sha256": "1e1af83563b56db9a5dd4a7b6fa3938a4abd4be3de74c5f73a183dce635bf7d0",
+   "size": 554729
+  },
+  "videos/Economics/1.mp4": {
+   "sha256": "1d48ab84003f9ab646ff93a99107ea1b0f12461e90f6d1ccf89e8708b29a2b19",
+   "size": 925980
+  },
+  "videos/Economics/10.mp4": {
+   "sha256": "3dadaee3178af1a754bf12c318c3823a9fc8f2e51332e673d24792964f2a28c9",
+   "size": 549485
+  },
+  "videos/Economics/11.mp4": {
+   "sha256": "224b8205264cf1791e4b72378236bb23d7d93656478a99b1a56616d559a3a053",
+   "size": 4553351
+  },
+  "videos/Economics/12.mp4": {
+   "sha256": "285e83f7bdb6912020a4e91b03ac02d21407ca1dad353cc5483a54e4a1af9bf4",
+   "size": 1508564
+  },
+  "videos/Economics/13.mp4": {
+   "sha256": "a9effc9da74f6e85c77498d471a5bd33ad9838f4c008c7092cb89fbcfeec087f",
+   "size": 2112874
+  },
+  "videos/Economics/14.mp4": {
+   "sha256": "442c49c1aee728f59286eab8d34d34e91009753eccf77305cac63489a14fdbd2",
+   "size": 382125
+  },
+  "videos/Economics/15.mp4": {
+   "sha256": "4a29c458947b9a615894232009aa5e6d92a97a58d54c85888f6f664fb2ade551",
+   "size": 1247636
+  },
+  "videos/Economics/16.mp4": {
+   "sha256": "714f4786a0a9663990280b73e30e15da8ad385c3c902c18b3c4c814620e4d68b",
+   "size": 659237
+  },
+  "videos/Economics/2.mp4": {
+   "sha256": "e5c0dee4d7b7835019cdd882f856d21f292459fe8c475e88480a0ba402a1fe5a",
+   "size": 1510976
+  },
+  "videos/Economics/3.mp4": {
+   "sha256": "0d3746343c6e117efdbe5598b32d5d4f03d827615da8f6dbd4136270cde01906",
+   "size": 3275506
+  },
+  "videos/Economics/4.mp4": {
+   "sha256": "f8645c28bbfeaafa4b2fdf3083b01ccd637f59ba2f1f75b0f3f716eb10ed19bb",
+   "size": 841582
+  },
+  "videos/Economics/5.mp4": {
+   "sha256": "02679887e00be17948882f2c0c368b2f3123c888def7e72e111ceb91d579bea0",
+   "size": 6255727
+  },
+  "videos/Economics/6.mp4": {
+   "sha256": "0aacefa38df1d62747cae67b1c192ca16d0b313f2867ffb35e47ef27317ebb54",
+   "size": 698577
+  },
+  "videos/Economics/7.mp4": {
+   "sha256": "f3f61cc21d33ea8792dbd82ed349e62f9fa9429bd4a847c97559d60a47b36966",
+   "size": 1326274
+  },
+  "videos/Economics/8.mp4": {
+   "sha256": "fd061920c20074e3ee23b97bc66fc63bf06fee9b1ba175aac8f4e03e06c12da7",
+   "size": 808804
+  },
+  "videos/Economics/9.mp4": {
+   "sha256": "6b3d5e1301a092ec54c4d059d44763c82ab7f6e41f2c62d2d673b586b68b76df",
+   "size": 733053
+  },
+  "videos/Electrical_Engineering/0.mp4": {
+   "sha256": "fe043d0eb82adb9a3871d5bfe4a86cabd4fad2faab1cc8c8364b06a0fda5b3d0",
+   "size": 1981858
+  },
+  "videos/Electrical_Engineering/1.mp4": {
+   "sha256": "0d00429a9e4de657f8d66414dfb197300529ea8ddd7e195196a412af60eb0b6e",
+   "size": 1839454
+  },
+  "videos/Electrical_Engineering/10.mp4": {
+   "sha256": "0c2b532061e7358e327b165c696777be5edbf5dfa16c6a37e59020833fb34967",
+   "size": 433808
+  },
+  "videos/Electrical_Engineering/11.mp4": {
+   "sha256": "9d866e3e535f04667209f94f55c1c646682e57b01e2dd8c6d5e65cdbaa1335ef",
+   "size": 486661
+  },
+  "videos/Electrical_Engineering/12.mp4": {
+   "sha256": "c14a874d4c8b6e2d7dbfde6e7695b56b3bee813127485a9a481446ccf859433f",
+   "size": 2254048
+  },
+  "videos/Electrical_Engineering/13.mp4": {
+   "sha256": "6838689d610fdc3d085800295d80748cb52a6c1c7a148afc6db698008567312d",
+   "size": 955633
+  },
+  "videos/Electrical_Engineering/14.mp4": {
+   "sha256": "4a682e4b945067e12b350ff998550d8172eeba7b441cfac9aac8436cabc32f0c",
+   "size": 4816314
+  },
+  "videos/Electrical_Engineering/15.mp4": {
+   "sha256": "d5b059b904131af80e5da3e61b94665f980662129b7bd3ff1d53c0e42274fb52",
+   "size": 782090
+  },
+  "videos/Electrical_Engineering/16.mp4": {
+   "sha256": "3a6e3be774560c7d08ecc4c6f6b26734522705a726455ecb7bfb28697dcbe774",
+   "size": 516536
+  },
+  "videos/Electrical_Engineering/17.mp4": {
+   "sha256": "4aa5f517daa9e7ee855f7353815081248977dd3fcdd29980cb3b59d20e046a93",
+   "size": 662670
+  },
+  "videos/Electrical_Engineering/18.mp4": {
+   "sha256": "4f27473170991de99cf40df281c0e340a92a4c4445c4291231dd4860c137a3b9",
+   "size": 1712831
+  },
+  "videos/Electrical_Engineering/19.mp4": {
+   "sha256": "f0e89deea53dab71a5ca79e9f12ffe6705ac094aa2366d3158567918efb1051d",
+   "size": 603864
+  },
+  "videos/Electrical_Engineering/2.mp4": {
+   "sha256": "8c9cfd691f22602f8041e717ba367352edd5636b63423f73e1326459cb836652",
+   "size": 417748
+  },
+  "videos/Electrical_Engineering/20.mp4": {
+   "sha256": "29dfa4da24ee59657bb707f4b7acbf66d2eb3703bee4df51f7c11ffd61a9c797",
+   "size": 159242
+  },
+  "videos/Electrical_Engineering/21.mp4": {
+   "sha256": "771370812b8b72586161ccbd4f79a13a87c52501449d5fe70e95a3ecfdfbea27",
+   "size": 909841
+  },
+  "videos/Electrical_Engineering/22.mp4": {
+   "sha256": "400a872585959106e633dee5d8663c450c6505d76ad93853a45c058b26619dea",
+   "size": 1102915
+  },
+  "videos/Electrical_Engineering/23.mp4": {
+   "sha256": "27f578dd132c55fe28229ec4b2299b79099a8b093903a6af9cbc72d8fd09b047",
+   "size": 1974714
+  },
+  "videos/Electrical_Engineering/24.mp4": {
+   "sha256": "cd8a98343aa593a50972b23ed441b5d0eaf7875353b78c966988335bcd7e73a5",
+   "size": 542394
+  },
+  "videos/Electrical_Engineering/25.mp4": {
+   "sha256": "09f51eda8151b5d957d440ba271013e41383ed33b1ea757f626650c43c63a4ec",
+   "size": 567138
+  },
+  "videos/Electrical_Engineering/26.mp4": {
+   "sha256": "1da55d419d987715038daeb0322418495f873ca123670a72740a8c64ae4208df",
+   "size": 1962048
+  },
+  "videos/Electrical_Engineering/27.mp4": {
+   "sha256": "dc5da586ceb901848d52067c3081255de742d250e8848459683e756b1acccf69",
+   "size": 79540
+  },
+  "videos/Electrical_Engineering/28.mp4": {
+   "sha256": "397636657c6d19572be3008e32c82472196a2c2f1610603c4e64043cc8679910",
+   "size": 401167
+  },
+  "videos/Electrical_Engineering/29.mp4": {
+   "sha256": "ccfba68f04ee1dbb7fd73e7479164965f5d6aa4b3255f0e749a434503053e18e",
+   "size": 397080
+  },
+  "videos/Electrical_Engineering/3.mp4": {
+   "sha256": "88ea04660f816323e3a03079200bbd5e391e67cb936cdb956702c709953051bb",
+   "size": 3350354
+  },
+  "videos/Electrical_Engineering/30.mp4": {
+   "sha256": "1de5b9534c62c7952d4edfee5931888d8651fefff05c2afd763c26941d3705aa",
+   "size": 556676
+  },
+  "videos/Electrical_Engineering/31.mp4": {
+   "sha256": "5bb3cedf79da8fc3c317776b580eb814aeb2bd1e5d507b3de5dee0a65c4397b2",
+   "size": 921566
+  },
+  "videos/Electrical_Engineering/32.mp4": {
+   "sha256": "335cee4b8a6c773ab7a965772005e42b7601250d26a035974384ab9ef0f6050f",
+   "size": 231790
+  },
+  "videos/Electrical_Engineering/4.mp4": {
+   "sha256": "7581b82f0d7fa49123842a4d05d6c5eb48b01243c60fc8ddbbb3bb506e8ce57e",
+   "size": 3053208
+  },
+  "videos/Electrical_Engineering/5.mp4": {
+   "sha256": "5d0bf55c717be0dd6131a50870fd5eddb9c65d2928c586c7a4a8e2fb8bf7dc9c",
+   "size": 823532
+  },
+  "videos/Electrical_Engineering/6.mp4": {
+   "sha256": "bea802243e5d222e75c33a78fd12cda58d3d5eb204c9be17988db6f3e76800f2",
+   "size": 67502
+  },
+  "videos/Electrical_Engineering/7.mp4": {
+   "sha256": "2379c0d1f4f3162d265c2ff025fd805614fa2312a500ad19258c267b43496d3a",
+   "size": 1917181
+  },
+  "videos/Electrical_Engineering/8.mp4": {
+   "sha256": "9d5608b04118dbcacc77a01e8dd1cba895bb3c07131264e6ea80142f5df4d67e",
+   "size": 912768
+  },
+  "videos/Electrical_Engineering/9.mp4": {
+   "sha256": "1fb078bd7456a0d4f67072d38ef55c4ba13d7220d165f10695667d9b15f57744",
+   "size": 1531415
+  },
+  "videos/Electromagnetism/0.mp4": {
+   "sha256": "ba2cd877396106739c17191600237fb3a7149c17441ae2afa66e99991a2b68e4",
+   "size": 721063
+  },
+  "videos/Electromagnetism/1.mp4": {
+   "sha256": "2a63df2bea8a0f367a3d5fad9bb4da9fb23e2bde9171d2d612fa0ad3eebcd0be",
+   "size": 512673
+  },
+  "videos/Electromagnetism/10.mp4": {
+   "sha256": "7df6fb3413eb36c1e1dede1002470c65b7404c67639609839bebf4ea760dc555",
+   "size": 942071
+  },
+  "videos/Electromagnetism/11.mp4": {
+   "sha256": "d3d599b6e2590393579b39dfb80fbe7a5dcd6f5bbbfec2c718fbe2288f4aaa26",
+   "size": 490223
+  },
+  "videos/Electromagnetism/12.mp4": {
+   "sha256": "11cc833f5137e393eb8fbadb35e77ee5e0141c8f2c187068784f7583304937af",
+   "size": 2561298
+  },
+  "videos/Electromagnetism/13.mp4": {
+   "sha256": "13abc763b6587311a2d029e447089752d40ce0e9dd6a2e8ff088895399a20343",
+   "size": 2669469
+  },
+  "videos/Electromagnetism/14.mp4": {
+   "sha256": "4d6591c77a4db23410109dd053bd88d9f8134ede0baf19acb68f56a3fdbbedbc",
+   "size": 581645
+  },
+  "videos/Electromagnetism/15.mp4": {
+   "sha256": "9b3485ccdbfa5a9471eda31046b0b30c61b4dd65508260f38fbf8cec9d752113",
+   "size": 825149
+  },
+  "videos/Electromagnetism/16.mp4": {
+   "sha256": "f73ab23abb4c2069452325f07b06a6ee4a4ba29cb8a5753a81d74dc5aca0f79c",
+   "size": 950322
+  },
+  "videos/Electromagnetism/17.mp4": {
+   "sha256": "448547593d97f61fc0ffef15b343bd0d3c609231620d95951470d7b9801e92ea",
+   "size": 3098472
+  },
+  "videos/Electromagnetism/18.mp4": {
+   "sha256": "224bb42c1c79754416cccfd73835da48809c638f2b7dc76495544a64b9c6838e",
+   "size": 1001105
+  },
+  "videos/Electromagnetism/19.mp4": {
+   "sha256": "6290a757b21b900f8bf53f293fc93cab9b18e9e7369af8af48e57e3ddbd94103",
+   "size": 1870890
+  },
+  "videos/Electromagnetism/2.mp4": {
+   "sha256": "50162577f57abf70b65884b87752447ca25313061a46078cdcb2956593d3550b",
+   "size": 2692302
+  },
+  "videos/Electromagnetism/20.mp4": {
+   "sha256": "d0282f9df35cc3a76f371b1f8bf3a0b8d22c5df740639d18906cc9b8c3e5f890",
+   "size": 2172571
+  },
+  "videos/Electromagnetism/21.mp4": {
+   "sha256": "8f47314ddd3cb5f734a661cb5fc0dff49bf330ab4817a476cb86638bb45cb382",
+   "size": 347375
+  },
+  "videos/Electromagnetism/22.mp4": {
+   "sha256": "12c190597bb61599a7ad61e3e79df76fdc42dd7afb33460495ce29ce6b9ae85e",
+   "size": 1746411
+  },
+  "videos/Electromagnetism/23.mp4": {
+   "sha256": "67747cde9c14fa44cb3e34b114a08d00e9f41ad988ebf5fd2fa1f10fd4541862",
+   "size": 7289025
+  },
+  "videos/Electromagnetism/24.mp4": {
+   "sha256": "c9e67e79f1fc16733ad63bc0a3561c6f5c55f602cf86d712d35ea3cc2ac18412",
+   "size": 1027194
+  },
+  "videos/Electromagnetism/25.mp4": {
+   "sha256": "9549e0eeec7dd33c24bceae9b994780ba0d810374c2788cc3af5ed7199ac4a09",
+   "size": 1800646
+  },
+  "videos/Electromagnetism/26.mp4": {
+   "sha256": "ea68cfbf76a8bd8664a2d3aada883a65b46eb2c822fb33f06419a849247a5034",
+   "size": 1714042
+  },
+  "videos/Electromagnetism/27.mp4": {
+   "sha256": "0c3a6d67c2170868649fc63478f36553a5ac47333c10431b4fa63f96a148e7be",
+   "size": 3621824
+  },
+  "videos/Electromagnetism/3.mp4": {
+   "sha256": "d6de013721f8d531d6c8fcd6086c332a80972a1a811908c86bdbb46cb060b076",
+   "size": 574486
+  },
+  "videos/Electromagnetism/4.mp4": {
+   "sha256": "fa5ef2eab1bd717f1a334855c6fa67f0f4a776cef86f41b269d672f4ac8598bb",
+   "size": 635514
+  },
+  "videos/Electromagnetism/5.mp4": {
+   "sha256": "b1eec6498246fba6a3b806d5557fba9b159ff341eab3968cde82969809041c9a",
+   "size": 738081
+  },
+  "videos/Electromagnetism/6.mp4": {
+   "sha256": "167315f29c3bc139657adbe1a63ebd30e3a3a1730a7326ad1533fff673fe0215",
+   "size": 2370919
+  },
+  "videos/Electromagnetism/7.mp4": {
+   "sha256": "90a6922194576244e0518052417378d20be36a044ad7ff6a05723106248b885f",
+   "size": 1705792
+  },
+  "videos/Electromagnetism/8.mp4": {
+   "sha256": "0fdaa8726a3e62d0d84bc5bc9f85452685de5a5f19055cd9b69418a6b57d2b3b",
+   "size": 321773
+  },
+  "videos/Electromagnetism/9.mp4": {
+   "sha256": "a1858d01f957902a77096e77480ed917abc5918a076a901b60d3a86c0594b400",
+   "size": 2786058
+  },
+  "videos/Electronics_and_Communication/0.mp4": {
+   "sha256": "26db6cf0d5b1a96eccab8331389d6d3367d32f044da6ca134c8dc020c867d4d1",
+   "size": 281290
+  },
+  "videos/Electronics_and_Communication/1.mp4": {
+   "sha256": "4b1f8260c0b2f915f845d1973bda4310493089787bf9d3b10dc8f63aa7f407e3",
+   "size": 1377691
+  },
+  "videos/Electronics_and_Communication/10.mp4": {
+   "sha256": "1c066ebf3d482d4611ce0fedb44e3cee1df78c6c0c2965db981ec3bc0fea0f2b",
+   "size": 694223
+  },
+  "videos/Electronics_and_Communication/11.mp4": {
+   "sha256": "595574e8a9007951d94894a88bfede89508fb990ed1cdd40f46cf128dde954da",
+   "size": 760742
+  },
+  "videos/Electronics_and_Communication/12.mp4": {
+   "sha256": "cad58a10c2566a47d5209bb8fe448f0adfc63198f056609e8ebc000c2351fd55",
+   "size": 527974
+  },
+  "videos/Electronics_and_Communication/13.mp4": {
+   "sha256": "8d1a302c5918516e501df1e51996fbe2711a0d8fc566122f993f3d826a7ee10a",
+   "size": 341679
+  },
+  "videos/Electronics_and_Communication/14.mp4": {
+   "sha256": "27fe0541a406108bbfdeefc937b8af9270279bb452d5887841588750cb926ef6",
+   "size": 390830
+  },
+  "videos/Electronics_and_Communication/15.mp4": {
+   "sha256": "9089099e03525d1fadb10e363c9f6e9ebd0126c0f7fbf811ae27eb1add349896",
+   "size": 234463
+  },
+  "videos/Electronics_and_Communication/16.mp4": {
+   "sha256": "d243759e4a00c7e12b28bda2e035ec909b0d8159b2ca220d0fb958e5e5a1ecc6",
+   "size": 1443443
+  },
+  "videos/Electronics_and_Communication/17.mp4": {
+   "sha256": "d642a5df125f1e80e60239a1a8f98250b135d37ac8b85803527af1676be31b17",
+   "size": 2055344
+  },
+  "videos/Electronics_and_Communication/18.mp4": {
+   "sha256": "13ad9e252093d78d8a423c5a37fbd592b4436bafb41eafa31d8ad240f334b749",
+   "size": 1772485
+  },
+  "videos/Electronics_and_Communication/19.mp4": {
+   "sha256": "f64c6806c1ce3e4df47960876d0108c197d0ddbaa42c446df01b60e14bf10b60",
+   "size": 295667
+  },
+  "videos/Electronics_and_Communication/2.mp4": {
+   "sha256": "cad58a10c2566a47d5209bb8fe448f0adfc63198f056609e8ebc000c2351fd55",
+   "size": 527974
+  },
+  "videos/Electronics_and_Communication/20.mp4": {
+   "sha256": "55b978c9c6e8f27c27bf1cbad52fc3eec42acf5cb0c33a3872c596a52875f569",
+   "size": 527311
+  },
+  "videos/Electronics_and_Communication/21.mp4": {
+   "sha256": "37e4a33ee36015501ac696afef726f197c9587c83fd124d49be9a570669b1d30",
+   "size": 2894382
+  },
+  "videos/Electronics_and_Communication/22.mp4": {
+   "sha256": "9275fca8bea08cdff234d9cbd0ee49d5dc3dbf76c9cdebde88b42f9bf997d2d9",
+   "size": 1742591
+  },
+  "videos/Electronics_and_Communication/23.mp4": {
+   "sha256": "cad58a10c2566a47d5209bb8fe448f0adfc63198f056609e8ebc000c2351fd55",
+   "size": 527974
+  },
+  "videos/Electronics_and_Communication/24.mp4": {
+   "sha256": "26db6cf0d5b1a96eccab8331389d6d3367d32f044da6ca134c8dc020c867d4d1",
+   "size": 281290
+  },
+  "videos/Electronics_and_Communication/3.mp4": {
+   "sha256": "5ec6f4c68ede933f06d5dcec9d71777a120a843a4aed93c40b00aba4110283f3",
+   "size": 1099596
+  },
+  "videos/Electronics_and_Communication/4.mp4": {
+   "sha256": "d642a5df125f1e80e60239a1a8f98250b135d37ac8b85803527af1676be31b17",
+   "size": 2055344
+  },
+  "videos/Electronics_and_Communication/5.mp4": {
+   "sha256": "9409ac895e1e73e784e1e85e8447e19323f2e29d6a0e619914afe75d4e920410",
+   "size": 2236402
+  },
+  "videos/Electronics_and_Communication/6.mp4": {
+   "sha256": "540b1c0f641283f13fe3b70ce6a01d469d21a9ec25ecded1ab39c037b1b87372",
+   "size": 677418
+  },
+  "videos/Electronics_and_Communication/7.mp4": {
+   "sha256": "6ca5b4bf40437b9508b046712e327fe3502a0d43fee8c5a9f6e7ae7b0a506fa9",
+   "size": 646617
+  },
+  "videos/Electronics_and_Communication/8.mp4": {
+   "sha256": "96052d9be8ccdc124adfa8d487bf67919a8a1d212d9b5fcdd69b59c5e857a7e0",
+   "size": 511985
+  },
+  "videos/Electronics_and_Communication/9.mp4": {
+   "sha256": "7555e58c64b8be9cf2b1d8478a9c7c56fa27e7732a15cf51d3f0a20c04ee2e45",
+   "size": 948624
+  },
+  "videos/Geography/0.mp4": {
+   "sha256": "312deed1ffcc52005cd824ca1a118ca4a111f03da8a6424f239927fbaf17eb3d",
+   "size": 1847964
+  },
+  "videos/Geography/1.mp4": {
+   "sha256": "5c6ddd03569d81f82459f932e9dba20813395740e3cfb922afdd4d5bd5191a05",
+   "size": 1512113
+  },
+  "videos/Geography/10.mp4": {
+   "sha256": "8622830b340b3ccaaa61b161bf398231e0898f28f43047c941ed4427de59d9c9",
+   "size": 659449
+  },
+  "videos/Geography/11.mp4": {
+   "sha256": "b2861506ed35d3074d09e7a46e7b2d8c7dede65690668873f6666f58ea9b9602",
+   "size": 3112039
+  },
+  "videos/Geography/12.mp4": {
+   "sha256": "4d066824ba08f9b0e878b44d9989cd04365db1788ec14c8ce922c8d07df2ebed",
+   "size": 2173911
+  },
+  "videos/Geography/13.mp4": {
+   "sha256": "e0808cabd8fc9c83e2ccf8b0943841cf44826a27804018a2c3707f8d873b6adb",
+   "size": 769311
+  },
+  "videos/Geography/14.mp4": {
+   "sha256": "1be49898be4421cfebd33f632d3d86e92b91f7c12fd46e07fd1e6071a2e599af",
+   "size": 2372960
+  },
+  "videos/Geography/2.mp4": {
+   "sha256": "65b9c1766dfba4714bf768a96fd32b6b69e85a430ad6de3f27ea4a90f5fc6ecd",
+   "size": 797304
+  },
+  "videos/Geography/3.mp4": {
+   "sha256": "c3326954e1d0dd431ff169c4a7e4e711acc91df810c9bf35b387bc7d64e6e068",
+   "size": 518656
+  },
+  "videos/Geography/4.mp4": {
+   "sha256": "19230c9a6b6a60c97a0de41440b7c2b533da866ab45d6df3d5801380763737cb",
+   "size": 757844
+  },
+  "videos/Geography/5.mp4": {
+   "sha256": "188742e46cff02c8ca7dfc745e84c1ac3a37bf80e55223dbfcaa602c77b8a45e",
+   "size": 2590222
+  },
+  "videos/Geography/6.mp4": {
+   "sha256": "0e5dddb640c4a0e8823fd6847fcddbaedea7466b62f699b3376eb9f11bf8b382",
+   "size": 2716934
+  },
+  "videos/Geography/7.mp4": {
+   "sha256": "6fd29737cc673e43cb2ee708163f260bbd508b481ce6ac8de9d6f935073ae560",
+   "size": 1812297
+  },
+  "videos/Geography/8.mp4": {
+   "sha256": "f81147b8a2cdbde82f2c3dbf96f93fd6c86215cd2862ea77d210785b0ae3bee7",
+   "size": 6160635
+  },
+  "videos/Geography/9.mp4": {
+   "sha256": "020b525391a5eccb92afbc50d5110c37632b82cac2ea0209d9a101924e0744bb",
+   "size": 727232
+  },
+  "videos/History/0.mp4": {
+   "sha256": "21095d3244ffe7e52dcdc0bbe18c9291e22f7bf569a486db3e1da075170d23ff",
+   "size": 1288164
+  },
+  "videos/History/1.mp4": {
+   "sha256": "7e3257dd2facb977db99aca119209bb4392daaac2c6e71cc0c45d901cb8058b9",
+   "size": 690324
+  },
+  "videos/History/2.mp4": {
+   "sha256": "468ff87225c5d551502eb5ac58c3d27b4bef7fba16c861aa05ac9c563eae5578",
+   "size": 1276974
+  },
+  "videos/History/3.mp4": {
+   "sha256": "82b6bf2dc3dfc4da9b57acc621b2a2b7ac30ec90e76aa0e9819bdaa640b8b7c2",
+   "size": 441342
+  },
+  "videos/History/4.mp4": {
+   "sha256": "3cf14fb17849869c02354b9b2a695535e643516b173750de3484d61e3c3caef6",
+   "size": 91649
+  },
+  "videos/Law/0.mp4": {
+   "sha256": "0e5226ffa6af3e2c3ba24ef7eb5027cbb4549633a5e942f0be427c4629ad6dde",
+   "size": 1096141
+  },
+  "videos/Law/1.mp4": {
+   "sha256": "30cb7c8cc3578abb095aa1835af591d4e93fd22b00455820aff9416b78421655",
+   "size": 1231594
+  },
+  "videos/Law/10.mp4": {
+   "sha256": "6f68efca3b46d2cf84e9b8f81ce7e2e8c70cd97ffd470c8ff1d895ae2f11dd48",
+   "size": 2081919
+  },
+  "videos/Law/11.mp4": {
+   "sha256": "bdee41269feb4dc85e945facd8eb9045aca19b1751bd643e9cb0eadfd90cdf0c",
+   "size": 980367
+  },
+  "videos/Law/2.mp4": {
+   "sha256": "aefda93a2af38458a495ec5eb912740a4dce86f08bc60a26fbaad7a947a5cd29",
+   "size": 1261814
+  },
+  "videos/Law/3.mp4": {
+   "sha256": "9daf534c7659f207e235a0fee727921ae19852e0e400b31568b956e2cb1c0a69",
+   "size": 944587
+  },
+  "videos/Law/4.mp4": {
+   "sha256": "04eaab563bc22913fabaec46a2a059a10a72d73ed402668bfe4c8b52c7946bd8",
+   "size": 347141
+  },
+  "videos/Law/5.mp4": {
+   "sha256": "d1b19c1bb8a9d3c0bae873e05fb241f93d5c4d7f01515324dad59dfaba84fc0f",
+   "size": 2213602
+  },
+  "videos/Law/6.mp4": {
+   "sha256": "ecfa2dd3dc1a5e2ad030778e602fc2644e427c2e54d943446fa2432cdb08d216",
+   "size": 427729
+  },
+  "videos/Law/7.mp4": {
+   "sha256": "01ba0097f319b02cea527e5b6224a256ab2564467f74dfe63fa101d3fc728da0",
+   "size": 1903718
+  },
+  "videos/Law/8.mp4": {
+   "sha256": "3a17d19af0747d7be74c50bbd40e4009a9488033a5441f62f88086adf6603f1a",
+   "size": 402829
+  },
+  "videos/Law/9.mp4": {
+   "sha256": "02829b6aae15fffbbc1684511d5d4e7ff37126fd181a79dc41a75c5539b7ad88",
+   "size": 1624319
+  },
+  "videos/Literature/0.mp4": {
+   "sha256": "f007ea8a0b0aec5a2a878c62e440aacecafae4f0f168fd93a45e7bff2e8abe69",
+   "size": 5215577
+  },
+  "videos/Literature/1.mp4": {
+   "sha256": "ec5e92fd2fc72c513f14343db82cf06bfd513b7899bc472ce789044bd6f19cbb",
+   "size": 684965
+  },
+  "videos/Literature/10.mp4": {
+   "sha256": "c23a966cb520ae06d5f5eb4aea833f907740b79b23e53f3c185d0693d50301df",
+   "size": 1361373
+  },
+  "videos/Literature/11.mp4": {
+   "sha256": "10e99939bafbcb38db2f8eed62d0d223b689899e7ded279c7a704035b78ef975",
+   "size": 600893
+  },
+  "videos/Literature/2.mp4": {
+   "sha256": "59725f6fc00ea59318261947a9c75cfc732cb342b81d681a7773eb483bee0a87",
+   "size": 202638
+  },
+  "videos/Literature/3.mp4": {
+   "sha256": "51b2d5509add654317e9cde7bb2dd06cf0d7b1cc6f98daff68de98a1ecc4ed01",
+   "size": 5971965
+  },
+  "videos/Literature/4.mp4": {
+   "sha256": "4671b082d6fac5e6a93d9c6409c3804882850729866142f564f7d900d54b4656",
+   "size": 300257
+  },
+  "videos/Literature/5.mp4": {
+   "sha256": "06dd74b8aeb31ae2c124607debccb0e2608ebb6ff29a3a7d4569e42249c218d8",
+   "size": 8744610
+  },
+  "videos/Literature/6.mp4": {
+   "sha256": "d214c28189bbc07749aa69d40bd5295d56733083ae7dda7ff0470ca9a32506d7",
+   "size": 39395
+  },
+  "videos/Literature/7.mp4": {
+   "sha256": "f76f8f2e6bbee00f2fef275772cdc9edd0f7a20eb056a34c7bd43dddf14e2c57",
+   "size": 658213
+  },
+  "videos/Literature/8.mp4": {
+   "sha256": "70b67f13dc598d4272ba0c368a316e61721f76dcd25af1a78988848a6f423c32",
+   "size": 100892
+  },
+  "videos/Literature/9.mp4": {
+   "sha256": "e5df9d1d5ba8ce54d4fe1caecd42ffd5277f5e80623847bf123685a439e0e01e",
+   "size": 408424
+  },
+  "videos/Management/0.mp4": {
+   "sha256": "05d6c35d4f135fc3c59114ccf95937a713bdcf3f57edac2caead941722c94b74",
+   "size": 2544035
+  },
+  "videos/Management/1.mp4": {
+   "sha256": "3cf30d83e1226c51dc18ec26b8757b6b6b6e9f5026424dd9b30265a407787e5e",
+   "size": 279760
+  },
+  "videos/Management/10.mp4": {
+   "sha256": "1cd803c4dee62649e6add7da5113b8dc0f57d4851234df0e3562991eda0136aa",
+   "size": 479636
+  },
+  "videos/Management/11.mp4": {
+   "sha256": "1bca35f8b8f6ea16eee3e52a82ba60a662c12fdd155439c32f37e747bfa6014f",
+   "size": 1187034
+  },
+  "videos/Management/12.mp4": {
+   "sha256": "46f334a533d033a9857310607e191d2246171ba6b1aba7a78cdf5d1f4183f173",
+   "size": 454271
+  },
+  "videos/Management/13.mp4": {
+   "sha256": "de947ee26fbf305e8ac14cc361dd5eeb138c2fda62102440cca7411ec7155dae",
+   "size": 5166371
+  },
+  "videos/Management/14.mp4": {
+   "sha256": "b8e5df633b096c1d194e0cda19ebf1636581d0bd8a92485e6a8991a7be6646de",
+   "size": 3420170
+  },
+  "videos/Management/15.mp4": {
+   "sha256": "98118ec21dff09ee73c3910014ccf3dac1d22acbebeb0b0d309330d4020577c4",
+   "size": 2011589
+  },
+  "videos/Management/2.mp4": {
+   "sha256": "d2878aab435583f406ea6297280fcdb4339bd8098805338d86fc281d25b6d9c0",
+   "size": 3025636
+  },
+  "videos/Management/3.mp4": {
+   "sha256": "bbf28732a882977473b3859f7609398797ae5c967f7883ce63f1961b22c17c42",
+   "size": 628225
+  },
+  "videos/Management/4.mp4": {
+   "sha256": "8dd4a7c98691879769f908cdcae98f8b59c8ce4dd793105cc4fd33f23c4cd385",
+   "size": 237129
+  },
+  "videos/Management/5.mp4": {
+   "sha256": "c5bee60f5de39a12eb44c853df3036644826ee46cbdb02cc62c2d58afb09454c",
+   "size": 550672
+  },
+  "videos/Management/6.mp4": {
+   "sha256": "58bcf5f3bc86aad1bfe8ecbec84cd67228529156cbe2e753723f072adf086297",
+   "size": 381950
+  },
+  "videos/Management/7.mp4": {
+   "sha256": "5039b5b8a0968eb88e8158f989e82e66f430179c5e6d4b1dbda4dca5f3ba25a9",
+   "size": 580493
+  },
+  "videos/Management/8.mp4": {
+   "sha256": "887ea57e7df26ecbc59836050164a8833fa025078e5eed14bc4276309dc06998",
+   "size": 465132
+  },
+  "videos/Management/9.mp4": {
+   "sha256": "95eb8e233923d22897cec107eb5716f4417cab6922549e5441fe705fa3d8f9df",
+   "size": 813406
+  },
+  "videos/Materials_Science/0.mp4": {
+   "sha256": "06422bd71ed02ee279e725d529ae8442962696d3065d64a27d8e0b70f685fed8",
+   "size": 3070737
+  },
+  "videos/Materials_Science/1.mp4": {
+   "sha256": "699d70b4783bbf8ec6c6f72853283ca98ea82ddf937c1373d76850d1582efeef",
+   "size": 2766373
+  },
+  "videos/Materials_Science/10.mp4": {
+   "sha256": "65cc973e2a8181c8d0887e6ac0cd90fb4ee1d27287f98af663037b81d1bfaa58",
+   "size": 3820566
+  },
+  "videos/Materials_Science/11.mp4": {
+   "sha256": "9b89033902b08a679429d46981a4d9f3af47846efa5d7e5135236ce7746612d1",
+   "size": 233901
+  },
+  "videos/Materials_Science/12.mp4": {
+   "sha256": "e2f5fef630d1e220057425a8b2d1c96b47d2e12c2fd4d71f1f3dda342487e093",
+   "size": 2375096
+  },
+  "videos/Materials_Science/13.mp4": {
+   "sha256": "768a11f385d837594244b265ebc548c0f3330748d921ca08563deadc26c31907",
+   "size": 3416165
+  },
+  "videos/Materials_Science/2.mp4": {
+   "sha256": "709ed17e3f294ab034cee8b05a096549da21334d845dc90edc71c77ce154f06c",
+   "size": 2344943
+  },
+  "videos/Materials_Science/3.mp4": {
+   "sha256": "839b6371de7f9b79782e39784e18788ab4467a246df75aad8e78adaaccfcd5ff",
+   "size": 2758444
+  },
+  "videos/Materials_Science/4.mp4": {
+   "sha256": "65cc973e2a8181c8d0887e6ac0cd90fb4ee1d27287f98af663037b81d1bfaa58",
+   "size": 3820566
+  },
+  "videos/Materials_Science/5.mp4": {
+   "sha256": "1b405a66666cfff8663c3de5592262046fcec705769b2479ddc7ba16643f6860",
+   "size": 1339160
+  },
+  "videos/Materials_Science/6.mp4": {
+   "sha256": "12150bda326ff14d973188ae71affddc7f115b4dd6ccc38fc7b4c4261473f166",
+   "size": 1504809
+  },
+  "videos/Materials_Science/7.mp4": {
+   "sha256": "c8ad852c73dd1ba7da8b7f0a2a90c9ef95b8b080881cdc52903744ea4e275d58",
+   "size": 1177629
+  },
+  "videos/Materials_Science/8.mp4": {
+   "sha256": "9af4e45a5218a34afdf415059c068c3491d557eeb283792bc2d6e6c91b8d109c",
+   "size": 909436
+  },
+  "videos/Materials_Science/9.mp4": {
+   "sha256": "1d17b7c746463904493897bc331d9a72b384edb72eecee892bf324bc85073288",
+   "size": 1992098
+  },
+  "videos/Mechanical_Engineering/0.mp4": {
+   "sha256": "663e4d17dcf2fde26a391365ce42f431f1633dc0cd0274ae7f28866c8db0d7b4",
+   "size": 982559
+  },
+  "videos/Mechanical_Engineering/1.mp4": {
+   "sha256": "dba3676971ae14fd7733bae3865f24116167649d3e7d6cd318ff88ecddbc9fbc",
+   "size": 166152
+  },
+  "videos/Mechanical_Engineering/10.mp4": {
+   "sha256": "3578064ec80c8ec4b0a121939918388edcb70dd946f9ffd36ac1f39f766dd29c",
+   "size": 147033
+  },
+  "videos/Mechanical_Engineering/11.mp4": {
+   "sha256": "e1d3db3d7c3bdfd32e25585b2f0f8d4497622cd4bf5209a505f18eb348e0915a",
+   "size": 2940646
+  },
+  "videos/Mechanical_Engineering/12.mp4": {
+   "sha256": "78fffc435f3f6ce4481dbdb7f1900ebdececb452f54d55a67b2773d25857c374",
+   "size": 1167547
+  },
+  "videos/Mechanical_Engineering/13.mp4": {
+   "sha256": "9dbee900cc4c07d5df0d8060bc4487f966c20ac196b392b6bb7f88fb72ce5e52",
+   "size": 2447979
+  },
+  "videos/Mechanical_Engineering/14.mp4": {
+   "sha256": "65d5f6b648536b29fa25748037695464b3b009132b7b17798c81ed25d11b4b9a",
+   "size": 353725
+  },
+  "videos/Mechanical_Engineering/15.mp4": {
+   "sha256": "bd3fb42f74d9d5021154498649182cd9fd9cc83375e46bb834b12a7fdffdbcca",
+   "size": 179557
+  },
+  "videos/Mechanical_Engineering/16.mp4": {
+   "sha256": "3e08a2a645666b2a29bfc6efdc0773b3faa9599ab2bd74da2c61d1d9d210ba40",
+   "size": 1124344
+  },
+  "videos/Mechanical_Engineering/17.mp4": {
+   "sha256": "7c5e30e001c1be43fe8ad1dc278826d105b31827a73c0fac0f2135e408843b90",
+   "size": 1051079
+  },
+  "videos/Mechanical_Engineering/18.mp4": {
+   "sha256": "02217616e39ed6dbf7b82e75345bd2869ee7d2721996317257f2619836676dbe",
+   "size": 1476275
+  },
+  "videos/Mechanical_Engineering/19.mp4": {
+   "sha256": "d530e1bec76e116d1e14538ed50b17ee1d78addacc7b81e47c6792e325f1a243",
+   "size": 995878
+  },
+  "videos/Mechanical_Engineering/2.mp4": {
+   "sha256": "660af6a83c6f3a64bcc8570ef8e9c0d0f0688aa01d12fc1784fb4f004f2a857f",
+   "size": 3250321
+  },
+  "videos/Mechanical_Engineering/20.mp4": {
+   "sha256": "59632f6a08d185f63771b2211244f78df3531cde7bfa7d88940df40d6741acfb",
+   "size": 987185
+  },
+  "videos/Mechanical_Engineering/21.mp4": {
+   "sha256": "ff0080129cbd4b4c91ebbc588f7d0be011dd3bf2fd564fdd5803330e17601cc9",
+   "size": 1486309
+  },
+  "videos/Mechanical_Engineering/22.mp4": {
+   "sha256": "1a79edcf046a885aac78978c2db7ec50edee1a7347505b3fb71e62f09403d9bc",
+   "size": 951088
+  },
+  "videos/Mechanical_Engineering/23.mp4": {
+   "sha256": "7f5d5a6fa89193de89a242823f391e11ddc4662ed4b0906f7be666782ab8885e",
+   "size": 267267
+  },
+  "videos/Mechanical_Engineering/24.mp4": {
+   "sha256": "7cba339acb0c54f6820c1a998b7e0df1faa453e8382820340a0e1cc4cfa6899a",
+   "size": 2252919
+  },
+  "videos/Mechanical_Engineering/25.mp4": {
+   "sha256": "2829a75d6024f4bd6c17d74b43017b2d4db8e75736c8a558358582439022061a",
+   "size": 391653
+  },
+  "videos/Mechanical_Engineering/26.mp4": {
+   "sha256": "3578064ec80c8ec4b0a121939918388edcb70dd946f9ffd36ac1f39f766dd29c",
+   "size": 147033
+  },
+  "videos/Mechanical_Engineering/27.mp4": {
+   "sha256": "4c8829380410442efa230084f777a27a704dfdbbcfdfa7dc6b44a122e390de7f",
+   "size": 1521902
+  },
+  "videos/Mechanical_Engineering/28.mp4": {
+   "sha256": "4dd8ae6275e585aef646693e21c2ac511eee67e81a6bfd4f3409cfe2403bc17f",
+   "size": 2946461
+  },
+  "videos/Mechanical_Engineering/29.mp4": {
+   "sha256": "d35a32d30fadfc68380aa940bb857bf5581b2fc48ec24dc34bd590a38c45c903",
+   "size": 698142
+  },
+  "videos/Mechanical_Engineering/3.mp4": {
+   "sha256": "b987e5773b8a6605246a462f659deba836d15065649e15ce302f3d80e958816c",
+   "size": 701210
+  },
+  "videos/Mechanical_Engineering/30.mp4": {
+   "sha256": "4dd8ae6275e585aef646693e21c2ac511eee67e81a6bfd4f3409cfe2403bc17f",
+   "size": 2946461
+  },
+  "videos/Mechanical_Engineering/31.mp4": {
+   "sha256": "4716ba1f5ba527a5950161af57c85c4ea1e1dabc1c9122bed7aa1d47c85f4b26",
+   "size": 1045857
+  },
+  "videos/Mechanical_Engineering/32.mp4": {
+   "sha256": "3a0c32f64090e7cc81e0d04d2092eab4bd188dff70b58e3d911ad9d69a3fd575",
+   "size": 5321553
+  },
+  "videos/Mechanical_Engineering/33.mp4": {
+   "sha256": "56c63760de22f4016f90c45d801e76e28c7ef6f3c1d72c8996c143b5fd939314",
+   "size": 2826584
+  },
+  "videos/Mechanical_Engineering/34.mp4": {
+   "sha256": "a2aa766e537bdf24045d3eb3805ed6021cd08c71227786dc604907759da2e973",
+   "size": 801733
+  },
+  "videos/Mechanical_Engineering/35.mp4": {
+   "sha256": "bbc95616d3a756f9b80cb50cd50ad9b630ff9788130534cf845edb57fe70873b",
+   "size": 204490
+  },
+  "videos/Mechanical_Engineering/36.mp4": {
+   "sha256": "29d25e5acac0aed2d487b6eab1ce2cfdf8360a896615643202e57ee53a0f689f",
+   "size": 1708405
+  },
+  "videos/Mechanical_Engineering/37.mp4": {
+   "sha256": "4e0a39faee094c4ace34c81f420727755e17e0028cbc1312e44a63a952075da8",
+   "size": 1355633
+  },
+  "videos/Mechanical_Engineering/4.mp4": {
+   "sha256": "1ed5f0148025f769e73ae22486c7da4c67494e4c78fedadd99d462e21392a6e1",
+   "size": 615858
+  },
+  "videos/Mechanical_Engineering/5.mp4": {
+   "sha256": "aa866791c562ea93251c7235acc0a2ed081758dbbd022f8d98d5f9d87cc03a4a",
+   "size": 1787550
+  },
+  "videos/Mechanical_Engineering/6.mp4": {
+   "sha256": "14937e6fef1bd1e40bf50666dd0fec97b9fba0c0e64af18161e6459435e4a971",
+   "size": 172279
+  },
+  "videos/Mechanical_Engineering/7.mp4": {
+   "sha256": "565c783e29795f4feb44a495a02923448d007dddf42b28b8f636eddf4cf2a2ba",
+   "size": 1001008
+  },
+  "videos/Mechanical_Engineering/8.mp4": {
+   "sha256": "14937e6fef1bd1e40bf50666dd0fec97b9fba0c0e64af18161e6459435e4a971",
+   "size": 172279
+  },
+  "videos/Mechanical_Engineering/9.mp4": {
+   "sha256": "000347a900d488cfaf701ee44cbebe0be51f597f46c480c8f5f8267c2de9a7e4",
+   "size": 1155296
+  },
+  "videos/Mechanics/0.mp4": {
+   "sha256": "c93b7ec191d3681d395972e7106530cb6a3d39a53e9fd73c87c917d7a7699448",
+   "size": 1405107
+  },
+  "videos/Mechanics/1.mp4": {
+   "sha256": "989680a7a62be884825032e3b40c361ba857ebc27c82a1145f4af806175a2725",
+   "size": 970471
+  },
+  "videos/Mechanics/10.mp4": {
+   "sha256": "989680a7a62be884825032e3b40c361ba857ebc27c82a1145f4af806175a2725",
+   "size": 970471
+  },
+  "videos/Mechanics/11.mp4": {
+   "sha256": "94615ed62ad8c945a760859a3a7b2c066ee8ad7cba9930d68522d27ad820549a",
+   "size": 513824
+  },
+  "videos/Mechanics/12.mp4": {
+   "sha256": "8f3c00fb9416102eb85b1cf33a731207d93008f57cde8571f8a5a559801f050c",
+   "size": 1930600
+  },
+  "videos/Mechanics/13.mp4": {
+   "sha256": "a14f092a2eefff3a3d3d3138afc5ccb1d30eef401efe624ccc538c209d8c7e0e",
+   "size": 1286485
+  },
+  "videos/Mechanics/14.mp4": {
+   "sha256": "4fbd07ed2f5a7289459baf24ebf1228ac0303977950eb623031f7d9bc4e51987",
+   "size": 1094692
+  },
+  "videos/Mechanics/15.mp4": {
+   "sha256": "5f829abc9301025d71c0800abe9def7800c81ed52bdbfaa3b9c662fc840632c4",
+   "size": 4840720
+  },
+  "videos/Mechanics/16.mp4": {
+   "sha256": "12bc70c9940afe04c8dbd2bd13aac5c5523ac0067ae24496cad9161ba64654a4",
+   "size": 2625662
+  },
+  "videos/Mechanics/17.mp4": {
+   "sha256": "8f3c00fb9416102eb85b1cf33a731207d93008f57cde8571f8a5a559801f050c",
+   "size": 1930600
+  },
+  "videos/Mechanics/18.mp4": {
+   "sha256": "8f3c00fb9416102eb85b1cf33a731207d93008f57cde8571f8a5a559801f050c",
+   "size": 1930600
+  },
+  "videos/Mechanics/19.mp4": {
+   "sha256": "065a22dcbe3ce641cefa23f22b7234f5e1b176e968266ee4a3775b295995d4b3",
+   "size": 849914
+  },
+  "videos/Mechanics/2.mp4": {
+   "sha256": "4fbd07ed2f5a7289459baf24ebf1228ac0303977950eb623031f7d9bc4e51987",
+   "size": 1094692
+  },
+  "videos/Mechanics/20.mp4": {
+   "sha256": "c3e61ae38bd71459ba38c08672680362d52389fc0a18c5b923fc6b4fcb5b2a16",
+   "size": 568267
+  },
+  "videos/Mechanics/21.mp4": {
+   "sha256": "0c80d179c0e39294650113e4dac60ae7aefd58e56d0788b954cd1c1336a72231",
+   "size": 2325447
+  },
+  "videos/Mechanics/22.mp4": {
+   "sha256": "3a9b72321a56696d0d6e296567c384bc103c90c8b8179fb716918039cfc6dbe9",
+   "size": 397281
+  },
+  "videos/Mechanics/23.mp4": {
+   "sha256": "80c9b11e0a1cd490da45486866a84c30e992d2316f6dd77a5ae532c027c57106",
+   "size": 241315
+  },
+  "videos/Mechanics/24.mp4": {
+   "sha256": "989680a7a62be884825032e3b40c361ba857ebc27c82a1145f4af806175a2725",
+   "size": 970471
+  },
+  "videos/Mechanics/25.mp4": {
+   "sha256": "f292c97e2ba0f3261b5bb617a91b75aa05083c838521c2edbb7c4e199906a5fa",
+   "size": 883256
+  },
+  "videos/Mechanics/26.mp4": {
+   "sha256": "5752a6ef0f8198bd4833ef6946847bb35f17064d1ac19e68ff46d11e8ac1e3d1",
+   "size": 762513
+  },
+  "videos/Mechanics/27.mp4": {
+   "sha256": "652cfd8aa6e89c18e1bcb8df9874bf00a4285073a2f3fab683b7ae0bdd2310e2",
+   "size": 192970
+  },
+  "videos/Mechanics/28.mp4": {
+   "sha256": "5f829abc9301025d71c0800abe9def7800c81ed52bdbfaa3b9c662fc840632c4",
+   "size": 4840720
+  },
+  "videos/Mechanics/29.mp4": {
+   "sha256": "d409c5253fcd0718356951fec915c9e5cfc4b9549de2d15f0bf67ccbafac3086",
+   "size": 454331
+  },
+  "videos/Mechanics/3.mp4": {
+   "sha256": "d850668c829cba229abb6dccf7f28fc48a925bc675c6721399ba234c1ac25af0",
+   "size": 1232396
+  },
+  "videos/Mechanics/30.mp4": {
+   "sha256": "5752a6ef0f8198bd4833ef6946847bb35f17064d1ac19e68ff46d11e8ac1e3d1",
+   "size": 762513
+  },
+  "videos/Mechanics/31.mp4": {
+   "sha256": "d409c5253fcd0718356951fec915c9e5cfc4b9549de2d15f0bf67ccbafac3086",
+   "size": 454331
+  },
+  "videos/Mechanics/4.mp4": {
+   "sha256": "75bfd81a7df6398c4d59f875b02731a74742910452dbd276a46b9a4acbc6058d",
+   "size": 65289
+  },
+  "videos/Mechanics/5.mp4": {
+   "sha256": "26421d7f3dde1a6a326eca8a330e50f00452ce25012d2a82f5f3b0538bff7a36",
+   "size": 1115449
+  },
+  "videos/Mechanics/6.mp4": {
+   "sha256": "4b13d935e0b7f706b667637bdd452ac0c7865a76cf118b81c76f9fcea40b4005",
+   "size": 923858
+  },
+  "videos/Mechanics/7.mp4": {
+   "sha256": "5752a6ef0f8198bd4833ef6946847bb35f17064d1ac19e68ff46d11e8ac1e3d1",
+   "size": 762513
+  },
+  "videos/Mechanics/8.mp4": {
+   "sha256": "b4f3745208f69e8c21b9fc588c6d02406e22b29cf5f2635e1dedddc64f6c3ed2",
+   "size": 185011
+  },
+  "videos/Mechanics/9.mp4": {
+   "sha256": "5f829abc9301025d71c0800abe9def7800c81ed52bdbfaa3b9c662fc840632c4",
+   "size": 4840720
+  },
+  "videos/Modern_Physics/0.mp4": {
+   "sha256": "154e8daa646f061f7a370f605371f2d02495ad7e299ca03ea82c1b048c075791",
+   "size": 1063802
+  },
+  "videos/Modern_Physics/1.mp4": {
+   "sha256": "2e25b706082ef351856fd83c524c0b2d36fae9039c588c8149bb86f82623f820",
+   "size": 244879
+  },
+  "videos/Modern_Physics/10.mp4": {
+   "sha256": "2adc2f616fd23276bb962518e4e509bf01540db8aaccddb228bc72227615e2b7",
+   "size": 657038
+  },
+  "videos/Modern_Physics/11.mp4": {
+   "sha256": "7e36b8ac7deca2f93196ebd0e67e4ec095a7f9727057ae61834a0e50955b06f8",
+   "size": 643245
+  },
+  "videos/Modern_Physics/12.mp4": {
+   "sha256": "be59a7be5ea5b2efcb2dfd1f72877ae220d1d66c18a3969b58e7de85b5376c04",
+   "size": 799077
+  },
+  "videos/Modern_Physics/13.mp4": {
+   "sha256": "93dec42a9e14397c72773d697184dc638938bd7623b99bb7d694b311224e06c9",
+   "size": 165429
+  },
+  "videos/Modern_Physics/14.mp4": {
+   "sha256": "a1852a806abc2637a6261cbd54405af7a61e9053c6247bcbd1349571ffe12d5e",
+   "size": 541164
+  },
+  "videos/Modern_Physics/15.mp4": {
+   "sha256": "b4f0c82e0474fd250b7850efd66e03d43e1c3b17da46084b182f852322668924",
+   "size": 1503877
+  },
+  "videos/Modern_Physics/16.mp4": {
+   "sha256": "db44fff61213506580497833e5c60c481daa069f6b49eece491e94be0cecbe25",
+   "size": 127009
+  },
+  "videos/Modern_Physics/17.mp4": {
+   "sha256": "416fa0cb288b8ad3f5b1574cdfe1bcf970a83c19a0afae12c5cac6c13720c7c7",
+   "size": 257175
+  },
+  "videos/Modern_Physics/18.mp4": {
+   "sha256": "01aedc73bf6b87c5922a1756e6254c25d21c2cd5a4f5a057344fb64e22b84bcc",
+   "size": 2808093
+  },
+  "videos/Modern_Physics/2.mp4": {
+   "sha256": "d0580c6ccd920eed7f0a3d2310c85e40090ba0f520df100a0dd46109a0bb4b4e",
+   "size": 1149276
+  },
+  "videos/Modern_Physics/3.mp4": {
+   "sha256": "52b545d5d9459f64c82e4516f907efcbeeb840d4c2a6ec2385639b4e28e91e63",
+   "size": 1690753
+  },
+  "videos/Modern_Physics/4.mp4": {
+   "sha256": "c5459310bb15d58b7f9e329ce1a527d66162526526746ce8d2e21bcc2a8820cd",
+   "size": 2657064
+  },
+  "videos/Modern_Physics/5.mp4": {
+   "sha256": "e3335b0edc56d98dd2d2f90b0cb708a5ee5e86583ca08792549f3484255cd072",
+   "size": 165337
+  },
+  "videos/Modern_Physics/6.mp4": {
+   "sha256": "386f4676e7b131cd6c0264077c1a7e83b4d54220b15761b0f353a3f9db55535c",
+   "size": 131028
+  },
+  "videos/Modern_Physics/7.mp4": {
+   "sha256": "7f1844006961efedfacbaaf339238052ecbf826a5496761fe60f795f6dc5fa11",
+   "size": 740894
+  },
+  "videos/Modern_Physics/8.mp4": {
+   "sha256": "ba29bd11315b2fed54bf88af624f4a2b74292652eb1ec2257c4ee258f6606e60",
+   "size": 818720
+  },
+  "videos/Modern_Physics/9.mp4": {
+   "sha256": "93b912412d285a0b5279afaee5b77ededb0f2a8ff8cf98351ea37fbe48d513ca",
+   "size": 105230
+  },
+  "videos/Neurobiology/0.mp4": {
+   "sha256": "198d957fa2b37ff60828475c60ff86c880e2eea4c650ab2e46fa630a871ab07c",
+   "size": 640854
+  },
+  "videos/Neurobiology/1.mp4": {
+   "sha256": "80af71eb6acbc8497be430e83b7dd1a9d02a60eb484eb1edf0a4e911defe685a",
+   "size": 1302667
+  },
+  "videos/Neurobiology/10.mp4": {
+   "sha256": "ffbe13b40f0d3330e5ff4a703a51cba6a0ff8202cd174bf62ea4530344693192",
+   "size": 104436
+  },
+  "videos/Neurobiology/11.mp4": {
+   "sha256": "166ac04a11993a1d69da3def3c5d34253304bd4a2ee88fe6df28bf2a98ed42d4",
+   "size": 356802
+  },
+  "videos/Neurobiology/12.mp4": {
+   "sha256": "f9da3b41d1398a21456788425bd843a3365a2cac82696f2e6fda2bb5f210a68f",
+   "size": 2135091
+  },
+  "videos/Neurobiology/13.mp4": {
+   "sha256": "454149e8fe911d65d1cb98ee2c084cb12344c00e25b1d0ea1dbea2f619f78267",
+   "size": 39181
+  },
+  "videos/Neurobiology/14.mp4": {
+   "sha256": "724e2a400a37547fea669c4409f1385d029963723efe96e93390906c12c4596a",
+   "size": 1473981
+  },
+  "videos/Neurobiology/15.mp4": {
+   "sha256": "f9da3b41d1398a21456788425bd843a3365a2cac82696f2e6fda2bb5f210a68f",
+   "size": 2135091
+  },
+  "videos/Neurobiology/16.mp4": {
+   "sha256": "1e529d5c986d444714213c39a60d316bd51b2121a370c7930b5d3e8328328a9d",
+   "size": 193328
+  },
+  "videos/Neurobiology/17.mp4": {
+   "sha256": "ffbe13b40f0d3330e5ff4a703a51cba6a0ff8202cd174bf62ea4530344693192",
+   "size": 104436
+  },
+  "videos/Neurobiology/18.mp4": {
+   "sha256": "c667c32dd99aef00f4e3d403b349f663d26a55595a56b942b57a87b273856b6c",
+   "size": 493813
+  },
+  "videos/Neurobiology/19.mp4": {
+   "sha256": "e8479616c037854a331de3fd612120feae6c8323ed973334a255b9246579f025",
+   "size": 729715
+  },
+  "videos/Neurobiology/2.mp4": {
+   "sha256": "4cf1ee4e0c6209f6e516c311a4e818cf7675b667f4907782a9417d617e0dff22",
+   "size": 644639
+  },
+  "videos/Neurobiology/20.mp4": {
+   "sha256": "d69db4fe4dff5ac48d975048192cbe0087482de5cb8c12affa522d9dd96c130e",
+   "size": 421535
+  },
+  "videos/Neurobiology/21.mp4": {
+   "sha256": "d69db4fe4dff5ac48d975048192cbe0087482de5cb8c12affa522d9dd96c130e",
+   "size": 421535
+  },
+  "videos/Neurobiology/22.mp4": {
+   "sha256": "b17997a9990b3f62834398b6b983f64715beb1934c6a3303f21246529fd324bb",
+   "size": 1303963
+  },
+  "videos/Neurobiology/23.mp4": {
+   "sha256": "d69db4fe4dff5ac48d975048192cbe0087482de5cb8c12affa522d9dd96c130e",
+   "size": 421535
+  },
+  "videos/Neurobiology/24.mp4": {
+   "sha256": "40c0c42821cdadc1a2c77fa24917a91ed674a3e9b62861ebcf83b0af1f5c9b7b",
+   "size": 1958598
+  },
+  "videos/Neurobiology/25.mp4": {
+   "sha256": "1e529d5c986d444714213c39a60d316bd51b2121a370c7930b5d3e8328328a9d",
+   "size": 193328
+  },
+  "videos/Neurobiology/26.mp4": {
+   "sha256": "33e90340dc9ce24e0338598d63a5d8c23d2188935e062ff8725c4ffa4d7690ce",
+   "size": 1717705
+  },
+  "videos/Neurobiology/27.mp4": {
+   "sha256": "7a5bfdccf470fd3c8a51a5170e6a3e9edaf3f1ea3a08b8d1a87a2afc2befd576",
+   "size": 6097031
+  },
+  "videos/Neurobiology/28.mp4": {
+   "sha256": "1a472112d09b84c6887293fb3df8922747330ea4a738e81fa536b1845a9a1e51",
+   "size": 1548754
+  },
+  "videos/Neurobiology/3.mp4": {
+   "sha256": "5ff8303a7fd33b55a8f587500c1e1dafa2e13f412f07ce4390e82e0482882248",
+   "size": 139531
+  },
+  "videos/Neurobiology/4.mp4": {
+   "sha256": "69c400d94265e49fcfea77f6ea683e35f223a73b4d94d47bd29a3e048e42ea95",
+   "size": 1406890
+  },
+  "videos/Neurobiology/5.mp4": {
+   "sha256": "1e529d5c986d444714213c39a60d316bd51b2121a370c7930b5d3e8328328a9d",
+   "size": 193328
+  },
+  "videos/Neurobiology/6.mp4": {
+   "sha256": "166ac04a11993a1d69da3def3c5d34253304bd4a2ee88fe6df28bf2a98ed42d4",
+   "size": 356802
+  },
+  "videos/Neurobiology/7.mp4": {
+   "sha256": "25d0f35d567af90515cf2b8fd5ace06d8a172521633ca569c133d7b0bbc488ad",
+   "size": 4109546
+  },
+  "videos/Neurobiology/8.mp4": {
+   "sha256": "69c400d94265e49fcfea77f6ea683e35f223a73b4d94d47bd29a3e048e42ea95",
+   "size": 1406890
+  },
+  "videos/Neurobiology/9.mp4": {
+   "sha256": "e8479616c037854a331de3fd612120feae6c8323ed973334a255b9246579f025",
+   "size": 729715
+  },
+  "videos/Pharmacy/0.mp4": {
+   "sha256": "af5a6cd460bcbdc1c3931e5dae34ec1cec0df3e5ed12a3ae237dac39c622daed",
+   "size": 437924
+  },
+  "videos/Pharmacy/1.mp4": {
+   "sha256": "bdb2f8218fa36c796af781a5bb737fd31d4ec7580732d5097b9ec8037f8de1af",
+   "size": 162096
+  },
+  "videos/Pharmacy/10.mp4": {
+   "sha256": "60e633f7539547cc6e218d528ceaad86b1128258f5a53baff321110c6b91f083",
+   "size": 1459256
+  },
+  "videos/Pharmacy/11.mp4": {
+   "sha256": "a04a80b9059cacf0d6ead0fddb5ded4732359fa1f17f69a5ace207463ed1cee7",
+   "size": 1656900
+  },
+  "videos/Pharmacy/12.mp4": {
+   "sha256": "03d7aacf3868abffe2975ef41ef7f7bef2a1cd7a4cbc7ff060bc7a52c4abc751",
+   "size": 3997474
+  },
+  "videos/Pharmacy/13.mp4": {
+   "sha256": "b5f0b1e9af51bd2251aeba1188ab66d7487748d4fb3c77284208bf2b6c47fb57",
+   "size": 6283192
+  },
+  "videos/Pharmacy/14.mp4": {
+   "sha256": "e611a83e14591b8e796182ebd2aba66cb4db5db505f6e920eb3834795cc26731",
+   "size": 2408461
+  },
+  "videos/Pharmacy/15.mp4": {
+   "sha256": "b0106f1ddafb52a1457790bbae837e9cf0402d63014724b39a76cd6c503a07c2",
+   "size": 3200052
+  },
+  "videos/Pharmacy/16.mp4": {
+   "sha256": "de5df776d38718c256906908e73e0dd35ebe3926cc0889808e722974cda356d7",
+   "size": 5616733
+  },
+  "videos/Pharmacy/17.mp4": {
+   "sha256": "27576ca69e51379243ec9b6dd81fda3bcde90b4e7434b32cce252e28f4a73da7",
+   "size": 5016748
+  },
+  "videos/Pharmacy/18.mp4": {
+   "sha256": "b5f0b1e9af51bd2251aeba1188ab66d7487748d4fb3c77284208bf2b6c47fb57",
+   "size": 6283192
+  },
+  "videos/Pharmacy/19.mp4": {
+   "sha256": "4a652c9ea744e5584da1894a9636e8b9104a5e767103d6e4c86f0e8780251dd0",
+   "size": 1142203
+  },
+  "videos/Pharmacy/2.mp4": {
+   "sha256": "3c8a86dd4cda7212613e9b0297c96772fb0c9662c560737d148160313a3d4e7b",
+   "size": 4991216
+  },
+  "videos/Pharmacy/20.mp4": {
+   "sha256": "74efaad4f4440d9ab78d19dc4f39b1bf2fcb1546fc48e11cfabfb7427c450c6f",
+   "size": 3749205
+  },
+  "videos/Pharmacy/21.mp4": {
+   "sha256": "ee7297d1bd948095dd4a5660e05f5df1c86285f2d22fd5263b558b8b5112b69e",
+   "size": 3799245
+  },
+  "videos/Pharmacy/22.mp4": {
+   "sha256": "426e474fcb2eed1fd8aba0dbfeae65e0bef0ef6b01b9010d0be00e702738f0c7",
+   "size": 2036062
+  },
+  "videos/Pharmacy/23.mp4": {
+   "sha256": "b5f0b1e9af51bd2251aeba1188ab66d7487748d4fb3c77284208bf2b6c47fb57",
+   "size": 6283192
+  },
+  "videos/Pharmacy/24.mp4": {
+   "sha256": "de5df776d38718c256906908e73e0dd35ebe3926cc0889808e722974cda356d7",
+   "size": 5616733
+  },
+  "videos/Pharmacy/25.mp4": {
+   "sha256": "4a652c9ea744e5584da1894a9636e8b9104a5e767103d6e4c86f0e8780251dd0",
+   "size": 1142203
+  },
+  "videos/Pharmacy/26.mp4": {
+   "sha256": "27576ca69e51379243ec9b6dd81fda3bcde90b4e7434b32cce252e28f4a73da7",
+   "size": 5016748
+  },
+  "videos/Pharmacy/27.mp4": {
+   "sha256": "bc1edbc1e5db9d0736d998df7af16ea16b0c2ee59dc2da3a049ab9efcf3afbc0",
+   "size": 2521752
+  },
+  "videos/Pharmacy/28.mp4": {
+   "sha256": "e611a83e14591b8e796182ebd2aba66cb4db5db505f6e920eb3834795cc26731",
+   "size": 2408461
+  },
+  "videos/Pharmacy/29.mp4": {
+   "sha256": "af5a6cd460bcbdc1c3931e5dae34ec1cec0df3e5ed12a3ae237dac39c622daed",
+   "size": 437924
+  },
+  "videos/Pharmacy/3.mp4": {
+   "sha256": "467ffc520f352fe2fabac3cf8ed28107c58bc2dae21a04113861a6445362a876",
+   "size": 3799020
+  },
+  "videos/Pharmacy/30.mp4": {
+   "sha256": "ee7297d1bd948095dd4a5660e05f5df1c86285f2d22fd5263b558b8b5112b69e",
+   "size": 3799245
+  },
+  "videos/Pharmacy/31.mp4": {
+   "sha256": "b0106f1ddafb52a1457790bbae837e9cf0402d63014724b39a76cd6c503a07c2",
+   "size": 3200052
+  },
+  "videos/Pharmacy/32.mp4": {
+   "sha256": "4a652c9ea744e5584da1894a9636e8b9104a5e767103d6e4c86f0e8780251dd0",
+   "size": 1142203
+  },
+  "videos/Pharmacy/4.mp4": {
+   "sha256": "44fffe26012dbc97d442beedd309d58973544a586327afa5291ef675febaf28a",
+   "size": 1323251
+  },
+  "videos/Pharmacy/5.mp4": {
+   "sha256": "dcdada238376b1c4544e7a3588147962a05800e02c373e14c5651e79075ae120",
+   "size": 26209873
+  },
+  "videos/Pharmacy/6.mp4": {
+   "sha256": "16ad1386e22875b2380b3c7244f233720f57c57b8afc18b415def073c87aa400",
+   "size": 1657196
+  },
+  "videos/Pharmacy/7.mp4": {
+   "sha256": "467ffc520f352fe2fabac3cf8ed28107c58bc2dae21a04113861a6445362a876",
+   "size": 3799020
+  },
+  "videos/Pharmacy/8.mp4": {
+   "sha256": "7b915972a40c12bb4341d65eb87cec189942c1cbdc568250ee19c2e6b8f2ad55",
+   "size": 168022
+  },
+  "videos/Pharmacy/9.mp4": {
+   "sha256": "af5a6cd460bcbdc1c3931e5dae34ec1cec0df3e5ed12a3ae237dac39c622daed",
+   "size": 437924
+  },
+  "videos/Preventive_Medicine/0.mp4": {
+   "sha256": "d6c4b6ca4dd88a4179323917684b0c216671fdd438b5ffc2636cbc866dd121bb",
+   "size": 1017746
+  },
+  "videos/Preventive_Medicine/1.mp4": {
+   "sha256": "bf924de9452a3bbd4adf3b5f802cb7c60780e94e94af1589a2f88353ee4df990",
+   "size": 684599
+  },
+  "videos/Preventive_Medicine/10.mp4": {
+   "sha256": "2622ea4c5b89e16702f963f7d06e243416359944b18e642fb0074bfb37a1fe61",
+   "size": 1010117
+  },
+  "videos/Preventive_Medicine/11.mp4": {
+   "sha256": "2622ea4c5b89e16702f963f7d06e243416359944b18e642fb0074bfb37a1fe61",
+   "size": 1010117
+  },
+  "videos/Preventive_Medicine/12.mp4": {
+   "sha256": "64777d22b1bd1afbd18c710d2b0a4ea8b8d2c5d57612a0eddff189ad7646ab7d",
+   "size": 1155801
+  },
+  "videos/Preventive_Medicine/13.mp4": {
+   "sha256": "0dd0f397ecc3cd8438811804654a49e5c4c8ff66284194e2b29e4223bf006cba",
+   "size": 615227
+  },
+  "videos/Preventive_Medicine/14.mp4": {
+   "sha256": "2622ea4c5b89e16702f963f7d06e243416359944b18e642fb0074bfb37a1fe61",
+   "size": 1010117
+  },
+  "videos/Preventive_Medicine/2.mp4": {
+   "sha256": "d6c4b6ca4dd88a4179323917684b0c216671fdd438b5ffc2636cbc866dd121bb",
+   "size": 1017746
+  },
+  "videos/Preventive_Medicine/3.mp4": {
+   "sha256": "892e775f76fb0643a0f29d31f68231573d28091fb846df2b7540b76331d8e042",
+   "size": 2234937
+  },
+  "videos/Preventive_Medicine/4.mp4": {
+   "sha256": "64777d22b1bd1afbd18c710d2b0a4ea8b8d2c5d57612a0eddff189ad7646ab7d",
+   "size": 1155801
+  },
+  "videos/Preventive_Medicine/5.mp4": {
+   "sha256": "aa08a95b72e9675188936e49de3c42c85b17a5be3377c5613393e9586d84bbcf",
+   "size": 2414118
+  },
+  "videos/Preventive_Medicine/6.mp4": {
+   "sha256": "892e775f76fb0643a0f29d31f68231573d28091fb846df2b7540b76331d8e042",
+   "size": 2234937
+  },
+  "videos/Preventive_Medicine/7.mp4": {
+   "sha256": "7aa04638c95ad0ae197cc214ac36a4a50398c311efe6973a6a5f714ebb8af33c",
+   "size": 1911946
+  },
+  "videos/Preventive_Medicine/8.mp4": {
+   "sha256": "64777d22b1bd1afbd18c710d2b0a4ea8b8d2c5d57612a0eddff189ad7646ab7d",
+   "size": 1155801
+  },
+  "videos/Preventive_Medicine/9.mp4": {
+   "sha256": "7aa04638c95ad0ae197cc214ac36a4a50398c311efe6973a6a5f714ebb8af33c",
+   "size": 1911946
+  },
+  "videos/Thermodynamics/0.mp4": {
+   "sha256": "a14a5ba2e9a8aff81df34ab464512d209beb5ea41965936dc8bf6a80531beea9",
+   "size": 5570015
+  },
+  "videos/Thermodynamics/1.mp4": {
+   "sha256": "432c8850b537f4d55fe099ffdf2424dbfce4e46dd336d7d2ecea6be6b23d97e8",
+   "size": 235576
+  },
+  "videos/Thermodynamics/10.mp4": {
+   "sha256": "01b62dafd89660956bdcd145fe2f9ab1eb2a0e08185539a8ea747b9ea1c6e5d3",
+   "size": 755575
+  },
+  "videos/Thermodynamics/11.mp4": {
+   "sha256": "4f5db2c62e5c7a2165150d569a6a65a59ea94e3a48514d850af53208a5f7c563",
+   "size": 444900
+  },
+  "videos/Thermodynamics/12.mp4": {
+   "sha256": "74def3cf563df2701d1def2efd5ffc23258bd8218c1960673e82d4d5b522106f",
+   "size": 5348128
+  },
+  "videos/Thermodynamics/13.mp4": {
+   "sha256": "2aae15ef6ab3324799f7177bf0e1aed170118ef041c14ba4921cebc96da59aae",
+   "size": 361902
+  },
+  "videos/Thermodynamics/2.mp4": {
+   "sha256": "605f40ad1759c41cd6a68da62390d05f17654b40bf075cd5979293f038a4c097",
+   "size": 945571
+  },
+  "videos/Thermodynamics/3.mp4": {
+   "sha256": "3e6c676791e2ddbfb70586c93a32496eb7303829fe87fbc0ff9d4aefabdf9912",
+   "size": 766508
+  },
+  "videos/Thermodynamics/4.mp4": {
+   "sha256": "74cf1626b369ce3379e868262d9f00fe71f6c802a5fa0b68ac20043401dd7eac",
+   "size": 487790
+  },
+  "videos/Thermodynamics/5.mp4": {
+   "sha256": "171b2183ac993e32bc53f7f8d911e26587e57ede3ec7115fa1d523e0cbb1e162",
+   "size": 757652
+  },
+  "videos/Thermodynamics/6.mp4": {
+   "sha256": "2aae15ef6ab3324799f7177bf0e1aed170118ef041c14ba4921cebc96da59aae",
+   "size": 361902
+  },
+  "videos/Thermodynamics/7.mp4": {
+   "sha256": "6436cefc34fab005650d16874d56b08eb83c7da7883a4a3e37524fd0ed9e10ef",
+   "size": 724561
+  },
+  "videos/Thermodynamics/8.mp4": {
+   "sha256": "889837d39e4a4a85043d297fc32e558c2216269d95cfb4ad42fd7054407058c9",
+   "size": 710410
+  },
+  "videos/Thermodynamics/9.mp4": {
+   "sha256": "7851a3bbaa307a63c9d8638bfc09dae1374af212e756a1d4bea8f9296db8a538",
+   "size": 1677389
+  }
+ }
+}
