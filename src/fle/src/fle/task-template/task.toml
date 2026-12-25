@@ -1,0 +1,48 @@
+version = "1.0"
+artifacts = [{ service = "bridge", source = "/opt/bridge/result.json" }]
+source = "https://github.com/JackHopkins/factorio-learning-environment/tree/{{upstream_commit}}"
+
+[task]
+name = "fle/{{task_id}}"
+authors = [{ name = "Jack Hopkins" }, { name = "Mart Bakler" }, { name = "Neel Kant" }, { name = "Kian Kyars" }]
+keywords = ["factorio", "automation", "throughput", "python"]
+
+[metadata]
+network_profile = "{{network_profile}}"
+upstream_task_key = "{{task_key}}"
+upstream_commit = "{{upstream_commit}}"
+throughput_entity = "{{throughput_entity}}"
+quota = {{quota}}
+upstream_quota = {{upstream_quota}}
+benchmark_variant = "{{benchmark_variant}}"
+baseline_eligible = {{baseline_eligible}}
+trajectory_length = {{trajectory_length}}
+seed = {{seed}}
+
+[agent]
+{{agent_policy}}
+user = "agent"
+timeout_sec = 14400
+
+[verifier]
+environment_mode = "separate"
+user = "root"
+timeout_sec = 900
+
+[[verifier.collect]]
+service = "bridge"
+command = "python3 /opt/bridge/collect.py"
+timeout_sec = 900
+
+[verifier.environment]
+{{verifier_policy}}
+cpus = 1
+memory_mb = 512
+storage_mb = 2048
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 1800
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
