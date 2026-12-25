@@ -2,7 +2,7 @@ version = "1.0"
 artifacts = ["/workspace/solution.json"]
 
 [task]
-name = "flashinfer-ai/flashinfer-bench--@@TASK_ID@@"
+name = "flashinfer-ai/flashinfer-bench-@@TASK_ID@@"
 version = "0.1.0"
 authors = [{ name = "FlashInfer team" }]
 
@@ -19,6 +19,7 @@ timeout_sec = @@VERIFIER_TIMEOUT@@
 # Recreate the image and transfer the submission, not agent-modified libraries,
 # evaluator configuration, caches, or background processes.
 environment_mode = "separate"
+network_mode = "no-network"
 
 [environment]
 build_timeout_sec = 3600.0

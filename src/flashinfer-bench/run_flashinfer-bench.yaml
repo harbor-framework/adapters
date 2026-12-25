@@ -11,7 +11,7 @@ agents:
 # Native protocol (after agreeing the parity plan and exact model):
 # agents:
 #   - import_path: flashinfer_bench.native_agent:FlashInferNativeAgent
-#     model_name: gpt-5-2025-08-07
+#     model_name: gpt-6.1-sol
 #     kwargs:
 #       language: triton
 #       rounds: 10
@@ -22,6 +22,4 @@ agents:
 environment:
   type: docker
   delete: true
-orchestrator:
-  type: local
-  n_concurrent_trials: 1
+n_concurrent_trials: 1

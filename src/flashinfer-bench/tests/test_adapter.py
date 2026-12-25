@@ -47,9 +47,10 @@ def test_lossless_inputs_stable_names_and_no_baseline_in_image(source, tmp_path)
     task = out / "rmsnorm-h128"
     config = tomllib.loads((task / "task.toml").read_text())
     assert config["version"] == "1.0"
-    assert config["task"]["name"] == "flashinfer-ai/flashinfer-bench--rmsnorm-h128"
+    assert config["task"]["name"] == "flashinfer-ai/flashinfer-bench-rmsnorm-h128"
     assert config["environment"]["gpus"] == 1
     assert config["verifier"]["environment_mode"] == "separate"
+    assert config["verifier"]["network_mode"] == "no-network"
     assert config["artifacts"] == ["/workspace/solution.json"]
     for relative in ("definitions/rms.json", "workloads/rms.jsonl"):
         assert (task / "environment/data" / relative).read_bytes() == source[relative]
@@ -81,7 +82,7 @@ def test_explicit_exclusions(source, tmp_path):
 
 def test_unknown_task_and_existing_output_fail(source, tmp_path):
     out = tmp_path / "out"
-    with pytest.raises(KeyError, match="no-such-task"):
+    with pytest.raises(ValueError, match="Unknown task ID.*no-such-task.*rmsnorm-h128"):
         adapter.FlashInferBenchAdapter(out, task_ids=["no-such-task"]).run()
     assert not out.exists()
     adapter.FlashInferBenchAdapter(out, task_ids=["rmsnorm-h128"]).run()
@@ -89,6 +90,39 @@ def test_unknown_task_and_existing_output_fail(source, tmp_path):
         adapter.FlashInferBenchAdapter(out).run()
     with pytest.raises(ValueError, match="positive"):
         adapter.FlashInferBenchAdapter(out, limit=-1)
+
+
+def test_verifier_timeout_is_capped_for_large_workload_sets(source, tmp_path):
+    row = json.loads(source["workloads/rms.jsonl"])
+    rows = []
+    for idx in range(400):
+        copy = json.loads(json.dumps(row))
+        copy["workload"]["uuid"] = f"w-{idx}"
+        rows.append(json.dumps(copy))
+    source["workloads/rms.jsonl"] = ("\n".join(rows) + "\n").encode()
+    out = tmp_path / "out"
+    adapter.FlashInferBenchAdapter(out).run()
+    config = tomllib.loads((out / "rmsnorm-h128/task.toml").read_text())
+    assert config["verifier"]["timeout_sec"] == adapter.MAX_VERIFIER_TIMEOUT_SEC
+
+
+def test_source_repository_recovers_from_wedged_git_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    cache = tmp_path / ".cache/harbor-flashinfer-bench/trace"
+    (cache / ".git").mkdir(parents=True)
+    calls = []
+
+    def fake_git(repo, *args):
+        calls.append(args)
+        if args == ("remote",):
+            return b"origin\n"
+        return b""
+
+    monkeypatch.setattr(adapter, "_has_commit", lambda repo, rev: False)
+    monkeypatch.setattr(adapter, "git", fake_git)
+    assert adapter.source_repository(None) == cache
+    assert ("remote", "set-url", "origin", adapter.DATASET_URL) in calls
+    assert ("fetch", "--depth", "1", "origin", adapter.DATASET_REVISION) in calls
 
 
 def test_pinned_blob_manifest(source, tmp_path):
