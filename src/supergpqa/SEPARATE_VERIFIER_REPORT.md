@@ -48,8 +48,10 @@ verification without rerunning the agent.
 
 ## Reproduction
 
-Install Harbor 0.27.0 and this adapter's dependencies, then from the adapters
-repository root run:
+To reproduce the original 0.27.0 migration exactly, use adapter revision
+`d37bdd58fcfc49cb7285884c3b760917598053eb` and Harbor 0.27.0. Current source
+adds answer-boundary and network hardening; see [the 0.31.0 validation](REVIEW_FIXES_REPORT.md)
+for that separate validation. From the appropriate adapters repository revision run:
 
 ```bash
 PYTHONPATH=src/supergpqa/src python src/supergpqa/scripts/verify_separate.py \

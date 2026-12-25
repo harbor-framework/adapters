@@ -270,6 +270,10 @@ not be presented as original artifact-collection events.
 
 ## Notes & Caveats
 
+Current hardening is validated with Harbor 0.31.0; see the
+[review-fix validation report](REVIEW_FIXES_REPORT.md) for controls, evidence and
+reproduction commands. Historical 0.25.0 / 0.27.0 results below retain their original scope.
+
 Generated tasks restrict agent-phase network access to `app.ppapi.ai`, the parity
 inference provider. Public benchmark/code hosts are not allowed. The direct agent
 calls inference from the host process; it does not need sandbox internet access.
