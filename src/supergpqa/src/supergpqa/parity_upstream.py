@@ -30,12 +30,12 @@ def upstream_functions(path: Path, names: set[str], namespace: dict) -> dict:
     if {node.name for node in nodes} != names:
         raise ValueError(f"Missing upstream functions in {path}")
     # Execute only named functions from a checksum-verified, revision-pinned checkout.
-    exec(
+    exec(  # noqa: S102
         compile(
             ast.Module(body=list[ast.stmt](nodes), type_ignores=[]), str(path), "exec"
         ),
         namespace,
-    )  # noqa: S102
+    )
     return namespace
 
 

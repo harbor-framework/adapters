@@ -270,6 +270,16 @@ not be presented as original artifact-collection events.
 
 ## Notes & Caveats
 
+Generated tasks restrict agent-phase network access to `app.ppapi.ai`, the parity
+inference provider. Public benchmark/code hosts are not allowed. The direct agent
+calls inference from the host process; it does not need sandbox internet access.
+For another provider, explicitly configure only its inference hosts; do not enable
+public networking for closed-book evaluation. Agent setup can still use the default
+environment network; these restrictions apply while solving the task.
+
+Missing, non-file, and non-UTF-8 submissions receive reward 0. Corrupt gold records
+and scorer/infrastructure errors remain verifier exceptions, without a stale reward.
+
 - The actual provider accepts the alias `gpt-6-luna`; a dated-ID request returned
   HTTP 503. Every formal reply passes a `gpt-6-luna-2026-09-22` response guard.
   Null system fingerprints limit backend-configuration verification.
@@ -355,7 +365,7 @@ implementation, local validation and documentation.
 
 ## Acknowledgement
 
-No paid API inference or parity compute has been used. Add the prescribed
-2077AI acknowledgement if their provisioned keys are used in future parity.
+We thank the Harbor team and 2077AI for providing API access for the parity
+experiments. The billed USD amount is unavailable; `parity_costs` remains `null`.
 
 The shared HF evidence PR #293 remains open but its artifact push is blocked by the shared repository file-count limit. The complete original evidence and separate-verifier validation are now published in [the personal HF mirror](https://huggingface.co/datasets/jialen2/supergpqa-parity-experiments/tree/3b972e12416341af37116fda29edd0bb94181ac3/adapters/supergpqa), pinned to `3b972e12416341af37116fda29edd0bb94181ac3`. The [root checksum manifest](https://huggingface.co/datasets/jialen2/supergpqa-parity-experiments/blob/3b972e12416341af37116fda29edd0bb94181ac3/SHA256SUMS) has SHA-256 `cf02a761951411cbb3bd853d1f9e35382b81e67a28583349c2b9b90f237655ff`. All 55 remote file hashes were verified. GitHub release attachments remain available as a backup.

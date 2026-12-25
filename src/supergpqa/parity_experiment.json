@@ -16,7 +16,8 @@
       "https://github.com/harbor-framework/harbor-datasets/pull/291"
     ],
     "parity_pr": [
-      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/293"
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/293",
+      "https://huggingface.co/datasets/jialen2/supergpqa-parity-experiments/tree/3b972e12416341af37116fda29edd0bb94181ac3/adapters/supergpqa"
     ],
     "metrics": [
       {

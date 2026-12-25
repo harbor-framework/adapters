@@ -54,6 +54,8 @@ def test_generated_task_is_harbor_valid_and_gold_stays_outside_build(tmp_path):
     assert task.config.task.version == "1.0"
     assert task.config.verifier.environment_mode == "separate"
     assert task.config.artifacts == ["/app/answer.txt"]
+    assert task.config.agent.network_mode == "allowlist"
+    assert task.config.agent.allowed_hosts == ["app.ppapi.ai"]
     from harbor.models.task.verifier_mode import resolve_verifier_environment_definition
 
     verifier = resolve_verifier_environment_definition(task.config, task.paths)
@@ -174,6 +176,25 @@ def test_real_solution_and_grader_pass_fail_missing_and_crash(tmp_path):
     assert subprocess.run(command, capture_output=True, check=False).returncode == 1
     assert (
         json.loads((output / "result.json").read_text())["status"] == "missing_answer"
+    )
+    answer.write_bytes(b"\xff")
+    (output / "reward.txt").write_text("1\n")
+    invalid = subprocess.run(command, capture_output=True, check=False)
+    assert invalid.returncode == 1, invalid.stderr
+    assert (output / "reward.txt").read_text().strip() == "0"
+    assert (
+        json.loads((output / "result.json").read_text())["status"]
+        == "invalid_answer_encoding"
+    )
+    answer.unlink()
+    answer.mkdir()
+    (output / "reward.txt").write_text("1\n")
+    invalid = subprocess.run(command, capture_output=True, check=False)
+    assert invalid.returncode == 1, invalid.stderr
+    assert (output / "reward.txt").read_text().strip() == "0"
+    assert (
+        json.loads((output / "result.json").read_text())["status"]
+        == "invalid_answer_type"
     )
     (output / "reward.txt").write_text("1\n")
     (task / "tests/record.json").write_text("invalid json")

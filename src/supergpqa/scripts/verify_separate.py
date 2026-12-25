@@ -107,13 +107,30 @@ async def main() -> None:
         for name in [
             "instruction.md",
             "tests/record.json",
-            "tests/grade.py",
             "tests/scoring.py",
             "tests/upstream_parser.py",
         ]:
             assert (source / "tasks" / ("supergpqa-" + uid) / name).read_bytes() == (
                 tasks / ("supergpqa-" + uid) / name
             ).read_bytes(), (uid, name)
+    # The boundary grader intentionally changes; record both revisions while
+    # retaining byte identity for prompts, gold records, and scoring/parser code.
+    save(
+        output / "grader-migration.json",
+        {
+            "reason": "Invalid UTF-8 and non-file submissions now receive reward 0",
+            "old_sha256": digest(
+                source / "tasks" / ("supergpqa-" + ids[0]) / "tests/grade.py"
+            ),
+            "new_sha256": digest(tasks / ("supergpqa-" + ids[0]) / "tests/grade.py"),
+            "unchanged": [
+                "instruction.md",
+                "tests/record.json",
+                "tests/scoring.py",
+                "tests/upstream_parser.py",
+            ],
+        },
+    )
     uid = ids[0]
     task = tasks / ("supergpqa-" + uid)
     row = records[0]
