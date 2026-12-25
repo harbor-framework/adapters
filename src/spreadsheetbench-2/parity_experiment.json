@@ -1,0 +1,41 @@
+[
+  {
+    "adapter_name": "spreadsheetbench-2",
+    "agent": "claude-code@2.1.322",
+    "model": "claude-sonnet-4-6",
+    "date": "2026-12-01",
+    "adapted_benchmark_size": 321,
+    "parity_benchmark_size": 321,
+    "number_of_runs": 3,
+    "notes": "Scenario 2 paired evaluation (three independent 321-task runs per side on Harbor 0.23.0; 321/321 Oracle re-verified on Harbor 0.28.0 and on regenerated dataset commit 4c4413d with Harbor 0.29.0) executing the official standalone Claude Code 2.1.322 CLI binary (claude -p --no-session-persistence --output-format json --max-turns 24 --effort medium --tools Bash,Read,Write,Edit,Glob,Grep) with Anthropic's immutable pinned first-party snapshot ID claude-sonnet-4-6 (canonicalModel: claude-sonnet-4-6, released 2026-02-17; Anthropic retired -YYYYMMDD suffixes starting with Claude 4.6) and a 1,800-second rollout timeout ([agent] timeout_sec = 1800) on both sides. The 297 numeric tasks use binary cell-comparison accuracy. The 24 visual tasks use the upstream checklist threshold (score > 0.7), the shared portable renderer, and VLM_MODEL=mlx-community/GLM-4.6V-Flash-4bit (revision bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e) on both sides. Scores show mean \u00b1 sample SEM in percent units (original runs: 25.23%, 26.48%, 26.48%; Harbor runs: 26.48%, 25.86%, 28.66%; observed run-score ranges overlap). Mean visual checklist scores across the 24 chart tasks were 79.06% \u00b1 0.56 pp on the original harness and 81.05% \u00b1 1.94 pp on Harbor. Archived Harbor scores match parity-experiments#334 (scored before removing Hidden=True in office.py); rescoring all 9 archived Harbor financial-model-08 submissions with the fixed loader flips one trial (trial2/ssb2-financial-model-08-04, Round 2 83/321 -> 84/321, Harbor mean 27.10% \u00b1 0.78 pp, run ranges still overlapping).",
+    "original_parity_repo": "https://github.com/jweihe/SpreadsheetBench-2/tree/4a5b53d52d1965cfb0e6db784c6c3dc8481d5c69/harbor_parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/167"
+    ],
+    "dataset_pr": [
+      "https://huggingface.co/datasets/harborframework/harbor-datasets/discussions/73"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/334",
+      "https://huggingface.co/datasets/jwhe/spreadsheetbench-2-parity-experiments/tree/3393bd0f973c859362b4d2302ea95a3582f3ed01/adapters/spreadsheetbench-2"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "SpreadsheetBench 2",
+        "metric": "Binary accuracy (%)",
+        "original": "26.064382 \u00b1 0.415369",
+        "original_runs": [
+          25.233644859813083,
+          26.479750778816197,
+          26.479750778816197
+        ],
+        "harbor": "26.998962 \u00b1 0.849985",
+        "harbor_runs": [
+          26.479750778816197,
+          25.85669781931464,
+          28.66043613707165
+        ]
+      }
+    ]
+  }
+]
