@@ -39,6 +39,7 @@ harbor run --yes -d ruckbreasoning/spreadsheetbench-2 \
   --ak version=2.1.322 \
   --ak max_turns=24 \
   --ak reasoning_effort=medium \
+  --ak permission_mode=dontAsk \
   --ak allowed_tools=Bash,Read,Write,Edit,Glob,Grep
 ```
 
@@ -75,7 +76,7 @@ For an oracle run with separately verified visual deliverables, pass `--visual-r
 | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code 2.1.322 | Claude Sonnet 4.6 | Binary accuracy | 3 per side | 321 | 26.06% ± 0.42 pp | 27.00% ± 0.85 pp |
 
-**Scenario 2 parity design (`added_agents = ["None"]`):** Upstream SpreadsheetBench 2 ships SWE-agent scripts (`SWE-agent/config/spreadsheet.yaml`) and has no Harbor-compatible CLI agent, so the original benchmark was forked at [`jweihe/SpreadsheetBench-2@4a5b53d52d1965cfb0e6db784c6c3dc8481d5c69`](https://github.com/jweihe/SpreadsheetBench-2/tree/4a5b53d52d1965cfb0e6db784c6c3dc8481d5c69/harbor_parity) to run standard **`claude-code@2.1.322`** (`claude -p --model claude-sonnet-4-6 --no-session-persistence --output-format json --max-turns 24 --effort medium --permission-mode dontAsk --strict-mcp-config --setting-sources "" --tools Bash,Read,Write,Edit,Glob,Grep --allowedTools Bash Read Write Edit Glob Grep`). No custom benchmark agent is added under `src/spreadsheetbench-2/`. On `harbor==0.23.0` (which predated Harbor `0.28+`'s `ClaudeCodeOptions` for `--max-turns`, `--effort`, `--allowedTools`, and cached standalone binary upload), `harbor_parity/agent.py` (`PairedClaude`) uploaded that exact pinned `claude-code@2.1.322` Linux CLI binary into each container without custom tools or prompt changes; on Harbor `0.28+`, Harbor's built-in `-a claude-code` passes the identical CLI flags natively via `--ak` (and `task.toml` ships `[agent] timeout_sec = 1800` matching the 1,800-second parity timeout).
+**Scenario 2 parity design (`added_agents = ["None"]`):** Upstream SpreadsheetBench 2 ships SWE-agent scripts (`SWE-agent/config/spreadsheet.yaml`) and has no Harbor-compatible CLI agent, so the original benchmark was forked at [`jweihe/SpreadsheetBench-2@4a5b53d52d1965cfb0e6db784c6c3dc8481d5c69`](https://github.com/jweihe/SpreadsheetBench-2/tree/4a5b53d52d1965cfb0e6db784c6c3dc8481d5c69/harbor_parity) to run standard **`claude-code@2.1.322`** (`claude -p --model claude-sonnet-4-6 --no-session-persistence --output-format json --max-turns 24 --effort medium --permission-mode dontAsk --strict-mcp-config --setting-sources "" --tools Bash,Read,Write,Edit,Glob,Grep --allowedTools Bash Read Write Edit Glob Grep`). No custom benchmark agent is added under `src/spreadsheetbench-2/`. On `harbor==0.23.0` (which predated Harbor `0.28+`'s `ClaudeCodeOptions` for `--max-turns`, `--effort`, `--permission-mode`, `--allowedTools`, and cached standalone binary upload), `harbor_parity/agent.py` (`PairedClaude`) uploaded that exact pinned `claude-code@2.1.322` Linux CLI binary into each container without custom tools or prompt changes. On Harbor `0.28+`, Harbor's built-in `-a claude-code` exposes those CLI flags natively via `--ak` (pass `--ak permission_mode=dontAsk` to match the archived runs instead of Harbor `0.28+`'s default `bypassPermissions`; `--strict-mcp-config` and `--setting-sources ""` are CLI isolation flags used only by `PairedClaude`, and `task.toml` ships `[agent] timeout_sec = 1800` matching the 1,800-second parity timeout).
 
 Across three independent 321-task runs per side on Harbor `0.23.0` (medium effort, 24 turns, 1,800-second rollout timeout, with Anthropic's immutable pinned first-party snapshot ID `claude-sonnet-4-6` [`canonicalModel: "claude-sonnet-4-6"`, `provider: "firstParty"`, released `2026-02-17`; Anthropic retired `-YYYYMMDD` suffixes starting with Claude 4.6]), the original harness scored `25.23%` (81/321), `26.48%` (85/321), and `26.48%` (85/321), while Harbor scored `26.48%` (85/321), `25.86%` (83/321), and `28.66%` (92/321). The observed run-score ranges overlap (`[25.23%, 26.48%]` vs `[25.86%, 28.66%]`), and the table reports `mean ± sample SEM`. For the 24 chart tasks, the 3-run mean checklist scores were `79.06% ± 0.56 pp` (`80.11%`, `78.85%`, `78.21%`) on the original harness and `81.05% ± 1.94 pp` (`78.61%`, `79.68%`, `84.88%`) on Harbor, using the same portable renderer and `mlx-community/GLM-4.6V-Flash-4bit` (`bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e`) judge. In Round 1, both sides passed 68 of the same tasks (13 original-only, 17 Harbor-only). [Paired results](parity_experiment.json) · [Pinned original-side parity fork (`4a5b53d`)](https://github.com/jweihe/SpreadsheetBench-2/tree/4a5b53d52d1965cfb0e6db784c6c3dc8481d5c69/harbor_parity)
 
@@ -84,21 +85,24 @@ Across three independent 321-task runs per side on Harbor `0.23.0` (medium effor
 git clone https://github.com/jweihe/SpreadsheetBench-2.git /tmp/ssb2-parity
 git -C /tmp/ssb2-parity checkout 4a5b53d52d1965cfb0e6db784c6c3dc8481d5c69
 
-# Harbor side — Harbor 0.28+ built-in Claude Code 2.1.322 invocation with exact parity flags (1800s timeout in task.toml)
+# Harbor side — Harbor 0.28+ built-in Claude Code 2.1.322 against current allowlisted tasks (4c4413d; 1800s timeout in task.toml)
 uv run spreadsheetbench-2 --output-dir datasets/spreadsheetbench-2
 harbor run --yes -p datasets/spreadsheetbench-2 \
   -a claude-code -m anthropic/claude-sonnet-4-6 \
   --ak version=2.1.322 \
   --ak max_turns=24 \
   --ak reasoning_effort=medium \
+  --ak permission_mode=dontAsk \
   --ak allowed_tools=Bash,Read,Write,Edit,Glob,Grep
 
-# Harbor side — exact Harbor 0.23.0 offline standalone claude-2.1.322 binary uploader used in the archived runs
+# Harbor side — exact Harbor 0.23.0 offline standalone claude-2.1.322 binary uploader used in the archived runs.
+# Targets the archived task snapshot (harbor-datasets#73 commit 5023b79760f4ec78445b981d1c2d86c2839d8543,
+# network_mode="public" on harbor==0.23.0); host.docker.internal is intentionally omitted from allowed_hosts in 4c4413d.
 PYTHONPATH=/tmp/ssb2-parity/harbor_parity \
   PARITY_CLAUDE_BINARY=/path/to/claude-2.1.322-linux \
   PARITY_AGENT_URL=http://host.docker.internal:19765 \
   PARITY_MAX_TURNS=24 PARITY_EFFORT=medium PARITY_MAX_BUDGET_USD=none PARITY_TIMEOUT_SECONDS=1800 \
-  harbor run --yes -p datasets/spreadsheetbench-2 \
+  harbor run --yes -p datasets/spreadsheetbench-2-5023b79 \
     --agent-import-path agent:PairedClaude -m claude-sonnet-4-6
 
 # Original side (3 independent 321-task runs via jweihe/SpreadsheetBench-2@4a5b53d)
@@ -146,7 +150,7 @@ python scripts/replay_charts.py capture --backend excel --grader-dir datasets/vi
 python scripts/replay_charts.py compare linux/report.json excel/report.json
 ```
 
-On three identical images, the upstream CLI and the generated verifier agreed on every checklist item with each of two local judges. With the 4-bit `mlx-community/GLM-4.6V-Flash-4bit` (`bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e`) model, the Task 95 bubble chart earned 27/28, a blank white image earned 0/28, and the Task 96 sunburst earned 28/29. With the 4-bit Qwen3-VL-2B-Instruct model, all three images received full credit, including the blank control. These runs use the original checklist prompt and scoring code. In a separate renderer-only baseline on the 24 **raw, unmodified** upstream Excel `.xlsx` files exported directly through headless Calc without Excel COM or packaged chart solvers (covering 813 checklist items), `GLM-4.6V-Flash-4bit` scored a mean checklist reward of `0.6860` (`15/24` above `0.7`), because 9 Excel-authored reference workbooks rely on Excel-specific rendering features (ChartEx, PivotChart slicer caches, secondary category axes, or multi-chart frame layout) that degrade under raw headless Calc export. With the adapter's **packaged Oracle deliverables** (`chartex.py` + verified chart solvers and PNG previews, matching the standard Linux submission path available to agents), **all `24/24` visualization tasks pass `> 0.7` (`17/24` at `1.0000`, `7/24` at `0.8462–0.9836`, yielding `321/321` total Oracle `reward = 1.0`)** under the same `mlx-community/GLM-4.6V-Flash-4bit` judge on both Harbor `0.23.0` and Harbor `0.28.0`. All published Oracle and parity scores use `VLM_MODEL=mlx-community/GLM-4.6V-Flash-4bit`; cloud `glm-4.6v` and native Windows Excel COM numbers are not reported here and should not be mixed directly with the `GLM-4.6V-Flash-4bit` table without re-scoring both sides under the same judge.
+On three identical images, the upstream CLI and the generated verifier agreed on every checklist item with each of two local judges. With the 4-bit `mlx-community/GLM-4.6V-Flash-4bit` (`bd7b20686e8cbf22ad221a3de8399cdc5a2a7e0e`) model, the Task 95 bubble chart earned 27/28, a blank white image earned 0/28, and the Task 96 sunburst earned 28/29. With the 4-bit Qwen3-VL-2B-Instruct model, all three images received full credit, including the blank control. These runs use the original checklist prompt and scoring code. In a separate renderer-only baseline on the 24 **raw, unmodified** upstream Excel `.xlsx` files exported directly through headless Calc without Excel COM or packaged chart solvers (covering 813 checklist items), `GLM-4.6V-Flash-4bit` scored a mean checklist reward of `0.6860` (`15/24` above `0.7`), because 9 Excel-authored reference workbooks rely on Excel-specific rendering features (ChartEx, PivotChart slicer caches, secondary category axes, or multi-chart frame layout) that degrade under raw headless Calc export. With the adapter's **packaged Oracle deliverables** (`chartex.py` + verified chart solvers and PNG previews, matching the standard Linux submission path available to agents), **all `24/24` visualization tasks pass `> 0.7` (`17/24` at `1.0000`, `7/24` at `0.8462–0.9836`, yielding `321/321` total Oracle `reward = 1.0`, `0` exceptions)** under the same `mlx-community/GLM-4.6V-Flash-4bit` judge across Harbor `0.23.0`, `0.28.0`, and the regenerated `harbor-datasets#73@4c4413d` tasks on Harbor `0.29.0` ([`oracle-4c4413d` results (`100` Debugging, `100` Financial_Model, `97` Template, `24` Visualization)](https://github.com/jweihe/SpreadsheetBench-2/tree/be8e332c37d68cd30d99ffc05aca7ec87efa86c1/harbor_parity/oracle-4c4413d)). All published Oracle and parity scores use `VLM_MODEL=mlx-community/GLM-4.6V-Flash-4bit`; cloud `glm-4.6v` and native Windows Excel COM numbers are not reported here and should not be mixed directly with the `GLM-4.6V-Flash-4bit` table without re-scoring both sides under the same judge.
 
 ## Notes & Caveats
 

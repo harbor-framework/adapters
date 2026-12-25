@@ -9,6 +9,7 @@ agents:
   #     version: "2.1.322"
   #     max_turns: 24
   #     reasoning_effort: "medium"
+  #     permission_mode: "dontAsk"
   #     allowed_tools: "Bash,Read,Write,Edit,Glob,Grep"
   # Alternative standard CLI agent (e.g. Codex):
   # - name: codex
