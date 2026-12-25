@@ -118,7 +118,7 @@ async def main() -> None:
     save(
         output / "grader-migration.json",
         {
-            "reason": "Invalid UTF-8 and non-file submissions now receive reward 0",
+            "reason": "Bounded regular-file reads and atomic result publication; input-format failures score zero",
             "old_sha256": digest(
                 source / "tasks" / ("supergpqa-" + ids[0]) / "tests/grade.py"
             ),

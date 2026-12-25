@@ -270,19 +270,40 @@ not be presented as original artifact-collection events.
 
 ## Notes & Caveats
 
-Current hardening is validated with Harbor 0.31.0; see the
-[review-fix validation report](REVIEW_FIXES_REPORT.md) for controls, evidence and
-reproduction commands. Historical 0.25.0 / 0.27.0 results below retain their original scope.
+Current hardening targets Harbor 0.31.0. The earlier
+[review-fix report](REVIEW_FIXES_REPORT.md) retains its original source revision;
+subsequent input-admission and network-policy changes are documented separately.
 
-Generated tasks restrict agent-phase network access to `app.ppapi.ai`, the parity
-inference provider. Public benchmark/code hosts are not allowed. The direct agent
-calls inference from the host process; it does not need sandbox internet access.
-For another provider, explicitly configure only its inference hosts; do not enable
-public networking for closed-book evaluation. Agent setup can still use the default
-environment network; these restrictions apply while solving the task.
+Generated tasks default to an empty agent-phase allowlist. Model-provider domains
+belong in the run configuration, not the benchmark template. For example, add
+`--allow-agent-host api.openai.com` to a Harbor run, or configure
+`agents[].extra_allowed_hosts`. Repeat the flag for other required inference
+hosts. The direct parity agent performs inference on the host, so its sandbox
+requires no model-provider access. This does not establish standard CLI-agent
+compatibility. Trusted agent setup and Docker builds retain their network access
+for installation; the separate verifier execution explicitly uses `no-network`.
 
-Missing, non-file, and non-UTF-8 submissions receive reward 0. Corrupt gold records
-and scorer/infrastructure errors remain verifier exceptions, without a stale reward.
+Submission admission is adapter-specific: `/app/answer.txt` must be a regular
+UTF-8 file. Missing, non-regular, symbolic-link, invalid-UTF-8, unreadable and
+oversized submissions receive reward 0. The grader opens once without following
+links, checks the opened descriptor, and reads at most the configured limit plus
+one byte. A permission failure while reading the submitted answer is invalid;
+gold-record, scorer and genuine I/O failures remain verifier errors.
+
+The default limit is **1 MiB (1,048,576 bytes)**, configurable only through the
+trusted grader's `--max-answer-bytes` option. This is an added resource-admission
+policy, not an upstream SuperGPQA scoring rule. The 300 preserved Harbor replies
+have a maximum of 1,222 UTF-8 bytes, so the default provides more than 850 times
+that observed size; it does not imply a universal token-to-byte bound. Oversized
+answers are rejected, never truncated before scoring. The limit and the
+regular-file requirement need to be considered when comparing other harnesses.
+This bounds grader input after artifact transfer; it does not impose a transport
+or upload-size limit on Harbor artifact collection.
+
+Both old result and reward files are cleared before grading. Each output is
+written to a temporary file and atomically replaced; reward is published last as
+the completion marker. This is not a two-file transaction. A failure before the
+reward is published remains an incomplete verifier invocation.
 
 - The actual provider accepts the alias `gpt-6-luna`; a dated-ID request returned
   HTTP 503. Every formal reply passes a `gpt-6-luna-2026-09-22` response guard.

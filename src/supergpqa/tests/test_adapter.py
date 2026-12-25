@@ -55,7 +55,8 @@ def test_generated_task_is_harbor_valid_and_gold_stays_outside_build(tmp_path):
     assert task.config.verifier.environment_mode == "separate"
     assert task.config.artifacts == ["/app/answer.txt"]
     assert task.config.agent.network_mode == "allowlist"
-    assert task.config.agent.allowed_hosts == ["app.ppapi.ai"]
+    assert task.config.agent.allowed_hosts == []
+    assert task.config.verifier.network_mode == "no-network"
     from harbor.models.task.verifier_mode import resolve_verifier_environment_definition
 
     verifier = resolve_verifier_environment_definition(task.config, task.paths)
@@ -200,6 +201,7 @@ def test_real_solution_and_grader_pass_fail_missing_and_crash(tmp_path):
     (task / "tests/record.json").write_text("invalid json")
     assert subprocess.run(command, capture_output=True, check=False).returncode != 0
     assert not (output / "reward.txt").exists()
+    assert not (output / "result.json").exists()
 
 
 def test_vendor_matches_pinned_upstream_when_available():

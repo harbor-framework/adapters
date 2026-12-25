@@ -18,5 +18,6 @@ agents:
   - name: oracle
   # - name: claude-code
   #   model_name: anthropic/claude-haiku-4-5
+  #   extra_allowed_hosts: [api.anthropic.com]
 datasets:
   - path: datasets/supergpqa
