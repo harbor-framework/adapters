@@ -192,6 +192,19 @@ done
 
 ## Notes & Caveats
 
+### Upstream grading limitations
+
+Task 050 requires exact restart reasons that the instructions and starter
+files do not fully specify. A correct restart decision can lose credit if
+the reason is worded differently.
+
+Tasks 238, 244, 247 and 249 allow arbitrary field names in `verification.json`,
+but the grader recognizes only certain keys for the list of attempts. The
+repeat check can reject two successful attempts under an unrecognized key
+or accept two failed attempts when the record says the state was unchanged.
+
+The adapter preserves the upstream grading rules for comparability.
+
 ### Excluded tasks
 
 | General tasks | Reason |
