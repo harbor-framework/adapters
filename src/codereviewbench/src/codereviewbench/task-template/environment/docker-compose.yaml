@@ -1,0 +1,5 @@
+services:
+  main:
+    # Let Harbor attach its phase-aware egress controller.
+    security_opt:
+      - no-new-privileges:true
