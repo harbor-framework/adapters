@@ -138,10 +138,10 @@ def test_generated_records_validate_upstream(upstream):
         ("baseline-partial-failure", 2.0, None),
         ("baseline-all-failure", None, "No finite comparable"),
         ("missing", None, "Incomplete"),
-        ("no-submission", None, "solution.json"),
-        ("malformed", None, "Invalid JSON"),
-        ("impersonation", None, "must not impersonate"),
-        ("wrong-definition", None, "must target definition 'rmsnorm_h128'"),
+        ("no-submission", 0.0, None),
+        ("malformed", 0.0, None),
+        ("impersonation", 0.0, None),
+        ("wrong-definition", 0.0, None),
         ("benchmark-crash", None, "benchmark crashed"),
     ],
 )
@@ -267,11 +267,16 @@ def test_verifier_main_with_real_scorer_and_scripted_traces(
     else:
         evaluate.main()
         assert float((logs / "reward.txt").read_text()) == expected
-        score = json.loads((logs / "score.json").read_text())
-        assert score["workloads"] == len(manifest["workload_uuids"]) - (
-            mode == "baseline-partial-failure"
-        )
+        if mode in {"no-submission", "malformed", "impersonation", "wrong-definition"}:
+            assert (logs / "submission_error.json").is_file()
+            assert not (logs / "score.json").exists()
+            assert not calls
+        else:
+            score = json.loads((logs / "score.json").read_text())
+            assert score["workloads"] == len(manifest["workload_uuids"]) - (
+                mode == "baseline-partial-failure"
+            )
     assert not (logs / "reward.json").exists()
     if calls:
-        assert calls[0].closed
+        assert all(c.closed for c in calls)
         assert (logs / "traces.jsonl").exists() == (mode != "benchmark-crash")

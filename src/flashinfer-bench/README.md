@@ -51,9 +51,9 @@ converted to a binary reward.
 | --- | --- |
 | Candidate passes all workloads and the baseline has passing workloads | Mean latency ratio over the passing-baseline workloads |
 | Any evaluated candidate trace fails and comparable workloads exist | Entire definition scores **0**, including a failure outside the passing-baseline subset |
+| Missing, unreadable, or malformed `/workspace/solution.json`, wrong definition, or baseline impersonation | Definition scores **0.0** (`submission_error.json` logged) so hard tasks cannot drop out of the denominator |
 | Baseline fails on some workloads | Those workloads leave the scoring denominator; the definition can still receive a score |
-| No comparable workloads, or no loadable candidate | No score; the adapter publishes no reward |
-| Missing traces, incomplete evaluation or invalid performance data | Execution fails without publishing a reward |
+| No comparable baseline workloads, missing traces, incomplete evaluation, or GPU/infra crash | Execution fails without publishing a reward |
 
 The verifier requires complete baseline/candidate evaluations before scoring,
 so a worker failure cannot silently reduce the workload set. Upstream then
@@ -73,14 +73,21 @@ The execution path has four stages:
 1. **Generate tasks.** Read the pinned dataset's Git objects, select eligible
    definitions, and copy their records into tasks. Stable names and `scope.json`
    record the selection; local checkout edits do not affect extraction.
-2. **Prepare the environment.** Install pinned upstream source and download public
-   tensor inputs, checking sizes and SHA-256 digests against Git LFS pointers.
+2. **Prepare the environment.** Install pinned upstream source, offline baseline
+   dependencies (`flashinfer-cubin==0.6.4`, `torchao==0.13.0`, and pinned
+   `DeepGEMM`), and download public tensor inputs once into
+   `/opt/flashinfer-tensors`, checking sizes and SHA-256 digests before symlinking
+   into `/workspace/data`.
 3. **Produce a submission.** Write a Solution JSON with sources and `BuildSpec`
-   to `/workspace/solution.json`. CLI agents receive `instruction.md`; the native
-   agent invokes upstream `KernelGenerator` directly.
-4. **Evaluate from fresh state.** Harbor 0.25.0 transfers the submission to a
-   separate verifier. It loads pristine workloads and baseline with empty traces,
-   evaluates both solutions on the same GPU, and writes the upstream score and traces.
+   to `/workspace/solution.json`. CLI agents receive `instruction.md` (with a
+   `Solution` JSON example and `BuildSpec` notes); the native agent invokes
+   upstream `KernelGenerator` directly without injecting `instruction.md`.
+4. **Evaluate from fresh state.** Harbor 0.27.0 transfers only
+   `/workspace/solution.json` into a separate offline verifier
+   (`environment_mode = "separate"`, `network_mode = "no-network"`). It loads
+   pristine workloads and baseline with empty traces, runs baseline and candidate
+   in separate closed `Benchmark` passes on the same GPU so candidate code cannot
+   pollute baseline state, and writes the upstream score and traces.
 
 ### Native generation protocol
 
@@ -97,9 +104,15 @@ feedback and candidate selection:
   failure does not trigger another model attempt.
 - Default to Triton and high reasoning effort, with FFI and beam search disabled.
   An optional seed controls Python's workload choice; it does not seed the model API.
+- `runtime/generate.py` subclasses `KernelGenerator` symmetrically for both parity
+  sides to fix three pinned-commit bugs: setting `destination_passing_style=False`
+  for upstream's value-returning prompts, setting `binding="torch"` for non-FFI
+  CUDA extensions, and forwarding `reasoning_effort` for newer OpenAI reasoning
+  models (including `gpt-6*` and `o4*`, not only `gpt-5` / `o3`).
 
 The native model receives upstream prompts, without `instruction.md` being
-inserted. CLI agents have a different interaction protocol. Native feedback uses
+inserted (`instruction.md` is strictly a CLI-agent packaging instruction). CLI
+agents have a different interaction protocol. Native feedback uses
 `BenchmarkConfig()` and its selected workload; final grading uses
 `BenchmarkConfig.default()` and all released workloads, retaining upstream's
 bundled YAML and operation-specific settings. Feedback speedup is therefore a
@@ -128,7 +141,7 @@ search signal; the final reward comes from comparison with the released baseline
         └── runtime/
 ```
 
-- Task names are `flashinfer-ai/flashinfer-bench--<sanitized-definition>`.
+- Task names are `flashinfer-ai/flashinfer-bench-<sanitized-definition>`.
 - The manifest records source revisions, target GPU, tensor digests/sizes and
   expected workload UUIDs.
 - `environment/` supplies agent-visible inputs; `tests/` supplies final verification
@@ -149,8 +162,11 @@ uv run harbor run -c run_flashinfer-bench.yaml
 - The reference config defaults to the oracle and one concurrent trial to avoid
   competing GPU timings. Omit `--task-ids` to generate the complete eligible scope.
 - The oracle copies baseline code/build settings, changing only name/author.
-  Expect speedup near 1× with timing noise; check every trace's correctness rather
-  than requiring reward exactly 1.00.
+  Because the reward is a live timing ratio (`baseline_latency / oracle_latency`),
+  expect speedup near **1.0×** (roughly `0.95–1.05×` with GPU timing noise; the
+  B200 `rmsnorm_h128` run scored `0.995×`) rather than an exact `1.00`. Exact
+  oracle pass criteria (e.g., all traces `PASSED` plus a timing tolerance band)
+  remain open for maintainer confirmation.
 - Native model execution uses the commented agent stanza in
   [run_flashinfer-bench.yaml](run_flashinfer-bench.yaml). Set the exact model ID,
   `LLM_API_KEY` and optional `BASE_URL`. The example model is not an approved parity choice.
@@ -164,11 +180,12 @@ The verifier retains the evidence needed to interpret each reward:
 | `traces.jsonl` | Per-workload baseline/candidate outcomes and measured performance |
 | `eval_config.json` | Resolved upstream final-evaluation settings |
 | `score.json` | Upstream `SpeedupMetrics`, including workload count and success/win rates |
-| `reward.txt` | Unmodified `avg_speedup` consumed by Harbor |
+| `submission_error.json` | Written with `reward.txt = 0.0` when `/workspace/solution.json` is missing or invalid |
+| `reward.txt` | Unmodified `avg_speedup` (or `0.0` on invalid/missing submission) consumed by Harbor |
 
-Native generation output goes to `/logs/agent/native.log`. Missing/malformed
-submissions fail with the original file/model error; execution failures do not
-create a replacement zero reward.
+Native generation output goes to `/logs/agent/native.log`. Missing or malformed
+submissions score `0.0` (with details in `submission_error.json`); real GPU or
+infrastructure failures exit non-zero without publishing a replacement reward.
 
 ## Usage: Create Task Directories
 
@@ -201,52 +218,24 @@ uv run flashinfer-bench --output-dir /tmp/flashinfer-rms --task-ids rmsnorm-h128
 
 ## Comparison with Original Benchmark (Parity)
 
-**Pending team approval; no agent parity runs completed.** The proposed comparison
-runs upstream `KernelGenerator` outside Harbor versus `FlashInferNativeAgent`
-invoking the same pinned generator/evaluator through Harbor. Both use `gpt-6.1-sol`.
-It does not compare with a historical leaderboard score.
+Parity is pending. Planned setup, to be confirmed with the Harbor team before any runs (does not compare against a historical leaderboard score):
 
-| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
-|-------|-------|--------|------|--------------|-----------------------|---------------------|
-| KernelGenerator / FlashInferNativeAgent | gpt-6.1-sol | Average speedup | 3 per side (planned) | 10 definitions (~10.5% of 95) | Not run | Not run |
+| | |
+|---|---|
+| Agent / model | Upstream `KernelGenerator` vs. `FlashInferNativeAgent` + `gpt-6.1-sol`, identical settings on both sides |
+| Original side | Same pinned image and original input records outside Harbor (`generate.py` invoking upstream `KernelGenerator`, then `evaluate.py` in a fresh container with only `/workspace/solution.json` transferred and `tests/` mounted at `/tests`) |
+| Harbor side | This adapter via `run_flashinfer-bench.yaml` (`FlashInferNativeAgent` wrapping the same pinned `KernelGenerator` and separate verifier container) |
+| Hardware / controls | One NVIDIA B200 on each side; identical built image, matched GPU clocks, no concurrent GPU timing jobs, same timing backend, prompts, workloads, timeouts, and API settings. Retains Triton, 10 rounds, 2 generation attempts, and `high` reasoning effort |
+| Tasks | 10 definitions (~10.5% of 95), one per operation family, retaining all 380 released workloads (frozen at approval; listed below). Full 95-definition oracle verification remains separate |
+| Oracle gate | Per [PR #77's reviewer guidance](https://github.com/harbor-framework/adapters/pull/77#issuecomment-7036498165), run `rmsnorm-h128` through Harbor (latest stable, `0.27.0` at review) with the reference solution and a known-wrong submission (valid shapes/dtypes, invalid values -> reward `0.00`), confirming separate-verifier grading and recording Harbor version + image digest. Checks the Harbor handoff; does not resolve upstream's in-process checker/timer exposure |
+| Runs | After oracle gate, sanity-check 5–10 definitions on both sides, run 1 full 10-definition pass per side and report costs/scores/failures for review, then complete the remaining 2 runs per side (3 runs/side total, Python seeds `0`, `1`, `2`) |
+| Metric | Unweighted scorable-definition mean speedup on each side (evaluated candidate failures = `0`; infrastructure failures unscored and disclosed with attempted/scored/failed counts). Report raw run arrays, mean ± sample SEM, and range overlap (each side's max >= the other's min). Conclusions apply to the selected cohort |
+| Evidence | Retain pinned configs, source/image digests, model IDs, selected workloads, submissions, agent logs, grading traces, and failed attempts; publish artifact location with results. If only the grading environment changes, regrade saved submissions as a separate revision rather than rerunning generation. `parity_experiment.json` and parity costs stay unrecorded until results exist |
+| Est. cost | TBD — 60 agent runs (10 definitions x 3 runs/side, up to 10 rounds x 2 attempts each) + B200 GPU time; actual cost reported after the first full run per side before runs 2–3 |
 
-- **Protocol:** retain Triton, ten rounds, two attempts and high reasoning effort.
-  Match exact model ID, API settings, prompts, workloads, timeouts, image/package
-  inventory and timing backend. Use an identical built image and one NVIDIA B200
-  on each side, with matched GPU clocks and no concurrent GPU timing jobs.
-- **Cohort and repeats:** 10 definitions, one from each operation family, retaining
-  every released workload in the proposed cohort below (380 workloads). Freeze
-  these IDs and counts at approval; use the same cohort for three matched runs
-  per side with Python seeds `0`, `1`, `2`. Full oracle verification across all
-  95 definitions remains separate from this agent-parity subset.
-- **Oracle gate:** following [PR #77’s reviewer guidance](https://github.com/harbor-framework/adapters/pull/77#issuecomment-7036498165),
-  first run `rmsnorm-h128` through Harbor with the reference solution, then a
-  known-wrong submission that returns invalid numerical results with valid
-  shapes and dtypes. Expect reference correctness and rejection of the wrong
-  candidate with reward **0.00**. Confirm grading occurs in the configured
-  separate verifier; publish both rewards, correctness traces and infrastructure
-  errors. An infrastructure failure produces no measured reward.
-  Use the latest stable Harbor at execution (0.27.0 at this review), recording
-  its exact version and image digest. This checks the Harbor handoff; it does
-  not resolve upstream’s in-process checker/timer vulnerability.
-- **Execution order:** agent parity awaits team approval of this plan, hardware
-  and budget. After the oracle gate, sanity-check 5–10 definitions on both sides,
-  complete one full 10-definition run on each side, then report costs, scores
-  and failure counts
-  for team review before the remaining two runs. Generation and grading use
-  separate fresh containers; only the submitted Solution JSON enters final evaluation.
-- **Analysis:** compute the same unweighted scorable-definition mean on each side.
-  Keep evaluated candidate failures as zeros and disclose unscored attempts with
-  reasons, with attempted, scored and failed counts. Report raw run arrays,
-  mean ± sample SEM and the guide's range-overlap criterion: each side's maximum
-  must be at least the other's minimum. Conclusions apply to the selected cohort.
-- **Evidence:** retain configurations, source/image identifiers, model IDs,
-  selected workloads, original submissions, agent logs, grading results and
-  attempt records, including failed attempts. Publish the artifact location
-  with results. If only the grading environment changes, preserve the original
-  results and regrade saved submissions where sufficient, recording a separate
-  experiment revision rather than rerunning generation by default.
-  `parity_experiment.json` and parity costs remain unrecorded until results exist.
+| Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
+|-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|
+| KernelGenerator / FlashInferNativeAgent | `gpt-6.1-sol` | Average speedup | 3 per side (planned) | 10 definitions (~10.5% of 95; 380 workloads) | TBD | TBD |
 
 <details>
 <summary>Proposed cohort: one definition per operation family</summary>
@@ -389,8 +378,11 @@ uv run --extra harbor --with torch==2.8.0 --with safetensors==0.6.2 \
   inventory for comparable measurements. Upstream is installed from source so
   its bundled `eval_config.yaml` remains available.
 - **GPU and storage:** runtime requires one GPU matching the requested target.
-  Public tensors can consume about 6 GB per task before cache/copy duplication;
-  full-bank resource limits and costs have not been measured.
+  Public tensors are downloaded once into `/opt/flashinfer-tensors` (with retry,
+  optional `HF_TOKEN`, and atomic SHA-256 verification) and symlinked into
+  `/workspace/data` and `/tests/data`, avoiding 3× copy duplication (up to ~6 GB
+  for the largest single task). Full-bank resource limits and costs have not been
+  measured.
 
 <details>
 <summary>Why the experimental grading-isolation boundary was rejected</summary>
@@ -552,11 +544,12 @@ uv run --extra harbor --with torch==2.8.0 --with safetensors==0.6.2 \
 ## Installation / Prerequisites
 
 - **Host:** Python 3.12+, `uv` and Git. Each adapter is an independent uv project;
-  `uv sync --extra harbor` installs the tested Harbor 0.25.0 dependency.
+  `uv sync --extra harbor` installs the tested Harbor 0.27.0 dependency.
 - **Execution:** Linux amd64 Docker with NVIDIA Container Toolkit and one
   matching CUDA GPU; the reference configuration targets B200.
-- **Network:** public Git/source and tensor downloads; model API access for native
-  generation. Oracle execution and final verification require no LLM key.
+- **Network:** public Git/source and tensor downloads during build (set `HF_TOKEN`
+  if rate-limited); model API access for native generation. Final verification
+  runs offline (`network_mode = "no-network"`) with no LLM key.
 
 ## Troubleshooting
 

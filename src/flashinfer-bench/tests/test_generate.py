@@ -1,5 +1,6 @@
-"""CPU tests for transport/retry boundaries; no model or GPU execution."""
+"""CPU tests for transport/retry boundaries and upstream KernelGenerator patches."""
 
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -106,3 +107,91 @@ def test_failed_preflight_cannot_leave_stale_submission(driver, monkeypatch):
     with pytest.raises(RuntimeError, match="no CUDA"):
         generate.main()
     assert not output.exists() and not calls
+
+
+@pytest.mark.parametrize(
+    "model,effort,expected",
+    [
+        ("gpt-6.1-sol", "high", True),
+        ("openai/gpt-6.1-sol", "high", True),
+        ("gpt-5-2025-08-07", "medium", True),
+        ("o3-mini", "low", True),
+        ("o4-mini", "high", True),
+        ("gpt-6.1-sol", "none", False),
+        ("gpt-4o", "high", False),
+    ],
+)
+def test_uses_responses_reasoning(model, effort, expected):
+    assert generate.uses_responses_reasoning(model, effort) is expected
+
+
+def test_patched_generator_fixes_dps_cuda_binding_and_reasoning_effort():
+    responses_calls = []
+    chat_calls = []
+
+    class FakeBaseGenerator:
+        def __init__(self, **kwargs):
+            self.model_name = kwargs["model_name"]
+            self.language = kwargs["language"]
+            self.reasoning_effort = kwargs["reasoning_effort"]
+            self.use_ffi = kwargs["use_ffi"]
+
+            async def responses_create(**kw):
+                responses_calls.append(kw)
+                return NS(output_text="def run(x): return x")
+
+            async def chat_create(**kw):
+                chat_calls.append(kw)
+                return NS(choices=[NS(message=NS(content="def run(x): return x"))])
+
+            self.client = NS(
+                responses=NS(create=responses_create),
+                chat=NS(completions=NS(create=chat_create)),
+            )
+
+        def _clean_generated_code(self, text):
+            return text.strip()
+
+        async def _generate_code_from_prompt(self, prompt):
+            resp = await self.client.chat.completions.create(
+                model=self.model_name, messages=[{"role": "user", "content": prompt}]
+            )
+            return {
+                "raw": resp.choices[0].message.content,
+                "cleaned": resp.choices[0].message.content,
+            }
+
+        def _create_solution_from_code(
+            self, code, definition, round_num, candidate_idx=0
+        ):
+            return NS(spec=NS(destination_passing_style=True, binding=None))
+
+    triton_gen = generate.make_generator(
+        FakeBaseGenerator,
+        model_name="gpt-6.1-sol",
+        language="triton",
+        reasoning_effort="high",
+        use_ffi=False,
+    )
+    out = asyncio.run(triton_gen._generate_code_from_prompt("prompt"))
+    assert out["cleaned"] == "def run(x): return x"
+    assert responses_calls == [
+        {"model": "gpt-6.1-sol", "input": "prompt", "reasoning": {"effort": "high"}}
+    ]
+    assert not chat_calls
+    triton_sol = triton_gen._create_solution_from_code("code", None, 1)
+    assert triton_sol.spec.destination_passing_style is False
+    assert triton_sol.spec.binding is None
+
+    cuda_gen = generate.make_generator(
+        FakeBaseGenerator,
+        model_name="gpt-4o",
+        language="cuda",
+        reasoning_effort="high",
+        use_ffi=False,
+    )
+    asyncio.run(cuda_gen._generate_code_from_prompt("prompt"))
+    assert len(chat_calls) == 1
+    cuda_sol = cuda_gen._create_solution_from_code("code", None, 1)
+    assert cuda_sol.spec.destination_passing_style is False
+    assert cuda_sol.spec.binding == "torch"

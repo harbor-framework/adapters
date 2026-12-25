@@ -11,22 +11,49 @@ from pathlib import Path
 
 UPSTREAM_REVISION = "15618a67e8d7b7f49ca61b5ba3b9f26a876d0bee"
 DATASET_REVISION = "da915083d4c7c5e61aa3005e3d17ae488e0fc71c"
+DEEP_GEMM_REVISION = "09e7d8e7edfb12b84042526bff814844b2c1dbbf"
 DATASET_URL = "https://huggingface.co/datasets/flashinfer-ai/flashinfer-trace"
 TEMPLATE = Path(__file__).parent / "task-template"
+MAX_VERIFIER_TIMEOUT_SEC = 14400
 
 
 def git(repo: Path, *args: str) -> bytes:
     return subprocess.check_output(["git", "-C", str(repo), *args])
 
 
+def _has_commit(repo: Path, rev: str) -> bool:
+    if not (repo / ".git").exists():
+        return False
+    res = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            f"{rev}^{{commit}}",
+        ],
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return res.returncode == 0
+
+
 def source_repository(path: Path | None) -> Path:
     if path is not None:
         return path.resolve()
     repo = Path.home() / ".cache/harbor-flashinfer-bench/trace"
-    if not (repo / ".git").exists():
+    if not _has_commit(repo, DATASET_REVISION):
         repo.mkdir(parents=True, exist_ok=True)
-        git(repo, "init", "--quiet")
-        git(repo, "remote", "add", "origin", DATASET_URL)
+        if not (repo / ".git").exists():
+            git(repo, "init", "--quiet")
+        remotes = git(repo, "remote").decode().splitlines()
+        if "origin" not in remotes:
+            git(repo, "remote", "add", "origin", DATASET_URL)
+        else:
+            git(repo, "remote", "set-url", "origin", DATASET_URL)
         git(repo, "fetch", "--depth", "1", "origin", DATASET_REVISION)
     return repo
 
@@ -94,11 +121,23 @@ class FlashInferBenchAdapter:
         eligible, excluded = self.inventory()
         ids = {task_id(name): name for name in eligible}
         ids.update({name: name for name in eligible})
-        selected = (
-            sorted({ids[name] for name in self.task_ids})
-            if self.task_ids
-            else list(eligible)
-        )
+        if self.task_ids:
+            unknown = sorted({name for name in self.task_ids if name not in ids})
+            if unknown:
+                valid_sample = sorted(task_id(name) for name in eligible)
+                preview = ", ".join(valid_sample[:5])
+                suffix = (
+                    f", ... ({len(valid_sample)} total)"
+                    if len(valid_sample) > 5
+                    else ""
+                )
+                raise ValueError(
+                    f"Unknown task ID(s): {', '.join(unknown)}. "
+                    f"Valid IDs include: {preview}{suffix}"
+                )
+            selected = sorted({ids[name] for name in self.task_ids})
+        else:
+            selected = list(eligible)
         selected = selected[: self.limit]
         selected_ids = {task_id(name) for name in selected}
         existing_ids = {p.parent.name for p in self.output_dir.glob("*/task.toml")}
@@ -172,7 +211,10 @@ class FlashInferBenchAdapter:
             "DEFINITION": name,
             "TARGET_GPU": self.target_gpu,
             "UPSTREAM_REVISION": UPSTREAM_REVISION,
-            "VERIFIER_TIMEOUT": str(max(1800, len(uuids) * 2 * 300 + 600)),
+            "DEEP_GEMM_REVISION": DEEP_GEMM_REVISION,
+            "VERIFIER_TIMEOUT": str(
+                min(MAX_VERIFIER_TIMEOUT_SEC, max(1800, len(uuids) * 60 + 600))
+            ),
         }
         for path in (
             task / "task.toml",

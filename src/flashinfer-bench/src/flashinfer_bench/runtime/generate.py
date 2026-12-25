@@ -1,4 +1,4 @@
-"""Invoke the pinned example unchanged; also usable on the original benchmark side."""
+"""Invoke the pinned example with symmetric upstream bugfixes; usable on both parity sides."""
 
 import argparse
 import json
@@ -6,6 +6,64 @@ import os
 import random
 import sys
 from pathlib import Path
+
+from assets import DEFAULT_CACHE
+
+REASONING_MODEL_PREFIXES = ("gpt-5", "gpt-6", "o1", "o3", "o4")
+
+
+def uses_responses_reasoning(model_name: str, reasoning_effort: str | None) -> bool:
+    """Match OpenAI reasoning models (with or without provider prefix) when effort is set."""
+    if not reasoning_effort or reasoning_effort.lower() == "none":
+        return False
+    bare = model_name.rsplit("/", 1)[-1].lower()
+    return bare.startswith(REASONING_MODEL_PREFIXES)
+
+
+def make_generator(base_cls, **kwargs):
+    """Subclass upstream KernelGenerator symmetrically to fix three pinned-commit bugs:
+
+    1. BuildSpec.destination_passing_style defaults to True even though upstream's
+       value-returning prompts (TRITON_PROMPT and non-FFI CUDA_PROMPT) emit `return ...`.
+    2. Non-FFI CUDA prompts emit PyTorch C++ extensions, but binding=None lets
+       BuilderRegistry select TVMFFIBuilder first and reject every candidate.
+    3. Upstream hardcodes model_name.startswith(('gpt-5', 'o3')) for reasoning_effort,
+       silently dropping reasoning_effort on newer models like gpt-6.1-sol.
+    """
+
+    class PatchedKernelGenerator(base_cls):
+        async def _generate_code_from_prompt(self, prompt: str):
+            if uses_responses_reasoning(self.model_name, self.reasoning_effort):
+                response = await self.client.responses.create(
+                    model=self.model_name,
+                    input=prompt,
+                    reasoning={"effort": self.reasoning_effort},
+                )
+                generated_code = response.output_text.strip()
+                return {
+                    "raw": generated_code,
+                    "cleaned": self._clean_generated_code(generated_code),
+                }
+            return await super()._generate_code_from_prompt(prompt)
+
+        def _create_solution_from_code(
+            self, code, definition, round_num: int, candidate_idx: int = 0
+        ):
+            solution = super()._create_solution_from_code(
+                code, definition, round_num, candidate_idx
+            )
+            if not self.use_ffi:
+                solution.spec.destination_passing_style = False
+                if self.language.lower() == "cuda":
+                    try:
+                        from flashinfer_bench import SupportedBindings
+
+                        solution.spec.binding = SupportedBindings.TORCH
+                    except ImportError:
+                        solution.spec.binding = "torch"
+            return solution
+
+    return PatchedKernelGenerator(**kwargs)
 
 
 def main():
@@ -32,11 +90,12 @@ def main():
 
     manifest = json.loads(args.manifest.read_text())
     check_gpu(manifest["target_gpu"])
-    prepare(args.data, manifest, Path("/tmp/flashinfer-tensors"))
+    prepare(args.data, manifest, DEFAULT_CACHE)
     traces = TraceSet.from_path(str(args.data))
     if args.seed is not None:
         random.seed(args.seed)
-    generator = KernelGenerator(
+    generator = make_generator(
+        KernelGenerator,
         model_name=args.model,
         language=args.language,
         target_gpu=manifest["target_gpu"],
