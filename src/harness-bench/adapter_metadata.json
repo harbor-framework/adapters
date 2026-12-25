@@ -1,0 +1,62 @@
+[
+  {
+    "adapter_name": "harness-bench",
+    "adapter_builders": [
+      "harvoy (harvoy@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "general",
+        "size": 274,
+        "harness": "agent",
+        "supported_agents": [
+          "openclaw@2026.5.26",
+          "claude-code@2.1.220",
+          "codex@0.145.0",
+          "hermes@v2026.7.20",
+          "nanobot@0.3.0",
+          "goose@1.44.0",
+          "opencode@1.18.8"
+        ],
+        "adaptable": true,
+        "notes": "Release set standard274 at commit 4b68fac5826615b235aa4499af545d94d9d8fb8d. The hidden tests score the final workspace. 79 tasks declare an optional semantic judge."
+      },
+      {
+        "split": "multimodal",
+        "size": 26,
+        "harness": "agent",
+        "supported_agents": [
+          "openclaw@2026.5.26",
+          "claude-code@2.1.220",
+          "codex@0.145.0",
+          "hermes@v2026.7.20",
+          "nanobot@0.3.0",
+          "goose@1.44.0",
+          "opencode@1.18.8"
+        ],
+        "adaptable": true,
+        "notes": "Suite multimodal26 at the same commit. The tests drive the built page in Chromium."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 290,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0.0,
+        "registry_benchmark_size": 290,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": null,
+        "notes": "Planned registry scope covers 264 general and 26 multimodal tasks. Four tasks require the host Docker socket and six have redistribution restrictions. Registration and parity are pending."
+      }
+    ]
+  }
+]

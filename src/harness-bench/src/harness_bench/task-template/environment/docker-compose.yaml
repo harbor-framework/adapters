@@ -1,0 +1,38 @@
+# The controller plays the part of the upstream runner process: it runs the
+# task's trusted hooks next to the agent and shares only the two task mounts.
+services:
+  main:
+    depends_on:
+      controller:
+        condition: service_healthy
+    volumes:
+      - type: volume
+        source: workspace
+        target: /workspace
+        volume:
+          nocopy: true
+      - type: volume
+        source: runtime
+        target: /runtime
+        volume:
+          nocopy: true
+  controller:
+    build:
+      context: ./controller
+    networks:
+      - default
+    volumes:
+      - type: volume
+        source: workspace
+        target: /workspace
+        volume:
+          nocopy: true
+      - type: volume
+        source: runtime
+        target: /runtime
+        volume:
+          nocopy: true
+
+volumes:
+  workspace:
+  runtime:
