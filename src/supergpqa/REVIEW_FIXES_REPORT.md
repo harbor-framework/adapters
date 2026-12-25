@@ -1,5 +1,8 @@
 # SuperGPQA review-fix validation — 2026-12-25
 
+This historical report covers `8937f25`; subsequent changes and validation are
+recorded in [FOLLOWUP_REPORT.md](FOLLOWUP_REPORT.md).
+
 ## Scope and changes
 
 Validation targets adapter source [`8937f251e16300083ecfcab65a9c88011e244f00`](https://github.com/jialen2/adapters/tree/8937f251e16300083ecfcab65a9c88011e244f00/src/supergpqa), using **Harbor 0.31.0**, the latest stable release checked on 2026-12-25 ([runtime source](https://github.com/harbor-framework/harbor/tree/15914b6bf3ada75f581c65bcf7c0715e786c13d7)). This is offline validation and saved-response regrading, with **zero model calls**. The original parity cohort and historical Oracle evidence are preserved.

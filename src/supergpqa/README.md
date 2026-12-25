@@ -272,7 +272,8 @@ not be presented as original artifact-collection events.
 
 Current hardening targets Harbor 0.31.0. The earlier
 [review-fix report](REVIEW_FIXES_REPORT.md) retains its original source revision;
-subsequent input-admission and network-policy changes are documented separately.
+subsequent input-admission and network-policy changes are documented in the
+[follow-up hardening report](FOLLOWUP_REPORT.md).
 
 Generated tasks default to an empty agent-phase allowlist. Model-provider domains
 belong in the run configuration, not the benchmark template. For example, add
