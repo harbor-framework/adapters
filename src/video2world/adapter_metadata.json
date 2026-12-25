@@ -34,7 +34,7 @@
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": "$0",
+        "parity_costs": "TBD",
         "notes": "Full upstream release; no exclusions. Model parity and registry publication are pending."
       }
     ]

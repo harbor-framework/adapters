@@ -10,15 +10,116 @@ import json
 import math
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 MAX_PACKAGE_BYTES = 2 * 1024**3
+ROBODOJO_REVISION = "25691aa78fb34bbbe798aa3d880d57ef2788f696"
+DEFAULT_CHECK_URL = "http://evaluator:8080"
+FALLBACK_CHECK_URL = "http://127.0.0.1:8080"
+
+
+def _check_relative_path(
+    root: Path, value: object, label: str, errors: list[str]
+) -> Path | None:
+    if not isinstance(value, str) or not value:
+        return None
+    path = Path(value)
+    if path.is_absolute() or ".." in path.parts:
+        errors.append(f"{label} must be a package-relative path without '..': {value!r}")
+        return None
+    resolved = (root / path).resolve()
+    if not resolved.is_relative_to(root):
+        errors.append(f"{label} escapes package root: {value!r}")
+        return None
+    return resolved
+
+
+def _check_entities_paths(
+    root: Path, scene: dict, label: str, errors: list[str]
+) -> None:
+    entities = []
+    for key in ("objects", "props"):
+        items = scene.get(key)
+        if isinstance(items, list):
+            entities.extend(items)
+    if isinstance(scene.get("table"), dict):
+        entities.append(scene["table"])
+    for entity in entities:
+        if not isinstance(entity, dict):
+            continue
+        name = entity.get("name", "<unnamed>")
+        for field in ("mesh_path", "collision_path", "geometry_npz", "asset_path"):
+            _check_relative_path(root, entity.get(field), f"{label}.{name}.{field}", errors)
+
+
+def package_path_errors(root: Path) -> list[str]:
+    """Reject absolute or escaping package paths before invoking upstream checks/grading."""
+    protocol_path = root / "protocol.json"
+    if not protocol_path.is_file() or protocol_path.is_symlink():
+        return []
+    try:
+        protocol = json.loads(protocol_path.read_text())
+    except (OSError, ValueError):
+        return []
+    if not isinstance(protocol, dict):
+        return []
+    resolved_root = root.resolve()
+    errors: list[str] = []
+    scene_candidates: list[Path] = []
+    scene_file = _check_relative_path(
+        resolved_root, protocol.get("scene_file"), "scene_file", errors
+    )
+    if scene_file is not None:
+        scene_candidates.append(scene_file)
+    scene = protocol.get("scene")
+    if isinstance(scene, dict):
+        scene_path = _check_relative_path(
+            resolved_root, scene.get("path"), "scene.path", errors
+        )
+        if scene_path is not None:
+            scene_candidates.append(scene_path)
+        _check_entities_paths(resolved_root, scene, "scene", errors)
+    actions = protocol.get("actions")
+    if isinstance(actions, dict):
+        _check_relative_path(
+            resolved_root, actions.get("path"), "actions.path", errors
+        )
+        hands = actions.get("hands")
+        if isinstance(hands, dict):
+            for side in ("left", "right"):
+                hand = hands.get(side)
+                if isinstance(hand, dict):
+                    for field in ("path", "finger_joints_path"):
+                        _check_relative_path(
+                            resolved_root,
+                            hand.get(field),
+                            f"actions.hands.{side}.{field}",
+                            errors,
+                        )
+    task = protocol.get("task")
+    if isinstance(task, dict):
+        _check_relative_path(
+            resolved_root, task.get("source_video"), "task.source_video", errors
+        )
+    for candidate in scene_candidates:
+        if candidate.is_file() and not candidate.is_symlink():
+            try:
+                external_scene = json.loads(candidate.read_text())
+            except (OSError, ValueError):
+                continue
+            if isinstance(external_scene, dict):
+                _check_entities_paths(
+                    resolved_root, external_scene, str(candidate.relative_to(resolved_root)), errors
+                )
+    return errors
 
 
 def package_files(root: Path) -> list[Path]:
@@ -89,9 +190,22 @@ def request(url: str, package: Path) -> dict:
     if len(payload) > MAX_PACKAGE_BYTES:
         raise ValueError("compressed submission exceeds the 2 GiB transport limit")
     headers = {"Content-Type": "application/gzip"}
-    req = urllib.request.Request(url + "/check", data=payload, headers=headers)
-    with urllib.request.urlopen(req, timeout=5550) as response:
-        return json.loads(response.read())
+    urls = [url]
+    if url == DEFAULT_CHECK_URL:
+        urls.append(FALLBACK_CHECK_URL)
+    last_error: urllib.error.URLError | None = None
+    for target in urls:
+        req = urllib.request.Request(target + "/check", data=payload, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=5550) as response:
+                return json.loads(response.read())
+        except urllib.error.URLError as exc:
+            if target == DEFAULT_CHECK_URL and isinstance(exc.reason, socket.gaierror):
+                last_error = exc
+                continue
+            raise
+    assert last_error is not None
+    raise last_error
 
 
 def grade(args) -> None:
@@ -114,11 +228,21 @@ def grade(args) -> None:
         )
         + "\n"
     )
-    # The artifact handoff must succeed before a missing protocol can be scored as
-    # an agent failure. A missing artifact is an infrastructure error, not zero.
-    package_files(args.package)
+    # A completely absent artifact indicates a handoff/infrastructure failure.
+    # Invalid agent contents (symlinks, >2 GiB, non-directory, escaping paths) score 0.
+    if not args.package.exists() and not args.package.is_symlink():
+        raise ValueError(f"submission artifact missing after handoff: {args.package}")
     package = out / "submission"
-    shutil.copytree(args.package, package)
+    try:
+        package_files(args.package)
+        path_errors = package_path_errors(args.package)
+        if path_errors:
+            raise ValueError("; ".join(path_errors))
+    except ValueError as exc:
+        (out / "package_error.txt").write_text(f"{exc}\n")
+        package.mkdir(parents=True, exist_ok=True)
+    else:
+        shutil.copytree(args.package, package)
     evaluate(row, package, out)
     report = json.loads((out / "report/summary.json").read_text())
     write_reward(report, out)
@@ -204,7 +328,7 @@ def evaluate(configuration: dict, package: Path, work: Path) -> None:
     scoring.write_report(report, work / "report")
 
 
-def preflight(root: Path, data: Path, config: dict) -> None:
+def preflight(root: Path, data: Path, config: dict, *, check_only: bool = False) -> None:
     sys.path.insert(0, str(root))
     os.environ["V2W_DATA"] = str(data)
     manifest = data / "manifest.json"
@@ -230,7 +354,10 @@ def preflight(root: Path, data: Path, config: dict) -> None:
                 raise ValueError(
                     f"{tool} is not executable in the runtime: {interpreter}"
                 )
-    evaluator = config["configuration"]["metric_family"].get("evaluator")
+    if check_only:
+        return
+    metric_family = config["configuration"]["metric_family"]
+    evaluator = metric_family.get("evaluator") or metric_family.get("eval2")
     if evaluator == "fb":
         # These upstream rig/library reads are unconditional, including for Push-T.
         importlib.import_module("v2w.tracks.furniture.sim")
@@ -254,16 +381,24 @@ def preflight(root: Path, data: Path, config: dict) -> None:
     if evaluator == "robodojo_native_task":
         source = config["tools"]["robodojo_source"]
         revision = subprocess.check_output(
-            ["git", "--git-dir", str(Path(source) / ".git"), "rev-parse", "HEAD"],
+            [
+                "git",
+                "-c",
+                "safe.directory=*",
+                "--git-dir",
+                str(Path(source) / ".git"),
+                "rev-parse",
+                "HEAD",
+            ],
             text=True,
         ).strip()
-        if not revision.startswith("25691aa"):
-            raise ValueError("RoboDojo must be checked out at 25691aa")
+        if revision != ROBODOJO_REVISION:
+            raise ValueError(f"RoboDojo must be checked out at {ROBODOJO_REVISION}")
 
 
 def serve(args) -> None:
     config = json.loads(args.config.read_text())
-    preflight(args.root, args.data, config)
+    preflight(args.root, args.data, config, check_only=True)
     from v2w import benchmark
     from v2w.agents import checks
 
@@ -284,7 +419,11 @@ def serve(args) -> None:
                 ) as tmp:
                     pkg = Path(tmp) / "pkg"
                     unpack(self.rfile.read(size), pkg)
-                    result = {"errors": checks.errors(c.profile, pkg, c.sample_dir)}
+                    path_errors = package_path_errors(pkg)
+                    result = {
+                        "errors": path_errors
+                        or checks.errors(c.profile, pkg, c.sample_dir)
+                    }
                 payload = json.dumps(result).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")

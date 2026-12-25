@@ -38,6 +38,10 @@ def load_upstream(root: Path, data: Path) -> None:
         raise ValueError(
             f"upstream must be an unmodified checkout of {UPSTREAM_REVISION}"
         )
+    if (root / "v2w.local.json").exists():
+        raise ValueError(
+            f"remove untracked {root / 'v2w.local.json'} so host tool overrides are not bind-mounted into Docker"
+        )
     os.environ["V2W_DATA"] = str(data.resolve())
     sys.path.insert(0, str(root.resolve()))
 

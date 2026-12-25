@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-harbor = ["harbor==0.25.0; python_version >= '3.12'"]
+harbor = ["harbor>=0.30.0; python_version >= '3.12'"]
 
 [project.scripts]
 video2world = "video2world.main:main"

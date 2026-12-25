@@ -707,7 +707,7 @@ class UpstreamTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             with self.assertRaisesRegex(
-                ValueError, "submission artifact must be a directory"
+                ValueError, "submission artifact missing after handoff"
             ):
                 bridge.grade(self.grade_args(root))
             self.assertFalse((root / "verifier/reward.txt").exists())
@@ -1096,6 +1096,378 @@ class OracleConverterTests(unittest.TestCase):
         self.assertLessEqual(len(dc), 1000)
         self.assertEqual(len(di), len(dc) * 3)
         self.assertTrue(np.all(di >= 0) and np.all(di < len(dv)))
+
+
+class ReviewFixTests(unittest.TestCase):
+    def test_harbor_030_error_policy_records_exceptions_without_cause(self):
+        from harbor.models.trial.result import TrialResult
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            job = root / "job"
+            trial = job / "timeout_trial"
+            trial.mkdir(parents=True)
+            row = {
+                "family": "droid-cloth-fold",
+                "sample": "droid_iliad_2023_08_17_21h_40m_43s_towel_cloth",
+                "metric_family": {"eval2": "cloth"},
+            }
+            slug = task_id(row["family"] + "/" + row["sample"])
+            for etype in ("AgentTimeoutError", "ApiError"):
+                d = job / etype
+                d.mkdir(exist_ok=True)
+                result = TrialResult.model_validate(
+                    {
+                        "task_name": f"aetherlabsai/video2world-{slug}",
+                        "trial_name": etype,
+                        "trial_uri": d.as_uri(),
+                        "task_id": {"path": str(root / slug)},
+                        "source": "unit-fixture",
+                        "task_checksum": "0" * 64,
+                        "config": {
+                            "task": {"path": str(root / slug)},
+                            "trial_name": etype,
+                            "trials_dir": str(job),
+                        },
+                        "agent_info": {"name": "oracle", "version": "0"},
+                        "started_at": "2026-12-01T00:00:00Z",
+                        "finished_at": "2026-12-01T00:00:01Z",
+                        "verifier_environment_mode": "separate",
+                        "verifier_result": {"rewards": {"reward": 0.0}},
+                        "exception_info": {
+                            "exception_type": etype,
+                            "exception_message": "fixture",
+                            "exception_traceback": "fixture",
+                            "occurred_at": "2026-12-01T00:00:01Z",
+                        },
+                    }
+                )
+                (d / "result.json").write_text(result.model_dump_json())
+                (d / "config.json").write_text(result.config.model_dump_json())
+            shutil.rmtree(trial)
+            # Scan one trial directory per call so duplicate-attempt guard is not triggered.
+            for etype, expected_valid in (("AgentTimeoutError", True), ("ApiError", False)):
+                single = root / f"single-{etype}"
+                single.mkdir()
+                shutil.copytree(job / etype, single / etype)
+                recs = harbor_records(single, [row])
+                exc = recs.attempts[0]["exceptions"][0]
+                self.assertEqual(exc["type"], etype)
+                self.assertEqual(exc["has_valid_reward"], expected_valid)
+                self.assertIn("should_retry", exc)
+                self.assertIn("should_grade", exc)
+
+    def test_package_path_errors_reject_escaping_and_absolute_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            pkg = Path(temp) / "pkg"
+            pkg.mkdir()
+            (pkg / "assets").mkdir()
+            (pkg / "scene.json").write_text(
+                json.dumps(
+                    {
+                        "objects": [
+                            {
+                                "name": "box",
+                                "mesh_path": "/data/samples/s/gt_pkg/obj.obj",
+                                "collision_path": "../gt_pkg/col.obj",
+                            }
+                        ],
+                        "props": [],
+                        "table": {"name": "table", "geometry_npz": "assets/table.npz"},
+                    }
+                )
+            )
+            (pkg / "protocol.json").write_text(
+                json.dumps(
+                    {
+                        "scene_file": "scene.json",
+                        "actions": {
+                            "path": "/data/samples/s/gt_pkg/actions.npy",
+                            "hands": {
+                                "left": {"path": "l.npy", "finger_joints_path": "../lf.npy"},
+                                "right": {"path": "r.npy", "finger_joints_path": "rf.npy"},
+                            },
+                        },
+                        "task": {"source_video": "source/video.mp4"},
+                    }
+                )
+            )
+            errors = bridge.package_path_errors(pkg)
+            self.assertEqual(len(errors), 4)
+            self.assertTrue(any("mesh_path" in e for e in errors))
+            self.assertTrue(any("collision_path" in e for e in errors))
+            self.assertTrue(any("actions.path" in e for e in errors))
+            self.assertTrue(any("finger_joints_path" in e for e in errors))
+
+            (pkg / "scene.json").write_text(
+                json.dumps(
+                    {
+                        "objects": [{"name": "box", "mesh_path": "assets/obj.obj"}],
+                        "props": [],
+                    }
+                )
+            )
+            (pkg / "protocol.json").write_text(
+                json.dumps({"scene_file": "scene.json", "actions": {"path": "actions.npy"}})
+            )
+            self.assertEqual(bridge.package_path_errors(pkg), [])
+
+    def test_grade_scores_invalid_agent_workspace_as_zero(self):
+        cases = ("symlink", "regular_file", "escaping_path")
+        for kind in cases:
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                cfg = root / "config.json"
+                cfg.write_text(
+                    json.dumps(
+                        {
+                            "configuration": {
+                                "family": "droid-cloth-fold",
+                                "sample": "s",
+                                "metric_family": {"eval2": "cloth"},
+                            },
+                            "upstream_revision": UPSTREAM_REVISION,
+                            "manifest_sha256": MANIFEST_SHA256,
+                        }
+                    )
+                )
+                pkg = root / "pkg"
+                if kind == "symlink":
+                    pkg.mkdir()
+                    (pkg / "link").symlink_to("/etc/passwd")
+                elif kind == "regular_file":
+                    pkg.write_text("not a dir")
+                else:
+                    pkg.mkdir()
+                    (pkg / "protocol.json").write_text(
+                        json.dumps({"actions": {"path": "/data/gt_pkg/actions.npy"}})
+                    )
+                out = root / "out"
+                seen = {}
+
+                def fake_evaluate(row, sub_pkg, work, seen=seen):
+                    seen["contents"] = list(sub_pkg.iterdir())
+                    (work / "report").mkdir(parents=True, exist_ok=True)
+                    (work / "report/summary.json").write_text(
+                        json.dumps({"readiness": "ready", "v2w_score": 0})
+                    )
+
+                args = argparse.Namespace(
+                    root=root,
+                    data=root,
+                    config=cfg,
+                    package=pkg,
+                    out=out,
+                )
+                with (
+                    patch("video2world.bridge.preflight"),
+                    patch("video2world.bridge.evaluate", side_effect=fake_evaluate),
+                ):
+                    bridge.grade(args)
+                self.assertEqual(seen["contents"], [])
+                self.assertTrue((out / "package_error.txt").is_file())
+                self.assertEqual((out / "reward.txt").read_text(), "0\n")
+
+    def test_request_falls_back_to_loopback_only_for_default_evaluator_url(self):
+        import socket
+
+        with tempfile.TemporaryDirectory() as temp:
+            pkg = Path(temp) / "pkg"
+            pkg.mkdir()
+            calls = []
+
+            class FakeResp:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+                def read(self):
+                    return b'{"errors": []}'
+
+            def fake_urlopen(req, timeout=None):
+                calls.append(req.full_url)
+                if req.full_url.startswith("http://evaluator:8080"):
+                    raise urllib.error.URLError(socket.gaierror(-2, "name not known"))
+                return FakeResp()
+
+            with patch("video2world.bridge.urllib.request.urlopen", side_effect=fake_urlopen):
+                res = bridge.request(bridge.DEFAULT_CHECK_URL, pkg)
+            self.assertEqual(res, {"errors": []})
+            self.assertEqual(
+                calls,
+                ["http://evaluator:8080/check", "http://127.0.0.1:8080/check"],
+            )
+
+            calls.clear()
+            with (
+                patch(
+                    "video2world.bridge.urllib.request.urlopen",
+                    side_effect=urllib.error.URLError(socket.gaierror(-2, "nope")),
+                ),
+                self.assertRaises(urllib.error.URLError),
+            ):
+                bridge.request("http://custom-host:8080", pkg)
+
+    def test_preflight_robodojo_safe_directory_and_full_sha(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "samples": [
+                            {
+                                "family": "robodojo-task-x5-r1",
+                                "sample": "s",
+                                "metric_family": {"evaluator": "robodojo_native_task"},
+                            }
+                        ]
+                    }
+                )
+            )
+            cfg = {
+                "configuration": {
+                    "family": "robodojo-task-x5-r1",
+                    "sample": "s",
+                    "metric_family": {"evaluator": "robodojo_native_task"},
+                },
+                "manifest_sha256": hashlib.sha256((root / "manifest.json").read_bytes()).hexdigest(),
+                "source_files": {},
+                "requirements": [],
+                "tools": {"robodojo_source": "/opt/RoboDojo"},
+            }
+            seen_cmds = []
+
+            def fake_git(cmd, text=True):
+                seen_cmds.append(cmd)
+                return bridge.ROBODOJO_REVISION + "\n"
+
+            with patch("video2world.bridge.subprocess.check_output", side_effect=fake_git):
+                bridge.preflight(root, root, cfg)
+            self.assertIn("-c", seen_cmds[0])
+            self.assertIn("safe.directory=*", seen_cmds[0])
+
+            with (
+                patch(
+                    "video2world.bridge.subprocess.check_output",
+                    return_value="25691aa000000000000000000000000000000000\n",
+                ),
+                self.assertRaisesRegex(ValueError, bridge.ROBODOJO_REVISION),
+            ):
+                bridge.preflight(root, root, cfg)
+
+    def test_preflight_handles_cloth_eval2_key(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            row = {
+                "family": "droid-cloth-fold",
+                "sample": "s",
+                "metric_family": {"eval2": "cloth"},
+            }
+            (root / "manifest.json").write_text(json.dumps({"samples": [row]}))
+            cfg = {
+                "configuration": row,
+                "manifest_sha256": hashlib.sha256((root / "manifest.json").read_bytes()).hexdigest(),
+                "source_files": {},
+                "requirements": [],
+                "tools": {},
+            }
+            bridge.preflight(root, root, cfg)
+
+    def test_checker_compose_omits_gt_data_and_runtime_mounts(self):
+        from video2world.runtimes import Runtime
+
+        adapter = Video2WorldAdapter(
+            Path("/opt/src"), Path("/srv/data"), Path("/tmp/out"), Path("/tmp/rt.json")
+        )
+        rt = Runtime(
+            image="video2world-sim:df0e00b",
+            tools={"python": "/usr/local/bin/python3"},
+            mounts=({"type": "bind", "source": "/gt/meshes", "target": "/gt/meshes", "read_only": True},),
+        )
+        with patch.object(
+            Runtime,
+            "environment",
+            new_callable=property,
+            fget=lambda self: {"V2W_PYTHON": "/usr/local/bin/python3"},
+        ):
+            checker_vols = adapter._compose(rt, "sample_1")["services"]["evaluator"]["volumes"]
+            verifier_vols = adapter._verifier_compose(rt)["services"]["main"]["volumes"]
+        targets = {v["target"] for v in checker_vols}
+        self.assertNotIn("/data", targets)
+        self.assertNotIn("/gt/meshes", targets)
+        self.assertEqual(
+            targets,
+            {
+                "/opt/video2world",
+                "/data/manifest.json",
+                "/data/assets/robots",
+                "/data/samples/sample_1/meta.json",
+                "/adapter/service.py",
+                "/adapter/config.json",
+            },
+        )
+        verifier_targets = {v["target"] for v in verifier_vols}
+        self.assertIn("/data", verifier_targets)
+        self.assertIn("/gt/meshes", verifier_targets)
+
+    def test_load_upstream_rejects_untracked_v2w_local_json(self):
+        from video2world.release import load_upstream
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "v2w.local.json").write_text("{}")
+            with (
+                patch(
+                    "video2world.release.subprocess.check_output",
+                    side_effect=[UPSTREAM_REVISION + "\n", ""],
+                ),
+                self.assertRaisesRegex(ValueError, "v2w.local.json"),
+            ):
+                load_upstream(root, root)
+
+    def test_task_toml_job_config_and_example_runtimes_validate(self):
+        import tomllib
+        from types import SimpleNamespace
+
+        import yaml
+        from harbor.models.job.config import JobConfig
+        from harbor.models.task.config import TaskConfig
+
+        from video2world.runtimes import load_runtimes
+
+        adapter_dir = Path(__file__).parents[1]
+        task_text = (
+            (adapter_dir / "src/video2world/task-template/task.toml")
+            .read_text()
+            .replace("{task_id}", "test")
+        )
+        tc = TaskConfig.model_validate(tomllib.loads(task_text))
+        self.assertEqual(tc.verifier.network_mode.value, "no-network")
+        self.assertEqual(tc.verifier.environment.network_mode.value, "no-network")
+        self.assertEqual(tc.environment.network_mode.value, "no-network")
+        self.assertEqual(tc.verifier.environment.gpus, 1)
+        self.assertEqual(tc.environment.gpus, 1)
+
+        jc = JobConfig.model_validate(
+            yaml.safe_load((adapter_dir / "run_video2world.yaml").read_text())
+        )
+        self.assertEqual(jc.n_samples, 1)
+        self.assertEqual(jc.n_concurrent_trials, 1)
+        self.assertEqual(jc.retry.max_retries, 0)
+
+        resolved = load_runtimes(
+            adapter_dir / "runtimes/example.json",
+            [
+                SimpleNamespace(evaluator="fb"),
+                SimpleNamespace(evaluator="cloth"),
+                SimpleNamespace(evaluator="robodojo_native_task"),
+            ],
+        )
+        self.assertEqual(set(resolved), {"sim", "twin", "isaac"})
+        self.assertTrue(resolved["sim"].mounts)
+        self.assertTrue(resolved["isaac"].mounts)
 
 
 if __name__ == "__main__":

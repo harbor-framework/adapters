@@ -77,7 +77,9 @@ def harbor_records(results: Path, rows: list[dict]) -> Records:
                     {
                         "type": exc.exception_type,
                         "message": exc.exception_message,
-                        "cause": exc.policy.cause.value,
+                        "should_retry": exc.policy.should_retry,
+                        "should_grade": exc.policy.should_grade,
+                        "has_valid_reward": exc.policy.has_valid_reward,
                     }
                     for exc in exceptions
                     if exc is not None
