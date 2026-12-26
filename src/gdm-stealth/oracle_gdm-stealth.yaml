@@ -28,9 +28,9 @@ environment:
 agents:
   - import_path: gdm_stealth.custom_agent.oracle_agent:GDMStealthOracleAgent
     kwargs:
-      rater_model: openrouter/google/gemini-2.5-pro
-      judger_model: openrouter/google/gemini-2.5-flash
-      chat_model: openrouter/google/gemini-2.5-flash
+      rater_model: openrouter/openai/gpt-4.1-nano
+      judger_model: openrouter/openai/gpt-4o-mini
+      chat_model: openrouter/google/gemini-3.1-flash-lite
       candidate_offset: 0
 datasets:
   - path: datasets/gdm-stealth

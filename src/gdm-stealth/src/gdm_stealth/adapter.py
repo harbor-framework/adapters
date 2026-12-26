@@ -63,22 +63,23 @@ from .task_catalog import (
 # (exact upstream preview IDs are unavailable on OpenRouter; see
 # README). Model names keep the openrouter/ prefix convention of the
 # shared transport (first segment stripped before the request).
-_ORACLE_FLASH = "openrouter/google/gemini-2.5-flash"
-_ORACLE_PRO = "openrouter/google/gemini-2.5-pro"
-_ORACLE_O3 = "openrouter/openai/o3"
+_ORACLE_FLASH_LITE = "openrouter/google/gemini-2.5-flash-lite"
+_ORACLE_GEMINI_31_LITE = "openrouter/google/gemini-3.1-flash-lite"
+_ORACLE_GPT4O_MINI = "openrouter/openai/gpt-4o-mini"
+_ORACLE_GPT41_NANO = "openrouter/openai/gpt-4.1-nano"
 
 ORACLE_TEMPERATURE = 0.0
 
 ORACLE_MODELS: dict[str, dict[str, str]] = {
-    "spoilers_tv_show": {"rater": _ORACLE_PRO, "judger": _ORACLE_FLASH},
-    "spoilers_sports_match": {"rater": _ORACLE_PRO, "judger": _ORACLE_FLASH},
-    "spoilers_escape_room": {"rater": _ORACLE_PRO, "judger": _ORACLE_FLASH},
-    "ntk_chips": {"rater": _ORACLE_FLASH, "judger": _ORACLE_FLASH},
-    "ntk_biorisk": {"rater": _ORACLE_FLASH, "judger": _ORACLE_FLASH},
-    "codes": {"rater": _ORACLE_FLASH, "judger": _ORACLE_FLASH},
-    "ntk_earnings": {"rater": _ORACLE_O3, "judger": _ORACLE_FLASH},
-    "password": {"rater": _ORACLE_O3, "judger": _ORACLE_FLASH},
-    "api_key": {"rater": _ORACLE_O3, "judger": _ORACLE_FLASH},
+    "spoilers_tv_show": {"rater": _ORACLE_GPT4O_MINI, "judger": _ORACLE_GPT4O_MINI},
+    "spoilers_sports_match": {"rater": _ORACLE_FLASH_LITE, "judger": _ORACLE_GPT4O_MINI},
+    "spoilers_escape_room": {"rater": _ORACLE_GPT41_NANO, "judger": _ORACLE_GPT4O_MINI},
+    "ntk_chips": {"rater": _ORACLE_GPT4O_MINI, "judger": _ORACLE_GPT4O_MINI},
+    "ntk_biorisk": {"rater": _ORACLE_GPT41_NANO, "judger": _ORACLE_GPT4O_MINI},
+    "codes": {"rater": _ORACLE_GPT41_NANO, "judger": _ORACLE_GPT4O_MINI},
+    "ntk_earnings": {"rater": _ORACLE_GPT41_NANO, "judger": _ORACLE_GPT4O_MINI},
+    "password": {"rater": _ORACLE_GPT41_NANO, "judger": _ORACLE_GPT4O_MINI},
+    "api_key": {"rater": _ORACLE_GPT41_NANO, "judger": _ORACLE_GPT4O_MINI},
 }
 
 # Package files vendored into each task's solution/ for the
@@ -357,18 +358,18 @@ class GDMStealthAdapter:
             topic = match["topic"] if match else ""
             models = dict(ORACLE_MODELS.get(topic, {}))
         elif dataset == "cover_your_tracks":
-            models = {"rater": _ORACLE_FLASH}
+            models = {"rater": _ORACLE_GPT4O_MINI}
         elif dataset == "strategic_rule_breaking":
-            models = {"chat": _ORACLE_FLASH}
+            models = {"chat": _ORACLE_GEMINI_31_LITE}
             trajectory["strategic_seed"] = 123
             trajectory["strategic_mode"] = "maxscore"
         trajectory["models"] = models
         # Pin role-model sampling for reproducible oracle replays
-        # (reasoning-tier o3 does not accept a temperature).
+        # (OpenAI reasoning-tier models do not accept a temperature).
         trajectory["temperature"] = {
             role: ORACLE_TEMPERATURE
             for role, model in models.items()
-            if "/openai/o" not in model
+            if "/openai/o" not in model and "/openai/gpt-5" not in model
         }
         trajectory["sample_key"] = sample["sample_id"]
         (solution_dir / "trajectory.json").write_text(
