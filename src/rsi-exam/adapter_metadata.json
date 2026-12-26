@@ -1,0 +1,54 @@
+[
+  {
+    "adapter_name": "rsi-exam",
+    "adapter_builders": [
+      "Jack Wang (faldict@ucsc.edu)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "public",
+        "size": 35,
+        "harness": "agent",
+        "supported_agents": [
+          "claude-code@2.1.336",
+          "codex@latest",
+          "qwen-coder@latest",
+          "antigravity-cli@latest",
+          "grok-build@latest"
+        ],
+        "adaptable": true,
+        "notes": "RSI-Exam 0.1 (not the 1.0 release of 2026-12-08): the 35-task public split of the 88-task RSI-Exam 0.1 benchmark (35 public / 53 private; RSI-Exam 1.0 instead has 80 tasks, 35 public / 45 private). HF RSI-Exam/RSI-Exam-0.1, formerly RSI-Exam/RSI-Exam, @ 66f54935; code aiming-lab/RSI-Exam@085036f. Upstream is authored natively in Harbor task format and evaluated with Harbor plus the autoresearch prompt/mount overlay. Upstream does not pin agent versions, so agents other than claude-code (2.1.336, the version used in parity) are listed as @latest. Upstream harness+model combinations at 085036f: codex+gpt-5.6-sol, codex+gpt-5.5, claude-code+claude-opus-5, claude-code+glm-5.3, claude-code+deepseek-v4-pro, qwen-coder+qwen3.8-max, antigravity-cli+gemini-3.7-flash-high, grok-build+grok-4.6."
+      },
+      {
+        "split": "private",
+        "size": 53,
+        "harness": "agent",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": false,
+        "notes": "RSI-Exam 0.1 private split: 53 tasks held back by the RSI-Exam authors (contact@rsi-exam.ai). If provided locally, the adapter can convert it via --source-dir."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "public",
+        "adapted_benchmark_size": 35,
+        "parity_benchmark_size": 22,
+        "parity_sampling_rate": 0.6286,
+        "registry_benchmark_size": 33,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [
+          "claude-code@2.1.336+claude-opus-5"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$3208",
+        "notes": "RSI-Exam 0.1 public split (35 tasks). Tasks copied verbatim; only [task].name is rewritten to rsi-exam/<task_id>, plus one grader hardening fix: qec_decoder_arena takes upstream's own RSI-Exam 1.0 tests/grade.py and tests/Dockerfile, so the submission can no longer read the hidden labels (scoring formula and anchors unchanged), and one packaging fix: legal_matter_caseload_regulatory's top-level grader/ moves to environment/grader/ (contents unchanged) so Harbor's packager includes it. Oracles: 10 tasks install their upstream reference via upstream solve.sh (mbff_banking_placement with an adapter prebuild fix); 23 tasks receive a baseline (no-op) solve.sh (22 without an upstream oracle, plus qec_decoder_arena whose upstream oracle cannot run); device_iv_regime_extrapolation and feeder_phase_impedance_inversion get a solve.sh that installs their shipped reference method (oracle 0.60). Oracle verified on both sides on the 22 CPU-only tasks: 21/22 identical rewards with upstream's own oracle scripts. Parity on the 22-task --split parity subset (CPU-only, no task-side keys), 3 runs per side, range overlap met with all runs complete (4 infrastructure-failed trials excluded from the means and recovered by one re-run each); see parity_experiment.json and README for the per-task analysis. Registry dataset: 33 tasks; roadef_glass_cutting and warehouse_robot_macro_routing are left out because they need third-party assets that their upstream .gitignore excludes and Harbor's packager would drop (generate them with the adapter)."
+      }
+    ]
+  }
+]
