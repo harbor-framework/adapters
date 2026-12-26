@@ -12,6 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 EXPERIMENT, = json.loads((ROOT / "parity_experiment.json").read_bytes())
 SIDES = ("original", "harbor")
+VALID_REPLIES = {letter + ending: letter for letter in "ABCD" for ending in ("", "\n", "\r\n")}
+VALID_HASHES = {hashlib.sha256(reply.encode()).hexdigest(): letter for reply, letter in VALID_REPLIES.items()}
 
 
 def request(text):
@@ -34,13 +36,27 @@ def check_native(row):
     assert trial["lock"]["task"]["digest"] == row["request"]["task_digest"]
     assert trial["reward"] == row["reward"] == result["verifier_result"]["rewards"]["reward"]
     proof = trial["proof"]
+    assert trial["answer"] == row["response"]["completion"], "Replay differs from the recorded reply"
     data = trial["answer"].encode()
     assert proof["bytes_read"] == len(data)
     assert proof["sha256"] == hashlib.sha256(data).hexdigest()
 
 
-def load_scores(folder):
-    scores = {}
+def check_private_reward(row, gold):
+    if row["response"]["side"] == "harbor":
+        check_native(row)
+        reply = row["native"]["answer"]
+    else:
+        reply = row["response"]["completion"]
+    assert isinstance(reply, str) and gold in tuple("ABCD")
+    expected = int(VALID_REPLIES.get(reply) == gold)
+    assert row["reward"] == expected, f"Reward mismatch for {row['task']}"
+    return expected
+
+
+def load_scores(folder, archive):
+    answers = panel_answers(archive)
+    scores, digests = {}, {}
     responses = set()
     for i in ROUNDS:
         for side in SIDES:
@@ -58,16 +74,19 @@ def load_scores(folder):
                 assert response["request_sha256"] == row["request"]["request_sha256"] == digest
                 assert key not in scores and row["reward"] in (0, 1)
                 assert row["events"][-1]["state"] == "done"
-                if side == "harbor":
-                    check_native(row)
-                scores[key] = (row["reward"], digest)
+                name = row["task"]
+                task_digest = row["request"]["task_digest"]
+                assert digests.setdefault(name, task_digest) == task_digest
+                reward = check_private_reward(row, answers[name])
+                scores[key] = (reward, digest)
+    assert fingerprint(digests) == PAIRED_DIGESTS, "Unexpected paired task digests"
     assert len(scores) == len(ROUNDS) * 2 * EXPERIMENT["parity_benchmark_size"]
     return scores
 
 
 # Independent pins for the recorded replay version and the rebuilt panel.
 PAIRED_DIGESTS = "759cd85e510064b82c972f405357a85a4f810f64604c292da2b236316923f1e8"
-PANEL_FILES = "2c38a8dda92122dd14241a91244371c7c6e3f9a3c3b970037397c887d5e4be81"
+PANEL_FILES = "4ca8f03be947e07fe00bef24c841b4b1c3851e3eb4aaa1d9726381e46f20158b"
 
 
 def fingerprint(mapping):
@@ -95,12 +114,10 @@ def check_prediction(row, gold):
     value = row["prediction"]
     completion = row["completion_sha256"]
     assert re.fullmatch("[0-9a-f]{64}", completion)
-    letters = {hashlib.sha256(x.encode()).hexdigest(): x for x in "ABCD"}
-    assert letters.get(completion) == value
-    submitted = completion
+    assert VALID_HASHES.get(completion) == value
     assert row["reward"] == int(value == gold)
     if row["side"] == "harbor":
-        assert row["answer_sha256"] == submitted
+        assert row["answer_sha256"] == completion
         assert row["verifier_reward"] == row["reward"]
 
 
@@ -166,7 +183,7 @@ if __name__ == "__main__":
     parser.add_argument("--export", type=Path)
     args = parser.parse_args()
     if (args.evidence / "builds/paired.json").is_file():
-        scores = load_scores(args.evidence)
+        scores = load_scores(args.evidence, args.archive)
     else:
         scores = public_scores(args.evidence, args.archive)
     verify_requests(args.archive, scores, args.export)

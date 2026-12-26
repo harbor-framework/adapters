@@ -1,6 +1,10 @@
 import csv
+import errno
+import os
+import socket
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from runpy import run_path
@@ -51,8 +55,8 @@ class TestMMLU(unittest.TestCase):
 
     def test_verifier_contract(self):
         for answer, expected in [(b"C", 1), (b"C\n", 1), (b"C\r\n", 1), (b"A", 0), (b"", 0),
-                                 (b" A", 0), (b"c\n", 0), (b"A C", 0), (b"C\n\n", 1),
-                                 (b" \tC \r\n", 1), (b"C" + b" " * 32, 0), (b"C D", 0)]:
+                                 (b" A", 0), (b"c\n", 0), (b"A C", 0), (b"C\n\n", 0),
+                                 (b" \tC \r\n", 0), (b"C ", 0), (b"C\r", 0), (b"C" + b" " * 32, 0), (b"C D", 0)]:
             with self.subTest(answer=answer):
                 self.assertEqual(score(answer, b"C"), expected)
         with tempfile.TemporaryDirectory() as temp:
@@ -63,3 +67,16 @@ class TestMMLU(unittest.TestCase):
             self.assertIsNone(read_submission(link))
             self.assertIsNone(read_submission(Path(temp)))
             self.assertEqual(read_submission(target), b"C")
+
+    def test_invalid_submission_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "answer"
+            path.touch()
+            self.assertIsNone(read_submission(path / "child"))
+            path.unlink()
+            with socket.socket(socket.AF_UNIX) as sock:
+                sock.bind(str(path))
+                self.assertIsNone(read_submission(path))
+        with patch.object(os, "open", side_effect=OSError(errno.EIO, "I/O error")):
+            with self.assertRaises(OSError):
+                read_submission(path)
