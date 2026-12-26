@@ -1,0 +1,30 @@
+[
+  {
+    "adapter_name": "taxcalcbench-ty24",
+    "adapter_builders": ["Yuan Chen (25518100+chenyuan99@users.noreply.github.com)"],
+    "original_benchmark": [
+      {
+        "split": "ty24",
+        "size": 51,
+        "harness": "llm",
+        "supported_agents": ["None"],
+        "adaptable": true,
+        "notes": "Original synthetic federal TY2024 cases only."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "ty24",
+        "adapted_benchmark_size": 51,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 51,
+        "added_agents": ["None"],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": null,
+        "notes": "Community release chenyuan99/taxcalcbench@1.0.0. Matched model runs pending coordination."
+      }
+    ]
+  }
+]
