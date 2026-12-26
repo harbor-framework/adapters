@@ -1,0 +1,20 @@
+[project]
+name = "harbor-taxcalcbench-ty25-adapter"
+version = "0.1.0"
+description = "Convert 50 PDF-based TaxCalcBench TY2025 returns to Harbor tasks"
+readme = "README.md"
+authors = [
+    { name = "Yuan Chen", email = "25518100+chenyuan99@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = ["lxml>=5", "numpy>=2"]
+
+[project.scripts]
+taxcalcbench-ty25 = "taxcalcbench_ty25.main:main"
+
+[build-system]
+requires = ["uv_build>=0.10.2,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "taxcalcbench_ty25"
