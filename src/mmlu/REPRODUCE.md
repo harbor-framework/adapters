@@ -19,7 +19,7 @@ Panel generation may download the public dataset. With the panel archive and evi
 
 MMLU publishes exact A–D predictions. The 293 truncated non-choices across both sides are null and score zero. The checker compares their completion hashes against all four valid letters. Full completions, operational metadata, agent trajectories and historical CSVs are excluded. Completion hashes support comparison with retained originals. The paired task digests predate the resource and pre-grading cleanup changes. The prompt and scoring rules are unchanged.
 
-The checker pins two independent SHA-256 summaries. One covers the historical map of task names to paired digests. The other covers the rebuilt panel's paths and file hashes. The two builds differ in `task.toml` and `tests/test.sh`. An offline check verifies the submitted records against these pins. It cannot prove independent sampling from public hashes alone.
+The checker pins two independent SHA-256 summaries. One covers the historical map of task names to paired digests. The other covers the rebuilt panel's paths and file hashes. The two builds differ in `task.toml`, `tests/test.sh` and `tests/grade.py`. The grader now rejects directories before wrapping the descriptor in a file object. The regular-file scoring rules are unchanged. An offline check verifies the submitted records against these pins. It cannot prove independent sampling from public hashes alone.
 
 ## Repeat generation
 
@@ -39,3 +39,27 @@ uv run --locked python -m mmlu.original --source "$MMLU_SOURCE" --responses runs
 ```
 
 For the second side use the same independent request settings and the [native replay agent](src/mmlu/replay.py). Follow the [attempt and control summary](evidence/README.md) when comparing results.
+
+## Live instruction follow-up
+
+Use the panel archive built above. The follow-up used the preceding grader at `6ba7b2f`. Every instruction, gold letter and other task file matches the current build except `tests/grade.py`. To check the public tables and export all 1,710 single-turn request bodies, run these commands from the adapter directory.
+
+```bash
+LIVE_SNAPSHOT="$(mktemp -d)"
+hf download steinwang/harbor-parity-gsm8k-mmlu-public --repo-type dataset \
+  --revision 4651ada3d3936d32cb9c338612368950e51626ad \
+  --include 'adapters/mmlu/live-20261226/*' --local-dir "$LIVE_SNAPSHOT"
+LIVE="$LIVE_SNAPSHOT/adapters/mmlu/live-20261226"
+(cd "$LIVE" && echo '6d98a37a33f4d8e4580ca3f43a58921a6db8a50ae57c42f1ed832dd2317df995  SHA256SUMS' | shasum -a 256 -c - && shasum -a 256 -c SHA256SUMS)
+python3.12 verify_live.py runs/panel.tar.gz --evidence "$LIVE" --export runs/live-requests
+```
+
+The checker compares the canonical JSON request hashes, verifies each normalized answer against its gold letter, joins CLI and reference rows by ID, and checks that the follow-up IDs exactly match the invalid tool submissions. These tables cannot establish server execution, raw response content or sampling independence. The [evidence notes](https://huggingface.co/datasets/steinwang/harbor-parity-gsm8k-mmlu-public/blob/4651ada3d3936d32cb9c338612368950e51626ad/adapters/mmlu/live-20261226/README.md) describe the fields and exclusions.
+
+To repeat the protocol, use a compatible chat-completions endpoint serving the reported model. Keep the model response for each request and preserve every zero. Use the exported bodies without a system message. All three conditions used one user turn. Use the original scorer above for `*.original.json`. For each of the other two, make the call inside a fresh Harbor trial after checking the task instruction against the user message, then let the separate offline verifier grade the file.
+
+- For `*.direct.json`, write the full message content to `/app/output/answer.txt` without adding a newline. Map missing or null content to an empty string.
+- For `*.tool.json`, require exactly one `write_answer` call with JSON arguments containing only `answer`, a string equal to A, B, C or D. Write that letter alone. Leave the file missing for all other replies. Keep the original table immutable. If reproducing the diagnostic, send the same body once in a fresh trial for each invalid call only, saving results separately.
+- For the independent CLI run, use Harbor 0.30.0 with Docker, mini-swe-agent 3.1.0 and model `openai/gpt-5.6-luna`. Set the agent step limit to 15 and use its own generation settings. We used a preinstalled agent and a local endpoint bridge. Docker reused built images across fresh containers. The CLI interactions cannot be reconstructed from the single-turn requests.
+
+Only complete rounds are reported. Pilots and partial rounds are excluded. A retained response was reused for grading if available. A tool request timed out while reading, so server-side generation counts are uncertain. A TLS handshake failure before HTTP submission was resumed during the anomaly check. No received response was replaced based on its score.

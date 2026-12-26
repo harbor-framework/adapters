@@ -61,3 +61,5 @@ class TestMMLU(unittest.TestCase):
             target.write_text("C")
             link.symlink_to(target)
             self.assertIsNone(read_submission(link))
+            self.assertIsNone(read_submission(Path(temp)))
+            self.assertEqual(read_submission(target), b"C")

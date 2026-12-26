@@ -85,7 +85,7 @@ uv run --project src/mmlu --locked mmlu --task-ids mmlu/mmlu-test-abstract-algeb
 
 ## Comparison with Original Benchmark (Parity)
 
-**Protocol-modified MMLU.** Both sides independently sampled one response per question at temperature 0 with a 4-token limit, identical prompts and no tools. The original side accepts the correct uppercase letter with an optional line ending. Harbor grades the independent reply from the answer file. This zero-shot comparison differs from the [original five-shot likelihood evaluator](https://github.com/hendrycks/test/blob/4450500f923c49f1fb1dd3d99108a0bd9717b660/evaluate.py).
+**Historical zero-shot replay.** Both sides independently sampled one response per question at temperature 0 with a 4-token limit, identical prompts and no tools. The original side accepts the correct uppercase letter with an optional line ending. Harbor grades the independent reply from the answer file. This zero-shot comparison differs from the [original five-shot likelihood evaluator](https://github.com/hendrycks/test/blob/4450500f923c49f1fb1dd3d99108a0bd9717b660/evaluate.py).
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Performance | Harbor Performance |
 | --- | --- | --- | ---: | ---: | --- | --- |
@@ -94,7 +94,7 @@ uv run --project src/mmlu --locked mmlu --task-ids mmlu/mmlu-test-abstract-algeb
 We report the mean and sample SEM across rounds. Each round uses the same ten IDs per subject ranked by SHA-256 of `mmlu-parity-panel-v1/<task ID>`. The [attempt summary](evidence/README.md) explains exclusions and recovery. See [both-side reproduction](REPRODUCE.md#repeat-generation) for request export and scoring.
 The [experiment record](parity_experiment.json) contains the run percentages. The [evidence index](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/390) links the [public score records](https://huggingface.co/datasets/steinwang/harbor-parity-gsm8k-mmlu-public/tree/6493b3ae65c266b7aa580ca314ba307570b3ca20/adapters/mmlu) and their SHA-256 manifest. See [offline verification](REPRODUCE.md) for the scope of the redactions.
 
-The paired runs used `826353a`. Compared with `77715b2`, the task files differ only in resource settings and pre-grading cleanup. The question, answer, image, solution and grading code are unchanged.
+The paired runs used `826353a`. Compared with `77715b2`, the task files differ only in resource settings and pre-grading cleanup. The question, answer, image, solution and grading code were unchanged between those two revisions. The subsequent directory-handling fix changes the grader file and therefore every task digest. The historical control runs and the live follow-up predate that fix.
 
 The standard CLI check used mini-swe-agent 3.1.0 with `gpt-4.1-mini-2025-04-14` and Podman on the updated tasks. Round 1 includes the previously reported smoke trial (reward 0). On a fixed subset of 57 of the 570 parity tasks, one per subject, it scored **51/57, 50/57 and 48/57** (149/171). These tool-enabled runs have a different interaction budget and are excluded from paired scores and costs. They cover 10% of the panel. See the [scoring and recovery summary](evidence/README.md).
 
@@ -104,14 +104,56 @@ uv run --project src/mmlu --locked harbor trial start --path runs/mmlu-parity/mm
   --env podman --agent mini-swe-agent --model openai/gpt-4.1-mini-2025-04-14
 ```
 
+### What the historical comparison measured
+
+The two columns measure independent samples of the same chat request. The 4-token limit truncated 293 of 3,420 replies, all scored zero. The counts below cover 30 replies per side per subject. The other 40 subjects had none.
+
+| Subject | Reference | Harbor replay |
+| --- | ---: | ---: |
+| abstract_algebra | 15 | 15 |
+| business_ethics | 2 | 2 |
+| college_chemistry | 15 | 12 |
+| college_computer_science | 17 | 18 |
+| college_mathematics | 30 | 30 |
+| college_physics | 12 | 12 |
+| econometrics | 3 | 3 |
+| elementary_mathematics | 1 | 2 |
+| formal_logic | 6 | 6 |
+| high_school_chemistry | 3 | 3 |
+| high_school_computer_science | 3 | 3 |
+| high_school_mathematics | 21 | 22 |
+| high_school_physics | 2 | 3 |
+| high_school_statistics | 6 | 6 |
+| machine_learning | 6 | 6 |
+| professional_accounting | 3 | 3 |
+| professional_law | 1 | 1 |
+| **Total** | **146** | **147** |
+
+All six responses were null for 43 tasks, forcing agreement at zero. Among the 516 IDs without a null, the reference scored 1,339/1,548 (86.50%) and Harbor scored 1,337/1,548 (86.37%). This subset is selected on observed responses. All 570 IDs remain in the historical scores.
+
+### Live instruction follow-up
+
+We ran one complete round on the same 570 IDs with `gpt-5.6-luna` via RPM, Docker and Harbor 0.30.0 at adapter revision `6ba7b2f`. Both single-turn Harbor agents sent the actual `instruction.md` to the model during the trial. We reused the Round 1 reference for each comparison. The single-turn settings were temperature 0, a 1,024-token completion budget and low reasoning effort. The CLI has its own interaction budget.
+
+- The **zero-shot chat reference** scored **520/570 (91.23%)**.
+- **Direct submission** scored **419/570 (73.51%)**. The agent wrote the returned text verbatim. There were 451 choices, 117 empty responses with a stop finish, one whitespace-only reply and one other non-choice. All 119 non-choices scored zero.
+- **Single-turn file tool** scored **443/570 (77.72%)**. We required a `write_answer` call. Of 522 valid calls, 79 submitted a wrong letter. The other 48 responses omitted the call. We observed identical ASCII art in 33 and a bare letter in 15. All 48 scored zero. Their cause is unknown.
+- **mini-swe-agent 3.1.0** scored **513/570 (90.00%)**, including two missing files scored zero. Only the reference was correct on 17 tasks and only the CLI was correct on ten. The [570 CLI rows](https://huggingface.co/datasets/steinwang/harbor-parity-gsm8k-mmlu-public/blob/4651ada3d3936d32cb9c338612368950e51626ad/adapters/mmlu/live-20261226/cli.csv) include ID, round, answer and reward. We could verify only the aggregate for the historical 171 CLI trials. The new rows use a different model and panel size.
+
+For a separate diagnostic we made one independent repeat of each of the [48 invalid tool submissions](https://huggingface.co/datasets/steinwang/harbor-parity-gsm8k-mmlu-public/blob/4651ada3d3936d32cb9c338612368950e51626ad/adapters/mmlu/live-20261226/anomalies.csv) with identical parameters. All 48/48 produced a valid call and 38/48 (79.17%) were correct. We kept the ten wrong responses and excluded valid wrong calls from the repeat. Substitution would yield 481/570 (84.39%). Only invalid submissions received a second opportunity, so this biased diagnostic does not replace 443/570.
+
+The direct and tool conditions both scored below the reference. The changed model and budget prevent attributing the difference from historical runs to a single cause. See the [single-turn records](https://huggingface.co/datasets/steinwang/harbor-parity-gsm8k-mmlu-public/blob/4651ada3d3936d32cb9c338612368950e51626ad/adapters/mmlu/live-20261226/single-turn.csv), [counts by subject and round](https://huggingface.co/datasets/steinwang/harbor-parity-gsm8k-mmlu-public/blob/4651ada3d3936d32cb9c338612368950e51626ad/adapters/mmlu/live-20261226/nulls-by-subject.csv) and [reproduction guide](REPRODUCE.md#live-instruction-follow-up). These follow-ups are separate from `parity_experiment.json`.
+
 ## Notes & Caveats
 
-- The chat interface returns text. We use a zero-shot letter response so both sides receive the same question and the file verifier can score a concrete submission. This changes the metric. Neither column estimates five-shot likelihood accuracy or supports comparison with published MMLU scores.
+- The historical paired runs sent the same chat prompt on both sides. It asks for a letter in the reply. The shipped `instruction.md` asks the agent to write a letter to `/app/output/answer.txt`. The replay agent did not call the model with that instruction. The paired scores therefore do not measure the effect of the file-writing instruction.
+- Both the zero-shot chat prompt and the generated task omit the subject introduction from upstream `gen_prompt()` (“The following are multiple choice questions (with answers) about {subject}.”). We keep only the question and ordered choices as context in this zero-shot variant. Adding a subject cue now would change both the frozen instructions and the request hashes.
+- In the historical comparison, the chat interface returns text. Both sides use a zero-shot letter prompt and the file verifier scores the replayed submission. This changes the metric. Neither column estimates five-shot likelihood accuracy or supports comparison with published MMLU scores.
 - “Original” means the [pinned zero-shot reference harness](https://github.com/stein-wang0226/adapters/blob/bc0a314e8607b68b5203c6c387812ef7f197e49e/src/mmlu/src/mmlu/original.py). This reconstruction was checked against all 1,710 original-side request hashes and scores. Harbor uses `mmlu-answer-replay@0.1.0` to submit a separately sampled reply. The historical version and the reproduction code are distinct.
 
 - Test only. The auxiliary train, validation, and dev splits are excluded from generated tasks. The reported zero-shot comparison uses no demonstrations. The upstream five-shot evaluator draws its examples from the source `dev` split.
 - Native acceptance checks each A–D and the Oracle on the selected tasks, plus empty and multiple-letter controls. Container or artifact failures are not counted as wrong answers.
-- The current lock selects Harbor 0.30.0 (minimum 0.27.0). Run `uv run pytest` from the adapter directory. The historical Oracle run used Harbor 0.27.0. A separate Harbor 0.30.0 sweep verified all 14,042 task digests in [Registry PR #394](https://github.com/harbor-framework/harbor-datasets/pull/394). Each task scored 1 with Oracle and 0 with NOP. Paired replay used Harbor 0.30.0. Tasks use separate, offline verification. The earlier Harbor 0.24.0 artifacts remain indexed as a historical test build.
+- The current lock selects Harbor 0.30.0 (minimum 0.27.0). Run `uv run pytest` from the adapter directory. The historical Oracle run used Harbor 0.27.0. A separate Harbor 0.30.0 sweep checked all 14,042 tasks at `059c6b5c` in [Registry PR #394](https://github.com/harbor-framework/harbor-datasets/pull/394). Each task scored 1 with Oracle and 0 with NOP. Paired replay used Harbor 0.30.0. Tasks use separate, offline verification. The earlier Harbor 0.24.0 artifacts remain indexed as a historical test build.
 
 ## Installation / Prerequisites
 

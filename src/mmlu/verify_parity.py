@@ -67,7 +67,7 @@ def load_scores(folder):
 
 # Independent pins for the recorded replay version and the rebuilt panel.
 PAIRED_DIGESTS = "759cd85e510064b82c972f405357a85a4f810f64604c292da2b236316923f1e8"
-PANEL_FILES = "d12043cc4609a49b1948f0bb4e021badb6bf4c78861a476c82ff02c38bddf842"
+PANEL_FILES = "2c38a8dda92122dd14241a91244371c7c6e3f9a3c3b970037397c887d5e4be81"
 
 
 def fingerprint(mapping):
