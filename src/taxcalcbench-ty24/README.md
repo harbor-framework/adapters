@@ -66,7 +66,7 @@ Existing tasks are skipped by default. Use `--overwrite` to replace selected tas
 
 ## Comparison with Original Benchmark (Parity)
 
-Matched model runs are pending coordination with Harbor maintainers. Oracle and empty-agent checks measure harness behavior only.
+Matched model runs are pending coordination with Harbor maintainers. The $0.00 recorded in the metadata is model spend to date. The local oracle and empty-agent checks exercise the harness only.
 
 | Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
 |---|---|---|---|---|---|---|
@@ -89,7 +89,7 @@ uv run --project src/taxcalcbench-ty24 --with lxml --with numpy \
 ## Notes & Caveats
 
 - This scope excludes TY2025, PDFs and historical model responses. See also the [multi-year Harbor Index contribution](https://github.com/harbor-index/adapters/pull/27).
-- The task configuration adds benchmark author credits and categorization using the adapter template. Its package digests differ from the community release.
+- The task configuration adds author credits and categorization. The verifier also checks that the scorer wrote a nonempty reward file. These changes affect the package digests. The prompts, inputs, scoring code and reference answers match the community release.
 - Answers must be UTF-8 and at most 1 MiB. Missing or malformed line amounts count as zero, following the TY2024 evaluator. Missing, unreadable or oversized answers earn zero on every case.
 - The agent environment permits network access as in the published version. The instructions require using only the local case data. The verifier has no network access.
 

@@ -22,8 +22,8 @@
         "added_agents": ["None"],
         "parity_matching_agents": [],
         "parity_unmatching_agents": [],
-        "parity_costs": null,
-        "notes": "Community release chenyuan99/taxcalcbench@1.0.0. Matched model runs pending coordination."
+        "parity_costs": "$0.00",
+        "notes": "Community release chenyuan99/taxcalcbench@1.0.0. Spend to date is zero. Only local oracle, empty-agent and evaluator checks have run. Matched model runs are pending coordination."
       }
     ]
   }
