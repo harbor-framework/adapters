@@ -8,7 +8,7 @@
     "parity_benchmark_size": 0,
     "number_of_runs": 0,
     "adapter_pr": ["https://github.com/harbor-framework/adapters/pull/205"],
-    "dataset_pr": null,
+    "dataset_pr": ["https://github.com/harbor-framework/harbor-datasets/pull/410"],
     "parity_pr": null,
     "notes": "Planned only. Awaiting maintainer coordination before selecting an agent and model. No measured parity results.",
     "metrics": [
