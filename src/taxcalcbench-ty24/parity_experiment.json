@@ -7,7 +7,7 @@
     "adapted_benchmark_size": 51,
     "parity_benchmark_size": 0,
     "number_of_runs": 0,
-    "adapter_pr": null,
+    "adapter_pr": ["https://github.com/harbor-framework/adapters/pull/205"],
     "dataset_pr": null,
     "parity_pr": null,
     "notes": "Planned only. Awaiting maintainer coordination before selecting an agent and model. No measured parity results.",
