@@ -32,8 +32,13 @@ compared as if they were equivalent.
 
 Usage:
     python metric.py --harbor jobs/<run-1> jobs/<run-2> jobs/<run-3>
+        --expect-samples 10 --expect-conditions
     python metric.py --original results/<run-1> results/<run-2> results/<run-3>
-    python metric.py --original results/<run-1> --expect-samples 10
+        --expect-samples 10 --expect-conditions
+
+Pass both ``--expect-samples`` and ``--expect-conditions`` whenever the planned
+grid is known: ``--expect-samples`` alone does not report a condition that is
+absent from every run, because the missing slots are never discovered.
 """
 
 from __future__ import annotations
