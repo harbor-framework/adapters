@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "vissearch-bench",
+    "agent": "vissearch-react-parity-agent@0.1.0",
+    "model": "pending-team-approval",
+    "date": "2026-12-04",
+    "adapted_benchmark_size": 204,
+    "parity_benchmark_size": 15,
+    "number_of_runs": 0,
+    "notes": "Parity not run. Awaiting Harbor-Index team approval for model, agent/version, run count, and API/Daytona setup.",
+    "original_parity_repo": "https://github.com/antins-labs/VisSearch-Bench-v1",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/174"
+    ],
+    "dataset_pr": [
+      "https://github.com/laude-institute/harbor-datasets/pulls"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "VisSearch-Bench",
+        "metric": "accuracy",
+        "original": "Not run",
+        "harbor": "Not run",
+        "original_runs": [],
+        "harbor_runs": []
+      },
+      {
+        "benchmark_name": "VisSearch-Bench",
+        "metric": "process_score",
+        "original": "Not run",
+        "harbor": "Not run",
+        "original_runs": [],
+        "harbor_runs": []
+      }
+    ]
+  }
+]
