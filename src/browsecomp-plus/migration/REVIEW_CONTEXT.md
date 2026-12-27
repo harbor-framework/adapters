@@ -195,10 +195,11 @@ originally published scores.
 
 ### Harbor 0.31.0 single-task verification
 
-Query 1 was generated from the pinned dataset cache. Two local Docker trials ran
-the updated separate verifier with a minimal Python control-agent image and a
-static disconnected agent network. The oracle returned a valid reward of 1.0
-(trial `155f808a-8070-48d3-a684-54450f8131e5`). Before submission the agent had
+Query 1 was generated from the pinned dataset cache. The two local Docker
+controls used the benchmark agent image and the separate verifier image, with a
+fixture-only Compose override that disconnected the agent and omitted the
+unused BM25 mount. The oracle returned a valid reward of 1.0
+(trial `ef2b638a-a237-498f-9e59-0ca800174a4e`). Before submission the agent had
 no grader, reference answer, existing verifier logs, or judge credentials. Harbor
 collected `prediction.txt` and restored it in the separate verifier. Retrieval and
 tool metrics were null. A fixed non-matching submission with no judge key raised
