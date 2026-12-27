@@ -1,0 +1,32 @@
+[
+  {
+    "adapter_name": "biocoder",
+    "adapter_builders": [
+      "Chengfeng Zhou (joe1chief1993@gmail.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "test",
+        "size": 157,
+        "harness": "fuzzer",
+        "supported_agents": null,
+        "adaptable": true,
+        "notes": "BioCoder bioinformatics code generation benchmark from Yale University (Bioinformatics 2024), evaluating real-world bioinformatics functions across genomics and proteomics."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "test",
+        "adapted_benchmark_size": 157,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 157,
+        "added_agents": [],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": null,
+        "parity_costs": null,
+        "notes": "Historical 25-task reference-only records are not matched agent parity or a current full-set oracle result. Registry acceptance is pending."
+      }
+    ]
+  }
+]
