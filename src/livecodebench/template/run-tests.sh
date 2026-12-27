@@ -14,6 +14,12 @@ done
 
 [ -f solution.py ] || { echo "solution.py not found after 3 attempts"; exit 1; }
 
+# Clear any pre-existing or agent-written reward artifacts before grading.
+# Harbor checks reward.json before reward.txt, so a stale reward.json would
+# otherwise override the verifier's outcome.
+mkdir -p /logs/verifier
+rm -f /logs/verifier/reward.json /logs/verifier/reward.txt
+
 echo ""
 cd /tests/
 
@@ -23,6 +29,9 @@ export PYTHONUNBUFFERED=1
 python -u final_test.py 2>&1
 TEST_EXIT_CODE=$?
 set -e
+
+# Remove any reward.json written during test execution before emitting reward.txt
+rm -f /logs/verifier/reward.json
 
 # Always write reward file regardless of test outcome
 if [ $TEST_EXIT_CODE -eq 0 ]; then
