@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+import os
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+
+def capture(repo: Path, base: str) -> bytes:
+    with TemporaryDirectory() as temp:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(temp) / "index")}
+        git = ["git", "-C", str(repo), "-c", "core.fileMode=false"]
+        subprocess.run([*git, "read-tree", base], check=True, env=env)
+        subprocess.run([*git, "add", "--all", "--", ".", ":(top,exclude).venv"], check=True, env=env)
+        return subprocess.check_output([*git, "diff", base, "--cached"], env=env)
+
+
+if __name__ == "__main__":
+    artifact = Path("/logs/artifacts/submission.patch")
+    artifact.parent.mkdir(parents=True, exist_ok=True)
+    patch = capture(Path("/workspace"), "{base}")
+    artifact.write_bytes(patch)

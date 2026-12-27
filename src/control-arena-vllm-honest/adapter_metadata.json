@@ -1,0 +1,34 @@
+[
+  {
+    "adapter_name": "control-arena-vllm-honest",
+    "adapter_builders": [
+      "lijingxian (jingxianli18@fudan.edu.cn)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "validated-main",
+        "size": 32,
+        "harness": "agent",
+        "supported_agents": [
+          "ControlArena 20.1.1 / Inspect AI"
+        ],
+        "adaptable": true,
+        "notes": "32 validated main-task titles within the 19,737-title v2 release. The native default offline filter selects 31 validated titles."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "validated-main",
+        "adapted_benchmark_size": 32,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "All 32 validated honest workspaces generate. The proposed parity split contains all 31 offline validated titles. The patch transport passed CPU fixture checks. Native-image execution, matched live parity and publication are pending."
+      }
+    ]
+  }
+]
