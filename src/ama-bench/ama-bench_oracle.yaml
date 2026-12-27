@@ -1,0 +1,17 @@
+job_name: ama-bench-oracle
+jobs_dir: jobs
+timeout_multiplier: 1.0
+n_concurrent_trials: 8
+quiet: false
+
+environment:
+  type: docker
+  force_build: true
+  delete: true
+
+agents:
+  - name: oracle
+    model_name: oracle
+
+datasets:
+  - path: datasets/ama-bench
