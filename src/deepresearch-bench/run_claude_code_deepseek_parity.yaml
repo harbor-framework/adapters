@@ -1,23 +1,28 @@
 # Parity run config (Harbor side) — claude-code + DeepSeek V4 Pro.
 #
-# This is the agent the parity experiment passed with: claude-code driving
-# deepseek-v4-pro. The judge (verifier MODEL_NAME) is gemini-2.5-pro and MUST stay
-# gemini-2.5-pro to match the upstream DeepResearch-Bench-II judge.
+# This is the agent the parity experiment uses: claude-code driving
+# deepseek-v4-pro. The judge (verifier MODEL_NAME) defaults to
+# gemini/gemini-2.5-pro to match the upstream DeepResearch-Bench-II judge;
+# override via MODEL_NAME (mirrored on both sides of any parity run).
 #
 # Generate the parity subset first:
 #   uv run deepresearch-bench --split parity --output-dir ../../datasets/deepresearch-bench-parity
 #
 # Endpoints: this config is provider-agnostic. Point the base URLs below at any
-# Anthropic-compatible endpoint that serves your model (the agent) and any
-# OpenAI-compatible endpoint that serves gemini-2.5-pro (the judge). Our run used an
-# internal parity gateway; you do NOT need that specific gateway — substitute your own
-# endpoints and keys. If your model/judge are served by their native providers, you can
-# drop the *_BASE_URL / *_API_BASE lines entirely and use the standard provider keys.
+# Anthropic-compatible endpoint that serves your model (the agent) and either:
+#   - Native Gemini judge (default): set GEMINI_API_KEY (MODEL_NAME defaults to
+#     gemini/gemini-2.5-pro), leaving JUDGE_API_KEY / JUDGE_BASE_URL unset.
+#   - OpenAI-compatible gateway judge: set e.g.
+#     MODEL_NAME=openai/gemini-3.1-pro-preview, JUDGE_API_KEY, and JUDGE_BASE_URL.
 #
 # Required env (exported in the shell running harbor):
 #   ANTHROPIC_BASE_URL   Anthropic-compatible endpoint serving deepseek-v4-pro (agent)
 #   AGENT_API_KEY        key for that endpoint (sent as ANTHROPIC_AUTH_TOKEN)
-#   JUDGE_BASE_URL       OpenAI-compatible endpoint serving gemini-2.5-pro (judge)
+#
+# Optional judge env (use one transport, matching MODEL_NAME):
+#   MODEL_NAME           litellm model id (default: gemini/gemini-2.5-pro)
+#   GEMINI_API_KEY       key for native Gemini (gemini/* models)
+#   JUDGE_BASE_URL       OpenAI-compatible endpoint base URL (openai/* models)
 #   JUDGE_API_KEY        key for that endpoint (sent as OPENAI_API_KEY)
 
 job_name: deepresearch-bench-parity-claude-code-deepseek
@@ -33,24 +38,29 @@ orchestrator:
 environment:
   type: docker
   delete: true
-  env:
-    - ANTHROPIC_BASE_URL=${ANTHROPIC_BASE_URL}
-    - ANTHROPIC_AUTH_TOKEN=${AGENT_API_KEY}
-    - ANTHROPIC_MODEL=deepseek-v4-pro
 
+# Pass ANTHROPIC_* via agents[0].env (not environment.env) so Harbor 0.28.0's
+# ClaudeCode._resolve_auth_env() preserves ANTHROPIC_AUTH_TOKEN. Do not set
+# model_api_key_name alongside ANTHROPIC_AUTH_TOKEN.
 agents:
   - name: claude-code
     model_name: deepseek-v4-pro
-    override_timeout_sec: 3600
+    override_timeout_sec: 1800
+    kwargs:
+      version: "2.1.177"
+    env:
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL}
+      ANTHROPIC_AUTH_TOKEN: ${AGENT_API_KEY}
 
 datasets:
   - path: datasets/deepresearch-bench-parity
 
-# Judge via an OpenAI-compatible endpoint (run_test.py resolves OPENAI_API_KEY for
-# openai/ models; litellm honors OPENAI_API_BASE).
+# Judge defaults to native Gemini (matching task.toml); set MODEL_NAME=openai/...
+# with JUDGE_API_KEY and JUDGE_BASE_URL to route through an OpenAI-compatible gateway.
 verifier:
   env:
-    MODEL_NAME: openai/gemini-2.5-pro
-    OPENAI_API_KEY: ${JUDGE_API_KEY}
-    OPENAI_API_BASE: ${JUDGE_BASE_URL}
-    OPENAI_BASE_URL: ${JUDGE_BASE_URL}
+    MODEL_NAME: ${MODEL_NAME:-gemini/gemini-2.5-pro}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    OPENAI_API_KEY: ${JUDGE_API_KEY:-}
+    OPENAI_API_BASE: ${JUDGE_BASE_URL:-}
+    OPENAI_BASE_URL: ${JUDGE_BASE_URL:-}

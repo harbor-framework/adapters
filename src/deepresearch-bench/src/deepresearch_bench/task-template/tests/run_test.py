@@ -143,6 +143,12 @@ def call_llm_judge(
 
     formatted_prompt = prompt.format(paper=paper_content, rubric=rubric_json)
 
+    # Optional job-config defaults like ${JUDGE_BASE_URL:-} expand to "".
+    # Drop empty base URL vars so litellm uses the provider's default endpoint.
+    for key in ("OPENAI_API_BASE", "OPENAI_BASE_URL"):
+        if os.environ.get(key) == "":
+            os.environ.pop(key, None)
+
     # No response_format constraint: upstream parses freeform judge output
     # (with optional ```json fences), so we keep the same generation settings.
     completion_kwargs = {
@@ -188,7 +194,7 @@ def agent_output_zero(reason: str) -> None:
     """Missing/empty report is a valid graded outcome: it satisfies no rubric item."""
     print(f"No gradable report ({reason}); reward 0.0")
     REWARD_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REWARD_PATH.write_text("0.0")
+    REWARD_PATH.write_text("0.0", encoding="utf-8")
     sys.exit(0)
 
 
@@ -307,11 +313,12 @@ def main():
             },
             indent=2,
             ensure_ascii=False,
-        )
+        ),
+        encoding="utf-8",
     )
 
     # Written last, only after every batch was graded successfully.
-    REWARD_PATH.write_text(f"{final_score:.6f}")
+    REWARD_PATH.write_text(f"{final_score:.6f}", encoding="utf-8")
     print("\n✓ Verification finished.")
 
 

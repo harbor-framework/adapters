@@ -36,13 +36,14 @@ timeout_sec = 1800.0
 # workspace: the agent cannot touch the grader, its config or its packages.
 environment_mode = "separate"
 
-# MODEL_NAME must stay aligned with the upstream DeepResearch-Bench-II judge
-# (gemini-2.5-pro) so Harbor scores remain comparable to upstream scores.
+# MODEL_NAME defaults to the upstream DeepResearch-Bench-II judge
+# (gemini-2.5-pro) so Harbor scores remain comparable to upstream scores;
+# override via MODEL_NAME (mirrored on both sides of any parity run).
 [verifier.env]
 OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
 GEMINI_API_KEY = "${GEMINI_API_KEY:-}"
 ANTHROPIC_API_KEY = "${ANTHROPIC_API_KEY:-}"
-MODEL_NAME = "gemini/gemini-2.5-pro"
+MODEL_NAME = "${MODEL_NAME:-gemini/gemini-2.5-pro}"
 
 # =============================================================================
 # Agent Section
