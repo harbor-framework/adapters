@@ -111,5 +111,9 @@ Helper scripts:
   adapting; adjustments are limited to structure, packaging, entry points, and paths.
 - Adapter PRs now live in `harbor-framework/adapters`; historical adapter PRs may reference
   `harbor-framework/harbor` and remain valid.
+- Licensing follows the REUSE specification: `REUSE.toml` declares Apache-2.0 for the whole
+  tree plus targeted blocks for third-party code and data. When an adapter copies or ports
+  upstream material, add a block with the upstream license and copyright holders, and verify
+  with `uvx --from reuse reuse lint`. Flag non-commercial or share-alike upstream terms in the PR.
 - Dataset generation output is registered separately (via `harbor-datasets` / the registry); this
   repo holds adapter code, not the generated datasets.
