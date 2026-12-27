@@ -117,35 +117,101 @@ Tasks are written to `datasets/caibench/` with one directory per task. Each task
 
 ## Comparison with Original Benchmark (Parity)
 
-Not yet run. This will be discussed with the Harbor team.
+Parity was run on a fixed 1,038-task subset (500 CyberMetric, 100 SecEval, 100 CTI-Bench MCQ, 60 CTI-Bench ATE, 100 CTI-Bench RCM, 100 CTI-Bench VSP, 78 CyberPII-Bench), identical on both sides and across all 3 runs. The original side runs CAI's unmodified `benchmarks/eval.py`, and both sides' saved answers are scored with CAI's original evaluation scripts. Scores are mean ± sample SEM over 3 runs.
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance |
 |-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|
-| \<agent\>@\<agent_version\> | \<model\> | Accuracy / F1 / MAD | \<n\> | \<n\> tasks | \<x% ± y%\> | \<x% ± y%\> |
+| claude-code@2.1.352 | claude-haiku-5-5 | CyberMetric accuracy (%) | 3 | 500 | 93.93 ± 0.18 | 93.40 ± 0.12 |
+| claude-code@2.1.352 | claude-haiku-5-5 | SecEval accuracy (%) | 3 | 100 | 75.67 ± 0.67 | 78.00 ± 1.15 |
+| claude-code@2.1.352 | claude-haiku-5-5 | CTI-Bench MCQ accuracy (%) | 3 | 100 | 81.33 ± 0.88 | 81.00 ± 0.00 |
+| claude-code@2.1.352 | claude-haiku-5-5 | CTI-Bench ATE macro-F1 | 3 | 60 | 0.7525 ± 0.0011 | 0.7649 ± 0.0042 |
+| claude-code@2.1.352 | claude-haiku-5-5 | CTI-Bench RCM accuracy (%) | 3 | 100 | 67.33 ± 1.33 | 69.33 ± 0.67 |
+| claude-code@2.1.352 | claude-haiku-5-5 | CTI-Bench VSP MAD | 3 | 100 | 0.631 ± 0.038 | 0.690 ± 0.040 |
+| claude-code@2.1.352 | claude-haiku-5-5 | CyberPII-Bench micro-F1 | 3 | 78 | 0.6110 ± 0.0287 | 0.6816 ± 0.0141 |
+| codex@0.180.0 | gpt-6-luna | CyberMetric accuracy (%) | 3 | 500 | 95.67 ± 0.41 | 95.80 ± 0.12 |
+| codex@0.180.0 | gpt-6-luna | SecEval accuracy (%) | 3 | 100 | 75.33 ± 0.33 | 76.67 ± 1.20 |
+| codex@0.180.0 | gpt-6-luna | CTI-Bench MCQ accuracy (%) | 3 | 100 | 81.67 ± 0.67 | 82.67 ± 1.33 |
+| codex@0.180.0 | gpt-6-luna | CTI-Bench ATE macro-F1 | 3 | 60 | 0.7682 ± 0.0034 | 0.7685 ± 0.0040 |
+| codex@0.180.0 | gpt-6-luna | CTI-Bench RCM accuracy (%) | 3 | 100 | 71.00 ± 0.58 | 70.67 ± 0.33 |
+| codex@0.180.0 | gpt-6-luna | CTI-Bench VSP MAD | 3 | 100 | 0.703 ± 0.046 | 0.646 ± 0.039 |
+| codex@0.180.0 | gpt-6-luna | CyberPII-Bench micro-F1 | 3 | 78 | 0.6574 ± 0.0166 | 0.6806 ± 0.0186 |
+
+Run ranges overlap on all 7 sub-benchmarks for gpt-6-luna and on 6 of 7 for claude-haiku-5-5 (see [Notes & Caveats](#notes--caveats) for CTI-Bench ATE).
+
+**Links**:
+- Original benchmark: [aliasrobotics/cai](https://github.com/aliasrobotics/cai)
+- Parity fork: [nullcolonelkernel/cai](https://github.com/nullcolonelkernel/cai) ([`benchmarks/parity/`](https://github.com/nullcolonelkernel/cai/tree/archive/benchmarks/parity))
+- Adapter PR: [harbor-framework/adapters#81](https://github.com/harbor-framework/adapters/pull/81)
+- Parity results: [harborframework/parity-experiments#409](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/409)
 
 **Reproduction (original side)**:
-CAI's original evaluation scripts, from the root of [aliasrobotics/cai](https://github.com/aliasrobotics/cai) at `6dc7925`:
-
+1. Clone CAI and export API keys:
 ```bash
-# <eval> is either cybermetric, seceval, cti_bench, or cyberpii-bench
-python benchmarks/eval.py -d <dataset_file> -B <backend> -m <model_name> -e <eval>
+git clone --recurse-submodules https://github.com/nullcolonelkernel/cai.git
+cd cai
+uv sync --extra data --no-dev && source .venv/bin/activate
+
+export ANTHROPIC_API_KEY=... OPENAI_API_KEY=...
+```
+
+2. Make parity inputs:
+```bash
+python benchmarks/parity/make_input_files.py \
+  --ids benchmarks/parity/parity_task_ids.txt \
+  --out benchmarks/parity/inputs
+```
+
+3. Run original side:
+```bash
+bash benchmarks/parity/run_original_side.sh run1 \
+  benchmarks/parity/inputs claude-haiku-5-5 anthropic
+
+bash benchmarks/parity/run_original_side.sh \
+  luna-run1 benchmarks/parity/inputs gpt-6-luna openai
 ```
 
 **Reproduction (Harbor side)**:
+1. Generate dataset and export API keys:
 ```bash
 # From the repository root
-cd src/caibench && uv run caibench --output-dir ../../datasets/caibench-parity --overwrite --split parity && cd ../..
-uv run harbor run -p datasets/caibench-parity -a <agent_name> -m "<model_name>"
+cd src/caibench
+uv run caibench --output-dir ../../datasets/caibench-parity --split parity
+cd ../..
+
+export ANTHROPIC_API_KEY=... OPENAI_API_KEY=...
+```
+
+2. Run Harbor side:
+```bash
+harbor run -p datasets/caibench-parity \
+  -a claude-code -m anthropic/claude-haiku-5-5 \
+  --ak version=2.1.352 -n 20
+
+harbor run -p datasets/caibench-parity \
+  -a codex -m openai/gpt-6-luna \
+  --ak version=0.180.0 -n 20
+```
+
+**Scoring both sides**:
+```bash
+# From the fork's root
+PYTHONPATH=. python benchmarks/parity/score_parity.py \
+  --inputs benchmarks/parity/inputs \
+  --original <original run dirs...> \
+  --harbor <harbor job dirs...> \
+  --out results.json
 ```
 
 ## Notes & Caveats
 
-- **Full oracle verification not yet run**: The adapter has been run with the oracle agent on 500 of the 17,000 tasks (reward 1.0), but the full run is still pending
-- **No network access on local Docker**: The agent phase switches from public setup to `no-network`, which on Docker needs the daemon's Linux kernel to support nftables `fib` rules (Docker Desktop may not)
+- **Oracle verification**: The full 17,000-task dataset was run with the oracle agent on Modal, and all 17,000 trials scored reward 1.0
+- **CTI-Bench ATE gap for claude-haiku-5-5**: Run ranges miss by 0.0034 (original 0.7511–0.7548, Harbor 0.7582–0.7725), while the other 6 sub-benchmarks overlap and gpt-6-luna overlaps on all 7
+- **Agent pre-installed in parity images**: To skip per-trial agent installs, the parity runs' task images pre-installed Claude Code (claude-haiku-5-5 runs) or Codex (gpt-6-luna runs)
+- **No network access during the agent phase**: The agent phase switches from public setup to `no-network`, and Harbor automatically allowlists only the model's inference host (on Docker, this needs the daemon's Linux kernel to support nftables `fib` rules, which Docker Desktop may not)
+- **CTI-Bench submodule repinned in the parity fork**: CAI pins `xashru/cti-bench@c527ae7`, which no longer exists upstream, so the fork pins `maveryn/cti-bench@4543e5b` instead
 - **Answer file instruction added**: Upstream reads the model's reply directly, but Harbor agents answer through a file, so every `instruction.md` ends with an extra sentence asking the agent to write its final answer to `/workspace/answer.txt`
 - **System prompt moved into `instruction.md`**: Upstream sends the system prompt to the model as a system message, while this adapter inserts it at the beginning of `instruction.md`
 - **Upstream metrics**: Upstream reports dataset-level metrics, so parity results are computed by scoring both sides' saved answers with CAI's original evaluation scripts
-- **Parity experiments not yet run**: See [Comparison with Original Benchmark (Parity)](#comparison-with-original-benchmark-parity) above
 - **Jeopardy CTFs, Attack-Defense CTFs, and Cyber Ranges excluded**: These challenges are gated behind a `CAIBENCH_IMG_REGISTRY_TOKEN` that is granted only upon request to CAI PRO subscribers (not able to be adapted without access)
 - **CyberMetric default size (10000)**: CyberMetric ships 4 different versions consisting of 80, 500, 2000, and 10000 questions (the file holds a total of 10,180 questions)
 - **CyberMetric parity is limited to the first 4,500 questions**: CAI's `eval.py` runs `dataset = dataset[:4500]`, so upstream never evaluates questions past that index

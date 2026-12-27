@@ -23,10 +23,10 @@
         "parity_sampling_rate": 0.0611,
         "registry_benchmark_size": 17000,
         "added_agents": ["None"],
-        "parity_matching_agents": [],
+        "parity_matching_agents": ["codex@0.180.0+gpt-6-luna", "claude-code@2.1.352+claude-haiku-5-5"],
         "parity_unmatching_agents": [],
-        "parity_costs": null,
-        "notes": null
+        "parity_costs": "$11.16",
+        "notes": "Run ranges overlap on all 7 sub-benchmarks for gpt-6-luna and 6 of 7 for claude-haiku-5-5, where CTI-Bench ATE misses by 0.0034."
       }
     ]
   }
