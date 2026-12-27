@@ -1,0 +1,21 @@
+schema_version: 2
+jobs_dir: jobs
+n_samples: 1
+n_concurrent_trials: 4
+environment:
+  type: docker
+  delete: true
+agents:
+  - name: oracle
+  # Replace the Oracle entry with one of these entries:
+  # - name: nop
+  # - import_path: erqa.parity_agent:ErqaDirect
+  #   model_name: gpt-6.3-astra
+  #   kwargs:
+  #     model_info:
+  #       max_input_tokens: 131072
+  #       max_output_tokens: 8192
+  #     reasoning_effort: high
+  #     temperature: 0
+datasets:
+  - path: datasets/erqa
