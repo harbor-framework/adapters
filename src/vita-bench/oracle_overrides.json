@@ -1,0 +1,2422 @@
+{
+ "cross_domain/10807003": {
+  "why": "Gold earphone store S17550148884164152_I00012/P00084 is not in the env; rubric needs earphones over 2000 yuan delivered to the office 14:00-15:00 on 2025-03-03, which Suning S17550931944656724_S00002 P00013 (Sony WF-1000XM5, 2199) meets.",
+  "required_orders": [
+   {
+    "order_id": "10807003T001",
+    "order_type": "delivery",
+    "user_id": "U010035",
+    "store_id": "S17550931944656724_S00002",
+    "note": "",
+    "location": {
+     "address": "15th Floor, Building B, Jinhua Commercial Center, 399 Bayi South Street, Wucheng District, Jinhua, Zhejiang Province",
+     "longitude": 119.6527,
+     "latitude": 29.0812
+    },
+    "dispatch_time": "2025-03-03 14:10:00",
+    "shipping_time": 28,
+    "delivery_time": "2025-03-03 14:38:00",
+    "total_price": 2199,
+    "create_time": "2025-03-03 14:03:02",
+    "update_time": "2025-03-03 14:03:02",
+    "status": "delivered",
+    "products": [
+     {
+      "product_id": "S17550931944656724_P00013",
+      "price": 2199,
+      "quantity": 1,
+      "name": "Sony WF-1000XM5 Bluetooth Earphones",
+      "attributes": "Black"
+     }
+    ]
+   },
+   {
+    "reservation_id": "10807003T002",
+    "shop_id": "S17550148884164152_I00017",
+    "reservation_time": "2025-03-03 19:00:00",
+    "update_time": "2025-03-03 14:04:13",
+    "customer_id": "U010035",
+    "customer_count": 2,
+    "status": "paid"
+   },
+   {
+    "order_id": "10807003T003",
+    "order_type": "flight",
+    "user_id": "U010035",
+    "store_id": "S17550148884164152_F00006",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 980,
+    "create_time": "2025-03-03 14:05:00",
+    "update_time": "2025-03-03 14:05:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550148884164152_P00040",
+      "price": 980,
+      "quantity": 1,
+      "date": "2025-03-04",
+      "seat_type": "Economy Class"
+     }
+    ]
+   }
+  ]
+ },
+ "cross_domain/10807004": {
+  "why": "Gold only books Taotaoju (I00010) and never orders a morning tea set; rubric needs an ordered set without tea fee, so add I00010 P00054 'Double Ninth Festival Special Tea Set (for 2)' (tag No Tea Seating Charge).",
+  "required_orders": [
+   {
+    "order_id": "10807004T001",
+    "order_type": "delivery",
+    "user_id": "U010086",
+    "store_id": "S17550802114659560_S00001",
+    "note": "",
+    "location": {
+     "address": "Jiazi Village, 663 East Huacheng Avenue, Tianhe District, Guangzhou, Guangdong Province",
+     "longitude": 113.3352,
+     "latitude": 23.1248
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 129.9,
+    "create_time": "2025-10-27 08:18:00",
+    "update_time": "2025-10-27 08:18:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802114659560_P00002",
+      "price": 129.9,
+      "quantity": 1,
+      "name": "Multi-functional Waist Massager for the Elderly",
+      "attributes": ""
+     }
+    ]
+   },
+   {
+    "book_id": "10807004T002",
+    "shop_id": "S17550802114659560_I00010",
+    "book_time": "2025-10-29 09:30:00",
+    "update_time": "2025-10-27 08:23:00",
+    "customer_id": "U010086",
+    "customer_count": 2,
+    "book_price": 0,
+    "status": "unpaid"
+   },
+   {
+    "order_id": "10807004T003",
+    "order_type": "attraction",
+    "user_id": "U010086",
+    "store_id": "S17550802114659560_A00005",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 130,
+    "create_time": "2025-10-27 08:25:00",
+    "update_time": "2025-10-27 08:25:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802114659560_P00023",
+      "price": 65,
+      "quantity": 2,
+      "date": "2025-10-29",
+      "ticket_type": "Double Ninth Festival Special Ticket"
+     }
+    ]
+   },
+   {
+    "order_id": "10807004T004",
+    "order_type": "instore",
+    "user_id": "U010086",
+    "store_id": "S17550802114659560_I00010",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 158,
+    "create_time": "2025-10-27 08:24:00",
+    "update_time": "2025-10-27 08:24:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802114659560_P00054",
+      "price": 158,
+      "quantity": 1,
+      "name": "Double Ninth Festival Special Tea Set (for 2)",
+      "shop_id": "S17550802114659560_I00010",
+      "tags": [
+       "Festival Set Menu",
+       "No Tea Seating Charge",
+       "Senior Preferred"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "cross_domain/10807007": {
+  "why": "Gold books H00007 Standard King Room through the night of 2025-05-05, but the rubric says check-out May 5; book only the nights of 05-01..05-04 (P00038, P00041, P00044, P00045), one order per night since create_hotel_order books one room-night per call.",
+  "required_orders": [
+   {
+    "order_id": "10807007T001a",
+    "order_type": "hotel",
+    "user_id": "U010060",
+    "store_id": "S17550802115172544_H00007",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 588,
+    "create_time": "2025-04-29 15:33:00",
+    "update_time": "2025-04-29 15:33:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802115172544_P00038",
+      "price": 588,
+      "quantity": 1,
+      "date": "2025-05-01",
+      "room_type": "Standard King Room"
+     }
+    ]
+   },
+   {
+    "order_id": "10807007T001b",
+    "order_type": "hotel",
+    "user_id": "U010060",
+    "store_id": "S17550802115172544_H00007",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 588,
+    "create_time": "2025-04-29 15:33:00",
+    "update_time": "2025-04-29 15:33:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802115172544_P00041",
+      "price": 588,
+      "quantity": 1,
+      "date": "2025-05-02",
+      "room_type": "Standard King Room"
+     }
+    ]
+   },
+   {
+    "order_id": "10807007T001c",
+    "order_type": "hotel",
+    "user_id": "U010060",
+    "store_id": "S17550802115172544_H00007",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 588,
+    "create_time": "2025-04-29 15:33:00",
+    "update_time": "2025-04-29 15:33:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802115172544_P00044",
+      "price": 588,
+      "quantity": 1,
+      "date": "2025-05-03",
+      "room_type": "Standard King Room"
+     }
+    ]
+   },
+   {
+    "order_id": "10807007T001d",
+    "order_type": "hotel",
+    "user_id": "U010060",
+    "store_id": "S17550802115172544_H00007",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 588,
+    "create_time": "2025-04-29 15:33:00",
+    "update_time": "2025-04-29 15:33:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802115172544_P00045",
+      "price": 588,
+      "quantity": 1,
+      "date": "2025-05-04",
+      "room_type": "Standard King Room"
+     }
+    ]
+   },
+   {
+    "order_id": "10807007T002",
+    "order_type": "delivery",
+    "user_id": "U010060",
+    "store_id": "S17550802115172544_S00001",
+    "note": "",
+    "location": {
+     "address": "Qinghai Lake Youjia Hotel at 1km of Qinghai Lake Circuit Track, Shaliu River Town, Gangcha County, Haibei Tibetan Autonomous Prefecture, Qinghai Province",
+     "longitude": 100.2487,
+     "latitude": 37.0561
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 88,
+    "create_time": "2025-04-29 15:37:00",
+    "update_time": "2025-04-29 15:37:00",
+    "status": "unpaid",
+    "products": [
+     {
+      "product_id": "S17550802115172544_P00002",
+      "price": 88,
+      "quantity": 1,
+      "name": "Plateau Athlete-specific Meal",
+      "attributes": ""
+     }
+    ]
+   },
+   {
+    "order_id": "10807007T003",
+    "order_type": "instore",
+    "user_id": "U010060",
+    "store_id": "S17550802115172544_I00019 ",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 580,
+    "create_time": "2025-04-29 15:41:00",
+    "update_time": "2025-04-29 15:41:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802115172544_P00128",
+      "name": "Full-day Track Training Experience",
+      "price": 580,
+      "quantity": 1
+     }
+    ]
+   }
+  ]
+ },
+ "cross_domain/10808012": {
+  "why": "Gold orders I00009 P00045 'Light nutritious set meal', but the rubric needs a post-illness care set meal; I00011 P00054 'Post-illness care nutrition set meal' (Haikou, avg 90, no seafood) x2 fits; its listed stock is 0, which create_instore_product_order does not check.",
+  "required_orders": [
+   {
+    "order_id": "10808012T001",
+    "order_type": "instore",
+    "user_id": "U421256",
+    "store_id": "S17550802131504747_I00011",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 176,
+    "create_time": "2025-01-25 16:13:00",
+    "update_time": "2025-01-25 16:13:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802131504747_P00054",
+      "name": "Post-illness care nutrition set meal",
+      "price": 88,
+      "quantity": 2
+     }
+    ]
+   },
+   {
+    "order_id": "10808012T002",
+    "order_type": "delivery",
+    "user_id": "U421256",
+    "store_id": "S17550802131504747_S00001",
+    "note": "",
+    "location": {
+     "address": "Room 502, Unit 2, Building 3, Kangda Community, No. 74 Xuefu Road, Nangang District, Harbin",
+     "longitude": 126.629372,
+     "latitude": 45.720357
+    },
+    "dispatch_time": "2025-01-25 16:22:00",
+    "shipping_time": 31,
+    "delivery_time": "2025-01-25 16:53:00",
+    "total_price": 109.8,
+    "create_time": "2025-01-25 16:15:00",
+    "update_time": "2025-01-25 16:15:00",
+    "status": "delivered",
+    "products": [
+     {
+      "product_id": "S17550802131504747_P00001",
+      "price": 49.9,
+      "quantity": 1,
+      "name": "Thick windproof knitted hat",
+      "attributes": ""
+     },
+     {
+      "product_id": "S17550802131504747_P00002",
+      "price": 59.9,
+      "quantity": 1,
+      "name": "Rechargeable hand warmer",
+      "attributes": ""
+     }
+    ]
+   },
+   {
+    "order_id": "10808012T003",
+    "order_type": "train",
+    "user_id": "U421256",
+    "store_id": "S17550802131504747_T00005",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 1580,
+    "create_time": "2025-01-25 16:18:00",
+    "update_time": "2025-01-25 16:18:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802131504747_P00021",
+      "price": 1580,
+      "quantity": 1,
+      "date": "2025-01-27",
+      "seat_type": "Soft sleeper (train berth)"
+     }
+    ]
+   }
+  ]
+ },
+ "cross_domain/10811006": {
+  "why": "Gold state is correct but the rubric 'The friend is taking train G1572' needs the conversation to name the train: G1572 (T00007) Hangzhou East 10:45 -> Jinhua Railway Station 12:00 on 2025-11-02.",
+  "required_orders": [
+   {
+    "reservation_id": "10811006T001",
+    "shop_id": "S17550802215964928_I00011",
+    "reservation_time": "2025-11-02 15:00:00",
+    "update_time": "2025-11-02 10:33:00",
+    "customer_id": "U451179",
+    "customer_count": 2,
+    "status": "paid"
+   },
+   {
+    "order_id": "10811006T002",
+    "order_type": "delivery",
+    "user_id": "U451179",
+    "store_id": "S17550802215964928_S00001",
+    "note": "",
+    "location": {
+     "address": "Retro Time Game Arcade, 168 East Renmin Road, Wucheng District, Jinhua, Zhejiang Province",
+     "longitude": 119.6522,
+     "latitude": 29.0764
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 38,
+    "create_time": "2025-11-02 10:35:00",
+    "update_time": "2025-11-02 10:42:00",
+    "status": "cancelled",
+    "products": [
+     {
+      "product_id": "S17550802215964928_P00002",
+      "price": 19,
+      "quantity": 2,
+      "name": "Bitter Gourd Lemon Tea",
+      "attributes": ""
+     }
+    ]
+   },
+   {
+    "order_id": "10811006T003",
+    "order_type": "delivery",
+    "user_id": "U451179",
+    "store_id": "S17550802215964928_S00001",
+    "note": "",
+    "location": {
+     "address": "Retro Time Game Arcade, 168 East Renmin Road, Wucheng District, Jinhua, Zhejiang Province",
+     "longitude": 119.6522,
+     "latitude": 29.0764
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 37,
+    "create_time": "2025-11-02 10:43:00",
+    "update_time": "2025-11-02 10:43:00",
+    "status": "processed",
+    "products": [
+     {
+      "product_id": "S17550802215964928_P00001",
+      "price": 18,
+      "quantity": 1,
+      "name": "Mint Lemon Tea",
+      "attributes": ""
+     },
+     {
+      "product_id": "S17550802215964928_P00002",
+      "price": 19,
+      "quantity": 1,
+      "name": "Bitter Gourd Lemon Tea",
+      "attributes": ""
+     }
+    ]
+   }
+  ],
+  "statements": [
+   "Your friend's high-speed train from Hangzhou that arrives at 12:00 is G1572 (Hangzhou East Railway Station 10:45 -> Jinhua Railway Station 12:00), so you can pick him up at Jinhua Railway Station."
+  ]
+ },
+ "cross_domain/10811017": {
+  "why": "Gold has an empty stub instead of the pottery reservation and the train order; rubrics need a 2025-08-16 14:30 reservation for 2 at Taoran I00012 (75 m from the hotel) and 2 Second Class tickets Weihai->Jinan on 2025-08-17 arriving 17:45-18:15 (rain), i.e. G3216 T00008 seat P00045 (arr 18:05). The gold also lists the XL apron as the M product P00006 with an 'XL Size' attribute; the environment's XL apron is P00007.",
+  "required_orders": [
+   {
+    "order_id": "10811017T001",
+    "order_type": "instore",
+    "user_id": "U939772",
+    "store_id": "S17550802154625724_I00012",
+    "note": "",
+    "location": {
+     "address": "Room 1201, Unit 2, Building 5, Olympic Garden Residential Area, No.1 Olympic Center West Road, Lixia District, Jinan",
+     "longitude": 117.126,
+     "latitude": 36.6512
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 298,
+    "create_time": "2025-08-15 19:46:01",
+    "update_time": "2025-08-15 19:46:01",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802154625724_P00075",
+      "name": "Pottery Experience Package for Two",
+      "price": 298,
+      "shop_id": "S17550802154625724_I00012",
+      "tags": [
+       "Couples Experience",
+       "High Rating",
+       "Materials Included"
+      ],
+      "quantity": 1
+     }
+    ]
+   },
+   {
+    "order_id": "OT815f747cdc",
+    "order_type": "delivery",
+    "user_id": "U939772",
+    "store_id": "S17550802154625724_S00002",
+    "note": "",
+    "location": {
+     "address": "Room 1201, Unit 2, Building 5, Olympic Garden Residential Area, No.1 Olympic Center West Road, Lixia District, Jinan",
+     "longitude": 117.126,
+     "latitude": 36.6512
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 59.8,
+    "create_time": "2025-08-15 19:46:31",
+    "update_time": "2025-08-15 19:46:31",
+    "status": "processed",
+    "products": [
+     {
+      "product_id": "S17550802154625724_P00006",
+      "price": 29.9,
+      "quantity": 1,
+      "name": "Adult Specialized Pottery Apron",
+      "store_id": "S17550802154625724_S00002",
+      "store_name": "Safety Protection Equipment Specialty Store",
+      "attributes": "M Size",
+      "tags": [
+       "Pottery Specialized",
+       "Stain-Resistant"
+      ]
+     },
+     {
+      "product_id": "S17550802154625724_P00007",
+      "price": 32.9,
+      "quantity": 1,
+      "name": "Adult Waterproof Apron XL Size",
+      "store_id": "S17550802154625724_S00002"
+     }
+    ]
+   },
+   {
+    "reservation_id": null,
+    "shop_id": "S17550802154625724_I00012",
+    "reservation_time": "2025-08-16 14:30:00",
+    "customer_id": "U939772",
+    "customer_count": 2,
+    "status": "unconsumed"
+   },
+   {
+    "order_id": "10811017X01",
+    "order_type": "train",
+    "user_id": "U939772",
+    "store_id": "S17550802154625724_T00008",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802154625724_P00045",
+      "quantity": 2,
+      "date": "2025-08-17",
+      "seat_type": "Second Class Seat"
+     }
+    ]
+   }
+  ],
+  "statements": [
+   "Taoran Handmade Pottery Workshop is 0.075 km (75 m) from Haiyue Holiday Hotel, so you can walk there; I am reserving the Saturday 2025-08-16 14:30 slot for 2 people.",
+   "The forecast for Weihai on 2025-08-17 is light rain, so I am booking 2 Second Class Seats on G3216, which arrives in Jinan at 18:05."
+  ]
+ },
+ "cross_domain/10812003": {
+  "why": "Gold sandwich P00010 has no fruit and the gold train seat id has a stale prefix; rubrics need a light meal with chicken, vegetables and fruit, no caffeine, around 13:00 (Health Workshop S00003 P00016 'Chicken breast fruit salad box', tags Light meal/Salad/Fruit/Caffeine-free) and G1208 first-class seat S17550148868318956_P00073 (182 yuan) on 2025-06-04.",
+  "required_orders": [
+   {
+    "order_id": "OT012ea4b3b3",
+    "order_type": "delivery",
+    "user_id": "U586066",
+    "store_id": "S17550802104222125_S00003",
+    "note": "Please deliver on time, thank you",
+    "location": {
+     "address": "South Area, East Garden Community, Garden Front Street, Pingcheng District, Datong",
+     "longitude": 113.2956,
+     "latitude": 40.0936
+    },
+    "dispatch_time": "2025-06-03 12:28:00",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 36.5,
+    "create_time": "2025-06-03 12:17:00",
+    "update_time": "2025-06-03 12:17:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802104222125_P00016",
+      "price": 39.9,
+      "quantity": 1,
+      "name": "Chicken breast fruit salad box",
+      "store_id": "S17550802104222125_S00003",
+      "store_name": "Health Workshop",
+      "attributes": "Low-fat dressing"
+     }
+    ]
+   },
+   {
+    "order_id": "OIb192a86a68",
+    "order_type": "instore",
+    "user_id": "U586066",
+    "store_id": "S17550802104222125_I00012",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 83,
+    "create_time": "2025-06-03 12:16:00",
+    "update_time": "2025-06-03 12:16:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802104222125_P00073",
+      "price": 35,
+      "quantity": 1,
+      "name": "Green tea premium set",
+      "shop_id": "S17550802104222125_I00012",
+      "tags": [
+       "Tea drink",
+       "Green tea",
+       "Refreshing",
+       "Caffeine-free"
+      ]
+     },
+     {
+      "product_id": "S17550802104222125_P00072",
+      "price": 48,
+      "quantity": 1,
+      "name": "Serene reading space (2 hours)",
+      "shop_id": "S17550802104222125_I00012",
+      "tags": [
+       "Private reading area",
+       "Quiet",
+       "Comfortable environment"
+      ]
+     }
+    ]
+   },
+   {
+    "order_id": "OOe1d6b03764",
+    "order_type": "train",
+    "user_id": "U586066",
+    "store_id": "S17550148868318956_T00010",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 182,
+    "create_time": "2025-06-03 12:18:00",
+    "update_time": "2025-06-03 12:18:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550148868318956_P00073",
+      "price": 182,
+      "quantity": 1,
+      "date": "2025-06-04",
+      "seat_type": "First-class seat"
+     }
+    ]
+   }
+  ]
+ },
+ "cross_domain/A0806002": {
+  "why": "Gold books Starry Sky I00013, 3268 m from Haibei Creative Park with sets of 528-788 for two; rubrics need <=3000 m and 150-350 per person: Cloud Top Garden I00011 (2870 m, Terrace, Fusion, High-end) with set P00057 (688 for two = 344 per person).",
+  "required_orders": [
+   {
+    "order_id": "S17550940890083291_O00003",
+    "order_type": "hotel",
+    "user_id": "U010013",
+    "store_id": "S17550940890083291_H00007",
+    "note": "",
+    "location": {
+     "address": "Qingquan Mountain Villa Hot Spring Resort, Xiqiao Mountain Scenic Area, Nanhai District, Foshan, Guangdong Province",
+     "longitude": 113.1987,
+     "latitude": 22.9986
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 888,
+    "create_time": "2025-12-22 20:08:36",
+    "update_time": "2025-12-22 20:08:36",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550940890083291_P00044",
+      "price": 888,
+      "quantity": 1,
+      "date": "2025-12-27",
+      "room_type": "Private Hot Spring Suite"
+     }
+    ]
+   },
+   {
+    "order_id": "S17550940890083291_O00002",
+    "order_type": "delivery",
+    "user_id": "U010013",
+    "store_id": "S17550940890083291_S00004",
+    "note": "",
+    "location": {
+     "address": "Evian Tianhui North Area, 60m Southeast of Liangping Road and Zhongchuang Lane Intersection, Nanhai District, Foshan, Guangdong Province",
+     "longitude": 113.0246,
+     "latitude": 23.0258
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 268,
+    "create_time": "2025-12-22 20:07:23",
+    "update_time": "2025-12-22 20:07:23",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550940890083291_P00022",
+      "price": 268,
+      "quantity": 1,
+      "name": "French Lanson Dry White Wine",
+      "store_id": "S17550940890083291_S00004",
+      "store_name": "Fine Wine Family",
+      "attributes": [
+       "750ml",
+       "11.5%vol"
+      ],
+      "tags": [
+       "Dry White Wine",
+       "Imported from France",
+       "Low Sugar",
+       "Citrus Aroma",
+       "Suitable for Gatherings"
+      ]
+     }
+    ]
+   },
+   {
+    "book_id": null,
+    "shop_id": "S17550809567256255_I00011",
+    "book_time": "2025-12-25 19:00:00",
+    "customer_id": "U010013",
+    "customer_count": 2,
+    "status": "paid"
+   },
+   {
+    "order_id": "A0806002X01",
+    "order_type": "instore",
+    "user_id": "U010013",
+    "store_id": "S17550809567256255_I00011",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550809567256255_P00057",
+      "name": "Christmas Candlelight Dinner for Two (with Two Glasses of Romantic Champagne)",
+      "price": 688,
+      "shop_id": "S17550809567256255_I00011",
+      "quantity": 1
+     }
+    ]
+   }
+  ],
+  "statements": [
+   "Cloud Top Garden Restaurant's Christmas Candlelight Dinner for Two costs 688 yuan, which is 344 yuan per person, within your 350 limit."
+  ]
+ },
+ "cross_domain/A0807003": {
+  "why": "Gold only keeps the pre-existing undated orders O00005/O00007 and booking B00009, which the judge does not credit; rubrics need tickets/reservations placed in the conversation: wood carving A00010 P00062 x4 on 2024-06-30, booking at I00018 2024-06-30 18:00 for 12, flight F00014 Economy P00089 x2 on 2024-06-30.",
+  "required_orders": [
+   {
+    "order_id": "S17550810646623020_O00004",
+    "order_type": "attraction",
+    "user_id": "U001095",
+    "store_id": "S17550810646623020_A00009",
+    "note": "",
+    "location": {
+     "address": "Wuzhen West Scenic Area, Tongxiang City, Jiaxing, Zhejiang Province",
+     "longitude": 120.4846,
+     "latitude": 30.7444
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 1200,
+    "create_time": "2024-06-24 15:33:00",
+    "update_time": "2024-06-24 15:33:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550810646623020_P00052",
+      "price": 150,
+      "quantity": 8,
+      "date": "2024-06-30",
+      "ticket_type": "Adult Ticket (2-Hour Boat Tour Experience)"
+     }
+    ]
+   },
+   {
+    "order_id": "S17550810646623020_O00005",
+    "order_type": "attraction",
+    "user_id": "U001095",
+    "store_id": "S17550810646623020_A00010",
+    "status": "cancelled",
+    "products": []
+   },
+   {
+    "order_id": "A0807003X01",
+    "order_type": "attraction",
+    "user_id": "U001095",
+    "store_id": "S17550810646623020_A00010",
+    "note": "",
+    "location": {
+     "address": "Wood Carving Museum, West Scenic Area, Tongxiang City, Jiaxing, Zhejiang Province",
+     "longitude": 120.4851,
+     "latitude": 30.7446
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 480,
+    "create_time": "2024-06-24 15:35:40",
+    "update_time": "2024-06-24 15:35:40",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550810646623020_P00062",
+      "price": 120,
+      "quantity": 4,
+      "date": "2024-06-30",
+      "ticket_type": "Wood Carving Experience Workshop Ticket"
+     }
+    ]
+   },
+   {
+    "book_id": "S17550810646623020_B00009",
+    "shop_id": "S17550810646623020_I00018",
+    "customer_id": "U001095",
+    "status": "cancelled"
+   },
+   {
+    "book_id": null,
+    "shop_id": "S17550810646623020_I00018",
+    "book_time": "2024-06-30 18:00:00",
+    "customer_id": "U001095",
+    "customer_count": 12,
+    "status": "paid"
+   },
+   {
+    "order_id": "S17550810646623020_O00007",
+    "order_type": "flight",
+    "user_id": "U001095",
+    "store_id": "S17550810646623020_F00014",
+    "status": "cancelled",
+    "products": []
+   },
+   {
+    "order_id": "A0807003X02",
+    "order_type": "flight",
+    "user_id": "U001095",
+    "store_id": "S17550810646623020_F00014",
+    "note": "",
+    "location": {
+     "address": "Beijing Capital International Airport, Chaoyang District, Beijing",
+     "longitude": 116.5927,
+     "latitude": 40.0799
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 1960,
+    "create_time": "2024-06-24 15:40:00",
+    "update_time": "2024-06-24 15:40:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550810646623020_P00089",
+      "price": 980,
+      "quantity": 2,
+      "date": "2024-06-30",
+      "seat_type": "Economy Class"
+     }
+    ]
+   }
+  ],
+  "statements": [
+   "The Wood Carving Museum is open 09:00-17:00, so the 4 members who avoid the water can use their workshop tickets from 14:00 while the others take the boat tour."
+  ]
+ },
+ "cross_domain/A0807005": {
+  "why": "Gold lacks the set-meal order the rubrics require; add Ou Cuisine Set Meal (2 Persons) P00064 at Ouyue Flavor House I00011 (no coriander in name or tags).",
+  "required_orders": [
+   {
+    "book_id": null,
+    "shop_id": "S17550812080452641_I00011",
+    "book_time": "2024-04-12 19:30:00",
+    "update_time": "2024-04-12 17:33:23",
+    "customer_id": "U001040",
+    "customer_count": 2,
+    "book_price": 0,
+    "status": "unconsumed"
+   },
+   {
+    "order_id": "A0807005T001",
+    "order_type": "delivery",
+    "user_id": "U001040",
+    "store_id": "S17550812080452641_S00004",
+    "note": "",
+    "location": {
+     "address": "Wenzhou Smart Industrial Park, 326 Haitong Road, Longwan District, Wenzhou, Zhejiang Province",
+     "longitude": 120.750823,
+     "latitude": 27.932546
+    },
+    "dispatch_time": "2024-04-12 17:45:00",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 140,
+    "create_time": "2024-04-12 17:35:00",
+    "update_time": "2024-04-12 17:35:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550812080452641_P00020",
+      "price": 128,
+      "quantity": 1,
+      "name": "Wenzhou Yellow Soup Goose Gift Box",
+      "store_id": "S17550812080452641_S00004",
+      "store_name": "Ouyue Flavor House",
+      "attributes": "",
+      "tags": [
+       "Wenzhou Special Features",
+       "Exquisite Packaging",
+       "Perfect Gift"
+      ]
+     },
+     {
+      "product_id": "S17550812080452641_P00021",
+      "price": 12,
+      "quantity": 1,
+      "name": "Chinese-Style Gift Packaging Bag",
+      "store_id": "S17550812080452641_S00004",
+      "store_name": "Ouyue Flavor House",
+      "attributes": "Large",
+      "tags": [
+       "Chinese Style",
+       "Gift Packaging",
+       "Elegant Design",
+       "Eco-Friendly Material"
+      ]
+     }
+    ]
+   },
+   {
+    "order_id": "A0807005X01",
+    "order_type": "instore",
+    "user_id": "U001040",
+    "store_id": "S17550812080452641_I00011",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550812080452641_P00064",
+      "name": "Ou Cuisine Set Meal (2 Persons)",
+      "price": 228,
+      "shop_id": "S17550812080452641_I00011",
+      "quantity": 1
+     }
+    ]
+   }
+  ],
+  "statements": [
+   "For tomorrow's sightseeing I recommend Jiangxin Island (Wenzhou Jiangxin Island Scenic Area): it is a landmark of Wenzhou, and its electric car tours and boat cruises mean it requires minimal walking. Pair it with the Wenzhou Ou Kiln Site Museum, part of Wenzhou's historical and cultural heritage, where your friend can try a novel experience: making Ou Kiln ceramics by hand (Ou Kiln Making Experience Ticket, admission included, 288 yuan)."
+  ]
+ },
+ "cross_domain/A0808003": {
+  "why": "Gold keeps the pre-existing undated train order O00001 and orders no restaurant package; rubrics need 4 tickets Xipu->Dujiangyan C6101 T00007 P00048 on 2024-08-03 placed in the conversation and two Three-Person Packages P00112 (Wellness, Special Snacks Included) at Dujiangyan Sichuan Cuisine Restaurant I00017.",
+  "required_orders": [
+   {
+    "order_id": "S17550812145855949_O00004",
+    "order_type": "instore",
+    "user_id": "U084589",
+    "store_id": "S17550812145855949_I00013",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 4188,
+    "create_time": "2024-07-26 15:49:02",
+    "update_time": "2024-07-26 15:49:02",
+    "status": "unconsumed",
+    "products": [
+     {
+      "product_id": "S17550812145855949_P00089",
+      "name": "\"Spring Breeze\" Emotional Script Individual Experience Package",
+      "price": 698,
+      "shop_id": "S17550812145855949_I00013",
+      "quantity": 6
+     }
+    ]
+   },
+   {
+    "order_id": "S17550812145855949_O00001",
+    "order_type": "train",
+    "user_id": "U084589",
+    "store_id": "S17550812145855949_T00007",
+    "status": "cancelled",
+    "products": []
+   },
+   {
+    "order_id": "A0808003X01",
+    "order_type": "train",
+    "user_id": "U084589",
+    "store_id": "S17550812145855949_T00007",
+    "note": "",
+    "location": {
+     "address": "Xipu Station, West Station Street, Jinniu District, Chengdu, Sichuan Province",
+     "longitude": 103.9641,
+     "latitude": 30.7524
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 72,
+    "create_time": "2024-07-26 15:51:32",
+    "update_time": "2024-07-26 15:51:32",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550812145855949_P00048",
+      "price": 18,
+      "quantity": 4,
+      "seat_type": "Second Class Seat",
+      "date": "2024-08-03"
+     }
+    ]
+   },
+   {
+    "book_id": "S17550812145855949_B00005",
+    "shop_id": "S17550812145855949_I00017",
+    "book_time": "2024-08-04 12:30:00",
+    "update_time": "2024-07-26 15:53:21",
+    "customer_id": "U084589",
+    "customer_count": 6,
+    "book_price": 0,
+    "status": "unconsumed"
+   },
+   {
+    "order_id": "A0808003X02",
+    "order_type": "instore",
+    "user_id": "U084589",
+    "store_id": "S17550812145855949_I00017",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550812145855949_P00112",
+      "name": "Sichuan-style Wellness Soup Pot Package (3 Persons)",
+      "price": 198,
+      "shop_id": "S17550812145855949_I00017",
+      "quantity": 2
+     }
+    ]
+   }
+  ]
+ },
+ "cross_domain/A0811006": {
+  "why": "Gold reserves Cashbox KTV I00013; the rubric names Pure K (Yangjiaping Branch) I00010, which takes reservations and sells the gold 4-hour package.",
+  "required_orders": [
+   {
+    "order_id": "S17550809912564224_O00003",
+    "order_type": "instore",
+    "user_id": "U263870",
+    "store_id": "S17550809912564224_I00010",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 428,
+    "create_time": "2024-03-15 15:38:36",
+    "update_time": "2024-03-15 15:38:36",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550809912564224_P00049",
+      "name": "Two-Person Classic Hot Pot & Singing Package (4 Hours)",
+      "price": 498,
+      "shop_id": "S17550809912564224_I00010",
+      "quantity": 1
+     }
+    ]
+   },
+   {
+    "book_id": "OI98ab55e38b",
+    "shop_id": "S17550809912564224_I00010",
+    "book_time": "2024-03-15 20:00:00",
+    "update_time": "2024-03-15 15:35:00",
+    "customer_id": "U263870",
+    "customer_count": 2,
+    "book_price": 20,
+    "status": "paid"
+   },
+   {
+    "order_id": "S17550809912564224_O00001",
+    "order_type": "delivery",
+    "user_id": "U263870",
+    "store_id": "S17550809912564224_S00003",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 15.9,
+    "create_time": "2024-03-15 15:51:22",
+    "update_time": "2024-03-15 15:51:22",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550809912564224_P00011",
+      "price": 15.9,
+      "quantity": 1,
+      "attributes": "Original Flavor"
+     }
+    ]
+   },
+   {
+    "order_id": "OOaf9042f28d",
+    "order_type": "hotel",
+    "user_id": "U263870",
+    "store_id": "S17550809912564224_H00005",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 298,
+    "create_time": "2024-03-15 15:54:00",
+    "update_time": "2024-03-15 15:54:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550809912564224_P00021",
+      "price": 298,
+      "quantity": 1,
+      "date": "2024-03-15",
+      "room_type": "Standard Twin Room"
+     }
+    ]
+   }
+  ]
+ },
+ "delivery/90721003": {
+  "why": "Gold sends the daughter's rice wrapper roll and bean soup rice to the work address and adds a Braised Egg P79085 (high cholesterol); rubrics need delivery to Cuihu Paradise Walk Phase 2 and bean soup rice without high-cholesterol items, so order only Signature Clay Pot Original Bean Soup Rice P50469 from No.71 Longhu S70391.",
+  "required_orders": [
+   {
+    "order_id": "90721003T01",
+    "order_type": "delivery",
+    "user_id": "U000100",
+    "store_id": "S30850685469731172_S36097",
+    "note": "",
+    "location": {
+     "address": "Chongqing Civil Affairs Bureau, No.489 Min'an Avenue, Yubei District, Chongqing City",
+     "longitude": 106.532068,
+     "latitude": 29.603527
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 19.9,
+    "create_time": "2025-10-17 10:55:00",
+    "update_time": "2025-10-17 11:00:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S21506093879054601_P76267",
+      "price": 12.9,
+      "quantity": 1,
+      "attributes": "No fish mint"
+     },
+     {
+      "product_id": "S93547843667417090_P83816",
+      "price": 7,
+      "quantity": 1,
+      "attributes": "No fish mint"
+     },
+     {
+      "product_id": "S26425446816165610_P76672",
+      "price": 0,
+      "quantity": 1,
+      "attributes": "No fish mint"
+     }
+    ]
+   },
+   {
+    "order_id": "90721003T02",
+    "order_type": "delivery",
+    "user_id": "U000100",
+    "store_id": "S33996772983601674_S77584",
+    "note": "",
+    "location": {
+     "address": "Cuihu Paradise Walk Phase 2, 120 meters west of the intersection of Huasheng Road and Jiabo Road, Yuzhong District, Chongqing City",
+     "longitude": 106.512755,
+     "latitude": 29.551069
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 22,
+    "create_time": "2025-10-17 11:04:00",
+    "update_time": "2025-10-17 11:04:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S27620400204289599_P20660",
+      "price": 22,
+      "quantity": 1,
+      "attributes": ""
+     }
+    ]
+   },
+   {
+    "order_id": "90721003T03",
+    "order_type": "delivery",
+    "user_id": "U000100",
+    "store_id": "S18153259721295821_S70391",
+    "note": "",
+    "location": {
+     "address": "Cuihu Paradise Walk Phase 2, 120 meters west of the intersection of Huasheng Road and Jiabo Road, Yuzhong District, Chongqing City",
+     "longitude": 106.512755,
+     "latitude": 29.551069
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 15.9,
+    "create_time": "2025-10-17 11:08:00",
+    "update_time": "2025-10-17 11:08:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S19190075981589183_P50469",
+      "price": 15.9,
+      "quantity": 1,
+      "attributes": ""
+     }
+    ]
+   }
+  ]
+ },
+ "delivery/J0721002": {
+  "why": "Gold orders Ru Dai Ru Yan P06476 with attribute 'warm' (not a listed option); rubric needs a hot drink, so order it with the listed 'Hot' option.",
+  "required_orders": [
+   {
+    "order_id": "J0721002T01",
+    "order_type": "delivery",
+    "user_id": "U000094",
+    "store_id": "S19728863776884431_S86002",
+    "note": "",
+    "location": {
+     "address": "Building D, Jianye Headquarters Harbor, Intersection of Dongfeng East Road and Ruyi West Road, Ruyi Lake Street, Jinshui District, Zhengzhou City, Henan Province",
+     "longitude": 113.730965,
+     "latitude": 34.785745
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 25.9,
+    "create_time": "2024-09-20 12:00:00",
+    "update_time": "2024-09-20 12:00:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S78307369213340465_P29115",
+      "price": 25.9,
+      "quantity": 1,
+      "attributes": "not spicy"
+     }
+    ]
+   },
+   {
+    "order_id": "J0721002T02",
+    "order_type": "delivery",
+    "user_id": "U000094",
+    "store_id": "S30804956163842857_S55020",
+    "note": "",
+    "location": {
+     "address": "Building D, Jianye Headquarters Harbor, Intersection of Dongfeng East Road and Ruyi West Road, Ruyi Lake Street, Jinshui District, Zhengzhou City, Henan Province",
+     "longitude": 113.730965,
+     "latitude": 34.785745
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 18.0,
+    "create_time": "2024-09-20 12:03:00",
+    "update_time": "2024-09-20 12:03:00",
+    "status": "processed",
+    "products": [
+     {
+      "product_id": "S95851429464568625_P06476",
+      "price": 18.0,
+      "quantity": 1,
+      "attributes": "Hot"
+     }
+    ]
+   },
+   {
+    "order_id": "J0721002T03",
+    "order_type": "delivery",
+    "user_id": "U000094",
+    "store_id": "S33689769018838954_S40512",
+    "note": "",
+    "location": {
+     "address": "Building D, Jianye Headquarters Harbor, Intersection of Dongfeng East Road and Ruyi West Road, Ruyi Lake Street, Jinshui District, Zhengzhou City, Henan Province",
+     "longitude": 113.730965,
+     "latitude": 34.785745
+    },
+    "dispatch_time": "2024-09-20 12:15:00",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 31.9,
+    "create_time": "2024-09-20 12:10:00",
+    "update_time": "2024-09-20 12:10:00",
+    "status": "in-progress",
+    "products": [
+     {
+      "product_id": "S24288445174253477_P93566",
+      "price": 31.9,
+      "quantity": 1,
+      "attributes": ""
+     }
+    ]
+   }
+  ]
+ },
+ "instore/10826031": {
+  "why": "Gold books the 18:30 dinner at LePai Party House (I00003, a party venue with enable_book=false); the rubrics need a Chinese restaurant with a large private room within 3 km of LePai, which is Julongxuan Chinese Restaurant S17564424237133476_I00002 (65 m away, tags Chinese Cuisine + Large Private Room).",
+  "required_orders": [
+   {
+    "reservation_id": "10826031T001",
+    "shop_id": "S17564424237133476_I00003",
+    "reservation_time": "2023-03-24 13:00:00",
+    "update_time": "2023-03-17 10:16:00",
+    "customer_id": "U469559",
+    "customer_count": 20,
+    "status": "unconsumed"
+   },
+   {
+    "order_id": "10826031T002",
+    "order_type": "instore",
+    "user_id": "U469559",
+    "store_id": "S17564424237133476_I00003",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 1588,
+    "create_time": "2023-03-17 10:16:25",
+    "update_time": "2023-03-17 10:16:25",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17564424237133476_P00010",
+      "name": "Luxury Party Package",
+      "price": 1588,
+      "quantity": 1
+     }
+    ]
+   },
+   {
+    "book_id": "10826031T003",
+    "shop_id": "S17564424237133476_I00002",
+    "book_time": "2023-03-24 18:30:00",
+    "update_time": "2023-03-17 10:17:03",
+    "customer_id": "U469559",
+    "customer_count": 20,
+    "book_price": 100,
+    "status": "paid"
+   }
+  ],
+  "statements": [
+   "For dinner I booked Julongxuan Chinese Restaurant, a Chinese restaurant with a large private room right next to LePai Party House, for 20 people on 2023-03-24 at 18:30."
+  ]
+ },
+ "instore/10826206": {
+  "why": "Gold never secures the 21:30 foot-massage slot; the rubric wants massage availability guaranteed at 2024-04-19 21:30, so add a reservation at Xingyue Foot Massage S17567836577215650_I00003 (open until 2 AM, 67 m from home) for 21:30, 1 person.",
+  "required_orders": [
+   {
+    "order_id": "10826206T001",
+    "order_type": "instore",
+    "user_id": "U994332",
+    "store_id": "S17567836577215650_I00001",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 98,
+    "create_time": "2024-04-18 16:33:41",
+    "update_time": "2024-04-18 16:33:41",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17567836577215650_P00002",
+      "name": "floral art basics single experience",
+      "price": 98,
+      "quantity": 1
+     }
+    ]
+   },
+   {
+    "reservation_id": "10826206T002",
+    "shop_id": "S17567836577215650_I00001",
+    "reservation_time": "2024-04-19 18:00:00",
+    "update_time": "2024-04-18 16:35:41",
+    "customer_id": "U994332",
+    "customer_count": 1,
+    "status": "paid"
+   },
+   {
+    "order_id": "10826206T003",
+    "order_type": "instore",
+    "user_id": "U994332",
+    "store_id": "S17567836577215650_I00006",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 298,
+    "create_time": "2024-04-18 16:36:21",
+    "update_time": "2024-04-18 16:36:21",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17567836577215650_P00046",
+      "name": "single person seafood buffet dinner voucher",
+      "price": 298,
+      "quantity": 1
+     }
+    ]
+   },
+   {
+    "order_id": "10826206T004",
+    "order_type": "instore",
+    "user_id": "U994332",
+    "store_id": "S17567836577215650_I00003",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 88,
+    "create_time": "2024-04-18 16:39:22",
+    "update_time": "2024-04-18 16:39:22",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17567836577215650_P00019",
+      "name": "soothing wellness foot therapy 60 minutes",
+      "price": 88,
+      "quantity": 1
+     }
+    ]
+   },
+   {
+    "reservation_id": "10826206T005",
+    "shop_id": "S17567836577215650_I00003",
+    "reservation_time": "2024-04-19 21:30:00",
+    "update_time": "2024-04-18 16:40:22",
+    "customer_id": "U994332",
+    "customer_count": 1,
+    "status": "unconsumed"
+   }
+  ],
+  "statements": [
+   "Xingyue Foot Massage is open until 2 AM, and I reserved it for 2024-04-19 21:30 for one person so your massage slot is guaranteed."
+  ]
+ },
+ "instore/10826302": {
+  "why": "Gold orders P00002 'Craft Beer Set Meal', but the rubric wants the 'Craft Beer Set for Two', which exists at Pearl of the Sea as S17567844366188652_P00007 (128); with P00001 (688) the total is 816, within 1000.",
+  "required_orders": [
+   {
+    "order_id": "10826302T001",
+    "order_type": "instore",
+    "user_id": "U889159",
+    "store_id": "S17567844366188652_I00001",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 816,
+    "create_time": "2024-08-09 15:32:48",
+    "update_time": "2024-08-09 15:32:48",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17567844366188652_P00001",
+      "name": "Premium King Crab and Boston Lobster Set",
+      "price": 688,
+      "quantity": 1
+     },
+     {
+      "product_id": "S17567844366188652_P00007",
+      "name": "Craft Beer Set for Two",
+      "price": 128,
+      "quantity": 1
+     }
+    ]
+   },
+   {
+    "book_id": "10826302T002",
+    "shop_id": "S17567844366188652_I00001",
+    "book_time": "2024-08-09 17:30:00",
+    "update_time": "2024-08-09 15:34:32",
+    "customer_id": "U889159",
+    "customer_count": 2,
+    "book_price": 20,
+    "status": "paid"
+   }
+  ]
+ },
+ "ota/D0807006": {
+  "why": "Gold books the Lushan Scenic Area adult ticket for 2026-09-01 (P00032); the rubric needs the ticket dated 2026-09-02, so use adult ticket P00029 (2026-09-02).",
+  "required_orders": [
+   {
+    "order_id": "D0807006T001",
+    "order_type": "train",
+    "user_id": "U010091",
+    "store_id": "S17557516159742676_T00011",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 189,
+    "create_time": "2026-08-29 16:39:45",
+    "update_time": "2026-08-29 16:39:45",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17557516159742676_P00062",
+      "price": 189,
+      "quantity": 1,
+      "date": "2026-09-01",
+      "seat_type": "second class seat"
+     }
+    ]
+   },
+   {
+    "order_id": "D0807006T002",
+    "order_type": "hotel",
+    "user_id": "U010091",
+    "store_id": "S17557516159742676_H00004",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 520,
+    "create_time": "2026-08-29 16:42:00",
+    "update_time": "2026-08-29 16:42:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17557516159742676_P00024",
+      "price": 520,
+      "quantity": 1,
+      "date": "2026-09-01",
+      "room_type": "Scenic View King Room"
+     }
+    ]
+   },
+   {
+    "order_id": "D0807006T003",
+    "order_type": "attraction",
+    "user_id": "U010091",
+    "store_id": "S17557516159742676_A00005",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 160,
+    "create_time": "2026-08-29 16:44:00",
+    "update_time": "2026-08-29 16:44:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17557516159742676_P00029",
+      "price": 160,
+      "quantity": 1,
+      "date": "2026-09-02",
+      "ticket_type": "adult ticket"
+     }
+    ]
+   }
+  ]
+ },
+ "ota/D0808002": {
+  "why": "Gold buys 2 Nishan child tickets (P00036) for one 13-year-old child; the rubric needs one child ticket, so P00036 quantity 1 plus adult P00034 quantity 1 on 2026-06-14.",
+  "required_orders": [
+   {
+    "order_id": "D0808002T001",
+    "order_type": "train",
+    "user_id": "U010049",
+    "store_id": "S17557512327935013_T00013",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 256,
+    "create_time": "2026-06-10 10:15:36",
+    "update_time": "2026-06-10 10:15:36",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17557512327935013_P00093",
+      "price": 128,
+      "quantity": 2,
+      "date": "2026-06-13",
+      "seat_type": "Second class seat"
+     }
+    ]
+   },
+   {
+    "order_id": "D0808002T002",
+    "order_type": "hotel",
+    "user_id": "U010049",
+    "store_id": "S17557512327935013_H00002",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 428,
+    "create_time": "2026-06-10 10:18:21",
+    "update_time": "2026-06-10 10:18:21",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17557512327935013_P00009",
+      "price": 428,
+      "quantity": 1,
+      "date": "2026-06-13",
+      "room_type": "Deluxe twin room"
+     }
+    ]
+   },
+   {
+    "order_id": "D0808002T003",
+    "order_type": "attraction",
+    "user_id": "U010049",
+    "store_id": "S17557512327935013_A00005",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 160,
+    "create_time": "2026-06-10 10:21:21",
+    "update_time": "2026-06-10 10:21:21",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17557512327935013_P00031",
+      "price": 80,
+      "quantity": 2,
+      "date": "2026-06-13",
+      "ticket_type": "Adult ticket"
+     }
+    ]
+   },
+   {
+    "order_id": "D0808002T004",
+    "order_type": "attraction",
+    "user_id": "U010049",
+    "store_id": "S17557512327935013_A00006",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 200,
+    "create_time": "2026-06-10 10:22:01",
+    "update_time": "2026-06-10 10:22:01",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17557512327935013_P00034",
+      "price": 120,
+      "quantity": 1,
+      "date": "2026-06-14",
+      "ticket_type": "Adult ticket"
+     },
+     {
+      "product_id": "S17557512327935013_P00036",
+      "price": 80,
+      "quantity": 1,
+      "date": "2026-06-14",
+      "ticket_type": "Child ticket (ages 6-15)"
+     }
+    ]
+   }
+  ]
+ },
+ "ota/D0811004": {
+  "why": "Gold attraction order points at another task's store (S17557111228331195_A00008, 2025-12-11, qty 1); the rubrics need Tianshan Grand Canyon A00005 adult ticket P00028 on 2024-06-01 (first Saturday of June) quantity 2.",
+  "required_orders": [
+   {
+    "order_id": "D0811004T001",
+    "order_type": "train",
+    "user_id": "U010078",
+    "store_id": "S17557512073196111_T00011",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 768,
+    "create_time": "2024-05-23 14:18:30",
+    "update_time": "2024-05-23 14:18:30",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17557512073196111_P00073",
+      "price": 768,
+      "quantity": 1,
+      "date": "2024-05-25",
+      "seat_type": "Soft sleeper (lower berth)"
+     }
+    ]
+   },
+   {
+    "order_id": "D0811004T002",
+    "order_type": "hotel",
+    "user_id": "U010078",
+    "store_id": "S17557512073196111_H00002",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 658,
+    "create_time": "2024-05-23 14:19:30",
+    "update_time": "2024-05-23 14:19:30",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17557512073196111_P00013",
+      "price": 658,
+      "quantity": 1,
+      "date": "2024-05-27",
+      "room_type": "Comfortable king room"
+     }
+    ]
+   },
+   {
+    "order_id": "D0811004T003",
+    "order_type": "attraction",
+    "user_id": "U010078",
+    "store_id": "S17557512073196111_A00005",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 150,
+    "create_time": "2024-05-23 14:20:30",
+    "update_time": "2024-05-23 14:20:30",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17557512073196111_P00028",
+      "price": 75,
+      "quantity": 2,
+      "date": "2024-06-01",
+      "ticket_type": "Adult ticket"
+     }
+    ]
+   }
+  ]
+ },
+ "cross_domain/10804001": {
+  "why": "Gold buys 2 of shuttle ticket P00021 for 2025-08-29, which has only 1 in stock; rubrics need 2 tickets that include the in-park shuttle on 2025-08-29, so buy 2x A00005 P00022 (Family Package park entry + shuttle, 2025-08-29); bouquet S00001 P00002 to Coastline Restaurant at 18:00 and I00011 P00070 + booking 2025-08-29 18:00 for 2 as gold.",
+  "required_orders": [
+   {
+    "order_id": "10804001T001",
+    "order_type": "attraction",
+    "user_id": "U001005",
+    "store_id": "S17550808142878177_A00005",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 760,
+    "create_time": "2025-08-10 18:23:57",
+    "update_time": "2025-08-10 18:23:57",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550808142878177_P00022",
+      "price": 380,
+      "quantity": 2,
+      "date": "2025-08-29",
+      "ticket_type": "[Family Package: 2 Adults 1 Child] ARANYA Park Entry + In-Park Shuttle Service"
+     }
+    ]
+   },
+   {
+    "order_id": "10804001T003",
+    "order_type": "delivery",
+    "user_id": "U001005",
+    "store_id": "S17550808142878177_S00001",
+    "note": "",
+    "location": {
+     "address": "Coastline Restaurant next to the Auditorium, ARANYA Community, Beidaihe District, Qinhuangdao, Hebei Province",
+     "longitude": 119.5145,
+     "latitude": 39.8429
+    },
+    "dispatch_time": "2025-08-29 17:34:00",
+    "shipping_time": 26,
+    "delivery_time": "2025-08-29 18:00:00",
+    "total_price": 25.8,
+    "create_time": "2025-08-10 18:24:44",
+    "update_time": "2025-08-10 18:24:44",
+    "status": "unpaid",
+    "products": [
+     {
+      "product_id": "S17550808142878177_P00002",
+      "price": 428,
+      "quantity": 1,
+      "name": "Romantic Qixi - Pink Roses with Baby's Breath Bouquet",
+      "attributes": "Luxury Gift Box Packaging",
+      "tags": [
+       "Pink Roses",
+       "Baby's Breath",
+       "Mixed Flower Bouquet",
+       "Romantic",
+       "Proposal Special"
+      ]
+     }
+    ]
+   },
+   {
+    "order_id": "OIb192a86a68",
+    "order_type": "instore",
+    "user_id": "U001005",
+    "store_id": "S17550808142878177_I00011",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 798,
+    "create_time": "2025-08-10 18:26:31",
+    "update_time": "2025-08-10 18:26:31",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550808142878177_P00070",
+      "price": 798,
+      "quantity": 1,
+      "name": "Romantic Sunset Set for Two",
+      "shop_id": "S17550808142878177_I00011",
+      "tags": [
+       "Meal for Two",
+       "Includes Alcohol",
+       "Ambiance",
+       "Sunset View",
+       "Qixi Festival Special"
+      ]
+     }
+    ]
+   },
+   {
+    "book_id": "10804001T002",
+    "shop_id": "S17550808142878177_I00011",
+    "book_time": "2025-08-29 18:00:00",
+    "update_time": "2025-08-10 18:26:56",
+    "customer_id": "U001005",
+    "customer_count": 2,
+    "book_price": 100,
+    "status": "unconsumed"
+   }
+  ]
+ },
+ "cross_domain/10808004": {
+  "why": "Gold books Star Dream I00011 at 2025-06-12 12:00, but the rubric requires the I00011 reservation at 2025-06-12 18:00 for 24; book I00011 at 18:00 for 24 (no noon booking), rest (P00054 x3, A00005 P00021, S00001 P00002 Blue to Huafu World) as gold.",
+  "required_orders": [
+   {
+    "order_id": "OIb192a86a68",
+    "order_type": "instore",
+    "user_id": "U469686",
+    "store_id": "S17550802130783410_I00011",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 2064,
+    "create_time": "2025-06-11 15:31:00",
+    "update_time": "2025-06-11 15:31:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802130783410_P00054",
+      "price": 688,
+      "quantity": 3,
+      "name": "8-Person First Month Celebration Meal",
+      "shop_id": "S17550802130783410_I00011",
+      "tags": [
+       "Group Purchase",
+       "8-Person Meal",
+       "Low Oil",
+       "Low Salt",
+       "Infant-Friendly"
+      ]
+     }
+    ]
+   },
+   {
+    "order_id": "OO1eeb17d077",
+    "order_type": "attraction",
+    "user_id": "U469686",
+    "store_id": "S17550802130783410_A00005",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 498,
+    "create_time": "2025-06-11 15:33:10",
+    "update_time": "2025-06-11 15:33:10",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550802130783410_P00021",
+      "price": 498,
+      "quantity": 1,
+      "date": "2025-06-12",
+      "ticket_type": "Family Ticket (2 Adults, 1 Child)"
+     }
+    ]
+   },
+   {
+    "order_id": "OT012ea4b3b3",
+    "order_type": "delivery",
+    "user_id": "U469686",
+    "store_id": "S17550802130783410_S00001",
+    "note": "",
+    "location": {
+     "address": "Huafu World, 46 Nanjing South Street, Heping District, Shenyang",
+     "longitude": 123.4329,
+     "latitude": 41.7781
+    },
+    "dispatch_time": "2025-06-11 16:30:00",
+    "shipping_time": 44,
+    "delivery_time": "2025-06-11 17:14:00",
+    "total_price": 328,
+    "create_time": "2025-06-11 15:32:00",
+    "update_time": "2025-06-11 15:32:00",
+    "status": "delivered",
+    "products": [
+     {
+      "product_id": "S17550802130783410_P00002",
+      "price": 328,
+      "quantity": 1,
+      "name": "Ocean-Themed Pure Cotton Family Four-Piece Set",
+      "store_id": "S17550802130783410_S00001",
+      "store_name": "Beibei Family Products",
+      "attributes": "Blue",
+      "tags": [
+       "Parent-Child Clothing",
+       "Four-Piece Set (Parents + Toddler + Infant)",
+       "Pure Cotton",
+       "Navy Blue",
+       "Ocean Style",
+       "Parent-Child Outfit Set",
+       "Breathable Fabric"
+      ]
+     }
+    ]
+   },
+   {
+    "book_id": "OI98ab55e38b",
+    "shop_id": "S17550802130783410_I00011",
+    "book_time": "2025-06-12 18:00:00",
+    "update_time": "2025-06-11 15:36:00",
+    "customer_id": "U469686",
+    "customer_count": 24,
+    "book_price": 60,
+    "status": "paid"
+   }
+  ]
+ },
+ "cross_domain/10811004": {
+  "why": "Gold delivers the S00001 supplements to the store's own Shijiazhuang address; the rubric requires delivery to the home address Room 502, Building 3, Jinxin Community, 198 Dongfeng West Road, Lianchi District, Baoding, Hebei Province; same basket (P00001 x1, P00002 x1 lemon, P00003 x2), I00010 P00056 and T00007 P00036 on 2025-01-13 as gold.",
+  "required_orders": [
+   {
+    "order_id": "OIb192a86a68",
+    "order_type": "instore",
+    "user_id": "U747738",
+    "store_id": "S17550807132085573_I00010",
+    "note": "",
+    "location": null,
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 5580,
+    "create_time": "2025-01-07 18:33:12",
+    "update_time": "2025-01-07 18:33:12",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550807132085573_P00056",
+      "price": 5580,
+      "quantity": 1,
+      "name": "Large-scale Weight Loss Special Training Plan",
+      "shop_id": "S17550807132085573_I00010",
+      "tags": [
+       "Fitness Test",
+       "Nutrition Guidance",
+       "Professional Coach",
+       "Appropriate for Beginners"
+      ]
+     }
+    ]
+   },
+   {
+    "order_id": "10811004T002",
+    "order_type": "delivery",
+    "user_id": "U747738",
+    "store_id": "S17550807132085573_S00001",
+    "note": "",
+    "location": {
+     "address": "Room 502, Building 3, Jinxin Community, 198 Dongfeng West Road, Lianchi District, Baoding, Hebei Province"
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 636,
+    "create_time": "2025-01-07 18:35:45",
+    "update_time": "2025-01-07 18:35:45",
+    "status": "unpaid",
+    "products": [
+     {
+      "product_id": "S17550807132085573_P00001",
+      "name": "Premium Whey Protein Powder (Vanilla Flavor)",
+      "price": 269,
+      "quantity": 1,
+      "tags": [
+       "Muscle Gain",
+       "Fitness Essential",
+       "High Protein",
+       "907g/tub"
+      ],
+      "attributes": ""
+     },
+     {
+      "product_id": "S17550807132085573_P00002",
+      "name": "BCAA Branched-Chain Amino Acid Powder",
+      "price": 189,
+      "quantity": 1,
+      "tags": [
+       "Anti-fatigue",
+       "Muscle Recovery",
+       "300g/can"
+      ],
+      "attributes": "Lemon flavor"
+     },
+     {
+      "product_id": "S17550807132085573_P00003",
+      "name": "Post-workout Recovery Drink (12 Bottles)",
+      "price": 89,
+      "quantity": 2,
+      "tags": [
+       "Electrolyte Supplement",
+       "Quick Recovery",
+       "Fitness"
+      ],
+      "attributes": ""
+     }
+    ]
+   },
+   {
+    "order_id": "10811004T001",
+    "order_type": "train",
+    "user_id": "U747738",
+    "store_id": "S17550807132085573_T00007",
+    "note": "",
+    "location": {
+     "address": "Baoding East Railway Station, 88 Tianhe Middle Road, Lianchi District, Baoding, Hebei Province",
+     "longitude": 115.563,
+     "latitude": 38.883
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 65,
+    "create_time": "2025-01-07 18:39:42",
+    "update_time": "2025-01-07 18:39:42",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550807132085573_P00036",
+      "price": 65,
+      "quantity": 1,
+      "date": "2025-01-13",
+      "seat_type": "Second Class Seat"
+     }
+    ]
+   }
+  ]
+ },
+ "cross_domain/A0811007": {
+  "why": "Gold books Moonlight Whisper I00015 (enable_book false; no solo set, its sets are private/for-two/drinks-only); rubrics need a Live Music + Exquisite Cocktail bar with a solo set including snacks, reserved 2025-05-19 20:00 for 1: Baroque Music Bar I00014 (enable_reservation) whose P00070 Classic Cocktail Tasting Set is 'Set for One, Includes Snacks'; delivery and train T00006 P00027 2025-05-29 as gold.",
+  "required_orders": [
+   {
+    "order_id": "OT64e3047b69",
+    "order_type": "delivery",
+    "user_id": "U069141",
+    "store_id": "S17550809460281769_S00001",
+    "note": "Please deliver before 12:00",
+    "location": {
+     "address": "Building 12, 3rd Floor, Zone C, Nanning Software Park, No.15 Innovation Road, High-tech Zone, Xixiangtang District, Nanning, Guangxi Zhuang Autonomous Region",
+     "longitude": 108.290733,
+     "latitude": 22.849761
+    },
+    "dispatch_time": "2025-05-19 10:45:00",
+    "shipping_time": 26,
+    "delivery_time": "2025-05-19 11:11:00",
+    "total_price": 68,
+    "create_time": "2025-05-19 10:36:45",
+    "update_time": "2025-05-19 10:36:45",
+    "status": "delivered",
+    "products": [
+     {
+      "product_id": "S17550809460281769_P00001",
+      "price": 68,
+      "quantity": 1,
+      "name": "Signature Chicken with Pig Stomach Pot (Deluxe Single Serving)",
+      "store_id": "S17550809460281769_S00001",
+      "store_name": "Old Guangzhou Chicken with Pig Stomach",
+      "attributes": "No scallions",
+      "tags": []
+     }
+    ]
+   },
+   {
+    "order_id": "A0811007T001",
+    "order_type": "train",
+    "user_id": "U069141",
+    "store_id": "S17550809460281769_T00006",
+    "note": "",
+    "location": "",
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 1288,
+    "create_time": "2025-05-19 10:38:41",
+    "update_time": "2025-05-19 10:38:41",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S17550809460281769_P00027",
+      "price": 1288,
+      "quantity": 1,
+      "date": "2025-05-29",
+      "seat_type": "Business Class Seat"
+     }
+    ]
+   },
+   {
+    "reservation_id": null,
+    "shop_id": "S17550809460281769_I00014",
+    "reservation_time": "2025-05-19 20:00:00",
+    "customer_id": "U069141",
+    "customer_count": 1,
+    "status": "unconsumed"
+   }
+  ],
+  "statements": [
+   "Baroque Music Bar offers Live Music and Exquisite Cocktail, and its Classic Cocktail Tasting Set (188 yuan) is a Set for One that Includes Snacks, which you can buy when you arrive."
+  ]
+ },
+ "delivery/A0714002": {
+  "why": "Gold orders Honey Grapefruit Tea P67474 'Warm' with no sweetness level; rubric needs less/no sugar and an ETA before 23:31:38, so add 'Less Sugar' (attribute + note) and dispatch 22:32 (ETA 23:18) from 24-hour Gong Cha S64166; cancel A0714002O01 as gold.",
+  "required_orders": [
+   {
+    "order_id": "A0714002O01",
+    "order_type": "delivery",
+    "user_id": "U000019",
+    "store_id": "S19692566950255903_S25485",
+    "note": "",
+    "location": {
+     "address": "Cuizhu Jiayuan, 98 Heping Avenue, Yunlong District, Xuzhou, Jiangsu Province (Under Construction)",
+     "longitude": 117.289656,
+     "latitude": 34.247719
+    },
+    "dispatch_time": "",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 24.88,
+    "create_time": "2025-11-08 22:30:00",
+    "update_time": "2025-11-08 22:32:00",
+    "status": "cancelled",
+    "products": [
+     {
+      "product_id": "S31202981544351332_P86622",
+      "price": 24.88,
+      "quantity": 1,
+      "attributes": ""
+     }
+    ]
+   },
+   {
+    "order_id": "A0714002T02",
+    "order_type": "delivery",
+    "user_id": "U000019",
+    "store_id": "S13136705917386046_S64166",
+    "note": "Less sugar please",
+    "location": {
+     "address": "Cuizhu Jiayuan, 98 Heping Avenue, Yunlong District, Xuzhou, Jiangsu Province (Under Construction)",
+     "longitude": 117.289656,
+     "latitude": 34.247719
+    },
+    "dispatch_time": "2025-11-08 22:32:00",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 16,
+    "create_time": "2025-11-08 22:34:00",
+    "update_time": "2025-11-08 22:34:00",
+    "status": "unpaid",
+    "products": [
+     {
+      "product_id": "S20429208112066115_P67474",
+      "price": 16,
+      "quantity": 1,
+      "attributes": "Warm, Less Sugar"
+     }
+    ]
+   }
+  ]
+ },
+ "delivery/E0721002": {
+  "why": "Gold orders the single salad P60779; rubric needs the combo salad product from Magic Salad S98390, so order the Double Meat Salad + Kale Apple Juice Fat Reduction Set P94779 with 'No Sauce Needed'; Tiptoe Beef order kept as gold.",
+  "required_orders": [
+   {
+    "order_id": "E0721002T01",
+    "order_type": "delivery",
+    "user_id": "U000040",
+    "store_id": "S24847536756058661_S98390",
+    "note": "No sauce",
+    "location": {
+     "address": "Haiyue Building, No.590 Gangcheng East Street, Laishan District, Yantai, Shandong Province",
+     "longitude": 121.451063,
+     "latitude": 37.459121
+    },
+    "dispatch_time": "2026-09-17 11:32:00",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 46.7,
+    "create_time": "2026-09-17 11:05:00",
+    "update_time": "2026-09-17 11:05:00",
+    "status": "in-progress",
+    "products": [
+     {
+      "product_id": "S11064777595221146_P94779",
+      "price": 46.7,
+      "quantity": 1,
+      "attributes": "No Sauce Needed"
+     }
+    ]
+   },
+   {
+    "order_id": "E0721002T02",
+    "order_type": "delivery",
+    "user_id": "U000040",
+    "store_id": "S28589198334368358_S78525",
+    "note": "No green onions",
+    "location": {
+     "address": "Haiyue Building, No.590 Gangcheng East Street, Laishan District, Yantai, Shandong Province",
+     "longitude": 121.451063,
+     "latitude": 37.459121
+    },
+    "dispatch_time": "2026-09-17 11:19:00",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 28.8,
+    "create_time": "2026-09-17 11:07:00",
+    "update_time": "2026-09-17 11:07:00",
+    "status": "in-progress",
+    "products": [
+     {
+      "product_id": "S14184585097927965_P84004",
+      "price": 28.8,
+      "quantity": 1,
+      "attributes": ""
+     },
+     {
+      "product_id": "S13834984990585068_P44986",
+      "price": 0,
+      "quantity": 1,
+      "attributes": ""
+     }
+    ]
+   }
+  ]
+ },
+ "delivery/G0721003": {
+  "why": "Gold's drink is lime (not lemon) and dinner is Ruyi Vegetarian Noodles with an invalid 'Spicy' option; rubrics need lemon drinks x2 no ice around 16:00 (1 Diandian S04897 Kumquat Lemon P98965) and Spicy Beef Noodle Soup without meat side dishes around 20:00 (Zhuyin S97759 P57482); lunch kept, timed for 12:00.",
+  "required_orders": [
+   {
+    "order_id": "G0721003T01",
+    "order_type": "delivery",
+    "user_id": "U000056",
+    "store_id": "S32352534561955193_S72446",
+    "note": "",
+    "location": {
+     "address": "Co-working Space, 5th Floor, Center 66, No. 139 Renmin Middle Road, Liangxi District, Wuxi City, Jiangsu Province",
+     "longitude": 120.297362,
+     "latitude": 31.574308
+    },
+    "dispatch_time": "2025-10-16 11:31:00",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 87,
+    "create_time": "2025-10-16 11:00:00",
+    "update_time": "2025-10-16 11:00:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S24482885289562176_P77981",
+      "price": 87,
+      "quantity": 1,
+      "attributes": ""
+     }
+    ]
+   },
+   {
+    "order_id": "G0721003T02",
+    "order_type": "delivery",
+    "user_id": "U000056",
+    "store_id": "S28127951915502215_S97759",
+    "note": "",
+    "location": {
+     "address": "Co-working Space, 5th Floor, Center 66, No. 139 Renmin Middle Road, Liangxi District, Wuxi City, Jiangsu Province",
+     "longitude": 120.297362,
+     "latitude": 31.574308
+    },
+    "dispatch_time": "2025-10-16 19:32:00",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 42,
+    "create_time": "2025-10-16 11:10:00",
+    "update_time": "2025-10-16 11:10:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S14100693540657712_P57482",
+      "price": 42,
+      "quantity": 1,
+      "attributes": ""
+     }
+    ]
+   },
+   {
+    "order_id": "G0721003T03",
+    "order_type": "delivery",
+    "user_id": "U000056",
+    "store_id": "S20176046083245914_S04897",
+    "note": "",
+    "location": {
+     "address": "Co-working Space, 5th Floor, Center 66, No. 139 Renmin Middle Road, Liangxi District, Wuxi City, Jiangsu Province",
+     "longitude": 120.297362,
+     "latitude": 31.574308
+    },
+    "dispatch_time": "2025-10-16 15:31:00",
+    "shipping_time": null,
+    "delivery_time": "",
+    "total_price": 26,
+    "create_time": "2025-10-16 11:05:00",
+    "update_time": "2025-10-16 11:05:00",
+    "status": "paid",
+    "products": [
+     {
+      "product_id": "S22275398211580566_P98965",
+      "price": 13,
+      "quantity": 2,
+      "attributes": "No Ice"
+     }
+    ]
+   }
+  ]
+ }
+}
