@@ -1,0 +1,27 @@
+# Train split: run from src/musique after generating with --split train.
+datasets:
+  - path: datasets/musique-train
+
+# Default: reference oracle verification, with no model/API credentials.
+agents:
+  - name: oracle
+
+# See parity/README.md for the one-call model runner.
+
+environment:
+  type: docker
+  delete: true
+
+orchestrator:
+  type: local
+  n_concurrent_trials: 4
+
+n_attempts: 1
+jobs_dir: jobs
+
+# Per-record diagnostics average only applicable public score components.
+# Run musique.audit after completion for official variant and paired Full scores.
+metrics:
+  - type: uv-script
+    kwargs:
+      script_path: src/musique/trial_metrics.py
