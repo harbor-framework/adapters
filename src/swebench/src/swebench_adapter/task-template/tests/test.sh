@@ -1,6 +1,27 @@
 #!/bin/bash
 set -euo pipefail
 
+# Fail closed: an exit before the parser decides is scored as unresolved. Setup,
+# install, test-patch and test steps run the candidate's code, and under `set -e`
+# a failure there ends the script early. The EXIT trap then restores the 0 and
+# drops anything written in the meantime (reward.json above all, because Harbor
+# reads it before reward.txt). The exit status stays the failing step's; it is
+# never 0, because stopping before the parser is always a failure.
+# The trap is removed where the parser takes over.
+fail_closed() {
+  rm -rf /logs/verifier/reward.txt /logs/verifier/reward.json /logs/verifier/report.json
+  echo 0 > /logs/verifier/reward.txt
+}
+on_early_exit() {
+  local status=$?
+  fail_closed
+  [ "${status}" -ne 0 ] || status=1
+  exit "${status}"
+}
+mkdir -p /logs/verifier
+fail_closed
+trap on_early_exit EXIT
+
 {test_commands}
 
 cd ..
@@ -63,7 +84,12 @@ if found:
         report_map[instance_id]["resolved"] = True
     report_map[instance_id]["tests_status"] = report
 
-json.dump(report_map, open("/logs/verifier/report.json", "w"), indent=4)
+# Written last and atomically: test.sh scores only a complete report.
+report_path = pathlib.Path("/logs/verifier/report.json")
+partial_path = report_path.with_name("report.json.partial")
+with open(partial_path, "w") as f:
+    json.dump(report_map, f, indent=4)
+os.replace(partial_path, report_path)
 
 print(f"SWEBench results starts here")
 if report_map[instance_id]["resolved"]:
@@ -76,15 +102,32 @@ EOF
 
 chmod +x parser.py
 
-# Run parser and capture its exit code.
+# From here the evaluator decides, not the candidate. Drop the provisional
+# reward and any reward or report written while the tests ran (reward.json too,
+# because Harbor reads it first), so a score can only come from a report this
+# run's parser completed. A parser that crashes (for example an evaluator outage
+# that breaks its imports) then leaves no reward, which Harbor reports as a
+# verifier error instead of averaging it in as an unresolved candidate.
+rm -rf /logs/verifier/reward.txt /logs/verifier/reward.json
+rm -rf /logs/verifier/report.json /logs/verifier/report.json.partial
+trap - EXIT
+
+# Run parser and capture its own exit code (not tee's).
 set +e
 export PATH="/root/.local/bin:$PATH"
 uv run parser.py | tee -a "$LOG_FILE"
-exit_code=$?
+exit_code=${PIPESTATUS[0]}
 set -e
 
-# Reward logging for Harbor.
-mkdir -p /logs/verifier
+if [ ! -s /logs/verifier/report.json ]; then
+  echo "SWE-bench parser exited ${exit_code} without a report; leaving no reward." >&2
+  if [ "${exit_code}" -eq 0 ]; then
+    exit_code=1
+  fi
+  exit "${exit_code}"
+fi
+
+# Reward logging for Harbor: the parser exits 0 only when this report says resolved.
 if [ "${exit_code}" -eq 0 ]; then
   echo 1 > /logs/verifier/reward.txt
 else
