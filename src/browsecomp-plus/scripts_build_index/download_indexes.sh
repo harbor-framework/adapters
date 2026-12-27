@@ -5,10 +5,12 @@ set -euo pipefail
 python - "${1:-./indexes}" <<'PY'
 import sys
 from huggingface_hub import snapshot_download
+from browsecomp_plus.sources import INDEX_REPO_ID, INDEX_REVISION
 
 snapshot_download(
-    repo_id="Tevatron/browsecomp-plus-indexes",
+    repo_id=INDEX_REPO_ID,
     repo_type="dataset",
+    revision=INDEX_REVISION,
     allow_patterns=["bm25/*"],
     local_dir=sys.argv[1],
 )

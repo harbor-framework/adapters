@@ -1,12 +1,14 @@
 """Offline regression coverage for migration entry points and data preparation."""
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any, cast
 from unittest.mock import Mock
 
 import pytest
-from datasets import Dataset
 
 from browsecomp_plus import main as cli
+from datasets import Dataset
 
 
 @pytest.fixture
@@ -38,16 +40,23 @@ def test_default_output_is_relative_to_invocation_cwd(
         factory.call_args.kwargs["output_dir"] == tmp_path / "datasets/browsecomp-plus"
     )
     download.assert_not_called()
+    loader = cast(Mock, cli.load_dataset)
+    loader.assert_called_once_with(
+        cli.DATASET_REPO_ID, revision=cli.DATASET_REVISION, split="test"
+    )
 
 
-def test_parity_split_keeps_first_thirty_historical_rows(
-    monkeypatch, tmp_path, sample_dataset
+def test_parity_split_matches_the_archived_ids_instead_of_row_order(
+    monkeypatch, tmp_path
 ):
-    factory, _ = patch_generation(monkeypatch, sample_dataset)
+    dataset = Dataset.from_list(
+        [{"query_id": str(index)} for index in range(60, -1, -1)]
+    )
+    factory, _ = patch_generation(monkeypatch, dataset)
     cli.main(["--output-dir", str(tmp_path), "--skip-download", "--split", "parity"])
-    assert factory.call_args.kwargs["dataset"]["query_id"] == [
-        str(index) for index in range(30)
-    ]
+    parity_ids = list(factory.call_args.kwargs["dataset"]["query_id"])
+    assert len(parity_ids) == 30
+    assert parity_ids == list(reversed(cli.PARITY_QUERY_IDS))
 
 
 def test_task_ids_and_limit_keep_dataset_order(monkeypatch, tmp_path, sample_dataset):
@@ -92,7 +101,9 @@ def test_partial_generation_is_failure(monkeypatch, tmp_path, sample_dataset):
         cli.main(["--output-dir", str(tmp_path), "--skip-download", "--limit", "2"])
 
 
-@pytest.mark.parametrize("arguments", [["--limit", "-1"], ["--sample-size", "0"]])
+@pytest.mark.parametrize(
+    "arguments", [["--limit", "-1"], ["--limit", "0"], ["--sample-size", "0"]]
+)
 def test_invalid_sizes_fail_before_loading(monkeypatch, arguments):
     loader = Mock()
     monkeypatch.setattr(cli, "load_dataset", loader)
@@ -114,6 +125,7 @@ def test_generation_downloads_only_bm25_using_sdk(monkeypatch, tmp_path):
     download.assert_called_once_with(
         repo_id="Tevatron/browsecomp-plus-indexes",
         repo_type="dataset",
+        revision=cli.INDEX_REVISION,
         allow_patterns=["bm25/*"],
         local_dir=tmp_path / "indices",
     )
@@ -156,6 +168,7 @@ def test_installed_package_has_agent_and_required_resources():
 
 
 def test_agent_installer_renders_and_uploads_packaged_template(tmp_path):
+    import ast
     import asyncio
     from unittest.mock import AsyncMock
 
@@ -170,7 +183,29 @@ def test_agent_installer_renders_and_uploads_packaged_template(tmp_path):
     install_script = tmp_path / "install_deep_research_agent.sh"
     rendered = install_script.read_text()
     runner = rendered.split("<< 'RUNNER_EOF'\n", 1)[1].split("\nRUNNER_EOF", 1)[0]
-    compile(runner, "run_deep_research_agent.py", "exec")
+    source = ast.parse(runner)
+    request_builder = next(
+        node
+        for node in source.body
+        if isinstance(node, ast.FunctionDef) and node.name == "build_request"
+    )
+    scope: dict[str, Any] = {"format_query": lambda query, template: query}
+    exec(
+        compile(
+            ast.Module(body=[request_builder], type_ignores=[]), "<runner>", "exec"
+        ),
+        scope,
+    )
+    tools = Mock()
+    tools.get_tool_definitions.return_value = []
+    build_request: Callable[..., dict[str, Any]] = scope["build_request"]
+    gpt5 = build_request("fixture", "gpt-5-mini", 10000, tools, temperature=0.0)
+    assert gpt5["max_completion_tokens"] == 10000
+    assert "max_tokens" not in gpt5
+    assert "temperature" not in gpt5
+    classic = build_request("fixture", "gpt-4o-mini", 10000, tools, temperature=0.0)
+    assert classic["max_tokens"] == 10000
+    assert classic["temperature"] == 0.0
     assert "{% raw %}" not in rendered
     environment.upload_file.assert_awaited_once_with(
         source_path=install_script,

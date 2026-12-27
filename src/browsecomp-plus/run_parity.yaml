@@ -4,7 +4,9 @@ jobs_dir: jobs
 n_samples: 1
 agents:
   - import_path: browsecomp_plus.deep_research_agent:DeepResearchAgent
-    model_name: gpt-5-mini
+    model_name: gpt-6.1-terra
+    # If OPENAI_BASE_URL changes, replace this entry with that endpoint's hostname.
+    extra_allowed_hosts: [api.openai.com]
     override_timeout_sec: 1200
     kwargs:
       max_turns: 30
@@ -24,7 +26,7 @@ verifier:
   env:
     OPENAI_API_KEY: ${BROWSECOMP_JUDGE_API_KEY}
     OPENAI_BASE_URL: ${BROWSECOMP_JUDGE_BASE_URL:-https://api.openai.com/v1}
-    JUDGE_MODEL: ${BROWSECOMP_JUDGE_MODEL:-gpt-5-mini}
+    JUDGE_MODEL: ${BROWSECOMP_JUDGE_MODEL:-gpt-6.1-terra}
 n_concurrent_trials: 2
 datasets:
   - path: datasets/parity

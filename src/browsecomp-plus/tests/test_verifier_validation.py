@@ -20,10 +20,16 @@ SPEC.loader.exec_module(helper)
 @pytest.mark.parametrize(
     ("correct", "logs", "accepted"),
     [
-        (False, "Judge Output:\ncorrect: no\n", True),
-        (None, "Judge Output:\ninvalid response\n", False),
-        (False, "Deterministic check failed. No LLM judge used.\n", False),
-        (False, "Judge Output:\nLLM judge not used due to error\n", False),
+        (False, "Judge Output: parsed verdict=no\n", True),
+        (None, "Judge Output: parsed verdict=no\n", False),
+        (False, "Judge Result: correct=false\n", False),
+        (False, "Judge Output:\ncorrect: no\n", False),
+        (False, "Judge Output: parsed verdict=yes\n", False),
+        (
+            False,
+            "Judge Output: parsed verdict=no\nJudge Output: parsed verdict=no\n",
+            False,
+        ),
     ],
 )
 def test_negative_control_requires_parsed_live_verdict(
@@ -35,12 +41,14 @@ def test_negative_control_requires_parsed_live_verdict(
     verifier = tmp_path / "verifier"
     verifier.mkdir()
     (verifier / "metrics.json").write_text(json.dumps({"correct": correct}))
-    (verifier / "test-stdout.txt").write_text(logs)
+    test_stdout_path = verifier / "test-stdout.txt"
+    test_stdout_path.write_text(logs)
     result_path = tmp_path / "result.json"
     result_path.write_text("{}")
     paths = SimpleNamespace(
         artifacts_dir=artifacts,
         verifier_dir=verifier,
+        test_stdout_path=test_stdout_path,
         result_path=result_path,
         trial_dir=tmp_path,
     )

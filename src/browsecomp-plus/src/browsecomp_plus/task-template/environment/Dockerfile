@@ -19,7 +19,9 @@ RUN pip install --no-cache-dir pandas==2.0.3 numpy==1.24.3 requests==2.31.0 open
 
 ENV HF_HOME=/app/hf_home
 
-RUN python -c "from transformers import AutoTokenizer; AutoTokenizer.from_pretrained('Qwen/Qwen3-0.6B')" || true
+# Cache the same snippet tokenizer used by the runners before agent egress is restricted.
+RUN python -c "from transformers import AutoTokenizer; AutoTokenizer.from_pretrained('Qwen/Qwen3-0.6B')"
+ENV HF_HUB_OFFLINE=1
 
 # Create workspace directories
 RUN mkdir -p /app/skills /app/data

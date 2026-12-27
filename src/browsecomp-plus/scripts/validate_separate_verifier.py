@@ -24,9 +24,9 @@ from harbor.trial.hooks import TrialEvent
 from harbor.trial.trial import Trial
 
 from browsecomp_plus.adapter import BrowseCompPlusAdapter
+from browsecomp_plus.sources import DATASET_REPO_ID, DATASET_REVISION
 from datasets import load_dataset
 
-DATASET_REVISION = "144cff8e35b5eaef7e526346aa60774a9deb941f"
 WRONG_ANSWER = "Deliberately incorrect verifier control: a purple teapot on Mars."
 
 
@@ -143,17 +143,15 @@ async def run_control(task_dir: Path, output: Path, name: str) -> dict:
         raise RuntimeError(
             "Verifier did not produce a valid parsed correctness verdict"
         )
-    logs = "\n".join(
-        path.read_text(errors="replace")
-        for path in trial.paths.verifier_dir.rglob("*.txt")
-    )
-    live_judge_used = "Judge Output:" in logs
-    if name == "wrong" and (
-        not live_judge_used
-        or "LLM judge not used due to error" in logs
-        or "No LLM judge used." in logs
-    ):
+    logs = trial.paths.test_stdout_path.read_text(encoding="utf-8", errors="replace")
+    judge_outputs = [
+        line for line in logs.splitlines() if line.startswith("Judge Output:")
+    ]
+    if name == "wrong" and judge_outputs != ["Judge Output: parsed verdict=no"]:
         raise RuntimeError("Negative control did not complete a live semantic judgment")
+    if name == "oracle" and judge_outputs:
+        raise RuntimeError("Oracle control unexpectedly used the live judge")
+    live_judge_used = bool(judge_outputs)
     usage = re.search(
         r"^Judge token usage: (\d+) input, (\d+) output$", logs, re.MULTILINE
     )
@@ -185,8 +183,10 @@ async def main() -> None:
         "--control", choices=("both", "oracle", "wrong"), default="both"
     )
     args = parser.parse_args()
-    if version("harbor") != "0.28.0":
-        raise RuntimeError("This recorded validation requires Harbor 0.28.0")
+    if version("harbor") != "0.31.0":
+        raise RuntimeError(
+            "Install the locked Harbor 0.31.0 agent extra before validation"
+        )
     if args.control != "oracle" and not os.environ.get("BROWSECOMP_JUDGE_API_KEY"):
         raise RuntimeError(
             "Export BROWSECOMP_JUDGE_API_KEY for the live negative check"
@@ -202,7 +202,7 @@ async def main() -> None:
         )
     output.mkdir(parents=True, exist_ok=True)
     dataset = load_dataset(
-        "Tevatron/browsecomp-plus", revision=args.dataset_revision, split="test"
+        DATASET_REPO_ID, revision=args.dataset_revision, split="test"
     )
     dataset = dataset.filter(lambda row: str(row["query_id"]) == args.task_id)
     if len(dataset) != 1:
@@ -220,7 +220,7 @@ async def main() -> None:
     summary = {
         "validated_at_utc": timestamp.isoformat(),
         "harbor_version": version("harbor"),
-        "dataset": "Tevatron/browsecomp-plus",
+        "dataset": DATASET_REPO_ID,
         "dataset_revision": args.dataset_revision,
         "dataset_split": "test",
         "task_id": args.task_id,
@@ -231,13 +231,14 @@ async def main() -> None:
                 "task.toml",
                 "environment/Dockerfile",
                 "environment/docker-compose.yaml",
+                "solution/solve.sh",
                 "tests/Dockerfile",
                 "tests/docker-compose.yaml",
                 "tests/test.sh",
                 "tests/test_outputs.py",
             )
         },
-        "judge_model": os.environ.get("BROWSECOMP_JUDGE_MODEL", "gpt-5-mini"),
+        "judge_model": os.environ.get("BROWSECOMP_JUDGE_MODEL", "gpt-6.1-terra"),
         "model_solver_calls": 0,
         "scope": "one real-task grading/isolation control; no retrieval or model parity claim",
         "controls": controls,

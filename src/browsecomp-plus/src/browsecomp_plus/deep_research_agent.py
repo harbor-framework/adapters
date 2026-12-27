@@ -4,10 +4,11 @@ DeepResearchAgent - A custom Harbor agent for deep research tasks.
 This agent wraps the deep-research-agent implementation.
 
 Usage:
-    uv run --extra agent harbor trials start \
-        -p datasets/browsecomp-plus/browsecomp-plus-0 \
+    uv run --extra agent harbor trial start \
+        -p datasets/browsecomp-plus/1 \
         --agent-import-path "browsecomp_plus.deep_research_agent:DeepResearchAgent" \
-        -m "openai/gpt-4o"
+        --allow-agent-host api.openai.com \
+        -m "gpt-6.1-terra"
 """
 
 import json
@@ -51,8 +52,7 @@ class DeepResearchAgent(BaseInstalledAgent):
         return Path(__file__).parent / "install-deep-research-agent.sh.j2"
 
     async def install(self, environment: BaseEnvironment) -> None:
-        # Harbor 0.28 no longer exposes render_setup_script. Retain the legacy
-        # whitespace settings so this migration preserves the embedded runner.
+        # Retain the legacy whitespace settings for the embedded runner.
         template_path = self._install_agent_template_path
         template_environment = SandboxedEnvironment(
             loader=FileSystemLoader(template_path.parent),
@@ -123,9 +123,6 @@ class DeepResearchAgent(BaseInstalledAgent):
         for key in [
             "OPENAI_API_KEY",
             "OPENAI_BASE_URL",
-            "ANTHROPIC_API_KEY",
-            "DEEPSEEK_API_KEY",
-            "GOOGLE_API_KEY",
         ]:
             value = self._get_env(key)
             if value:

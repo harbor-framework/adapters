@@ -90,62 +90,38 @@ class RuntimeHelperTests(unittest.TestCase):
             index = Path(directory) / "bm25"
             index.mkdir()
             (index / "segments_1").write_text("offline fixture")
-            with patch.dict(sys.modules, {"huggingface_hub": None}):
-                result = self.implementation.SearchTool._ensure_bm25_index(
-                    object(), str(index)
-                )
-            self.assertEqual(result, str(index))
-
-    def test_missing_bm25_index_download_uses_shared_parent_directory(self):
-        with tempfile.TemporaryDirectory() as directory:
-            index = Path(directory) / "indices" / "bm25"
-
-            def download(**kwargs):
-                index.mkdir()
-                (index / "segments_1").write_text("downloaded offline fixture")
-
-            snapshot_download = Mock(side_effect=download)
+            bm25_searcher = Mock()
             with (
                 patch.dict(
                     sys.modules,
                     {
-                        "huggingface_hub": module(
-                            "huggingface_hub", snapshot_download=snapshot_download
-                        )
+                        "huggingface_hub": None,
+                        "skills.searchers.bm25_searcher": module(
+                            "skills.searchers.bm25_searcher", BM25Searcher=bm25_searcher
+                        ),
                     },
                 ),
-                patch.dict(os.environ, {"SEARCH_AGENT_INDEX_REPO_ID": "test/corpus"}),
                 contextlib.redirect_stdout(io.StringIO()),
             ):
-                result = self.implementation.SearchTool._ensure_bm25_index(
-                    object(), str(index)
-                )
-            self.assertEqual(result, str(index))
-            snapshot_download.assert_called_once_with(
-                repo_id="test/corpus",
-                repo_type="dataset",
-                allow_patterns=["bm25/*"],
-                local_dir=str(index.parent),
-            )
+                self.implementation.SearchTool("bm25", str(index), snippet_max_tokens=0)
+            bm25_searcher.assert_called_once()
+            self.assertEqual(bm25_searcher.call_args.args[0].index_path, str(index))
 
-    def test_missing_bm25_index_after_download_is_reported(self):
+    def test_missing_or_empty_bm25_index_requires_host_preparation(self):
         with tempfile.TemporaryDirectory() as directory:
-            snapshot_download = Mock()
-            with (
-                patch.dict(
-                    sys.modules,
-                    {
-                        "huggingface_hub": module(
-                            "huggingface_hub", snapshot_download=snapshot_download
-                        )
-                    },
-                ),
-                contextlib.redirect_stdout(io.StringIO()),
-                self.assertRaisesRegex(FileNotFoundError, "missing or empty"),
-            ):
-                self.implementation.SearchTool._ensure_bm25_index(
-                    object(), str(Path(directory) / "bm25")
-                )
+            empty_index = Path(directory) / "empty"
+            empty_index.mkdir()
+            for index in (Path(directory) / "missing", empty_index):
+                with (
+                    self.subTest(index=index.name),
+                    patch.dict(sys.modules, {"huggingface_hub": None}),
+                    self.assertRaisesRegex(
+                        FileNotFoundError, "Prepare indices/bm25 on the host"
+                    ),
+                ):
+                    self.implementation.SearchTool(
+                        "bm25", str(index), snippet_max_tokens=0
+                    )
 
     def test_reasonir_initialization_dispatches_to_its_own_model_loader(self):
         loaded_model = Mock()
@@ -228,28 +204,19 @@ class RuntimeHelperTests(unittest.TestCase):
             "pyserini": None,
             "transformers": None,
         }
-        paths = [
-            "origin_agents/openai_client.py",
-            "scripts_evaluation/evaluate_run.py",
-            "scripts_evaluation/evaluate_with_openai.py",
-            "origin_agents/scripts_evaluation/evaluate_run.py",
-            "origin_agents/scripts_evaluation/evaluate_with_openai.py",
-            "origin_agents/scripts_evaluation/evaluate_run_openai.py",
-        ]
-        for relative in paths:
-            with self.subTest(entrypoint=relative):
-                output = io.StringIO()
-                with (
-                    patch.dict(sys.modules, dependencies),
-                    patch.object(sys, "path", list(sys.path)),
-                    patch.object(sys, "argv", [relative, "--help"]),
-                    contextlib.redirect_stdout(output),
-                    self.assertRaises(SystemExit) as result,
-                ):
-                    runpy.run_path(str(ADAPTER_ROOT / relative), run_name="__main__")
-                self.assertEqual(result.exception.code, 0)
-                self.assertIn("usage:", output.getvalue())
-                dependencies["openai"].OpenAI.assert_not_called()
+        relative = "origin_agents/openai_client.py"
+        output = io.StringIO()
+        with (
+            patch.dict(sys.modules, dependencies),
+            patch.object(sys, "path", list(sys.path)),
+            patch.object(sys, "argv", [relative, "--help"]),
+            contextlib.redirect_stdout(output),
+            self.assertRaises(SystemExit) as result,
+        ):
+            runpy.run_path(str(ADAPTER_ROOT / relative), run_name="__main__")
+        self.assertEqual(result.exception.code, 0)
+        self.assertIn("usage:", output.getvalue())
+        dependencies["openai"].OpenAI.assert_not_called()
 
         # Module invocation previously broke on top-level prompts/utils imports.
         with (

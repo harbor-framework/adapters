@@ -291,15 +291,18 @@ def build_request(
         "tools": tool_handler.get_tool_definitions(),
         "tool_choice": "auto",
     }
-    if not model.lower().startswith("o"):
+    reasoning_model = model.rsplit("/", 1)[-1].lower().startswith(
+        ("gpt-5", "gpt-6", "o1", "o3", "o4")
+    )
+    if reasoning_model or reasoning_effort:
+        body["max_completion_tokens"] = body.pop("max_tokens")
+    if not reasoning_model:
         if temperature is not None:
             body["temperature"] = temperature
         if top_p is not None:
             body["top_p"] = top_p
     if reasoning_effort:
         body["reasoning_effort"] = reasoning_effort
-        if "max_tokens" in body:
-            body["max_completion_tokens"] = body.pop("max_tokens")
     return body
 
 
@@ -592,6 +595,11 @@ def parse_args():
 
 def create_searcher_from_env():
     index_path = os.getenv("SEARCH_AGENT_INDEX_PATH")
+    searcher_type = (os.getenv("SEARCH_AGENT_SEARCHER_TYPE") or "bm25").lower()
+    if searcher_type == "bm25":
+        from skills.searchers.implementation import require_bm25_index
+
+        index_path = require_bm25_index(index_path or "/app/indices/bm25")
     return CLISearcher(index_path=index_path)
 
 
@@ -632,8 +640,8 @@ def main():
     base_url = os.getenv("OPENAI_BASE_URL")
     if not api_key:
         raise RuntimeError("OPENAI_API_KEY is not set")
-    client = openai.OpenAI(api_key=api_key, base_url=base_url)
     searcher = create_searcher_from_env()
+    client = openai.OpenAI(api_key=api_key, base_url=base_url)
     handler = SearchToolHandler(
         searcher=searcher,
         snippet_max_tokens=args.snippet_max_tokens,

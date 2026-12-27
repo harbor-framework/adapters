@@ -13,6 +13,8 @@ from typing import Any, ClassVar
 
 from datasets import load_dataset
 
+from .sources import DATASET_REPO_ID, DATASET_REVISION
+
 
 class TaskPaths:
     CONFIG_FILENAME = "task.toml"
@@ -101,7 +103,9 @@ class BrowseCompPlusTask:
         self.canary = canary
         if not record and dataset is None:
             # Default load if nothing provided
-            self.dataset = load_dataset("Tevatron/browsecomp-plus", split="test")
+            self.dataset = load_dataset(
+                DATASET_REPO_ID, revision=DATASET_REVISION, split="test"
+            )
         elif dataset is not None:
             self.dataset = dataset
         else:

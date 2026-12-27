@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from datasets import load_dataset
+from browsecomp_plus.sources import DATASET_REPO_ID, DATASET_REVISION
 
 
 def derive_key(password, length):
@@ -84,7 +85,7 @@ def main():
     if tsv_path is not None:
         tsv_path.parent.mkdir(parents=True, exist_ok=True)
 
-    dataset = load_dataset("Tevatron/browsecomp-plus", split="test")
+    dataset = load_dataset(DATASET_REPO_ID, revision=DATASET_REVISION, split="test")
     source_iter = (json.dumps(record, ensure_ascii=False) for record in dataset)
     skip_keys = {"query_id"}
     total_records = len(dataset)

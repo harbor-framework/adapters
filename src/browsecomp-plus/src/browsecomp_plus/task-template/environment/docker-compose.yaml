@@ -4,7 +4,6 @@ services:
       context: ${CONTEXT_DIR}
     image: ${MAIN_IMAGE_NAME}
     command: ["sh", "-c", "sleep infinity"]
-    network_mode: ${NETWORK_MODE:-bridge}
     environment:
       - TEST_DIR=${TEST_DIR}
       - SEARCH_AGENT_INDEX_PATH=${SEARCH_AGENT_INDEX_PATH:-/app/indices/bm25}
@@ -12,8 +11,8 @@ services:
       - SEARCH_AGENT_K=${SEARCH_AGENT_K:-5}
       - SEARCH_AGENT_SNIPPET_MAX_TOKENS=${SEARCH_AGENT_SNIPPET_MAX_TOKENS:-512}
     volumes:
-      - ./skills:/app/skills
-      - ../../indices:/app/indices
+      - ./skills:/app/skills:ro
+      - ../../indices:/app/indices:ro
     deploy:
       resources:
         limits:

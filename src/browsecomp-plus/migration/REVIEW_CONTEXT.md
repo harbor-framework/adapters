@@ -33,7 +33,7 @@ current checks below.
 | Item | Source | State carried into migration |
 | --- | --- | --- |
 | Historical run-file downloads blocked all task generation when unavailable | [Download finding](https://github.com/harbor-framework/harbor/pull/1511#discussion_r3170060369) | Existing local follow-up already changed failure to a warning. Migration separates optional historical-run acquisition from task generation. |
-| `search_agent.prompts` import was invalid in the host evaluation helper | [Import finding](https://github.com/harbor-framework/harbor/pull/1511#discussion_r3169015524) | Existing local follow-up imports `origin_agents.prompts`; preserve and exercise the helper import. |
+| `search_agent.prompts` import was invalid in the host evaluation helper | [Import finding](https://github.com/harbor-framework/harbor/pull/1511#discussion_r3169015524) | The earlier migration corrected the import. The review follow-up directs original-side scoring to the pinned parity fork. |
 | Interrupted index reuse could fail on an existing destination | [Copy fallback finding](https://github.com/harbor-framework/harbor/pull/1511#discussion_r3163831965) | Existing local follow-up already uses `dirs_exist_ok=True`. |
 | Task name should use the original benchmark organization | [Human request](https://github.com/harbor-framework/harbor/pull/1511#discussion_r3140296689) | Existing local follow-up added `texttron/`; migration uses one organization separator in `texttron/browsecomp-plus-<id>`. |
 | Blank Compose environment values crash integer conversion in search tools | [July tool-default finding](https://github.com/harbor-framework/harbor/pull/1511#discussion_r3625152422) | Still present in the migration source; fix and test the blank-value path during migration. |
@@ -101,10 +101,11 @@ reclassified as successful 30-task evaluations or imputed as failures.
 
 Methodology still requiring coordination:
 
-- Resolve missing-output treatment and explicitly pin the same 30 IDs before a
-  new comparison. Historical subset wording alternates between “sampled,”
-  “selected,” and “first 30”; retain exact task manifests rather than relying
-  on the wording alone.
+- Agree on missing-output treatment before a new comparison. The five archived
+  Harbor jobs share 30 query IDs with the three complete original runs. The
+  generator's `--split parity` now selects those IDs. Original run 1 omits ID 3,
+  and run 3 omits IDs 10, 11, 12, 15, and 18. The cause of the missing outputs
+  is unrecorded.
 - Align and record budgets, prompts, tools, model snapshot, judge configuration,
   dependency versions, and exact source revisions. The public rerun config
   specifies Harbor `max_turns: 30` and `max_tokens: 10000`, while the documented
@@ -173,3 +174,41 @@ parity result is claimed.
 ## December 6 separate-verifier follow-up
 
 The November 20 follow-up is covered by the independent verifier and native single-task controls. On Harbor 0.28.0, task 1 scored 1.0 with the oracle and 0.0 on a fixed wrong submission after a live `deepseek-flash` verdict. The run used one judge request. See [the dated validation report](SEPARATE_VERIFIER_VALIDATION_20261206.md).
+
+
+## Review follow-up at `70dc9aa`
+
+[harvoy](https://github.com/harbor-framework/adapters/pull/61#discussion_r4982058724),
+[Mike](https://github.com/harbor-framework/adapters/pull/61#discussion_r4993743824),
+and [Salliberg](https://github.com/harbor-framework/adapters/pull/61#issuecomment-7931267269)
+reviewed the original split-verifier commit. The follow-up handles verifier verdict
+parsing and judge failures, restricts agent egress during evaluation, and records
+missing retrieval diagnostics as null.
+
+For the original side, the canonical reproduction scorer is
+[`scripts_evaluation/evaluate_with_openai.py` in the original fork](https://github.com/wizard1203/BrowseComp-Plus-parity/blob/56534c8453a9efe37862f0173cf221974a99a49c/scripts_evaluation/evaluate_with_openai.py).
+Harbor grades through its packaged `tests/test_outputs.py`. The archived
+summaries do not identify exact executed source revisions. The README describes
+the documented tool, turn limit, API, prompt, and answer-extraction differences.
+It also shows the fixed-30 denominator sensitivity separately from the
+originally published scores.
+
+### Harbor 0.31.0 single-task verification
+
+Query 1 was generated from the pinned dataset cache. Two local Docker trials ran
+the updated separate verifier with a minimal Python control-agent image and a
+static disconnected agent network. The oracle returned a valid reward of 1.0
+(trial `155f808a-8070-48d3-a684-54450f8131e5`). Before submission the agent had
+no grader, reference answer, existing verifier logs, or judge credentials. Harbor
+collected `prediction.txt` and restored it in the separate verifier. Retrieval and
+tool metrics were null. A fixed non-matching submission with no judge key raised
+`RewardFileNotFoundError` after the verifier reported missing credentials. Harbor
+marked the reward invalid and no reward file was written.
+
+The production network plan resolves to no egress for oracle and an inference
+host allowlist for the API-backed agent. The native Docker run with that policy
+failed at setup on the local Docker Desktop LinuxKit kernel, which lacks
+`CONFIG_NFT_FIB_INET`. The separate-verifier controls used a statically disconnected
+agent network for this reason. Runtime enforcement of the inference allowlist
+still needs a compatible Docker engine. These checks made zero provider calls
+and did not run the model solver or retrieval.

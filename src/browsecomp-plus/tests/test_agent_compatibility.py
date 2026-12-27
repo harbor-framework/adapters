@@ -4,8 +4,10 @@ import asyncio
 import json
 import os
 import shlex
+import sys
 from pathlib import Path
 from typing import Any, cast
+from unittest.mock import Mock
 
 import pytest
 
@@ -92,9 +94,41 @@ def test_actual_harbor_setup_propagates_installer_failure(tmp_path):
         asyncio.run(agent.setup(cast(BaseEnvironment, environment)))
 
 
+def test_runner_requires_prepared_bm25_before_connecting_to_solver(
+    monkeypatch, tmp_path
+):
+    agent = DeepResearchAgent(logs_dir=tmp_path, model_name="gpt-6.1-terra")
+    environment = RecordingEnvironment()
+    asyncio.run(agent.setup(cast(BaseEnvironment, environment)))
+    rendered = environment.uploads["/installed-agent/install_deep_research_agent.sh"]
+    runner = rendered.split("<< 'RUNNER_EOF'\n", 1)[1].split("\nRUNNER_EOF", 1)[0]
+
+    openai = Mock()
+    monkeypatch.setitem(sys.modules, "openai", openai)
+    monkeypatch.setitem(sys.modules, "transformers", Mock())
+    monkeypatch.syspath_prepend(
+        str(
+            Path(__file__).resolve().parents[1]
+            / "src/browsecomp_plus/task-template/environment"
+        )
+    )
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-test-key")
+    monkeypatch.setenv("SEARCH_AGENT_SEARCHER_TYPE", "bm25")
+    monkeypatch.setenv("SEARCH_AGENT_INDEX_PATH", str(tmp_path / "absent-index"))
+    namespace = {"__name__": "browsecomp_fixture"}
+    exec(compile(runner, "run_deep_research_agent.py", "exec"), namespace)
+    namespace["parse_args"] = Mock()
+
+    with pytest.raises(FileNotFoundError, match="Prepare indices/bm25 on the host"):
+        namespace["main"]()
+    openai.OpenAI.assert_not_called()
+
+
 def test_actual_harbor_run_preserves_prompt_and_env_precedence(monkeypatch, tmp_path):
     monkeypatch.setenv("MAX_TURNS", "999")
     monkeypatch.setenv("OPENAI_API_KEY", "host-fixture-token")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "unrelated-fixture-token")
+    monkeypatch.setenv("BROWSECOMP_JUDGE_API_KEY", "judge-fixture-token")
     prompt = tmp_path / "prompt.j2"
     prompt.write_text("Preserve this question:\n{{ instruction }}")
     agent = DeepResearchAgent(
@@ -106,6 +140,7 @@ def test_actual_harbor_run_preserves_prompt_and_env_precedence(monkeypatch, tmp_
         temperature=0.2,
         extra_env={
             "OPENAI_API_KEY": "agent-fixture-token",
+            "OPENAI_BASE_URL": "https://solver.example/v1",
             "MAX_TURNS": "7",
             "MAX_TOKENS": "456",
             "SEARCH_AGENT_INDEX_PATH": "/app/indices/bm25",
@@ -126,6 +161,9 @@ def test_actual_harbor_run_preserves_prompt_and_env_precedence(monkeypatch, tmp_
     assert arguments[arguments.index("--temperature") + 1] == "0.2"
     assert executed["user"] is None
     assert executed["env"]["OPENAI_API_KEY"] == "agent-fixture-token"
+    assert executed["env"]["OPENAI_BASE_URL"] == "https://solver.example/v1"
+    assert "ANTHROPIC_API_KEY" not in executed["env"]
+    assert "BROWSECOMP_JUDGE_API_KEY" not in executed["env"]
     assert executed["env"]["SEARCH_AGENT_INDEX_PATH"] == "/app/indices/bm25"
     assert "set -o pipefail" in executed["command"]
 

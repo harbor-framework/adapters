@@ -6,14 +6,20 @@ import shutil
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from datasets import load_dataset
 from huggingface_hub import snapshot_download
 
+from datasets import load_dataset
+
 from .adapter import BrowseCompPlusAdapter
+from .sources import (
+    DATASET_REPO_ID,
+    DATASET_REVISION,
+    INDEX_REPO_ID,
+    INDEX_REVISION,
+    PARITY_QUERY_IDS,
+)
 
 DEFAULT_OUTPUT_DIR = Path("datasets") / "browsecomp-plus"
-INDEX_REPO_ID = "Tevatron/browsecomp-plus-indexes"
-PARITY_TASK_COUNT = 30
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -56,19 +62,23 @@ def prepare_data(
             )
         _reuse_indices(source, target)
         return
-    if _has_bm25_index(target):
-        logger.debug("Reusing BM25 index at %s", target)
-        return
     if skip_download:
-        logger.warning(
-            "Skipping index download. Generated tasks require indices/bm25 before evaluation."
-        )
+        if not _has_bm25_index(target):
+            logger.warning(
+                "Skipping index download. Generated tasks require indices/bm25 before evaluation."
+            )
         return
+    if target.is_symlink():
+        raise ValueError(
+            "Output indices points to an external directory. Pass --indices-dir to "
+            "reuse it or choose a fresh output directory for the pinned download."
+        )
 
-    logger.info("Downloading the BM25 index to %s", target)
+    logger.info("Preparing the pinned BM25 index at %s", target)
     snapshot_download(
         repo_id=INDEX_REPO_ID,
         repo_type="dataset",
+        revision=INDEX_REVISION,
         allow_patterns=["bm25/*"],
         local_dir=target,
     )
@@ -119,7 +129,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--split",
         choices=["full", "parity"],
         default="full",
-        help="Full test set, or the first 30 test rows in historical dataset order.",
+        help="Full test set, or the 30 query IDs recorded in the historical parity jobs.",
     )
     parser.add_argument(
         "--indices-dir",
@@ -157,8 +167,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Legacy alias: comma-separated list of query_id values to generate.",
     )
     args = parser.parse_args(argv)
-    if args.limit is not None and args.limit < 0:
-        parser.error("--limit must be non-negative")
+    if args.limit is not None and args.limit <= 0:
+        parser.error("--limit must be positive")
     if (
         args.sample_size is not None
         and args.sample_size != -1
@@ -173,22 +183,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     output_dir = args.output_dir.expanduser().resolve()
 
     logger.info("Loading BrowseComp-Plus dataset...")
-    dataset = load_dataset("Tevatron/browsecomp-plus", split="test")
+    dataset = load_dataset(DATASET_REPO_ID, revision=DATASET_REVISION, split="test")
     if len(dataset) == 0:
         raise ValueError("The BrowseComp-Plus test dataset is empty")
     if args.split == "parity":
-        dataset = dataset.select(range(min(PARITY_TASK_COUNT, len(dataset))))
+        dataset = _filter_query_ids(dataset, set(PARITY_QUERY_IDS), "full")
 
     task_ids = _unique([*(args.task_ids or []), *_split_csv_values(args.query_ids)])
     if task_ids:
-        target_ids = set(task_ids)
-        dataset = dataset.filter(lambda example: str(example["query_id"]) in target_ids)
-        matched_ids = {str(example["query_id"]) for example in dataset}
-        missing_ids = target_ids - matched_ids
-        if missing_ids:
-            raise ValueError(
-                f"Requested query_ids were not found in the {args.split} split: {sorted(missing_ids)}"
-            )
+        dataset = _filter_query_ids(dataset, set(task_ids), args.split)
     elif args.indices:
         selected_indices = [int(index) for index in _split_csv_values(args.indices)]
         if not selected_indices or any(
@@ -228,6 +231,16 @@ def main(argv: Sequence[str] | None = None) -> None:
         total,
         output_dir,
     )
+
+
+def _filter_query_ids(dataset, task_ids: set[str], split: str):
+    selected = dataset.filter(lambda row: str(row["query_id"]) in task_ids)
+    missing = task_ids - {str(query_id) for query_id in selected["query_id"]}
+    if missing:
+        raise ValueError(
+            f"Requested query_ids were not found in the {split} split: {sorted(missing)}"
+        )
+    return selected
 
 
 if __name__ == "__main__":
