@@ -1,0 +1,34 @@
+schema_version = "1.0"
+artifacts = ["/app/return.txt"]
+
+[task]
+name = "chenyuan99/{slug}"
+authors = [
+    {{ name = "Michael R. Bock" }},
+    {{ name = "Kara Molisee" }},
+    {{ name = "Zachary Ozer" }},
+    {{ name = "Sumit Shah" }},
+]
+description = "TaxCalcBench 2024 federal Form 1040 case {number:03d}. Synthetic data for evaluation only."
+keywords = ["taxcalcbench", "evaluation-only", "ty2024"]
+
+[metadata]
+category = "finance"
+difficulty = "hard"
+source = "{link}/tax_calc_bench/ty24/test_data/{case}"
+case = "{case}"
+tax_year = 2024
+usage = "evaluation only"
+
+[agent]
+timeout_sec = 1800
+
+[environment]
+network_mode = "public"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 60
+
+[verifier.environment]
+network_mode = "no-network"
