@@ -26,10 +26,11 @@ agents:
       # ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL}
 verifier:
   env:
-    JUDGE_MODEL: claude-haiku-4-5-20251001
-    ANTHROPIC_API_KEY: ${BROWSECOMP_JUDGE_API_KEY}
-    ANTHROPIC_BASE_URL: https://api.anthropic.com
-    # Set a judge gateway here if needed; keep credentials outside agent env.
+    BROWSECOMP_GRADER_MODE: llm
+    JUDGE_MODEL: gpt-4.1-2025-04-14
+    OPENAI_API_KEY: ${BROWSECOMP_JUDGE_API_KEY}
+    OPENAI_BASE_URL: https://api.openai.com/v1
+    # Match this recorded judge protocol on the reference side before any run.
 datasets:
   - path: datasets/browsecomp-scaffolds
     task_names:

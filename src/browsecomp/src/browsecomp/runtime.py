@@ -2,7 +2,8 @@
 
 The scaffold/runtime staging contract follows Brian (@JoyboyBrian), adapters#44
 at eab4f47041f7977126683d632f6fdcfd86f8765f (runtime.py). This implementation
-retains #62's stable IDs, answer-file instructions and historical grader.
+retains #62's stable IDs and answer-file instructions; judging now follows the
+official protocol with strict validation and separate infrastructure failures.
 """
 
 from __future__ import annotations
