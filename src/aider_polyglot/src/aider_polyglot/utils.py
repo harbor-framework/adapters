@@ -141,8 +141,14 @@ RUN pip3 install --no-cache-dir --upgrade pip"""
 RUN apt-get update && apt-get install -y \
     ca-certificates-java \
     openjdk-21-jdk \
-    && rm -rf /var/lib/apt/lists/*"""
-        env = """ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+    && rm -rf /var/lib/apt/lists/*
+
+# Resolve the JDK path for the build architecture (amd64, arm64, ...).
+# The openjdk package installs to java-21-openjdk-<dpkg-arch>, so a static
+# amd64 path breaks gradlew on arm64 hosts (issue #66).
+RUN ln -sfn /usr/lib/jvm/java-21-openjdk-$(dpkg --print-architecture) \
+    /usr/lib/jvm/java-21-openjdk"""
+        env = """ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk
 ENV PATH=$JAVA_HOME/bin:$PATH"""
         post = """RUN if [ -f ./gradlew ]; then chmod +x ./gradlew; fi"""
         verify = "RUN java -version && javac -version"
