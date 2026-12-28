@@ -17,6 +17,7 @@ if __package__ in (None, ""):
         get_dependency_install_commands,
         get_dockerfile_content,
         get_test_command_with_test_dir,
+        get_test_staging_commands,
         load_template,
     )
 else:
@@ -27,6 +28,7 @@ else:
         get_dependency_install_commands,
         get_dockerfile_content,
         get_test_command_with_test_dir,
+        get_test_staging_commands,
         load_template,
     )
 
@@ -342,7 +344,9 @@ class AiderPolyglotAdapter:
             copy_relative(task.exercise_path, rel, tests_dir)
             print(f"Copied editor file to tests: {rel}")
 
-        if task.language == "cpp":
+        # Whole test directories, not only the declared test files: Rust macros'
+        # compile-fail tests read fixtures from tests/invalid/.
+        if task.language in ("cpp", "rust"):
             for dir_ in ("test", "tests"):
                 src = task.exercise_path / dir_
                 if src.exists():
@@ -392,13 +396,11 @@ class AiderPolyglotAdapter:
         instruction_text = task.instructions.strip()
         file_list = [Path(f).name for f in task.solution_files]
         if file_list:
-            instruction_text += (
-                "\n\n----\n"
-                "Use the instructions above to modify the supplied files: "
-                f"{', '.join(file_list)}\n"
-                "Don't change the names of existing functions or classes, as they may be "
-                "referenced from other code like unit tests.\n"
-                "Only use standard libraries; don't install additional packages."
+            # Substitute the exercise text last so braces in it are left alone.
+            instruction_text = (
+                load_template("instruction.md", self.templates_dir)
+                .replace("{solution_files}", ", ".join(file_list))
+                .replace("{instructions}", instruction_text)
             )
 
         if instruction_text and not instruction_text.endswith("\n"):
@@ -433,10 +435,11 @@ class AiderPolyglotAdapter:
     def _create_test_script(
         self, task: AiderPolyglotTask, tests_dir: Path, script_name: str = "test.sh"
     ) -> None:
-        template = load_template("test.sh", self.templates_dir)
+        template = load_template("tests/test.sh", self.templates_dir)
         content = template.format(
             language=task.language,
             exercise_name=task.exercise_name,
+            test_staging=get_test_staging_commands(task.language),
             test_command_with_test_dir=get_test_command_with_test_dir(task.language),
             dependency_install=get_dependency_install_commands(task.language),
         )
@@ -453,7 +456,7 @@ class AiderPolyglotAdapter:
         workspace_dir: Path,
         tests_dir: Path,
     ) -> None:
-        script_template = load_template("solve.sh", self.templates_dir)
+        script_template = load_template("solution/solve.sh", self.templates_dir)
         script_text = script_template.replace(
             "__DEFAULT_ORACLE_SECRET__", DEFAULT_ORACLE_SECRET
         )
@@ -593,7 +596,7 @@ class AiderPolyglotAdapter:
     def _create_dockerfile(
         self, task: AiderPolyglotTask, environment_dir: Path
     ) -> None:
-        tpl = load_template("Dockerfile", self.templates_dir)
+        tpl = load_template("environment/Dockerfile", self.templates_dir)
         dockerfile_path = environment_dir / "Dockerfile"
         dockerfile_path.write_text(
             get_dockerfile_content(task.language, tpl), encoding="utf-8"
