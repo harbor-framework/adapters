@@ -1,0 +1,46 @@
+services:
+  main:
+    {{main_network}}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - gameplay:/run/fle-game:ro
+    depends_on:
+      bridge:
+        condition: service_healthy
+    security_opt: [no-new-privileges:true]
+  bridge:
+    build:
+      context: .
+      dockerfile: Dockerfile.bridge
+    networks: [simulation]
+    volumes:
+      - gameplay:/run/fle-game
+    depends_on: [factorio]
+    cpus: 1
+    mem_limit: 2g
+    pids_limit: 128
+    healthcheck:
+      # Scoring can occupy the single-threaded bridge for several minutes.
+      # It creates the socket only once the game and backend are ready.
+      test: [CMD, test, -S, /run/fle-game/bridge.sock]
+      interval: 5s
+      timeout: 3s
+      retries: 48
+    security_opt: [no-new-privileges:true]
+  factorio:
+    build:
+      context: .
+      dockerfile: Dockerfile.factorio
+    platform: linux/amd64
+    networks: [simulation]
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 128
+    security_opt: [no-new-privileges:true]
+networks:
+  simulation:
+    internal: true
+volumes:
+  gameplay:
