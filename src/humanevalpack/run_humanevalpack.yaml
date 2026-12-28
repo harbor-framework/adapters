@@ -1,0 +1,27 @@
+# Reference config for the full adapted dataset.
+#   harbor run -c src/humanevalpack/run_humanevalpack.yaml
+# Generate the dataset first:
+#   cd src/humanevalpack && uv run humanevalpack --output-dir ../../datasets/humanevalpack
+jobs_dir: jobs
+n_attempts: 1
+timeout_multiplier: 1.0
+n_concurrent_trials: 4
+quiet: false
+environment:
+  type: docker
+  force_build: false
+  delete: true
+
+# Default: oracle agent for verification
+agents:
+  - name: oracle
+
+# Parity agent/model (generate the 80-task sample with --split parity):
+# agents:
+#   - name: mini-swe-agent
+#     model_name: openai/deepseek-v4.1-flash
+#     kwargs:
+#       version: 2.4.6
+
+datasets:
+  - path: datasets/humanevalpack
