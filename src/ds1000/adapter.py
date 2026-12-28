@@ -13,7 +13,9 @@ try:
 except Exception:
     load_dataset = None
 
-TEST_COMMAND = "python /tests/run_test.py /solution/solution.py /tests/config.json"
+# The answer file the instruction names; solve.sh writes it and run_test.py grades it.
+ANSWER_FILE = "/workspace/solution/solution.py"
+TEST_COMMAND = f"python /tests/run_test.py {ANSWER_FILE} /tests/config.json"
 DEFAULT_DOCKER_BASE = "python:3.10-slim"
 
 LIB_DIFFICULTY = {
@@ -124,7 +126,6 @@ class HarborTaskPaths:
         self.run_test_path = self.tests_dir / "run_test.py"
         self.dockerfile_path = self.environment_dir / "Dockerfile"
         self.solve_sh_path = self.solution_dir / "solve.sh"
-        self.solution_file_path = self.solution_dir / "solution.py"
 
 
 def read_text(path: Path) -> str:
@@ -191,6 +192,7 @@ class Adapter:
             prompt=dedent(rec.prompt).strip(),
             code_context=dedent(rec.code_context).strip(),
             instance_id=rec.instance_id,
+            answer_file=ANSWER_FILE,
         )
         if not instr.endswith("\n"):
             instr += "\n"
@@ -200,6 +202,7 @@ class Adapter:
         cfg_tpl = read_text(self.t_config)
         cfg = render_literal(
             cfg_tpl,
+            instance_id=rec.instance_id,
             difficulty=rec.difficulty,
             max_timeout=str(int(self.max_timeout)),
         )
@@ -228,15 +231,9 @@ class Adapter:
         solve_tpl = read_text(self.t_solve)
         # Keep leading indentation in reference code to avoid breaking exec_context insertion.
         patch = rec.reference_code or ""
-        solve_sh = render_literal(solve_tpl, patch=patch)
+        solve_sh = render_literal(solve_tpl, patch=patch, answer_file=ANSWER_FILE)
         write_text_no_bom(paths.solve_sh_path, solve_sh)
         paths.solve_sh_path.chmod(0o755)
-
-        # optional placeholder solution.py to guide agents
-        if not paths.solution_file_path.exists():
-            paths.solution_file_path.write_text(
-                "# Write your solution here\n", encoding="utf-8"
-            )
 
         return paths.task_dir
 

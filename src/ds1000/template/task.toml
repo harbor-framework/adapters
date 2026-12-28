@@ -1,10 +1,27 @@
 [task]
+name = "xlang-ai/ds-1000__{instance_id}"
+authors = [
+    {{ name = "Yuhang Lai" }},
+    {{ name = "Chengxi Li" }},
+    {{ name = "Yiming Wang" }},
+    {{ name = "Tianyi Zhang" }},
+    {{ name = "Ruiqi Zhong" }},
+    {{ name = "Luke Zettlemoyer" }},
+    {{ name = "Scott Wen-tau Yih" }},
+    {{ name = "Daniel Fried" }},
+    {{ name = "Sida Wang" }},
+    {{ name = "Tao Yu" }},
+]
+
+[metadata]
 difficulty = "{difficulty}"
-max_time_seconds = {max_timeout}
+
+[agent]
+timeout_sec = {max_timeout}
 
 [verifier]
+timeout_sec = {max_timeout}
 # Optionally add resource limits if your harness supports it
 
 [environment]
 docker_image = "ds1000:latest"
-

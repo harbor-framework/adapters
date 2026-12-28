@@ -11,7 +11,7 @@ This adapter converts DS-1000 tasks into Harbor format. DS-1000 is a code genera
 
 This adapter includes all 1000 tasks from DS-1000. Main modifications for adaptation:
 - Reformatted prompts into agent-friendly instruction style.
-- Explicitly instructed the agent to write the final output to a file.
+- Instructed the agent to write its answer snippet to `/workspace/solution/solution.py`, the file the verifier grades.
 
 ## What is DS-1000?
 
@@ -52,13 +52,14 @@ datasets/ds1000/
 │   │   └── solve.sh                  # Reference solution script
 │   └── tests/
 │       ├── test.sh                   # Test execution script
-│       └── verify.py                 # Python verification script
+│       ├── run_test.py               # Python verification script
+│       └── config.json               # DS-1000 record (prompt, code_context, reference_code)
 ```
 
 **Key files:**
-- `instruction.md`: Contains the problem prompt instructing the agent to write code to a file
-- `tests/verify.py`: Executes the generated code and validates against expected output
-- `solution/solve.sh`: Writes the reference solution for oracle agent evaluation
+- `instruction.md`: Contains the problem prompt and names the answer file, `/workspace/solution/solution.py`
+- `tests/run_test.py`: Reads the answer file (falling back to codex logs when it is absent), inserts the snippet into the DS-1000 `code_context`, and runs its tests
+- `solution/solve.sh`: Writes the reference solution to the answer file for oracle agent evaluation
 
 The adapter code structure:
 ```
@@ -66,16 +67,16 @@ src/ds1000/
 ├── README.md
 ├── adapter.py                        # Main adapter implementation
 ├── run_adapter.py                    # CLI script to generate tasks
-└── template/                         # Template files used for task generation
-    ├── task.toml                     # Task configuration template
-    ├── instruction.md                # Instruction template
-    ├── environment/
-    │   └── Dockerfile                # Docker environment definition
-    ├── solution/
-    │   └── solve.sh                  # Solution template
-    └── tests/
-        ├── test.sh                   # Test execution script
-        └── verify.py                 # Python verification script
+├── template/                         # Template files used for task generation
+│   ├── task.toml                     # Task configuration template
+│   ├── instruction.md                # Instruction template
+│   ├── test.sh                       # Test execution script (written to tests/test.sh)
+│   ├── environment/
+│   │   └── Dockerfile                # Docker environment definition
+│   ├── solution/
+│   │   └── solve.sh                  # Solution template
+│   └── tests/
+│       └── run_test.py               # Python verification script
 ```
 
 
@@ -160,9 +161,8 @@ Reproduction requirements and steps:
 
 ## Notes & Caveats
 
-- **Timeout settings**: 
-  - Agent timeout: 600 seconds (10 minutes)
-  - Verifier timeout: 120 seconds (2 minutes)
+- **Timeout settings**: `run_adapter.py --timeout` (default 900 seconds) sets both `[agent].timeout_sec` and `[verifier].timeout_sec` in each generated `task.toml`.
+- **Answer file**: Agents write only the replacement snippet to `/workspace/solution/solution.py` (named in `instruction.md`; `solution/solve.sh` writes the same file for the oracle). `tests/run_test.py` grades that file as-is. When it is absent, it falls back to the codex artifacts `/logs/agent/0.py`, `/logs/agent/snippet.py`, `/logs/agent/codex.txt` and `/logs/agent/command-{0,1}/stdout.txt`. Grading never reads `/solution`, which Harbor uploads only for the oracle agent. The recorded parity run (codex, 2026-01-06) used the earlier instruction, which asked for the snippet as the final message and graded `codex.txt`; see [harbor#3316](https://github.com/harbor-framework/harbor/issues/3316).
 - **Docker image**: Uses `python:3.10-slim` base image with data science libraries
 - **Prebuilt image**: Compose is set to use `ds1000:latest` (prebuilt)
 - **Task 819 known issue**: This task uses `from sklearn.datasets import fetch_california_housing`, which fetches data from a remote server. The server currently returns HTTP 403 Forbidden, causing this task to fail in Oracle experiments.
