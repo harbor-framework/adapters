@@ -1,0 +1,28 @@
+schema_version = "1.0"
+artifacts = ["/app/return.txt"]
+
+[task]
+name = "chenyuan99/$slug"
+authors = [{ name = "Michael R. Bock" }, { name = "Kara Molisee" }, { name = "Zachary Ozer" }, { name = "Sumit Shah" }]
+description = "TaxCalcBench TY2025 $form, case $case. Evaluation only."
+keywords = ["taxcalcbench", "evaluation-only", "ty2025", "$jurisdiction"]
+
+[metadata]
+case = "$case"
+tax_year = 2025
+jurisdiction = "$jurisdiction"
+source = "$link/tax_calc_bench/ty25/test_data/$case"
+usage = "evaluation only"
+
+[agent]
+timeout_sec = 1800
+
+[environment]
+network_mode = "public"
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 60
+
+[verifier.environment]
+network_mode = "no-network"

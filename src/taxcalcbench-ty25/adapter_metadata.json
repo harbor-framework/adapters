@@ -1,0 +1,30 @@
+[
+  {
+    "adapter_name": "taxcalcbench-ty25",
+    "adapter_builders": ["Yuan Chen (25518100+chenyuan99@users.noreply.github.com)"],
+    "original_benchmark": [
+      {
+        "split": "ty25",
+        "size": 50,
+        "harness": "llm",
+        "supported_agents": ["None"],
+        "adaptable": true,
+        "notes": "Federal, California, Illinois, New York and Virginia. Ten cases each."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "ty25",
+        "adapted_benchmark_size": 50,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 50,
+        "added_agents": ["None"],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0.00",
+        "notes": "Community release chenyuan99/taxcalcbench-ty25@1.0.0. Spend to date is zero. Only local oracle, empty-agent and evaluator checks have run. Matched model runs are pending coordination."
+      }
+    ]
+  }
+]
