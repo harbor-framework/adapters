@@ -1,0 +1,49 @@
+[
+  {
+    "adapter_name": "gsm8k",
+    "adapter_builders": [
+      "stein-wang0226 (101868035+stein-wang0226@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "train",
+        "size": 7473,
+        "harness": "llm",
+        "adaptable": true,
+        "supported_agents": [
+          "None"
+        ]
+      },
+      {
+        "split": "test",
+        "size": 1319,
+        "harness": "llm",
+        "adaptable": true,
+        "supported_agents": [
+          "None"
+        ]
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 8792,
+        "parity_benchmark_size": 132,
+        "parity_sampling_rate": 0.015013648771610554,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "gsm8k-paired-chat@0.1.0",
+          "gsm8k-answer-replay@1.0.0"
+        ],
+        "parity_matching_agents": [
+          "gsm8k-answer-replay@1.0.0+gpt-4.1-mini-2025-04-14"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$0.1935264",
+        "notes": "Three paired rounds on 132 of 1,319 test tasks (10.01%). The sampling rate uses all 8,792 adapted tasks (1.50%). Estimated list price for returned responses only at $0.40, $0.10 and $1.60 per million input, cached input and output tokens. Registry pending."
+      }
+    ]
+  }
+]
