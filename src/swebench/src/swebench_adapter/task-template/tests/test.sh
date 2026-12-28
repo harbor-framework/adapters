@@ -1,6 +1,27 @@
 #!/bin/bash
 set -euo pipefail
 
+# Fail closed: an exit before the parser decides is scored as unresolved. Setup,
+# install, test-patch and test steps run the candidate's code, and under `set -e`
+# a failure there ends the script early. The EXIT trap then restores the 0 and
+# drops anything written in the meantime (reward.json above all, because Harbor
+# reads it before reward.txt). The exit status stays the failing step's; it is
+# never 0, because stopping before the parser is always a failure.
+# The trap is removed once the final reward is written.
+fail_closed() {
+  rm -rf /logs/verifier/reward.txt /logs/verifier/reward.json /logs/verifier/report.json
+  echo 0 > /logs/verifier/reward.txt
+}
+on_early_exit() {
+  local status=$?
+  fail_closed
+  [ "${status}" -ne 0 ] || status=1
+  exit "${status}"
+}
+mkdir -p /logs/verifier
+fail_closed
+trap on_early_exit EXIT
+
 {test_commands}
 
 cd ..
@@ -76,6 +97,9 @@ EOF
 
 chmod +x parser.py
 
+# Only a report written by this run's parser may remain.
+rm -rf /logs/verifier/report.json
+
 # Run parser and capture its exit code.
 set +e
 export PATH="/root/.local/bin:$PATH"
@@ -83,12 +107,13 @@ uv run parser.py | tee -a "$LOG_FILE"
 exit_code=$?
 set -e
 
-# Reward logging for Harbor.
-mkdir -p /logs/verifier
+# Reward logging for Harbor: one authoritative reward, 1 only on full resolution.
+rm -rf /logs/verifier/reward.txt /logs/verifier/reward.json
 if [ "${exit_code}" -eq 0 ]; then
   echo 1 > /logs/verifier/reward.txt
 else
   echo 0 > /logs/verifier/reward.txt
 fi
+trap - EXIT
 
 exit "${exit_code}"
