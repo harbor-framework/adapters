@@ -1,0 +1,36 @@
+[
+  {
+    "adapter_name": "swe-bench-science",
+    "agent": "codex@0.172.0",
+    "model": "deepseek-flash",
+    "date": "2026-12-09",
+    "adapted_benchmark_size": 96,
+    "parity_benchmark_size": 6,
+    "number_of_runs": 3,
+    "notes": "Scores are percentages. Six of 65 Oracle-verified tasks spanning Python, C, C++ and all three bundle layouts. Pier 0.3.0 and Harbor 0.23.0 used the same Codex CLI, DeepSeek direct endpoint, high reasoning effort, disabled web search, original task prompts and upstream verifier. Per-task pass-rate MSE on a 0–1 scale: 0.037037. API charges including preflights: US$2.6195. Both runners completed a five-task smoke test followed by three paired full runs. The upstream Pier batch launcher was unmodified. The provider exposed the rolling model ID deepseek-flash, with no dated ID recorded in the run.",
+    "original_parity_repo": "https://github.com/OpenMOSS/SWE-bench-Science",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/171"
+    ],
+    "dataset_pr": [],
+    "parity_pr": [],
+    "metrics": [
+      {
+        "benchmark_name": "SWE-bench Science",
+        "metric": "pass_rate",
+        "original": "77.78 ± 5.56",
+        "harbor": "77.78 ± 5.56",
+        "original_runs": [
+          83.33333333,
+          83.33333333,
+          66.66666667
+        ],
+        "harbor_runs": [
+          83.33333333,
+          66.66666667,
+          83.33333333
+        ]
+      }
+    ]
+  }
+]
