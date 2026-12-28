@@ -1,0 +1,41 @@
+[
+  {
+    "adapter_name": "researchrubrics",
+    "agent": "codex@0.118.0",
+    "model": "deepseek-v4-1-flash-261017",
+    "date": "2026-12-13",
+    "adapted_benchmark_size": 101,
+    "parity_benchmark_size": 10,
+    "number_of_runs": 3,
+    "notes": "Matched 10-task seed-42 stratified subset (one task per domain), 3 runs per side (60 formal trials; preceded by a 1-task sanity check on ids[:1]) on Harbor 0.27.0 (cf4bd004). Parity used a custom agent and environment on both arms (not the plain registry python:3.12-slim + curl image or stock codex): custom image built from harbor_parity/guarded-agent/Dockerfile with preinstalled Codex 0.118.0, custom web search/fetch CLI (ddgs 9.16.1 auto-engine fallback), /app/AGENTS.md, GuardedCodex egress firewall (80 requests / 45 min), research_policy.md developer instructions, 32,768 max_output_tokens relay, 131,072 auto-compaction, high reasoning effort, 7200s timeout, 1 CPU / 2 GB RAM, with DeepSeek V4.1 Flash (served as deepseek-v4-1-flash-261017). Registry runs using the default image and stock agents are not directly comparable to these parity scores. Judge: both arms used max_tokens=50000, json_object, verbatim upstream prompts (scaleapi/researchrubrics @ 2dc80e2 on original arm; separate verifier on Harbor arm); the local judge relay forwarded requests under gateway alias gemini-3-pro-preview and the gateway returned served_model=gemini-2.5-pro on all 1,558 successful calls (611 HTTP 429 responses retried by LiteLLM's OpenAI SDK client inside the evaluator's 3 attempts; proxy-side 429 retry in judge_proxy.py was committed afterward in 89531f5; backend weights not independently verified, identical on both arms). Original 3-run range 72.70%-74.25% is contained within Harbor 3-run range 70.49%-74.51% (ranges overlap, per-task mean MSE 0.00179, 0 agent timeouts, 0 unscored trials).",
+    "original_parity_repo": "https://github.com/CatherineYin1213/researchrubrics/tree/494a3bec042347ce8129ff7748e97837519bd127/harbor_parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/5"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/366"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/362",
+      "https://huggingface.co/datasets/Catherine1213/researchrubrics-parity-experiments/tree/fb103a16f20b120d56badb0b2495f1d2849e84ad/adapters/researchrubrics"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "ResearchRubrics",
+        "metric": "rubric_compliance_score (%)",
+        "original": "73.36 ± 0.46",
+        "harbor": "72.49 ± 1.16",
+        "original_runs": [
+          74.25,
+          73.13,
+          72.70
+        ],
+        "harbor_runs": [
+          74.51,
+          70.49,
+          72.48
+        ]
+      }
+    ]
+  }
+]
