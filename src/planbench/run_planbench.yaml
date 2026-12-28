@@ -1,0 +1,13 @@
+datasets:
+  - path: datasets/planbench
+agents:
+  - name: oracle
+# agents:
+#   - name: codex
+#     model_name: gpt-6-luna
+environment:
+  type: docker
+  delete: true
+orchestrator:
+  type: local
+  n_concurrent_trials: 4
