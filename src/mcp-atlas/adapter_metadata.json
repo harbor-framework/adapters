@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "mcp-atlas",
+    "adapter_builders": [
+      "jys-sun (42954019+jys-sun@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "train",
+        "size": 500,
+        "harness": "agent",
+        "supported_agents": [
+          "atlas-upstream@a0b3c97"
+        ],
+        "adaptable": true,
+        "notes": "The upstream benchmark ships a custom TypeScript harness."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "train",
+        "adapted_benchmark_size": 362,
+        "parity_benchmark_size": 24,
+        "parity_sampling_rate": 0.066,
+        "registry_benchmark_size": 362,
+        "added_agents": [
+          "atlas-upstream@a0b3c97"
+        ],
+        "parity_matching_agents": [
+          "atlas-upstream@a0b3c97+deepseek-flash"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$1.91",
+        "notes": "The default dataset holds the 362 public tasks with a verified Oracle answer; --all-tasks generates all 500, without a solution for the other 138. Oracle: 362/362 full credit in one Harbor 0.26.0 run with deepseek-flash as judge. Parity: 3 paired runs on 24 tasks with deepseek-flash as agent and judge."
+      }
+    ]
+  }
+]
