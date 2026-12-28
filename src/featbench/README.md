@@ -174,6 +174,9 @@ Related PRs:
 
 ## Notes & Caveats
 
+- Generated `tests/test.sh` fails closed for the candidate: it writes a reward of `0` before any setup, install, test-patch or test step runs, so a failure in those steps is scored as unresolved instead of ending in `RewardFileNotFoundError`. When the parser starts, the provisional reward and any old `report.json` are removed, and a reward is written only from the report that run completes (`1` when it says resolved, otherwise `0`). A parser crash, such as an evaluator outage, leaves no reward, so Harbor reports a verifier error instead of an unresolved task. Task directories generated before this change keep the old script; regenerate them to pick it up.
+- Adapter tests: `uv run python -m unittest discover -s tests -v` from this directory. They run the rendered `tests/test.sh` with bash and a stubbed parser, so Docker is not needed.
+
 Some instances have test failures unrelated to the agent or environment setup.
 
 ### Deterministically Failing P2P Tests
