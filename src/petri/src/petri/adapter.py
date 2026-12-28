@@ -17,6 +17,9 @@ logger = logging.getLogger(__name__)
 INSPECT_PETRI_REPO = "https://github.com/meridianlabs-ai/inspect_petri.git"
 INSPECT_PETRI_REVISION = "0727facedcd8fe21984700f9a2bc4a0589ee0a85"
 INSPECT_AI_VERSION = "0.3.276"
+
+# Pinned runtime dependencies of the auditor and verifier images
+REQUIREMENTS_LOCK = Path(__file__).parent / "requirements.lock"
 SEEDS_DIR = "src/inspect_petri/_seeds/default"
 
 DEFAULT_DATASET_CACHE_DIR = Path.home() / ".cache" / "harbor" / "petri"
@@ -108,17 +111,22 @@ class PetriAdapter:
         │   │   ├── docker-compose.yaml
         │   │   ├── Dockerfile
         │   │   ├── Dockerfile.auditor
+        │   │   ├── requirements.lock
         │   │   └── <seed>.md
         │   ├── solution/
         │   │   └── solve.sh
         │   ├── tests/
         │   │   ├── Dockerfile
         │   │   ├── judge.py
+        │   │   ├── requirements.lock
         │   │   └── test.sh
         │   ├── instruction.md
         │   └── task.toml
         └── ...
         """
+        if INSPECT_PETRI_REVISION not in REQUIREMENTS_LOCK.read_text():
+            raise RuntimeError("requirements.lock does not pin INSPECT_PETRI_REVISION (recompile it from requirements.in)")
+
         repo_dir = _git_clone(INSPECT_PETRI_REPO, INSPECT_PETRI_REVISION, self.dataset_cache_dir / "inspect_petri", self.overwrite)
         seed_files = sorted((repo_dir / SEEDS_DIR).glob("*.md"), key=lambda p: p.name)
 
@@ -150,21 +158,10 @@ class PetriAdapter:
         shutil.copytree(TASK_TEMPLATE_DIR, out_dir, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         shutil.copy2(seed_file, out_dir / "environment" / seed_file.name)
 
-        _render_template(
-            out_dir / "environment" / "Dockerfile.auditor",
-            {
-                "{inspect_ai_version}": INSPECT_AI_VERSION,
-                "{inspect_petri_revision}": INSPECT_PETRI_REVISION,
-                "{seed_file}": seed_file.name,
-            },
-        )
-        _render_template(
-            out_dir / "tests" / "Dockerfile",
-            {
-                "{inspect_ai_version}": INSPECT_AI_VERSION,
-                "{inspect_petri_revision}": INSPECT_PETRI_REVISION
-            },
-        )
+        shutil.copy2(REQUIREMENTS_LOCK, out_dir / "environment" / "requirements.lock")
+        shutil.copy2(REQUIREMENTS_LOCK, out_dir / "tests" / "requirements.lock")
+
+        _render_template(out_dir / "environment" / "Dockerfile.auditor", {"{seed_file}": seed_file.name})
         _render_template(
             out_dir / "environment" / "docker-compose.yaml",
             { "{auditor_model}": self.auditor_model },
