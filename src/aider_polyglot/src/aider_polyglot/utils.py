@@ -7,6 +7,39 @@ from typing import List
 ALL_LANGUAGES: List[str] = ["python", "javascript", "java", "cpp", "go", "rust"]
 
 
+# Folder in tests/ with the pristine build and test configuration of a task.
+BUILD_CONFIG_DIR = "build_config"
+
+# Workspace files that decide how the tests are built and run, per language.
+BUILD_CONFIG_FILES: dict[str, tuple[str, ...]] = {
+    "javascript": (
+        "package.json",
+        "package-lock.json",
+        "yarn.lock",
+        "pnpm-lock.yaml",
+        "babel.config.js",
+        "babel.config.cjs",
+        "babel.config.mjs",
+        ".babelrc",
+        ".babelrc.json",
+        "jest.config.js",
+        "jest.config.cjs",
+        "jest.config.mjs",
+        "tsconfig.json",
+    ),
+    "java": (
+        "gradlew",
+        "gradlew.bat",
+        "build.gradle",
+        "settings.gradle",
+        "gradle",
+    ),
+    "cpp": ("CMakeLists.txt",),
+    "go": ("go.mod", "go.sum"),
+    "rust": ("Cargo.toml", "Cargo.lock", ".cargo"),
+}
+
+
 def load_template(template_name: str, templates_dir: Path) -> str:
     """Load a text template from templates dir."""
     template_path = templates_dir / template_name
@@ -44,6 +77,51 @@ def fix_cmake_exercise_name(content: str, exercise_name: str) -> str:
     for old_line, new_line in zip(old_lines, new_lines):
         content = content.replace(old_line, new_line)
     return content
+
+
+def get_restore_build_config_commands(language: str) -> str:
+    """Shell snippet that removes the agent's build and test configuration from /app.
+
+    tests/test.sh then copies the pristine files from tests/build_config over /app.
+    Source files the agent added are kept.
+    """
+    if language == "python":
+        # pytest is run without conftest.py and config files; see the test command.
+        return "# Python: nothing to remove, pytest is told to ignore configuration"
+
+    if language == "javascript":
+        return """# node_modules is reinstalled so that the agent's copy of jest is not used
+rm -rf node_modules .npmrc package.json package-lock.json npm-shrinkwrap.json \\
+    yarn.lock pnpm-lock.yaml tsconfig.json jest.config.* babel.config.* .babelrc*"""
+
+    if language == "java":
+        return """# src/test is copied from $TEST_DIR below
+rm -rf gradlew gradlew.bat gradle .gradle build buildSrc gradle.properties \\
+    build.gradle build.gradle.kts settings.gradle settings.gradle.kts src/test"""
+
+    if language == "go":
+        return """# A leftover _test.go file could define TestMain and skip the real tests
+rm -rf go.mod go.sum go.work go.work.sum vendor
+find . -maxdepth 1 -name "*_test.go" -exec rm -rf {} +"""
+
+    if language == "rust":
+        return r"""# Cargo.toml is one of the files the agent is asked to edit, so its dependencies and
+# features are kept. Everything else in it (targets, harness, profiles) is dropped.
+is_dependency_table='^[[:space:]]*\\[[[:space:]]*(dependencies|features)[[:space:]]*[].]'
+agent_tables=""
+if [ -f Cargo.toml ]; then
+    agent_tables=$(awk -v keep="$is_dependency_table" \
+        '/^[[:space:]]*\[/ { on = ($0 ~ keep) } on' Cargo.toml)
+fi
+rm -rf Cargo.toml Cargo.lock .cargo tests
+if [ -n "$agent_tables" ]; then
+    other_tables=$(awk -v keep="$is_dependency_table" \
+        '/^[[:space:]]*\[/ { off = ($0 ~ keep) } !off' "$TEST_DIR/build_config/Cargo.toml")
+    printf '%s\n\n%s\n' "$other_tables" "$agent_tables" > "$TEST_DIR/build_config/Cargo.toml"
+fi"""
+
+    # cpp
+    return "rm -rf build test CMakeLists.txt"
 
 
 def get_dependency_install_commands(language: str) -> str:
@@ -218,12 +296,14 @@ def get_test_command_with_test_dir(language: str) -> str:
 echo "Copying Python test files to workspace..."
 find $TEST_DIR -name "*test*.py" -exec cp {} . \\; 2>/dev/null || echo "No Python test files found"
 echo "Running Python tests..."
-if command -v pytest >/dev/null 2>&1; then
-    python3 -m pytest . -v --tb=short
-else
-    echo "pytest not available, trying unittest..."
-    python3 -m unittest discover -v
-fi"""
+# Run only the test files from $TEST_DIR, and ignore what the agent can leave in /app to
+# change the result: conftest.py, pytest config files and a pytest.py (-P).
+test_files=()
+while IFS= read -r test_file; do
+    test_files+=("./$(basename "$test_file")")
+done < <(find $TEST_DIR -name "test_*.py" -o -name "*_test.py")
+python3 -P -m pytest -c /dev/null --rootdir=/app --noconftest -p no:cacheprovider \\
+    "${test_files[@]}" -v --tb=short"""
 
     if language == "java":
         return r"""

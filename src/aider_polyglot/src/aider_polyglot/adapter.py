@@ -12,20 +12,26 @@ from typing import Dict, List, Optional, Union
 if __package__ in (None, ""):
     from utils import (
         ALL_LANGUAGES,
+        BUILD_CONFIG_DIR,
+        BUILD_CONFIG_FILES,
         copy_relative,
         fix_cmake_exercise_name,
         get_dependency_install_commands,
         get_dockerfile_content,
+        get_restore_build_config_commands,
         get_test_command_with_test_dir,
         load_template,
     )
 else:
     from .utils import (
         ALL_LANGUAGES,
+        BUILD_CONFIG_DIR,
+        BUILD_CONFIG_FILES,
         copy_relative,
         fix_cmake_exercise_name,
         get_dependency_install_commands,
         get_dockerfile_content,
+        get_restore_build_config_commands,
         get_test_command_with_test_dir,
         load_template,
     )
@@ -221,6 +227,7 @@ class AiderPolyglotAdapter:
 
             self._setup_workspace(task, workspace_dir)
             self._setup_test_files(task, tests_dir)
+            self._setup_build_config(task, workspace_dir, tests_dir)
 
             self._create_instruction(task, output_dir)
             self._create_task_toml(task, output_dir)
@@ -388,6 +395,20 @@ class AiderPolyglotAdapter:
                         continue
                     shutil.copy2(p, dst / p.name)
 
+    def _setup_build_config(
+        self, task: AiderPolyglotTask, workspace_dir: Path, tests_dir: Path
+    ) -> None:
+        """Keep a pristine copy of the build and test configuration for the verifier.
+
+        The agent can edit everything in /app, so tests/test.sh puts these files back
+        before it runs the tests. They come from the workspace, not the exercise, so
+        that they include the adapter's own changes (e.g. to CMakeLists.txt).
+        """
+        config_dir = tests_dir / BUILD_CONFIG_DIR
+        config_dir.mkdir()
+        for rel in BUILD_CONFIG_FILES.get(task.language, ()):
+            copy_relative(workspace_dir, rel, config_dir)
+
     def _create_instruction(self, task: AiderPolyglotTask, output_dir: Path) -> None:
         instruction_text = task.instructions.strip()
         file_list = [Path(f).name for f in task.solution_files]
@@ -438,6 +459,7 @@ class AiderPolyglotAdapter:
             language=task.language,
             exercise_name=task.exercise_name,
             test_command_with_test_dir=get_test_command_with_test_dir(task.language),
+            restore_build_config=get_restore_build_config_commands(task.language),
             dependency_install=get_dependency_install_commands(task.language),
         )
         script = tests_dir / script_name

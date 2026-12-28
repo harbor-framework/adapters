@@ -18,6 +18,7 @@ Aider Polyglot Benchmark targets practitioners who want to evaluate autonomous c
 - Language-aware workspace preparation (Gradle for Java, CMake for C++, Cargo for Rust, npm/Jest for JavaScript, etc.) with optional helper file backfilling.
 - Encrypted oracle payloads (`.oracle/solution.enc`) generated from example/reference files; `solution/solve.sh` decrypts during verification.
 - Unified verifier scripts (`tests/test.sh`) that install dependencies and launch the correct test runner for each language.
+- Build and test configuration the agent can edit in `/app` (`package.json`, `build.gradle`, `CMakeLists.txt`, `go.mod`, `Cargo.toml`, ...) is restored from `tests/build_config/` before the tests run. For Rust, the agent's `[dependencies]` and `[features]` are kept, since `Cargo.toml` is one of the files it is asked to edit. Python tests run without `conftest.py` or pytest config files.
 - Docker images synthesized from a template with per-language toolchains so Harbor jobs use consistent runtime environments.
 
 **Notice:** Tasks emitted by this adapter default to `datasets/aider_polyglot`. Ensure you have enough disk space (~1.5 GB) for the cloned benchmark and generated task artifacts before running the adapter.
@@ -38,6 +39,7 @@ aider_polyglot/
 │   └── tests/
 │       ├── test.sh               # Language-specific verifier entry point
 │       ├── .meta/                # Exercism metadata and example implementations
+│       ├── build_config/         # Pristine build and test configuration
 │       └── ...                   # Upstream tests, helpers, fixtures
 ```
 

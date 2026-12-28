@@ -17,6 +17,14 @@ if [ ! -d "$TEST_DIR" ]; then
     exit 0
 fi
 
+# --- Restore build and test configuration -----------------------------------
+# The agent can edit everything in /app. Its solution is graded; its build files are not.
+echo "Restoring build and test configuration..."
+{restore_build_config}
+if [ -d "$TEST_DIR/build_config" ]; then
+    cp -r "$TEST_DIR/build_config/." .
+fi
+
 {dependency_install}
 
 # --- Java setup -------------------------------------------------------------
@@ -94,7 +102,10 @@ fi
 
 echo "Running tests for {exercise_name} ({language})"
 set +e
+# In a subshell, so that an `exit` in the test command cannot skip writing the reward.
+(
 {test_command_with_test_dir}
+)
 exit_code=$?
 set -e
 
