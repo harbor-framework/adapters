@@ -1,0 +1,66 @@
+[
+  {
+    "adapter_name": "4dcodebench",
+    "adapter_builders": [
+      "Zeqian Long (zeqian@stanford.edu)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "synthetic",
+        "size": 100,
+        "harness": "agent",
+        "supported_agents": [
+          "claude-code@unpinned",
+          "codex@unpinned",
+          "antigravity-cli@unpinned",
+          "stirrup@0.2.0"
+        ],
+        "adaptable": true,
+        "notes": "Blender, Mantaflow, libuipc, PPF and MPM scenes with released reference 4D worlds. The upstream agent image installs the Claude Code and Codex CLIs from npm without a version pin."
+      },
+      {
+        "split": "real",
+        "size": 100,
+        "harness": "agent",
+        "supported_agents": [
+          "claude-code@unpinned",
+          "codex@unpinned",
+          "antigravity-cli@unpinned",
+          "stirrup@0.2.0"
+        ],
+        "adaptable": true,
+        "notes": "Real videos without a reference 4D world; 23 of the 100 clips are not redistributed and are rebuilt from their public sources by the dataset's prepare_videos.py."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "synthetic",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": null,
+        "parity_sampling_rate": null,
+        "registry_benchmark_size": null,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": null,
+        "parity_costs": "$250",
+        "notes": "Oracle submits the published reference world with a placeholder solution/build.sh. Run on a GPU on all 100 synthetic cases, every reading of the Harbor verifier matched the original scorer exactly on every case. All 100 cases have executable = 1 and 99 compute every metric. G_02's interpenetration is error on both sides, OOM-killed at 64 GiB and at 88 GiB (a known exception: upstream's worker pool grows with the world size). The adapter restores the empty dynamics/ that the 6 liquid-only reference worlds (B_09, B_11, B_13, B_14, B_19, B_28) lost in packing and that upstream's world format requires, and sets the scorer memory to 64 GiB on both sides, since G_02 and S_02 exceed the 32 GiB example limit of upstream's runtime template. Estimated parity cost is $500 in total, split evenly between the synthetic and real splits. The oracle's score is each case's ceiling, below 1.0 on some metric for most cases (README, Notes & Caveats). Parity not yet run."
+      },
+      {
+        "split": "real",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": null,
+        "parity_sampling_rate": null,
+        "registry_benchmark_size": null,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": null,
+        "parity_costs": "$250",
+        "notes": "No reference 4D world exists, so the oracle is unresolved. In its place, diagnostic submissions (placeholder scenes, not oracles) were scored by the original scorer and the Harbor verifier on 3 released cases, five submissions each covering every gate path (both gates open, no video, a mismatched video, no dynamics/, an invalid world): 15 of 15 pairs agreed exactly, and every real-only metric was computed. Parity not yet run."
+      }
+    ]
+  }
+]
