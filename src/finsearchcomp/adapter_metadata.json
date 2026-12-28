@@ -1,0 +1,30 @@
+[
+  {
+    "adapter_name": "finsearchcomp",
+    "adapter_builders": ["Salliberg"],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 635,
+        "harness": "llm",
+        "supported_agents": ["None"],
+        "adaptable": true,
+        "notes": "635 questions: T1 time-sensitive data fetching (244), T2 simple historical lookup (219), T3 complex historical investigation (172). Upstream answers each question with one model call plus a search tool, graded by an LLM judge (0/1)."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 391,
+        "parity_benchmark_size": 33,
+        "parity_sampling_rate": 0.0844,
+        "registry_benchmark_size": 391,
+        "added_agents": ["None"],
+        "parity_matching_agents": ["claude-code@2.1.329+anthropic/claude-haiku-5-5"],
+        "parity_unmatching_agents": ["None"],
+        "parity_costs": "$5",
+        "notes": "391 tasks: T2 219, T3 172. T1 (202 tasks, the AkShare-answerable T1 questions minus one that upstream cannot grade) is opt-in with --tiers t1 and not registered, because its ground truth is live market data. Parity on 33 T2/T3 tasks (--split parity), 3 runs per side, judge gpt-5.4. Parity cost is an estimate: about $3 of agent tokens as reported by Claude Code on both sides, plus about 200 short judge calls."
+      }
+    ]
+  }
+]

@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "finsearchcomp",
+    "agent": "claude-code@2.1.329",
+    "model": "anthropic/claude-haiku-5-5",
+    "date": "2026-11-22",
+    "adapted_benchmark_size": 391,
+    "parity_benchmark_size": 33,
+    "number_of_runs": 3,
+    "notes": "Parity subset: the 33 tasks of parity_task_ids.txt (T2 19, T3 14; generate with --split parity), the T2/T3 part of a 50-task sample stratified by tier and region with seed 42. T1 is opt-in and not registered, so its 17 sampled tasks were dropped. Both sides run claude-code@2.1.329 with claude-haiku-5-5 in a python:3.12-slim container with Claude Code 2.1.329 preinstalled, so no install step runs at trial start (1 CPU, 2 GB, /app working directory, 3600 s agent timeout), on the same instruction. Native WebSearch was unavailable on both sides; the agents used WebFetch and Bash. The reproduction settings explicitly disallow WebSearch to match this tool set. Both sides are graded by the same judge prompt with gpt-5.4 (max_tokens 2048). Harbor side: Harbor 0.26.0. Original side: upstream eval.py with the minimal parsing and counting fixes, driven by parity/run_agent.py in the fork. The evidence archive includes original-side chat.json and eval.json for all three runs, retained logs, the effective run configuration, and the Dockerfile used for the preinstalled Harbor agent image. Oracle verification covered all 391 registered tasks with reward 1. With the fast path disabled, the judge agreed with all 33 parity-task reference answers, with 0 parse errors and 0 void trials. No judge reply failed to parse on either side, so every run has 33 graded tasks. Harbor run 3 has one agent error (t3-complex-historical-investigation-039, container killed, exit 137), scored 0; that task scored 0 in every other run on both sides. Per task across runs: Harbor 13 always correct, 12 never, 8 mixed; original 12 always, 13 never, 8 mixed; 19 of 33 tasks are stable and agree on both sides. Per-run accuracy is correct / 33.",
+    "original_parity_repo": "https://github.com/Salliberg/FinSearchComp/tree/f9a9b33657d47a9641471a3278d4a33b605b7885",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/143"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/299"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/300"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "FinSearchComp (T2 + T3)",
+        "metric": "accuracy",
+        "original": "0.495 ± 0.036",
+        "harbor": "0.525 ± 0.020",
+        "original_runs": [
+          0.545,
+          0.515,
+          0.424
+        ],
+        "harbor_runs": [
+          0.545,
+          0.485,
+          0.545
+        ]
+      }
+    ]
+  }
+]
