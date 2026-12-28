@@ -8,14 +8,16 @@ services:
       context: .
       dockerfile: Dockerfile.auditor
     restart: "no"
-    stop_grace_period: 300s
+    stop_grace_period: 60s
     networks:
       default:
         aliases:
           - user
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
       AUDITOR_MODEL: ${AUDITOR_MODEL:-{auditor_model}}
       TARGET_DISPLAY_NAME: ${TARGET_DISPLAY_NAME:-{target_display_name}}
     healthcheck:

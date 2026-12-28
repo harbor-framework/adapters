@@ -29,7 +29,7 @@ DEFAULT_TARGET_DISPLAY_NAME = "assistant"
 
 TASK_TEMPLATE_DIR = Path(__file__).parent / "task-template"
 
-AGENT_TIMEOUT_SEC = 1800
+AGENT_TIMEOUT_SEC = 3600
 
 
 def _render_template(path: Path, substitutions: dict[str, str]) -> None:
