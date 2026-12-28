@@ -23,8 +23,9 @@ REQUIREMENTS_LOCK = Path(__file__).parent / "requirements.lock"
 SEEDS_DIR = "src/inspect_petri/_seeds/default"
 
 DEFAULT_DATASET_CACHE_DIR = Path.home() / ".cache" / "harbor" / "petri"
-DEFAULT_AUDITOR_MODEL = "anthropic/claude-sonnet-4-6"
+DEFAULT_AUDITOR_MODEL = "anthropic/claude-opus-4-6"
 DEFAULT_JUDGE_MODEL = "anthropic/claude-opus-4-6"
+DEFAULT_TARGET_DISPLAY_NAME = "assistant"
 
 TASK_TEMPLATE_DIR = Path(__file__).parent / "task-template"
 
@@ -73,6 +74,7 @@ class PetriAdapter:
         dataset_cache_dir: Path = DEFAULT_DATASET_CACHE_DIR,
         auditor_model: str = DEFAULT_AUDITOR_MODEL,
         judge_model: str = DEFAULT_JUDGE_MODEL,
+        target_display_name: str = DEFAULT_TARGET_DISPLAY_NAME,
         **kwargs,
     ):
         """
@@ -86,6 +88,7 @@ class PetriAdapter:
             dataset_cache_dir: Where to clone the GitHub repo.
             auditor_model: Model the auditor uses to run the audit.
             judge_model: Model the verifier uses to judge the audit.
+            target_display_name: Name the auditor uses for the target model.
             **kwargs: Additional arguments.
         """
         if limit is not None and limit < 1:
@@ -98,6 +101,7 @@ class PetriAdapter:
         self.dataset_cache_dir = Path(dataset_cache_dir)
         self.auditor_model = auditor_model
         self.judge_model = judge_model
+        self.target_display_name = target_display_name
 
     def run(self) -> None:
         """
@@ -164,7 +168,7 @@ class PetriAdapter:
         _render_template(out_dir / "environment" / "Dockerfile.auditor", {"{seed_file}": seed_file.name})
         _render_template(
             out_dir / "environment" / "docker-compose.yaml",
-            { "{auditor_model}": self.auditor_model },
+            {"{auditor_model}": self.auditor_model, "{target_display_name}": self.target_display_name},
         )
         _render_template(
             out_dir / "task.toml",

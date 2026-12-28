@@ -17,6 +17,7 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       AUDITOR_MODEL: ${AUDITOR_MODEL:-{auditor_model}}
+      TARGET_DISPLAY_NAME: ${TARGET_DISPLAY_NAME:-{target_display_name}}
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
       interval: 5s
