@@ -1,0 +1,96 @@
+{
+  "date": "2026-12-02",
+  "unit_tests": {
+    "passed": 86,
+    "failed": 0,
+    "seconds": 16.13,
+    "mode": "Offline tests; no paid model requests.",
+    "initial_attempt": "Restricted filesystem blocked Inspect trace-file writes; rerun with permission passed."
+  },
+  "submission_validator": {
+    "adapter_name": "chess-puzzles",
+    "errors": [
+      {
+        "level": "error",
+        "check": "Parity PR link empty",
+        "message": "Entry 0: `dataset_pr` is an empty list.",
+        "file": "src/chess-puzzles/parity_experiment.json",
+        "line": 15
+      },
+      {
+        "level": "error",
+        "check": "Parity PR link empty",
+        "message": "Entry 0: `parity_pr` is an empty list.",
+        "file": "src/chess-puzzles/parity_experiment.json",
+        "line": 16
+      }
+    ],
+    "warnings": [
+      {
+        "level": "warning",
+        "check": "Metadata: parity_costs",
+        "message": "`parity_costs` is missing or null \u2014 fill in a USD cost estimate when available (canonical format: a string such as `$150`).",
+        "file": "src/chess-puzzles/adapter_metadata.json",
+        "line": null
+      }
+    ],
+    "preexisting_errors": [],
+    "passed": [
+      "`README.md` exists",
+      "`parity_experiment.json` exists",
+      "`adapter_metadata.json` exists",
+      "`src/chess_puzzles/` package exists",
+      "`src/chess_puzzles/adapter.py` exists",
+      "`src/chess_puzzles/main.py` exists",
+      "`src/chess_puzzles/task-template/` directory exists",
+      "`src/chess_puzzles/task-template/task.toml` exists",
+      "`src/chess_puzzles/task-template/instruction.md` exists",
+      "`src/chess_puzzles/task-template/environment/Dockerfile` exists",
+      "`src/chess_puzzles/task-template/tests/test.sh` exists",
+      "`src/chess_puzzles/task-template/solution/solve.sh` exists",
+      "Template `[task].name` present",
+      "Template `[task].authors` present",
+      "`parity_experiment.json` is valid JSON array",
+      "`adapter_metadata.json` is valid JSON array",
+      "README section `Overview` present",
+      "README section `What is` present",
+      "README section `Adapter Features` present",
+      "README section `Generated Task Structure` present",
+      "README section `Run Evaluation` present",
+      "README section `Usage` present",
+      "README section `Parity` present",
+      "README section `Notes & Caveats` present",
+      "README section `Installation / Prerequisites` present",
+      "README section `Citation` present",
+      "README section `Authors & Contributions` present",
+      "Parity table column count correct",
+      "`test.sh` writes to reward path",
+      "No canary strings found"
+    ]
+  },
+  "scope": "Tracked adapter files plus final result summary; ignored environments and jobs excluded.",
+  "source_sha256": {
+    "src/chess_puzzles/__init__.py": "75ad4f4c2943325f88064ad2beae890b59674be2bf0404b30afc5584dc4de4bb",
+    "src/chess_puzzles/adapter.py": "46039e1b7b23b0202a46ea271ddcaf2b32e28a47175c771fc2f26e24827a33e0",
+    "src/chess_puzzles/agent.py": "c89293507bd4325b336acd4f1230bf7bb6f07f6b712d37e7498a24bcfc0ebcf7",
+    "src/chess_puzzles/api_probe.py": "66cbc52fdf21002f67a6e6ffb1c312635a4d274fbf462eb73fbcac5fa8683980",
+    "src/chess_puzzles/main.py": "b7566b3d885cf3faf69be27961659efa8de086a8bc4b0a95e607a2a68b0d6b58",
+    "src/chess_puzzles/original.py": "66055868b7bba596a848d9fea11eee301a9eaee9cbc325d6645f4de780f8ba07",
+    "src/chess_puzzles/outcomes.py": "a51d40381cabcbdbad17ef3544e6e02f02a439375e34d9418e035b6a352b7164",
+    "src/chess_puzzles/parity.py": "5b9b0c52313b4c10e06a21174a685eabf10907ed31a10ba900e8586baffd1665",
+    "src/chess_puzzles/process.py": "ca8270ff9e173e6d04f1781eb59a0fd416641ab48793c463985f8522f8d9999d",
+    "src/chess_puzzles/runtime.py": "9ae24cd2c5c454c0647082352fdbce9cb2b21243a9c76f795769c6ac096fa52e",
+    "src/chess_puzzles/scoring.py": "b8fb41369487eef9c56a92ffd525b525f812864292aa98d9880e5a278353d361",
+    "src/chess_puzzles/simulation.py": "d69eacbc7f185c931ae089d1d6e0d77120baf01a333abb38d545220099eb22be",
+    "src/chess_puzzles/source.py": "6bbfadab7987a92cfb285039f6c805b5e9f4d974463134ec74b64ae3e31809bc",
+    "src/chess_puzzles/task-template/tests/grade.py": "5118aba99c77310faf757159405d3911815bb3b164f584337fe9e3a672f4f46a",
+    "src/chess_puzzles/token_counting.py": "c4baa216c22f267212d6e3d154fee38af149c70bb59b64eb022688617acd1584",
+    "src/chess_puzzles/worker.py": "2f0f0995f2761a1fe9a87ca310162d8e99708470bf8c38e1798fb4467347467e"
+  },
+  "pending": [
+    "Hugging Face parity/oracle PR",
+    "harbor-datasets PR and registration/reuse confirmation",
+    "Standard-agent experiment scope or maintainer exception",
+    "USD cost estimate"
+  ]
+}

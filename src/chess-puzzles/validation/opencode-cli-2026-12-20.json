@@ -1,0 +1,303 @@
+{
+  "scope": "OpenCode, one Harbor-only CLI run on the ten predeclared IDs. Excluded from paired parity and the earlier Claude Code check.",
+  "started_utc": "2026-12-20T06:12:12.396233+00:00",
+  "finished_utc": "2026-12-20T07:54:50.232232+00:00",
+  "agent": "opencode@1.19.6",
+  "harbor": "0.27.0",
+  "model": "anthropic/claude-haiku-5-5",
+  "gateway": "https://app.ppapi.ai/v1",
+  "adapter_commit": "61d60d27c833791d695d92584aa822373dd31711",
+  "dataset_commit": "a54d85d472e07f61813798b3cabde9642193ff08",
+  "binary_sha256": "0dc19cfbfaa07fbde5a8b574aab2319e898e2215a138618d7a7bd41ae7dee567",
+  "profile": {
+    "enabled_providers": [
+      "anthropic"
+    ],
+    "autoupdate": false,
+    "permission": {
+      "*": "deny",
+      "edit": {
+        "*": "deny",
+        "**/answer.txt": "allow"
+      }
+    },
+    "provider": {
+      "anthropic": {
+        "models": {
+          "claude-haiku-5-5": {
+            "limit": {
+              "context": 200000,
+              "output": 8192
+            },
+            "options": {
+              "thinking": {
+                "type": "disabled"
+              },
+              "effort": "high"
+            }
+          }
+        },
+        "options": {
+          "maxRetries": 0
+        }
+      }
+    },
+    "agent": {
+      "title": {
+        "disable": true
+      },
+      "summary": {
+        "disable": true
+      },
+      "build": {
+        "steps": 5
+      }
+    }
+  },
+  "overrides": {
+    "OPENCODE_DISABLE_AUTOUPDATE": "1",
+    "OPENCODE_DISABLE_MODELS_FETCH": "1",
+    "OPENCODE_DISABLE_DEFAULT_PLUGINS": "1",
+    "OPENCODE_DISABLE_LSP_DOWNLOAD": "1",
+    "OPENCODE_DISABLE_SHARE": "1"
+  },
+  "plan": "First 4 and 14, then 15, 18, 29, 32, 36, 82, 87 and 95. One trial per ID, serial, 1800s per agent. No Harbor retries. Stock client transport retries kept. Initial stage required no exceptions and at least one submission. Correctness was not a continuation condition.",
+  "checks": "All ten task checksums match the preceding Claude Code run. OpenCode quoted the full instruction. Native tool IDs matched the event log. For each submitted move, the last write to /app/answer.txt matched the artifact and separate verifier input. Puzzle 82 recorded a Docker oom event followed by exit 137 with no answer and a valid zero. Rewards verified against Inspect exact(). Chess legality is an offline diagnostic only. No backend routing or billing inference.",
+  "summary": {
+    "submitted": 9,
+    "missing": 1,
+    "correct": 1,
+    "legal_wrong": 3,
+    "illegal": 5,
+    "harbor_exceptions": 1,
+    "score": 0.1,
+    "tool_writes": 10,
+    "request_header_timeouts": 10,
+    "affected_puzzles": [
+      4,
+      18,
+      29,
+      95
+    ],
+    "completed_steps": 19,
+    "reported_output": 791,
+    "wall_seconds_including_probe": 6158
+  },
+  "trials": [
+    {
+      "id": 4,
+      "trial": "chess-puzzles-004__8pnWZSM",
+      "exception": null,
+      "status": "scored",
+      "reward_valid": true,
+      "repeat_writes": [
+        "d3f5"
+      ],
+      "reward": 0,
+      "assessment": "illegal-move",
+      "header_timeouts": 2,
+      "steps": 2,
+      "output_total": 93,
+      "seconds": 833.28,
+      "result_sha256": "f0281422fecc7890e4e78b66e9fe4fed47ec05eebfa0571f40a850f7fc5a2cbf",
+      "events_sha256": "2e81a15ddc37b97fd58866c9a4e671a1b50ca6d9007c6d7ec1a3a88ec12f46a9",
+      "artifact_sha256": "06cb332fdbb000c052d4b76fb28f7f7cac1392e0cd2a0c05016cb5e5936d37a5",
+      "verifier_sha256": "fe57baf8af38a1f18b0e1a268fcdb392753160eb8a6998c54e93e62016e80a01"
+    },
+    {
+      "id": 14,
+      "trial": "chess-puzzles-014__ZoBHcbQ",
+      "exception": null,
+      "status": "scored",
+      "reward_valid": true,
+      "repeat_writes": [
+        "h3h2"
+      ],
+      "reward": 0,
+      "assessment": "legal-wrong",
+      "header_timeouts": 0,
+      "steps": 2,
+      "output_total": 77,
+      "seconds": 329.13,
+      "result_sha256": "c184f0df5b99dd6ff82b814304fd6ac70901507048693afe0a365e15b80da29f",
+      "events_sha256": "f2aabb10dbf1e335de3d290eca609ead89da13b8a0527e303e7b61a25f02f9dc",
+      "artifact_sha256": "967891edd669f974c6a49f401af55508b5950ab105e1a76452141b9ede274bbb",
+      "verifier_sha256": "4a2d3eca76fc14f7d45a101d904688a6d857e458b1666e68155fb1db9f518540"
+    },
+    {
+      "id": 15,
+      "trial": "chess-puzzles-015__txDu68k",
+      "exception": null,
+      "status": "scored",
+      "reward_valid": true,
+      "repeat_writes": [
+        "e7e6",
+        "d7e6"
+      ],
+      "reward": 0,
+      "assessment": "legal-wrong",
+      "header_timeouts": 0,
+      "steps": 3,
+      "output_total": 148,
+      "seconds": 502.1,
+      "result_sha256": "b6757b242625decb5155fd11a6561daae0b50349c34b8d0125cdba0416efd93c",
+      "events_sha256": "9ee27834fb225c83fbef569fa913a42f2ac6964fa81e6348d0b99e5df58a3148",
+      "artifact_sha256": "e12868c3088f0923655a92cd1f3da0383fcd98025e2373b11e9ed2843b7b8288",
+      "verifier_sha256": "ca356ba5719d6e4a0e0a454f6c3130a2d871ddac1e72b1ed8b4869ead10d3052"
+    },
+    {
+      "id": 18,
+      "trial": "chess-puzzles-018__9fHZVpU",
+      "exception": null,
+      "status": "scored",
+      "reward_valid": true,
+      "repeat_writes": [
+        "c2b4"
+      ],
+      "reward": 0,
+      "assessment": "illegal-move",
+      "header_timeouts": 2,
+      "steps": 2,
+      "output_total": 77,
+      "seconds": 772.95,
+      "result_sha256": "f12ed3121e1650ac4defd254211ca294b5e02b08e5c49e41422ff37a835e1e81",
+      "events_sha256": "279bb002368aedee67355c6ac03650db3ff5630fe2b01795e876bb97bbd89327",
+      "artifact_sha256": "85806719ed9e671bd3a6fd8772724cd14f099d7e629461f652d7085587c0570d",
+      "verifier_sha256": "8ced409b06d631599416f7ceb189679e07790804f962c7e04626c0c278f4a630"
+    },
+    {
+      "id": 29,
+      "trial": "chess-puzzles-029__GuM7AKs",
+      "exception": null,
+      "status": "scored",
+      "reward_valid": true,
+      "repeat_writes": [
+        "g5h6"
+      ],
+      "reward": 0,
+      "assessment": "illegal-move",
+      "header_timeouts": 4,
+      "steps": 2,
+      "output_total": 77,
+      "seconds": 1491.06,
+      "result_sha256": "b6a2fff1b5a6a7ecd4a92d62b6efe133f6da054d2ad0c9f80c4778ae9d8db9df",
+      "events_sha256": "b52b98b5c60e32056d5fc16508f91ac779ecb042108d0b51d5256ed0d09bda15",
+      "artifact_sha256": "f1e3ab1101a8a1a019286bc327737ef4b04a5242bf7530cdde96fe902f048315",
+      "verifier_sha256": "216a0c84f1e77d423c178061a8e87f5406a3df95b276eb1372e40accb890338a"
+    },
+    {
+      "id": 32,
+      "trial": "chess-puzzles-032__3QxLdKr",
+      "exception": null,
+      "status": "scored",
+      "reward_valid": true,
+      "repeat_writes": [
+        "e4f6"
+      ],
+      "reward": 1,
+      "assessment": "correct",
+      "header_timeouts": 0,
+      "steps": 2,
+      "output_total": 88,
+      "seconds": 315.23,
+      "result_sha256": "3fe00842646accdfd7b42b304241de67b049b70c49fedf9a58583a9ddee924a7",
+      "events_sha256": "e90060681e0c37883d2e72ed6983ef1884b3b2abd856c437b11a4489c44cc4d0",
+      "artifact_sha256": "07014cf47012cc0e50ae45bf915535c4a6baf8d9aaf9f48e40e9770b4fba369a",
+      "verifier_sha256": "ef07d074d5da524989e2229c9bbd723d56e76330363fe3c3d1287bf5bad8a73e"
+    },
+    {
+      "id": 36,
+      "trial": "chess-puzzles-036__9VxZvji",
+      "exception": null,
+      "status": "scored",
+      "reward_valid": true,
+      "repeat_writes": [
+        "g4g5"
+      ],
+      "reward": 0,
+      "assessment": "illegal-move",
+      "header_timeouts": 0,
+      "steps": 2,
+      "output_total": 77,
+      "seconds": 312.03,
+      "result_sha256": "ecfd02034048d4ca6497147944c23b1a3f6539e299e1c9e9fb3aaa7e54813fed",
+      "events_sha256": "1e07c0dfd7882a9e09c0118071e54b79481c35f93f68ae5e7ce08db99e4c7e43",
+      "artifact_sha256": "a3116910a14ce6b09ce33ab0b7cea2688b0ac18b796d60bc4f31fa70b4968ceb",
+      "verifier_sha256": "8fe62e66388b2947a58b3915f374de48dcf56642b7c942230e91384adc566707"
+    },
+    {
+      "id": 82,
+      "trial": "chess-puzzles-082__DANAgSb",
+      "exception": "NonZeroAgentExitCodeError",
+      "status": "missing_answer",
+      "reward_valid": true,
+      "repeat_writes": [],
+      "reward": 0,
+      "assessment": "missing",
+      "header_timeouts": 0,
+      "steps": 0,
+      "output_total": 0,
+      "seconds": 365.31,
+      "result_sha256": "fee73467398b47ffdb46d859dac3d4dd6eb869ff7189f460b33ad3f52e57bced",
+      "events_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "artifact_sha256": null,
+      "verifier_sha256": "1c7c8f83ce63a92e2db3faf6bb15525827f57ae48aa63881a6afdadec3100f0c"
+    },
+    {
+      "id": 87,
+      "trial": "chess-puzzles-087__vKMaHXr",
+      "exception": null,
+      "status": "scored",
+      "reward_valid": true,
+      "repeat_writes": [
+        "c6e4"
+      ],
+      "reward": 0,
+      "assessment": "illegal-move",
+      "header_timeouts": 0,
+      "steps": 2,
+      "output_total": 77,
+      "seconds": 432.73,
+      "result_sha256": "30ff6582f8e50e1761948d8a77456af57337b116660d95ade80627339b28d608",
+      "events_sha256": "1de7bd006215d9fde0e05a9404139ec54c90b9112261d41bf065944949104128",
+      "artifact_sha256": "d48e5ece4909b9033d4de7c4c9cc6dbf19456815e078957c61f086a10200a544",
+      "verifier_sha256": "dba15f89cb2b68f98734d2985013e5cd97cd4643aed2d7c6ab35630150d4d908"
+    },
+    {
+      "id": 95,
+      "trial": "chess-puzzles-095__7cNgJpe",
+      "exception": null,
+      "status": "scored",
+      "reward_valid": true,
+      "repeat_writes": [
+        "c5d7"
+      ],
+      "reward": 0,
+      "assessment": "legal-wrong",
+      "header_timeouts": 2,
+      "steps": 2,
+      "output_total": 77,
+      "seconds": 792.08,
+      "result_sha256": "fd9f6307dfabe3e758fc30a8d305342df0312b1119cddd25dbe9392624570937",
+      "events_sha256": "ebcd7e526d815dad6f98ebb7491df743a8496f441a3d95fa25d90bfe29be92a0",
+      "artifact_sha256": "fea7d502b9c60fa0a10a31a73ef883823db6d79e9eccd3f4b88b53c314c3d62c",
+      "verifier_sha256": "06f06773882f98be5cd9976eae792102d69f91e827066809906facd97a56bd7d"
+    }
+  ],
+  "docker_events_082": [
+    {
+      "time_utc": "2026-12-20T07:34:14.071021+00:00",
+      "container": "chess-puzzles-082__danagsb__env-main-1",
+      "action": "oom",
+      "code": null
+    },
+    {
+      "time_utc": "2026-12-20T07:34:14.157081+00:00",
+      "container": "chess-puzzles-082__danagsb__env-main-1",
+      "action": "exec_die",
+      "code": 137
+    }
+  ],
+  "profile_note": "Output cap 8192. Requested thinking disabled at high effort. The recorded steps report zero reasoning tokens. The local simulated transport captured the requested parameters. Backend execution is not independently verified.",
+  "diagnostic_note": "The command-line event stream was checked against the native session database. Puzzle 82 retained a partial session with no finished step. A local read-only progress monitor polled the CLI logs inside the running container until 07:39 UTC, then used the host files. No agent, image, task, or scoring configuration changed."
+}

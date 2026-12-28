@@ -1,0 +1,20 @@
+{
+  "date_pacific": "2026-12-03",
+  "purpose": "Pre-publication full original-prompt dataset oracle; not a model parity run",
+  "harbor_version": "0.27.0",
+  "agent": "oracle",
+  "trials": 100,
+  "reward_one": 100,
+  "exceptions": 0,
+  "real_api_calls": 0,
+  "dataset_commit": "a54d85d472e07f61813798b3cabde9642193ff08",
+  "dataset": "epoch-ai/chess-puzzles-original",
+  "separate_verifier": true,
+  "raw_archive_sha256": "2d6e18384a526c193e879a4842f0f97b14cfa4fb9533022089fd09e2903f9180",
+  "raw_archive_bytes": 80402,
+  "all_formal_parity_results_unchanged": true,
+  "revision": "55d0fd0c7efa93a127ba0e11753afc57ba34774e",
+  "url": "https://huggingface.co/datasets/tyxalan/chess-puzzles-parity/tree/55d0fd0c7efa93a127ba0e11753afc57ba34774e/supplemental/original-oracle-20261203",
+  "public_download_sha256_verified": true,
+  "dataset_pr": "https://github.com/harbor-framework/harbor-datasets/pull/342"
+}
