@@ -1,4 +1,4 @@
-## JAXBench → Harbor Adapter
+# JAXBench → Harbor Adapter
 
 ## Overview
 
@@ -44,6 +44,8 @@ mean, plus **fast₁** (fraction of benchmarks with a correct kernel faster than
     "separate"`, same pinned JAX). Only `/workspace/kernel.py` is carried over from the agent's container.
   - `tests/export_kernel.py` imports the kernel as an unprivileged user, on CPU, and saves
     `jax.jit(workload)` lowered for TPU v6e as a `jax.export` program. Nothing it prints is used.
+    It can write only to its own scratch directory: `/logs/verifier` and the shared temp directories are
+    closed to it, its processes are killed afterwards, and root copies out only a regular file.
   - `evaluate` (as root) then grades `tests/exported_kernel.py`, a stand-in that loads that program and
     rejects host callbacks, side effects, disabled safety checks and custom calls outside JAX's stable list
     (Pallas `tpu_custom_call` is allowed). The same compiled program is checked and timed as before.
@@ -200,8 +202,8 @@ per-run values are in [`parity_experiment.json`](parity_experiment.json).
 | mini-swe-agent@2.4.6 | deepseek-v4-1-flash-260910 | Mean reward (×) | 3 | 15 of 49 (31%) | 2.74 ± 0.39 | 2.45 ± 0.34 |
 
 The run-score ranges overlap on every metric (e.g. geomean: original 1.96 / 1.96 / 1.47, Harbor
-1.31 / 1.83 / 1.66), and per-task disagreements move in both directions across runs (`3p`, `4p`, `16p`,
-`22k`, `46k` each flip between correct and incorrect on both sides), which points to sampling variance rather
+1.31 / 1.83 / 1.66), and per-task disagreements move in both directions across runs (`4p`, `16p`, `22k`,
+`34k`, `42k` each flip between correct and incorrect on both sides), which points to sampling variance rather
 than an adaptation difference. Deterministic tasks match closely, e.g. `8p` 1.18–1.21× and `12p` 1.46–1.47×
 on every run of both sides.
 
@@ -323,8 +325,13 @@ parity sides.
 **Grader isolation added after parity.** The parity runs above were graded with upstream's `evaluate` importing
 the kernel in-process (the same way on both sides). In review it was shown that a kernel can then report its
 own result, so the Harbor grader was changed to the isolated export-then-grade flow described under
-[Adapter Features](#adapter-features). It runs the same compiled program through the same upstream checks, so
-honest kernels are graded the same. Checks:
+[Adapter Features](#adapter-features). It runs the exported program through the same upstream checks.
+The kernel is traced on CPU for a TPU v6e target, so Python code in `workload` that inspects the device runs
+at export time. `jax.devices()`, `jax.local_devices()` and `jax.default_backend()` therefore report the TPU
+v6e there, so a kernel that picks its Pallas path by device is graded on that path. The reported device is for
+queries only: a kernel that places arrays on it (`jax.device_put(x, jax.devices()[0])`) or that queries the
+device through other JAX internals can still behave differently from the agent's own `evaluate` run. No recorded
+kernel does; one (a `30k` parity kernel) uses `jax.devices()`, and it exports its Pallas path. Checks:
 - Locally, every upstream baseline and Pallas kernel and every recorded parity kernel was exported. All kernels
   that upstream had graded correct export and pass the program checks. The few that fail to export had
   already failed upstream (runtime error or incorrect), so their 1× score is unchanged.
