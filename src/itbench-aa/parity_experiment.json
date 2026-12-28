@@ -1,0 +1,33 @@
+[
+  {
+    "adapter_name": "itbench-aa",
+    "agent": "stirrup@0.2.0",
+    "model": "anthropic/claude-haiku-5-5",
+    "date": "2026-12-18",
+    "adapted_benchmark_size": 40,
+    "parity_benchmark_size": 40,
+    "number_of_runs": 3,
+    "notes": "PASS under Harbor's run-score range-overlap criterion. Three full repeats per side on the 40 public scenarios (dataset revision 76df38a82288f75ba9e41dc8c515033332497473). Both sides used Stirrup 0.2.0 with the same Haiku 5.5 model and concurrency 3. Harbor version: 0.27.0. Official scores: local AA reproduction with GPT-5.5 medium and AA's normalization prompt, versus Harbor with the code grader. Harbor run 1 was regraded offline with the same final matcher used by runs 2 and 3; raw rewards and judge verdicts were preserved. Sanity covered scenarios 1–3, below the guide's five-task minimum, and is excluded from parity. No standard-agent result is reported. The December 20 replay with the revised verifier reproduced all 480 cross-grade scores. Parity evidence is linked from Hugging Face PR #379. Dataset registration is pending.",
+    "original_parity_repo": "https://github.com/DanielBlei/adapters/tree/0339b5edee70103563dab6f561f3110080ee6ff9/src/itbench-aa/parity/",
+    "parity_between": "harbor adapter x original",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/14"
+    ],
+    "dataset_pr": [
+      "https://huggingface.co/datasets/harborframework/harbor-datasets/discussions/78"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/379"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "ITBench-AA",
+        "metric": "avg. precision at full recall",
+        "original": "44.4% ± 5.5%",
+        "harbor": "47.3% ± 4.3%",
+        "original_runs": [43.12, 35.62, 54.58],
+        "harbor_runs": [40.83, 55.42, 45.62]
+      }
+    ]
+  }
+]
