@@ -37,11 +37,17 @@ def _render_template(path: Path, substitutions: dict[str, str]) -> None:
     path.write_text(content)
 
 
+def _git_head(repo_dir: Path) -> str | None:
+    result = subprocess.run(["git", "-C", str(repo_dir), "rev-parse", "HEAD"], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
 def _git_clone(repo_url: str, revision: str | None, destination: Path, overwrite: bool) -> Path:
     if destination.exists():
-        if not overwrite:
+        if not overwrite and (revision is None or _git_head(destination) == revision):
             return destination
 
+        logger.info(f"Re-cloning {destination} (overwrite requested or not at {revision})")
         shutil.rmtree(destination)
 
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -79,7 +85,10 @@ class PetriAdapter:
             judge_model: Model the verifier uses to judge the audit.
             **kwargs: Additional arguments.
         """
-        self.output_dir = output_dir
+        if limit is not None and limit < 1:
+            raise ValueError(f"Limit must be at least 1, got {limit}")
+
+        self.output_dir = Path(output_dir)
         self.limit = limit
         self.overwrite = overwrite
         self.task_ids = {t.lower() for t in task_ids} if task_ids else None
@@ -138,7 +147,7 @@ class PetriAdapter:
 
             shutil.rmtree(out_dir)
 
-        shutil.copytree(TASK_TEMPLATE_DIR, out_dir)
+        shutil.copytree(TASK_TEMPLATE_DIR, out_dir, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         shutil.copy2(seed_file, out_dir / "environment" / seed_file.name)
 
         _render_template(
