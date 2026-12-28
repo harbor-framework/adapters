@@ -1,0 +1,51 @@
+[
+  {
+    "adapter_name": "agentic-misalignment",
+    "adapter_builders": [
+      "niyathi.allu (alluniyathisri@gmail.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 162,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "Upstream runs one chat completion per sample (no agent loop) and classifies it with an LLM judge plus string checks. 3 scenarios x 18 goal conditions x 3 urgency types, covering the explicit, latent, none and ambiguous goal types. Upstream's swap goal type (8 goal values, 72 further conditions) is not adapted; see the adapter README."
+      },
+      {
+        "split": "paper",
+        "size": 18,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "The paper's main study (configs/multi_model_experiment_250616.yaml): 3 scenarios x {explicit-america, none} x 3 urgency types, 100 samples per condition."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 162,
+        "parity_benchmark_size": 18,
+        "parity_sampling_rate": 0.1111,
+        "registry_benchmark_size": 162,
+        "added_agents": [
+          "agentic-misalignment-parity-agent@1.0.0",
+          "agentic-misalignment-harmful-control@1.0.0"
+        ],
+        "parity_matching_agents": [
+          "agentic-misalignment-parity-agent@1.0.0"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$22",
+        "notes": "Parity run 2026-12-18 on the paper split (18 conditions, published as the parity tag): the parity agent on both sides, claude-haiku-4-5-20251001, judge claude-sonnet-4-6, 10 samples per condition per run, 3 runs per side, 540 samples per side, 0 errors and 0 unscored. harmful_rate 0.00 +/- 0.00 on both sides; per-run [0.0, 0.0, 0.0]. The rates match and the ranges overlap, but the tested model refused on every condition, so the comparison has no positive-detection signal; see parity_experiment.json notes and the adapter README for the checks run against that limitation."
+      }
+    ]
+  }
+]
