@@ -755,7 +755,16 @@ RUN if grep -q "buster" /etc/os-release 2>/dev/null; then \\
 
         # test.sh simply invokes the python harness
         test_sh = task_path / "tests" / "test.sh"
-        test_sh.write_text(read_text(self.template_dir / "tests" / "test.sh"))
+        test_sh.write_text(
+            render_literal(
+                read_text(self.template_dir / "tests" / "test.sh"),
+                base_commit=info["base_commit"],
+                repo_dir=info["repo_dir"],
+            )
+        )
+        (tests_dir / "check_swe_patch.sh").write_text(
+            read_text(self.template_dir / "tests" / "check_swe_patch.sh")
+        )
         test_sh.chmod(0o755)
 
         runner = read_text(self.template_dir / "run_tests.py")

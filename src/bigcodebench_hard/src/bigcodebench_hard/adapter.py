@@ -283,6 +283,8 @@ class BigCodeBenchHardAdapter:
         content = template_path.read_text(encoding="utf-8")
 
         test_sh.write_text(content, encoding="utf-8")
+        for helper in ("check_swe_patch.sh", "run_checked_pytest.py"):
+            shutil.copyfile(template_path.parent / helper, test_sh.parent / helper)
         test_sh.chmod(0o755)
 
     def _generate_test_file(self, output_dir: Path, task_data: dict) -> None:

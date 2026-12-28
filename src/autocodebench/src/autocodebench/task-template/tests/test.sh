@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 TEST_DIR="${TEST_DIR:-/tests}"
 
+bash "$TEST_DIR/check_swe_patch.sh" --files /app/solution.txt
 uv init
 uv add pytest==8.4.1
 uv add /data/sandbox_local_package/dist/sandbox_local-1.0.0-py3-none-any.whl

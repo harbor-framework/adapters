@@ -212,6 +212,10 @@ class Adapter:
         # tests/run_test.py
         write_text_no_bom(paths.run_test_path, read_text(self.t_run_test))
         paths.run_test_path.chmod(0o755)
+        shutil.copyfile(
+            self.t_run_test.with_name("check_swe_patch.sh"),
+            paths.tests_dir / "check_swe_patch.sh",
+        )
 
         # tests/test.sh
         test_sh_tpl = read_text(self.t_test_sh)

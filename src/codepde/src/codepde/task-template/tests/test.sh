@@ -55,6 +55,8 @@ echo "📄 Preview of solver.py (first 10 lines):"
 head -10 /app/solver.py
 echo ""
 
+bash /tests/check_swe_patch.sh --files /app/solver.py
+
 # Run pytest tests (pytest will call nRMSE_evaluator and check nRMSE < 0.05)
 echo "🧪 Running pytest tests with nRMSE quality evaluation..."
 cd /app
@@ -63,7 +65,7 @@ cd /app
 export PYTHONPATH=/app:$PYTHONPATH
 
 # Run pytest - test_outputs.py will call nRMSE_evaluator and ensure nRMSE < 0.05
-if pytest /tests/test_outputs.py::test_nrmse_accuracy -v -s --tb=short -rA; then
+if python -I /tests/run_checked_pytest.py test_nrmse_accuracy pytest /tests/test_outputs.py::test_nrmse_accuracy -v -s --tb=short -rA; then
     echo ""
     echo "✅ All tests passed! Solution quality meets nRMSE < 0.05 requirement."
     echo 1 > /logs/verifier/reward.txt

@@ -205,8 +205,14 @@ class FeatBenchToHarbor:
             pass_to_pass,
             instance_id=rec.instance_id,
         )
-        test_sh = render_literal(test_sh_tpl, test_commands=test_commands)
+        test_sh = render_literal(
+            test_sh_tpl, base_commit=rec.base_commit, test_commands=test_commands
+        )
         paths.test_sh_path.write_text(test_sh)
+        shutil.copyfile(
+            self.t_test_sh.parent / "check_swe_patch.sh",
+            paths.tests_dir / "check_swe_patch.sh",
+        )
         paths.test_sh_path.chmod(0o755)
 
         # environment/Dockerfile

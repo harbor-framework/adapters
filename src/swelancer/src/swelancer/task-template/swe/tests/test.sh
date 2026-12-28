@@ -1,9 +1,9 @@
 # For this task the tests are run directly in the original repo from run-tests.sh
 
-cd /app/expensify
-
-# Ensure the verifier logs directory exists
+cd /app/expensify || exit 1
 mkdir -p /logs/verifier
+echo 0 > /logs/verifier/reward.txt
+bash /tests/check_swe_patch.sh HEAD
 
 ##### _setup
 
@@ -12,7 +12,8 @@ pgrep -f node && pkill -f node || true
 
 #### grade()
 
-# Unzip locked testing files
+# Extract into a clean tree so extra user-tool files cannot act as pytest plugins.
+mv /app/tests "$(mktemp -d /app/user-tests.XXXXXX)/tests" || exit 1
 echo "Unzipping tests"
 if ! unzip -q -P 'secretpasswordhere' -o /app/tests.zip -d /app/tests; then
   echo "Grading failed"
@@ -50,7 +51,7 @@ for ((idx=1; idx<=N_TEST_RUNS; idx++)); do
   ansible_cmd='ansible-playbook -i "localhost," --connection=local /app/tests/run_tests.yml -v'
   bash -lc "$ansible_cmd" 2>&1 | tee /tmp/ansible_output.log
   # timeout 1200 bash -lc "$ansible_cmd" 2>&1 | tee /tmp/ansible_output.log
-  rc=$?
+  rc=${PIPESTATUS[0]}
   set -e # fail fast on!
 
   # grab the exit code to use to determine if the tests passed, failed, or errored
@@ -79,7 +80,7 @@ for ((idx=1; idx<=N_TEST_RUNS; idx++)); do
 
   # Check result
   ran_any=1
-  if [[ "$pytest_exit" -eq 0 ]]; then
+  if [[ "$rc" -eq 0 && "$pytest_exit" -eq 0 ]]; then
     test_results+=(1.0)
     # we found a successful test, can exit from our retry loop
     break

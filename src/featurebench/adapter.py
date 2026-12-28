@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable, Optional
@@ -247,7 +248,6 @@ class FeatureBenchToHarbor:
         if task_dir.exists():
             if not overwrite:
                 raise FileExistsError(f"Task dir already exists: {task_dir}")
-            import shutil
 
             shutil.rmtree(task_dir)
 
@@ -304,6 +304,8 @@ class FeatureBenchToHarbor:
         test_sh = self._build_test_sh(rec)
         paths.test_sh_path.write_text(test_sh.replace("\r\n", "\n"), newline="\n")
         paths.test_sh_path.chmod(0o755)
+        for helper in ("check_swe_patch.sh", "run_checked_pytest.py"):
+            shutil.copyfile(self.tpl_dir / "tests" / helper, paths.tests_dir / helper)
 
         # 5. solve.sh (oracle applies setup_patch to restore solution state)
         solve_sh = read_text(self.tpl_dir / "solution" / "solve.sh")
@@ -349,6 +351,8 @@ class FeatureBenchToHarbor:
     def _build_test_sh(self, rec: FeatureBenchRecord) -> str:
         """Build the test.sh script for a FeatureBench instance."""
         test_cmd = rec.test_cmd
+        if re.match(r"^(?:python3? -m )?pytest(?: |$)", test_cmd):
+            test_cmd = f"python -I /tests/run_checked_pytest.py - {test_cmd}"
         f2p_files = " ".join(rec.fail_to_pass)
 
         p2p_list = list(rec.pass_to_pass)

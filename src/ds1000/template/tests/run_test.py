@@ -1,5 +1,6 @@
 import json
 import os
+import subprocess
 import sys
 import traceback
 
@@ -152,13 +153,18 @@ def main() -> int:
         os.path.join(LOG_DIR, "raw_snippet_filtered.txt"), "w", encoding="utf-8"
     ) as f:
         f.write(raw_filtered)
-    with open(os.path.join(LOG_DIR, "solution.py"), "w", encoding="utf-8") as f:
+    solution_path = os.path.join(LOG_DIR, "solution.py")
+    with open(solution_path, "w", encoding="utf-8") as f:
         f.write(snippet)
     with open(os.path.join(LOG_DIR, "test_program.py"), "w", encoding="utf-8") as f:
         f.write(test_program)
 
     env = {}
     try:
+        subprocess.run(
+            ["bash", "/tests/check_swe_patch.sh", "--files", solution_path],
+            check=False,
+        )
         exec(test_program, env)
 
         # Best-effort repr dumps if available
@@ -177,7 +183,7 @@ def main() -> int:
             f.write("1\n")
         print("PASS")
         return 0
-    except Exception as e:
+    except (Exception, SystemExit) as e:
         with open(os.path.join(LOG_DIR, "traceback.txt"), "w", encoding="utf-8") as f:
             traceback.print_exc(file=f)
         with open(os.path.join(LOG_DIR, "reward.txt"), "w", encoding="utf-8") as f:

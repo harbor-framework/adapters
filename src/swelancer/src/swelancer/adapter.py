@@ -169,6 +169,10 @@ class SWELancerAdapter:
             run_tests_path = output_dir / "tests" / "test.sh"
             run_tests_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(TEMPLATE_DIR / "swe" / "tests" / "test.sh", run_tests_path)
+            shutil.copyfile(
+                TEMPLATE_DIR / "swe" / "tests" / "check_swe_patch.sh",
+                run_tests_path.with_name("check_swe_patch.sh"),
+            )
             content = run_tests_path.read_text()
             content = content.replace("{issue_id}", task.question_id)
             run_tests_path.write_text(content)

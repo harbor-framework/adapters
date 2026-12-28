@@ -190,6 +190,10 @@ class EvoEvalAdapter(BaseAdapter):
         test_script_template = self.templates_dir / "tests" / "test.sh"
         test_script = test_script_template.read_text()
         task_paths.test_path.write_text(test_script)
+        for helper in ("check_swe_patch.sh", "run_checked_pytest.py"):
+            (task_paths.tests_dir / helper).write_text(
+                (test_script_template.parent / helper).read_text()
+            )
         task_paths.test_path.chmod(0o755)
 
         # 6. Generate tests/test_outputs.py

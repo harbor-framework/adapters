@@ -21,3 +21,10 @@ allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/multi_swe_bench_adapter"]
+
+# Ship a regular file instead of an out-of-tree symlink in the source archive.
+[tool.hatch.build.targets.sdist]
+exclude = ["/src/multi_swe_bench_adapter/task-template/tests/check_swe_patch.sh"]
+
+[tool.hatch.build.targets.sdist.force-include]
+"../../scripts/check_swe_patch.sh" = "src/multi_swe_bench_adapter/task-template/tests/check_swe_patch.sh"

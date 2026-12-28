@@ -381,9 +381,11 @@ def main() -> int:
         patch_vitest_retry(language, repo=cfg.get("repo", ""), repo_dir=repo_dir)
 
         if test_cmd:
-            run_command(test_cmd, repo_dir, fix_log)
+            status = run_command(test_cmd, repo_dir, fix_log)
+            if status < 0 or status >= 126:
+                raise RuntimeError(f"Test runner terminated with status {status}")
         else:
-            fix_log.write_text("Test command missing; skipping phase\n")
+            raise ValueError("Missing test command")
 
         # Evaluate results
         instance = load_instance(cfg)
@@ -420,6 +422,10 @@ def main() -> int:
             expected_f2p = set((cfg.get("f2p_tests") or {}).keys())
             expected_s2p = set((cfg.get("s2p_tests") or {}).keys())
             expected_n2p = set((cfg.get("n2p_tests") or {}).keys())
+
+            required = expected_p2p | expected_f2p | expected_s2p | expected_n2p
+            if not fix_result.passed_tests or required & fix_result.failed_tests:
+                raise ValueError("Missing or contradictory passing test results")
 
             for p2p in expected_p2p:
                 if p2p not in report.p2p_tests:

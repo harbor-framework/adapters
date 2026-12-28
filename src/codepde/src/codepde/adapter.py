@@ -432,5 +432,7 @@ class CodePDEAdapter:
 
         test_sh_path = tests_dir / "test.sh"
         test_sh_path.write_text(test_sh_content)
+        for helper in ("check_swe_patch.sh", "run_checked_pytest.py"):
+            shutil.copyfile(self.template_dir / "tests" / helper, tests_dir / helper)
         test_sh_path.chmod(0o755)
         logger.debug("Created tests/test.sh")

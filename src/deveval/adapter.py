@@ -362,12 +362,12 @@ class DevEvalFileGenerator:
                     [
                         "# Run acceptance tests first for cpp repositories (order matters)",
                         f"if ({acceptance_test_script}) > /app/acceptance_test.log 2>&1; "
-                        f'then echo "ALL_PASSED" >> /app/acceptance_test.log; '
+                        f'then printf "\\nALL_PASSED\\n" >> /app/acceptance_test.log; '
                         f'else echo "ALL_FAILED" >> /app/acceptance_test.log; fi',
                         "",
                         "# Run unit tests on agent implementation",
                         f"if ({unit_test_script}) > /app/unit_test.log 2>&1; "
-                        f'then echo "ALL_PASSED" >> /app/unit_test.log; '
+                        f'then printf "\\nALL_PASSED\\n" >> /app/unit_test.log; '
                         f'else echo "ALL_FAILED" >> /app/unit_test.log; fi',
                         "",
                     ]
@@ -377,12 +377,12 @@ class DevEvalFileGenerator:
                     [
                         "# Run unit tests on agent implementation",
                         f"if ({unit_test_script}) > /app/unit_test.log 2>&1; "
-                        f'then echo "ALL_PASSED" >> /app/unit_test.log; '
+                        f'then printf "\\nALL_PASSED\\n" >> /app/unit_test.log; '
                         f'else echo "ALL_FAILED" >> /app/unit_test.log; fi',
                         "",
                         "# Run acceptance tests on agent implementation",
                         f"if ({acceptance_test_script}) > /app/acceptance_test.log 2>&1; "
-                        f'then echo "ALL_PASSED" >> /app/acceptance_test.log; '
+                        f'then printf "\\nALL_PASSED\\n" >> /app/acceptance_test.log; '
                         f'else echo "ALL_FAILED" >> /app/acceptance_test.log; fi',
                         "",
                     ]
@@ -396,11 +396,11 @@ class DevEvalFileGenerator:
                     [
                         # Still run both, but only primary log matters for phase
                         f"if ({acceptance_test_script}) > /app/acceptance_test.log 2>&1; "
-                        f'then echo "ALL_PASSED" >> /app/acceptance_test.log; '
+                        f'then printf "\\nALL_PASSED\\n" >> /app/acceptance_test.log; '
                         f'else echo "ALL_FAILED" >> /app/acceptance_test.log; fi',
                         "",
                         f"if ({unit_test_script}) > /app/unit_test.log 2>&1; "
-                        f'then echo "ALL_PASSED" >> /app/unit_test.log; '
+                        f'then printf "\\nALL_PASSED\\n" >> /app/unit_test.log; '
                         f'else echo "ALL_FAILED" >> /app/unit_test.log; fi',
                         "",
                     ]
@@ -410,7 +410,7 @@ class DevEvalFileGenerator:
                     [
                         "# Run agent-generated unit tests on reference implementation",
                         f"if ({unit_test_script}) > /app/unit_test.log 2>&1; "
-                        f'then echo "ALL_PASSED" >> /app/unit_test.log; '
+                        f'then printf "\\nALL_PASSED\\n" >> /app/unit_test.log; '
                         f'else echo "ALL_FAILED" >> /app/unit_test.log; fi',
                         "",
                     ]
@@ -420,7 +420,7 @@ class DevEvalFileGenerator:
                 [
                     "# Run agent-generated acceptance tests on reference implementation",
                     f"if ({acceptance_test_script}) > /app/acceptance_test.log 2>&1; "
-                    f'then echo "ALL_PASSED" >> /app/acceptance_test.log; '
+                    f'then printf "\\nALL_PASSED\\n" >> /app/acceptance_test.log; '
                     f'else echo "ALL_FAILED" >> /app/acceptance_test.log; fi',
                     "",
                 ]
@@ -430,6 +430,8 @@ class DevEvalFileGenerator:
         lines.extend(
             [
                 "# Set up pytest and run validation tests",
+                "unset PYTHONPATH PYTEST_ADDOPTS PYTEST_PLUGINS",
+                "cd /tests",
                 "source $TEST_DIR/setup-uv-pytest.sh",
                 "",
                 "# Run pytest and capture exit code",
@@ -471,7 +473,7 @@ class DevEvalFileGenerator:
                     "    )",
                     "    with open(log_file, 'r') as f:",
                     "        content = f.read()",
-                    '    assert "ALL_PASSED" in content, (',
+                    '    assert content.splitlines()[-1:] == ["ALL_PASSED"], (',
                     '        f"Unit tests did not pass. Log content: {content}"',
                     "    )",
                     "",
@@ -484,7 +486,7 @@ class DevEvalFileGenerator:
                     "    )",
                     "    with open(log_file, 'r') as f:",
                     "        content = f.read()",
-                    '    assert "ALL_PASSED" in content, (',
+                    '    assert content.splitlines()[-1:] == ["ALL_PASSED"], (',
                     '        f"Acceptance tests did not pass. Log content: {content}"',
                     "    )",
                 ]
@@ -502,7 +504,7 @@ class DevEvalFileGenerator:
                     "    )",
                     "    with open(log_file, 'r') as f:",
                     "        content = f.read()",
-                    '    assert "ALL_PASSED" in content, (',
+                    '    assert content.splitlines()[-1:] == ["ALL_PASSED"], (',
                     '        f"Unit tests did not pass. Log content: {content}"',
                     "    )",
                 ]
@@ -520,7 +522,7 @@ class DevEvalFileGenerator:
                     "    )",
                     "    with open(log_file, 'r') as f:",
                     "        content = f.read()",
-                    '    assert "ALL_PASSED" in content, (',
+                    '    assert content.splitlines()[-1:] == ["ALL_PASSED"], (',
                     '        f"Acceptance tests did not pass. Log content: {content}"',
                     "    )",
                 ]

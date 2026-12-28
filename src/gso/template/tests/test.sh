@@ -36,6 +36,7 @@ for file in $(git diff --cached --numstat | awk '$1=="-" || $2=="-" {print $3}')
 done
 git diff --no-color --cached HEAD > "$LOGS_DIR/patch.diff"
 clean_git_patch "$LOGS_DIR/patch.diff"
+bash /tests/check_swe_patch.sh --patch "$LOGS_DIR/patch.diff"
 cp "$LOGS_DIR/patch.diff" /tmp/patch.diff
 
 PATCH_SIZE=$(wc -c < /tmp/patch.diff)

@@ -1,7 +1,8 @@
 #!/bin/bash
 set -uo pipefail
 
-cd /testbed
+cd /testbed || exit 1
+bash /tests/check_swe_patch.sh HEAD
 
 # Activate the conda environment (pytest and deps live here)
 source /opt/miniconda3/bin/activate testbed

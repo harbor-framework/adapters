@@ -225,6 +225,10 @@ class QCircuitBenchAdapter:
         )
         task_paths.test_path.write_text(test_sh_content, encoding="utf-8")
         task_paths.test_path.chmod(0o755)
+        shutil.copyfile(
+            TASK_TEMPLATE_DIR / "tests/check_swe_patch.sh",
+            task_paths.tests_dir / "check_swe_patch.sh",
+        )
 
         qasm_target = task_paths.tests_dir / qasm_path.name
         qasm_target.write_text(qasm_path.read_text(encoding="utf-8"), encoding="utf-8")
@@ -469,6 +473,7 @@ if [ -z "$SOLUTION_PATH" ]; then
 fi
 
 cd /tests
+bash /tests/check_swe_patch.sh --files "$SOLUTION_PATH"
 set +e
 PYTHON_CMD=(python -u)
 if [ -x /opt/conda/envs/qcircuitbench/bin/python ]; then
@@ -503,9 +508,7 @@ set -e
 
 if [ $status -ne 0 ]; then
   echo "Verification script failed with exit code $status"
-  if [ ! -f /logs/verifier/reward.txt ]; then
-    echo "$DEFAULT_REWARD" > /logs/verifier/reward.txt
-  fi
+  echo "$DEFAULT_REWARD" > /logs/verifier/reward.txt
 fi
 exit 0
 """

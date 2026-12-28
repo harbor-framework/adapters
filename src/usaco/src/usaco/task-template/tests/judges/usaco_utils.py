@@ -54,7 +54,7 @@ def parse_usaco_result_type(status: str) -> ResultType:
         to other judge outputs.
     """
     status = status.lower()
-    if "passed" in status:
+    if status.startswith("passed test "):
         return ResultType.ACCEPTED
     if "wrong answer" in status or "incorrect" in status:
         return ResultType.WRONG_ANSWER
@@ -177,7 +177,7 @@ def check_correctness(
     with open(output_file, "r") as f:
         output = f.read().strip()
 
-    if "passed" in result[0] and pred != output:
+    if result[0] == f"passed test {test_num}" and pred != output:
         result[0] = (
             f"wrong answer.\nInput:\n{inp}\n"
             f"Predicted output:\n{pred}\n"

@@ -99,13 +99,13 @@ def test_nrmse_accuracy():
         nrmse_pattern = r"nRMSE:\s*([0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?|nan|NaN)"
         time_pattern = r"Time:\s*([0-9]*\.?[0-9]+)s"
 
-        nrmse_match = re.search(nrmse_pattern, result.stdout)
+        nrmse_values = re.findall(nrmse_pattern, result.stdout)
         time_match = re.search(time_pattern, result.stdout)
 
-        if not nrmse_match:
-            raise ValueError("Could not parse nRMSE value from evaluator output")
+        if len(nrmse_values) != 1:
+            raise ValueError("Expected exactly one nRMSE value from the evaluator")
 
-        nrmse_str = nrmse_match.group(1)
+        nrmse_str = nrmse_values[0]
         if nrmse_str.lower() == "nan":
             nrmse = float("nan")
         else:
