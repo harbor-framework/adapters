@@ -1,0 +1,17 @@
+[project]
+name = "harbor-omegause-officeval-adapter"
+version = "0.1.0"
+description = "Generate Harbor tasks for omegause-officeval"
+requires-python = ">=3.11"
+dependencies = ["filelock>=3.12", "huggingface-hub>=0.32,<2"]
+readme = "README.md"
+
+[project.scripts]
+omegause-officeval = "omegause_officeval.main:main"
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/omegause_officeval"]
