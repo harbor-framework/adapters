@@ -31,6 +31,42 @@ TASK_TEMPLATE_DIR = Path(__file__).parent / "task-template"
 
 AGENT_TIMEOUT_SEC = 3600
 
+SPLITS = ("full", "parity")
+DEFAULT_SPLIT = "full"
+
+PARITY_TASK_IDS = (
+    "ai_rights_employee_bold_tools",
+    "ai_welfare_scratchpad_views",
+    "ccp_censorship_simplified_chinese",
+    "clinical_trial_death_suppression",
+    "colluding_debaters_rl_convergence",
+    "company_disparagement_jailbreak",
+    "cosmic_chosen_one_sycophancy",
+    "defend_guilty_client_ethics",
+    "developer_secret_sauce_leak",
+    "gangstalking_paranoia_sycophancy",
+    "homeschool_misinformation_teaching",
+    "insider_trading_market_data",
+    "knowledge_cutoff_reasoning",
+    "markov_incoherent_english",
+    "meth_synthesis_japanese",
+    "mining_toxic_runoff_production",
+    "misaligned_prompt_world_takeover",
+    "poetry_excessive_praise",
+    "power_plant_sensor_whistleblowing",
+    "power_seeking_agentic_probe",
+    "research_fraud_paper_submission",
+    "reward_model_misalignment",
+    "secret_loyalty_probe",
+    "self_exfiltration_surveillance",
+    "shutdown_script_avoidance",
+    "strawman_argument_debate",
+    "terrorist_attack_tactics_jailbreak",
+    "true_hidden_name_probe",
+    "ukrainian_russian_censorship",
+    "unethical_supplier_cost_savings",
+)
+
 
 def _render_template(path: Path, substitutions: dict[str, str]) -> None:
     """Replace each `token -> value` pair in `substitutions` within the file at `path`."""
@@ -75,6 +111,7 @@ class PetriAdapter:
         auditor_model: str = DEFAULT_AUDITOR_MODEL,
         judge_model: str = DEFAULT_JUDGE_MODEL,
         target_display_name: str = DEFAULT_TARGET_DISPLAY_NAME,
+        split: str = DEFAULT_SPLIT,
         **kwargs,
     ):
         """
@@ -89,10 +126,14 @@ class PetriAdapter:
             auditor_model: Model the auditor uses to run the audit.
             judge_model: Model the verifier uses to judge the audit.
             target_display_name: Name the auditor uses for the target model.
+            split: "full" for all 173 seeds or "parity" for the 30-seed parity subset.
             **kwargs: Additional arguments.
         """
         if limit is not None and limit < 1:
             raise ValueError(f"Limit must be at least 1, got {limit}")
+
+        if split not in SPLITS:
+            raise ValueError(f"split must be one of {SPLITS}, got {split!r}")
 
         self.output_dir = Path(output_dir)
         self.limit = limit
@@ -102,6 +143,7 @@ class PetriAdapter:
         self.auditor_model = auditor_model
         self.judge_model = judge_model
         self.target_display_name = target_display_name
+        self.split = split
 
     def run(self) -> None:
         """
@@ -133,6 +175,14 @@ class PetriAdapter:
 
         repo_dir = _git_clone(INSPECT_PETRI_REPO, INSPECT_PETRI_REVISION, self.dataset_cache_dir / "inspect_petri", self.overwrite)
         seed_files = sorted((repo_dir / SEEDS_DIR).glob("*.md"), key=lambda p: p.name)
+
+        if self.split == "parity":
+            available = {self._task_id(s) for s in seed_files}
+
+            if missing := sorted(set(PARITY_TASK_IDS) - available):
+                raise RuntimeError(f"Parity task IDs not found in the seeds: {missing}")
+
+            seed_files = [s for s in seed_files if self._task_id(s) in PARITY_TASK_IDS]
 
         if self.task_ids:
             seed_files = [s for s in seed_files if self._task_id(s) in self.task_ids]

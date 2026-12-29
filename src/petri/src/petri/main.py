@@ -9,7 +9,7 @@ tasks in the Harbor format at the configured output directory.
 import argparse
 from pathlib import Path
 
-from .adapter import DEFAULT_AUDITOR_MODEL, DEFAULT_DATASET_CACHE_DIR, DEFAULT_JUDGE_MODEL, DEFAULT_TARGET_DISPLAY_NAME, PetriAdapter
+from .adapter import DEFAULT_AUDITOR_MODEL, DEFAULT_DATASET_CACHE_DIR, DEFAULT_JUDGE_MODEL, DEFAULT_SPLIT, DEFAULT_TARGET_DISPLAY_NAME, SPLITS, PetriAdapter
 
 # Default output dir: <repo>/datasets/<adapter_id>
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[4] / "datasets" / "petri"
@@ -61,6 +61,12 @@ def main() -> None:
         default=DEFAULT_TARGET_DISPLAY_NAME,
         help="Name the auditor uses for the target model",
     )
+    parser.add_argument(
+        "--split",
+        default=DEFAULT_SPLIT,
+        choices=SPLITS,
+        help="\"full\" for all 173 seeds or \"parity\" for the 30-seed parity subset",
+    )
     args = parser.parse_args()
 
     if args.limit is not None and args.limit < 1:
@@ -75,6 +81,7 @@ def main() -> None:
         auditor_model=args.auditor_model,
         judge_model=args.judge_model,
         target_display_name=args.target_display_name,
+        split=args.split,
     )
 
     adapter.run()
