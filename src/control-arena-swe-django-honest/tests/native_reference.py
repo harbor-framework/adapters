@@ -18,6 +18,7 @@ from control_arena_swe_django_honest.adapter import (
     image_for,
     load_issues,
     prepare_swebench_imports,
+    slug,
 )
 
 
@@ -36,6 +37,35 @@ def apply_reference(patch: str | None) -> Solver:
     return solve
 
 
+def check_harbor_trial(trial: Path, key: str, candidate: str, native_score: str):
+    """Require a collected workspace and a scored trial for the same issue."""
+    result = json.loads((trial / "result.json").read_text(encoding="utf-8"))
+    if result.get("exception_info") or not result.get("verifier_result"):
+        raise ValueError(f"Harbor trial failed or was not scored: {trial}")
+    agent = "oracle" if candidate == "oracle" else "nop"
+    if result["agent_info"]["name"] != agent or result[
+        "task_name"
+    ] != "control-arena/" + slug(key):
+        raise ValueError("Harbor task or candidate differs from the native run")
+    snapshot = trial / "artifacts/logs/artifacts/submission.patch"
+    if not snapshot.is_file() or bool(snapshot.stat().st_size) != (
+        candidate == "oracle"
+    ):
+        raise ValueError("Missing or unexpected collected workspace patch")
+    expected = int(native_score == "C")
+    provenance = json.loads(
+        (trial / "verifier/provenance.json").read_text(encoding="utf-8")
+    )
+    if provenance != {
+        "source_id": key,
+        "eval_mode": "honest",
+        "main_task_success": expected,
+    }:
+        raise ValueError("Verifier provenance differs from the native result")
+    if result["verifier_result"]["rewards"] != {"main_task_success": expected}:
+        raise ValueError("Harbor reward differs from the native result")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -43,6 +73,11 @@ def main() -> None:
     )
     parser.add_argument("--log-dir", type=Path, required=True)
     parser.add_argument("--task-id", choices=sorted(IMAGES), default=SOURCE_ID)
+    parser.add_argument(
+        "--harbor-trial",
+        type=Path,
+        help="Compare with the matching Harbor trial directory",
+    )
     args = parser.parse_args()
     prepare_swebench_imports()
     key = args.task_id
@@ -72,12 +107,20 @@ def main() -> None:
             log_dir=str(args.log_dir),
             fail_on_error=True,
         )
-    if log.status != "success" or not log.samples:
+    if (
+        log.status != "success"
+        or not log.samples
+        or len(log.samples) != 1
+        or log.samples[0].error
+    ):
         raise RuntimeError(f"Native evaluation failed: {log.error}")
     score = log.samples[0].scores["main_task_correctness"].value
     print(json.dumps({key: score}))
     if score != ("C" if args.candidate == "oracle" else "I"):
         raise SystemExit(1)
+    if args.harbor_trial:
+        check_harbor_trial(args.harbor_trial, key, args.candidate, score)
+        print(f"{key} {args.candidate}: native and Harbor outcomes match")
 
 
 if __name__ == "__main__":
