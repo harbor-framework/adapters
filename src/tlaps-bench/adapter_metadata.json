@@ -1,0 +1,99 @@
+[
+  {
+    "adapter_name": "tlaps-bench",
+    "adapter_builders": [
+      "Jackson Clark (jackson.clark@snorkel.ai)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "current",
+        "size": 9,
+        "harness": "agent",
+        "supported_agents": [
+          "codex@latest",
+          "claude_code@latest",
+          "copilot@1.0.114",
+          "cursor@latest",
+          "litellm@latest",
+          "pi@latest"
+        ],
+        "adaptable": true,
+        "notes": "57 proof units across 9 module sessions in proof-from-scratch mode at 39b334f93981b359da8388a7422cc736f26368f6."
+      },
+      {
+        "split": "retired",
+        "size": 114,
+        "harness": "agent",
+        "supported_agents": [
+          "codex@latest",
+          "claude_code@latest",
+          "copilot@1.0.114",
+          "cursor@latest",
+          "litellm@latest",
+          "pi@latest"
+        ],
+        "adaptable": true,
+        "notes": "245 proof units across 114 module sessions in proof-from-scratch mode at 39b334f93981b359da8388a7422cc736f26368f6."
+      },
+      {
+        "split": "next",
+        "size": 2,
+        "harness": "agent",
+        "supported_agents": [
+          "codex@latest",
+          "claude_code@latest",
+          "copilot@1.0.114",
+          "cursor@latest",
+          "litellm@latest",
+          "pi@latest"
+        ],
+        "adaptable": true,
+        "notes": "13 proof units across 2 module sessions in proof-from-scratch mode at 39b334f93981b359da8388a7422cc736f26368f6."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "current",
+        "adapted_benchmark_size": 9,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0.0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "All 9 modules can be generated. Reference coverage is listed in the README. Registry publication and model parity are pending."
+      },
+      {
+        "split": "retired",
+        "adapted_benchmark_size": 114,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0.0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "All 114 modules can be generated. Reference coverage is listed in the README. Registry publication and model parity are pending."
+      },
+      {
+        "split": "next",
+        "adapted_benchmark_size": 2,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0.0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "$0",
+        "notes": "All 2 modules can be generated. Reference coverage is listed in the README. Registry publication and model parity are pending."
+      }
+    ]
+  }
+]

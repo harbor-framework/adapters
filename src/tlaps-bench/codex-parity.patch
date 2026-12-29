@@ -1,0 +1,35 @@
+diff --git a/docker/install-scripts/install-codex.sh b/docker/install-scripts/install-codex.sh
+index 3d15f99..5b78ae4 100644
+--- a/docker/install-scripts/install-codex.sh
++++ b/docker/install-scripts/install-codex.sh
+@@ -2,3 +2,3 @@
+ set -e
+-npm install -g @openai/codex --cache /tmp/.npm && rm -rf /tmp/.npm
++npm install -g @openai/codex@0.180.0 --cache /tmp/.npm && rm -rf /tmp/.npm
+
+@@ -13 +13,7 @@ if [ ! -f /root/.codex/auth.json ]; then
+ fi
++
++# Keep the launcher and its usage collector on Harbor's Codex skill paths.
++if [ "${CODEX_HOME:-}" = /installed-agent/codex-home ]; then
++    mkdir -p "$CODEX_HOME"
++    ln -sf /root/.codex/auth.json "$CODEX_HOME/auth.json"
++fi
+diff --git a/src/evaluator/backends/codex.py b/src/evaluator/backends/codex.py
+index 805544b..bd32b24 100644
+--- a/src/evaluator/backends/codex.py
++++ b/src/evaluator/backends/codex.py
+@@ -987,2 +987,7 @@ class CodexBackend(AgenticBackend):
+
++    def execution_environment(self, result_dir: str) -> dict[str, str]:
++        if result_dir == "/results":
++            return {"CODEX_HOME": "/installed-agent/codex-home"}
++        return super().execution_environment(result_dir)
++
+     def build_command(self, workspace: str, result_dir: str) -> list[str]:
+@@ -1005,2 +1010,5 @@ class CodexBackend(AgenticBackend):
+             "--dangerously-bypass-approvals-and-sandbox",
++            "--skip-git-repo-check",
++            "--enable",
++            "unified_exec",
+             "-C",

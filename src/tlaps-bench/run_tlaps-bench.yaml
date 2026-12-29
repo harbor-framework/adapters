@@ -1,0 +1,30 @@
+jobs_dir: jobs
+# Both supported Harbor releases default to one attempt per task.
+timeout_multiplier: 1.0
+n_concurrent_trials: 1
+retry:
+  max_retries: 0
+environment:
+  type: docker
+  force_build: true
+  delete: true
+metrics:
+  - type: uv-script
+    kwargs:
+      script_path: src/tlaps-bench/src/tlaps_bench/metric.py
+agents:
+  - name: oracle
+  # - name: nop
+  # - name: codex
+  #   model_name: openai/gpt-5.5
+  #   kwargs:
+  #     version: "0.180.0"
+  #     config: src/tlaps-bench/codex.toml
+  #     reasoning_effort: high
+  # - name: claude-code
+  #   model_name: anthropic/claude-sonnet-4-5-20250929
+datasets:
+  # Use `uv run tlaps-bench --split verified --require-oracles` for the oracle.
+  - path: datasets/tlaps-bench-verified
+  # For a model run, replace the path above with datasets/tlaps-bench
+  # (the current benchmark) or datasets/tlaps-bench-parity.

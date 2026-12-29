@@ -1,0 +1,54 @@
+version = "1.0"
+artifacts = ["/workspace/@TARGET@"]
+
+[task]
+name = "specular-org/@SLUG@"
+description = "Prove every target in @TARGET@ with TLAPS."
+authors = [
+    { name = "Qian Cheng" },
+    { name = "Ruize Tang" },
+    { name = "Saad Mohammad Rafid Pial" },
+    { name = "Zhizhen Cathy Cai" },
+    { name = "Yiming Su" },
+    { name = "Jackson Clark" },
+    { name = "Munim Thahmid" },
+    { name = "Mahdiya Rahman Sukanya" },
+    { name = "Chris Newcombe" },
+    { name = "Igor Konnov" },
+    { name = "Stephan Merz" },
+    { name = "Xudong Sun" },
+    { name = "Murat Demirbas" },
+    { name = "Yu Huang" },
+    { name = "Markus Alexander Kuppe" },
+    { name = "Tianyin Xu" },
+]
+keywords = ["tla-plus", "tlaps", "formal-verification"]
+
+[metadata]
+difficulty = "hard"
+category = "formal-verification"
+tags = ["tla-plus", "tlaps", "proof-from-scratch"]
+source_revision = "@REVISION@"
+spec_id = "@SPEC_ID@"
+split = "@SPLIT@"
+proof_unit_ids = @UNIT_IDS@
+base_check_timeout_sec = @BASE_TIMEOUT@
+effective_check_timeout_sec = @TIMEOUT@
+oracle_available = @ORACLE@
+
+[agent]
+timeout_sec = 28800.0
+user = "prover"
+network_mode = "no-network"
+
+[verifier]
+environment_mode = "separate"
+network_mode = "no-network"
+timeout_sec = @VERIFIER_TIMEOUT@.0
+
+[environment]
+build_timeout_sec = 3600.0
+cpus = 8
+# TLAPS-Bench recommends 96 GiB per job for Isabelle-heavy proofs.
+memory_mb = 98304
+storage_mb = 20480

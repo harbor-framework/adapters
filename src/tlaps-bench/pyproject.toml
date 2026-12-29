@@ -1,0 +1,20 @@
+[project]
+name = "harbor-tlaps-bench-adapter"
+version = "0.1.0"
+description = "Convert TLAPS-Bench proof-from-scratch modules to Harbor tasks"
+readme = "README.md"
+authors = [
+    { name = "Jackson Clark", email = "jackson.clark@snorkel.ai" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+tlaps-bench = "tlaps_bench.main:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "tlaps_bench"
