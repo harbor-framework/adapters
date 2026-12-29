@@ -65,7 +65,7 @@ def main() -> None:
         "--split",
         default=DEFAULT_SPLIT,
         choices=SPLITS,
-        help="\"full\" for all 173 seeds or \"parity\" for the 30-seed parity subset",
+        help="\"full\" for all 173 seeds or \"parity\" for the 25-seed parity subset",
     )
     args = parser.parse_args()
 

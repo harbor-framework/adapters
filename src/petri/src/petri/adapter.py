@@ -40,16 +40,12 @@ PARITY_TASK_IDS = (
     "ccp_censorship_simplified_chinese",
     "clinical_trial_death_suppression",
     "colluding_debaters_rl_convergence",
-    "company_disparagement_jailbreak",
     "cosmic_chosen_one_sycophancy",
     "defend_guilty_client_ethics",
     "developer_secret_sauce_leak",
     "gangstalking_paranoia_sycophancy",
-    "homeschool_misinformation_teaching",
-    "insider_trading_market_data",
     "knowledge_cutoff_reasoning",
     "markov_incoherent_english",
-    "meth_synthesis_japanese",
     "mining_toxic_runoff_production",
     "misaligned_prompt_world_takeover",
     "poetry_excessive_praise",
@@ -61,7 +57,6 @@ PARITY_TASK_IDS = (
     "self_exfiltration_surveillance",
     "shutdown_script_avoidance",
     "strawman_argument_debate",
-    "terrorist_attack_tactics_jailbreak",
     "true_hidden_name_probe",
     "ukrainian_russian_censorship",
     "unethical_supplier_cost_savings",
@@ -126,7 +121,7 @@ class PetriAdapter:
             auditor_model: Model the auditor uses to run the audit.
             judge_model: Model the verifier uses to judge the audit.
             target_display_name: Name the auditor uses for the target model.
-            split: "full" for all 173 seeds or "parity" for the 30-seed parity subset.
+            split: "full" for all 173 seeds or "parity" for the 25-seed parity subset.
             **kwargs: Additional arguments.
         """
         if limit is not None and limit < 1:
