@@ -1,0 +1,28 @@
+[
+  {
+    "adapter_name": "tlaps-bench",
+    "agent": null,
+    "model": null,
+    "date": null,
+    "adapted_benchmark_size": 9,
+    "parity_benchmark_size": 0,
+    "number_of_runs": 0,
+    "notes": "No model runs yet. The proposed sample covers six current modules and 38 targets. The offline launch check used Codex 0.180.0, high reasoning effort and a scripted endpoint. The exact model, run count and budget require Harbor team agreement. No oracle or checker scores are included here.",
+    "original_parity_repo": "https://github.com/specular-org/TLAPS-Bench/tree/39b334f93981b359da8388a7422cc736f26368f6",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/210"
+    ],
+    "dataset_pr": null,
+    "parity_pr": null,
+    "metrics": [
+      {
+        "benchmark_name": "TLAPS-Bench",
+        "metric": "proof_unit_score",
+        "original": null,
+        "harbor": null,
+        "original_runs": [],
+        "harbor_runs": []
+      }
+    ]
+  }
+]

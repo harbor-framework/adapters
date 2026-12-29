@@ -1,0 +1,18 @@
+# Mirrors the optional blocking tools in evaluator/backends/codex_proof_check.py.
+web_search = "disabled"
+
+[features.code_mode]
+enabled = false
+direct_only_tool_namespaces = ["mcp__tlaps_check"]
+
+[mcp_servers.tlaps_check]
+command = "/usr/bin/python3"
+args = ["/opt/codex_proof_check.py", "--workspace", "/workspace", "--checker", "/usr/local/bin/check_proof_bin"]
+env_vars = [
+    "PATH", "JAVA_HOME", "TMPDIR", "TLAPS_LIB", "COMMUNITY_LIB", "SANY_RUN_SH", "TLAPS_IN_CONTAINER",
+    "TLAPS_BENCHMARK_DIR", "TLAPS_PROOF_LIBRARY_CATALOG", "TLAPS_CANONICAL_REPLAY_REQUIRED",
+    "TLAPS_CHECK_TIMEOUT", "TLAPS_VERIFICATION_POLICY", "TLAPS_VERIFICATION_TOOLCHAIN",
+    "TLAPS_ACTIVE_CLOCK", "TLAPS_NO_GIT_TRACK", "OCAMLRUNPARAM",
+]
+tool_timeout_sec = 2147483647
+required = true
