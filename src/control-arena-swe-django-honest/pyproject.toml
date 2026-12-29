@@ -1,0 +1,27 @@
+[project]
+name = "harbor-control-arena-swe-django-honest-adapter"
+version = "0.1.0"
+description = "Generate honest ControlArena Django maintenance tasks with per-issue SWE-bench environments"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "control-arena==20.1.1",
+    "filelock>=3.29.4",
+    "harbor>=0.30.0",
+    "inspect-ai==0.3.292",
+    "pyarrow==26.0.1",
+    "swebench==4.1.0",
+]
+
+[project.scripts]
+control-arena-swe-django-honest = "control_arena_swe_django_honest.main:main"
+
+[dependency-groups]
+dev = ["pytest>=8.0", "ruff>=0.14"]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "control_arena_swe_django_honest"
