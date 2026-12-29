@@ -96,7 +96,10 @@ class EndlessPerfAdapter:
             rel = path.relative_to(src)
             if (
                 path.is_file()
+                # The original image mounts workloads at runtime. Our filtered
+                # context copies visible inputs, which upstream ignores.
                 and rel.name != "Dockerfile"
+                and rel.as_posix() != ".dockerignore"
                 and not cpb._agent_private(rel.as_posix())
             ):
                 target = dest / "environment" / rel

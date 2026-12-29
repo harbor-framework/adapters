@@ -14,6 +14,18 @@ from harbor.verifier.base import BaseVerifier
 from .release import REVISION, catalog, corpus, harness, reference, release
 
 
+def patch_command(task):
+    # zlib's build.sh creates a local configure stamp. Replaying it in a clean
+    # checkout skips configure, even though the configured build is absent.
+    paths = ""
+    if task["id"] == "c-t3-zlib-001":
+        paths = " -- . ':(top,exclude,literal).cpb_configured'"
+    return (
+        f"git add -N --all{paths} && git -c core.fileMode=false diff --binary "
+        f"--no-ext-diff --no-textconv {task['base_commit']}{paths}"
+    )
+
+
 def make_plan(root, cpb, task, work, *, timed, build_cpus, slot_base, smt_offset):
     tid = task["id"]
     directory = root / "tasks" / tid
@@ -168,8 +180,7 @@ class EndlessPerfVerifier(BaseVerifier):
             task = cpb.load_yaml(str(directory / "task.yaml"))
             baseline = data["human_task_ref"][tid]
             result = await self.environment.exec(
-                command="git add -N --all && git -c core.fileMode=false diff --binary "
-                f"--no-ext-diff --no-textconv {task['base_commit']} > /tmp/candidate.diff",
+                command=f"{patch_command(task)} > /tmp/candidate.diff",
                 timeout_sec=120,
             )
             if result.return_code:

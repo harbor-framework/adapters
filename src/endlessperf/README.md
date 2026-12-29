@@ -11,7 +11,7 @@ Generate the 46 tasks in the [EndlessPerf 1.0 release](https://github.com/cogito
 ## Adapter Features
 
 - Uses the published task IDs in `results/cells46.json` and copies each `problem.md` verbatim.
-- Builds the offline agent workspace from the upstream Dockerfile and visible files. Harbor supplies the solution only to the oracle.
+- Builds the offline agent workspace from the upstream Dockerfile and visible files. The adapter filters the context itself and omits the upstream `.dockerignore` so Docker can copy `workloads/visible`. Harbor supplies the solution only to the oracle.
 - Selects the six Human-Fixed replacements and the other 40 original reference patches.
 - Exports the diff against the original base, including new files and committed changes. The custom Harbor verifier runs CPB on the host in fresh containers. Hidden tests, 139 hidden workloads and the four-seed corpora for 43 tasks stay outside the agent build context.
 - Reports correctness and the speed ratio separately. The metric uses the geometric mean of the ratios across all tracks. An incomplete run reports counts only.
@@ -43,8 +43,10 @@ The proposed registry name is `endlessperf/endlessperf@v1.0`. During development
 
 ```bash
 uv run harbor run -c run_endlessperf.yaml
-uv run harbor run -c run_endlessperf.yaml -i '*c-t1-cjson-001'
+ENDLESSPERF_EXPECTED_TASKS=1 uv run harbor run -c run_endlessperf.yaml -i '*c-t1-cjson-001'
 ```
+
+Harbor drops trials without rewards before calling the metric. By default the metric expects one result for each of the 46 tasks. For an intentional subset, set `ENDLESSPERF_EXPECTED_TASKS` to the number of tasks **selected before execution**. Only a complete timed subset gets a `subset_score`. A patch graded zero counts as a completed trial. If every trial fails to return a reward, check Harbor's exception counts.
 
 The job defaults to one oracle trial at a time. Set `verifier.kwargs.timed` to `false` for build, unit tests, hidden tests and Frozen Fuzz only. Timing adds the Human-Fixed arm, hidden workload measurements and the upstream end-to-end tail latency check. Use a dedicated physical host with the task CPU sets available, or configure an eight-core AMD slot, sibling offset and build CPUs in the YAML.
 
@@ -90,7 +92,7 @@ Linux, Python 3.12, uv, Git, Bash, unzip, Docker Engine and Docker Compose. The 
 
 ## Troubleshooting
 
-For a build failure, inspect the trial log and verify that Docker can pull the upstream base image. For a verifier error, inspect `verifier/engine.log` and `verifier/cpb.json`. If the release revision changes, regenerate the tasks in a fresh directory.
+For a build failure, inspect the trial log and verify that Docker can pull the upstream base image. Regenerate previously exported tasks after updating the adapter. On zlib, the verifier omits the build script's root `.cpb_configured` marker so the clean replay runs configure. For a verifier error, inspect `verifier/engine.log` and `verifier/cpb.json`. If the release revision changes, regenerate the tasks in a fresh directory.
 
 ## Citation
 

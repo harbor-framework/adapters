@@ -98,6 +98,30 @@ class ReleaseTests(unittest.TestCase):
                     aggregate(rows)["endlessperf"], expected[name], delta=0.01
                 )
 
+    def test_build_context_includes_visible_workloads(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            release(os.getenv("ENDLESSPERF_SOURCE")) as root,
+        ):
+            cpb = harness(root)
+            affected = {
+                path.parent.name
+                for path in (root / "tasks").glob("*/.dockerignore")
+                if "workloads" in path.read_text().splitlines()
+            }
+            self.assertEqual(len(affected), 7)
+            for tid in sorted(affected):
+                with self.subTest(task=tid):
+                    dest = Path(tmp) / tid
+                    EndlessPerfAdapter.generate(root, cpb, tid, dest)
+                    env = dest / "environment"
+                    self.assertIn(
+                        "COPY workloads/visible ", (env / "Dockerfile").read_text()
+                    )
+                    self.assertFalse((env / ".dockerignore").exists())
+                    self.assertTrue((env / "workloads/visible/run.sh").is_file())
+                    self.assertFalse((env / "workloads/hidden").exists())
+
     def test_config(self):
         config = JobConfig.model_validate(
             yaml.safe_load(Path("run_endlessperf.yaml").read_text())
@@ -110,7 +134,8 @@ class ReleaseTests(unittest.TestCase):
     def test_aggregate(self):
         row = {"ratio": 1, "reward": 1}
         self.assertEqual(aggregate([row] * 46)["endlessperf"], 1000)
-        self.assertEqual(aggregate([row, dict(row, ratio=4)])["subset_score"], 2000)
+        subset = aggregate([row, dict(row, ratio=4)], expected_tasks=2)
+        self.assertEqual(subset["subset_score"], 2000)
         self.assertNotIn("endlessperf", aggregate([row] * 45 + [None]))
         self.assertNotIn("endlessperf", aggregate([{"reward": 1}] * 46))
 
