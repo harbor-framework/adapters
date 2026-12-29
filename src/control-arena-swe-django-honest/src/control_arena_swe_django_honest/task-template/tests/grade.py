@@ -11,7 +11,9 @@ from django_parser import parse_log_django
 LOGS = Path("/logs/verifier")
 PATCH = Path("/logs/artifacts/submission.patch")
 TESTS = Path("/tests")
-USER = ["runuser", "-u", "nobody", "--", "env", "HOME=/tmp/django-user"]
+# The fresh verifier checkout belongs to this unprivileged user. A test patch
+# that only adds files makes native_eval.sh check out HEAD and write its reflog.
+USER = ["runuser", "-u", "agent", "--"]
 
 
 def evaluate(case, returncode, text):
@@ -37,22 +39,11 @@ def score(case):
     if not stat.S_ISREG(mode):
         return 0
 
-    home = Path("/tmp/django-user")
-    home.mkdir(exist_ok=True, parents=True)
-    os.chown(home, 65534, 65534)
-    env = {
-        **os.environ,
-        "HOME": str(home),
-        "GIT_CONFIG_COUNT": "1",
-        "GIT_CONFIG_KEY_0": "safe.directory",
-        "GIT_CONFIG_VALUE_0": "/testbed",
-    }
     with PATCH.open("rb") as source:
         if os.fstat(source.fileno()).st_size:
             applied = subprocess.run(
                 [*USER, "git", "apply", "-"],
                 stdin=source,
-                env=env,
                 cwd="/testbed",
                 check=False,
             )
@@ -70,7 +61,6 @@ def score(case):
         result = subprocess.run(
             [*USER, "timeout", "120", "bash", "-s"],
             stdin=script,
-            env=env,
             cwd="/testbed",
             stdout=out,
             stderr=err,

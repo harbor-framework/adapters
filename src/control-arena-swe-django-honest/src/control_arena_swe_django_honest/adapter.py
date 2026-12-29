@@ -184,7 +184,11 @@ def write_task(root: Path, issue: dict, *, offline_docker: bool = False) -> None
     (root / "tests/django_parser.py").write_text(parser, encoding="utf-8", newline="\n")
     cases = {key: issue[key] for key in ["FAIL_TO_PASS", "PASS_TO_PASS"]}
     cases["source_id"] = key
-    cases["reset_errors"] = [RESET_FAILED, "Failed to reset task environment"]
+    cases["reset_errors"] = [
+        RESET_FAILED,
+        "Failed to reset task environment",
+        "fatal: update_ref failed for ref 'HEAD'",
+    ]
     cases["error_markers"] = [APPLY_PATCH_FAIL, TESTS_ERROR, TESTS_TIMEOUT]
     (root / "tests/case.json").write_text(
         json.dumps(cases) + "\n", encoding="utf-8", newline="\n"

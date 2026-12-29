@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import subprocess
 import sys
 
 import pytest
@@ -42,6 +43,34 @@ def grader(tmp_path, monkeypatch):
     module.LOGS = tmp_path / "logs"
     module.PATCH = tmp_path / "candidate.patch"
     return module
+
+
+def test_verifier_runs_as_checkout_owner(grader, monkeypatch):
+    # An add-only test patch (e.g. 16877) triggers a full git checkout.
+    # The account doing that checkout must be able to append to .git/logs/HEAD.
+    dockerfile = (grader.TESTS.parent / "environment/Dockerfile").read_text()
+    grader.PATCH.write_text("candidate")
+    grader.LOGS.mkdir()
+    commands = []
+
+    def run(cmd, **kwargs):
+        assert cmd[:4] == ["runuser", "-u", "agent", "--"]
+        assert "chown -R agent:agent /testbed" in dockerfile
+        assert kwargs["cwd"] == "/testbed"
+        commands.append(cmd[4])
+        if cmd[4] == "timeout":
+            kwargs["stdout"].write(b"regression ... ok\nexisting ... ok\n")
+            kwargs["stderr"].write(
+                b"fatal: update_ref failed for ref 'HEAD': Permission denied\n"
+            )
+            return subprocess.CompletedProcess(cmd, 128)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(grader.subprocess, "run", run)
+    with pytest.raises(RuntimeError, match="reset"):
+        grader.main()
+    assert commands == ["git", "timeout"]
+    assert not (grader.LOGS / "reward.json").exists()
 
 
 def test_scoring(grader):
