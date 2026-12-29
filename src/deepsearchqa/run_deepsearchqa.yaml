@@ -1,0 +1,23 @@
+jobs_dir: jobs
+n_attempts: 1
+timeout_multiplier: 1.0
+orchestrator:
+  type: local
+  n_concurrent_trials: 8
+  quiet: false
+environment:
+  type: docker
+  force_build: true
+  delete: true
+  # The judge reads GEMINI_API_KEY (default autorater: gemini-2.5-flash).
+  # For the oracle run, set DSQA_EXACT_MATCH_SHORTCUT=1 on the host so no judge
+  # key is needed; leave it unset for agent runs so every answer is judged.
+agents:
+  - name: oracle
+  # Uncomment to run an agent (pin versions for parity):
+  # - name: claude-code
+  #   model_name: anthropic/claude-sonnet-4-5-20250929
+  # - name: codex
+  #   model_name: openai/gpt-5-mini
+datasets:
+  - path: datasets/deepsearchqa
