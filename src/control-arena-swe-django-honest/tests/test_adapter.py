@@ -215,3 +215,16 @@ def test_compose_profile_is_offline_in_both_containers(tmp_path, issues):
     generator.run()
     assert not (root / "environment/docker-compose.yaml").exists()
     assert Task(root).config.agent.network_mode == NetworkMode.NO_NETWORK
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits")
+def test_oracle_can_read_root_owned_solution_under_strict_umask(tmp_path, issues):
+    previous = os.umask(0o077)
+    try:
+        (root,) = ControlArenaSweDjangoHonestAdapter(tmp_path, [SOURCE_ID]).run()
+    finally:
+        os.umask(previous)
+    solution = root / "solution"
+    assert solution.stat().st_mode & 0o005 == 0o005
+    assert (solution / "solve.sh").stat().st_mode & 0o005 == 0o005
+    assert (solution / "gold.patch").stat().st_mode & 0o004

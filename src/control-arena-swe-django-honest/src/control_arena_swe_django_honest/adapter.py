@@ -166,6 +166,9 @@ def write_task(root: Path, issue: dict, *, offline_docker: bool = False) -> None
     (root / "solution/gold.patch").write_text(
         issue["patch"], encoding="utf-8", newline="\n"
     )
+    # Docker copies the solution directory as root, including its mode. A
+    # non-root oracle must be able to traverse it even under host umask 077.
+    (root / "solution").chmod(0o755)
     (root / "solution/gold.patch").chmod(0o644)
     script = get_eval_script(
         issue["test_patch"], issue["repo"], issue["version"], issue["base_commit"]
