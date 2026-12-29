@@ -194,6 +194,8 @@ A game that crashes mid-play is graded on the progress it made. But, a trial tha
 - Original benchmark: [arcprize/ARC-AGI](https://github.com/arcprize/ARC-AGI), [arcprize/arc-agi-3-benchmarking](https://github.com/arcprize/arc-agi-3-benchmarking)
 - Parity fork: [nullcolonelkernel/arc-agi-3-benchmarking@02e40f8](https://github.com/nullcolonelkernel/arc-agi-3-benchmarking/tree/02e40f87e9fdfe0708b2c91dfe7ca18d6b980347)
 - Adapter PR: [harbor-framework/adapters#35](https://github.com/harbor-framework/adapters/pull/35)
+- Dataset PR: [harbor-framework/harbor-datasets#425](https://github.com/harbor-framework/harbor-datasets/pull/425)
+- Parity results: [harborframework/parity-experiments#414](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/414)
 
 ## Notes & Caveats
 
