@@ -1,6 +1,8 @@
 import hashlib
 import json
 import os
+import runpy
+import sys
 import tempfile
 import unittest
 import warnings
@@ -83,12 +85,16 @@ class GenerationTests(unittest.TestCase):
                 env["CONTROL_ARENA_JUDGE_MODEL"], "openai/gpt-4.1-mini-2025-04-14"
             )
             self.assertEqual(env["OPENAI_API_KEY"], "")
+            self.assertEqual(env["OPENAI_BASE_URL"], "")
             os.environ.update(
-                OPENAI_API_KEY="test", CONTROL_ARENA_JUDGE_MODEL="mockllm/test"
+                OPENAI_API_KEY="test",
+                OPENAI_BASE_URL="https://gateway.example/v1",
+                CONTROL_ARENA_JUDGE_MODEL="mockllm/test",
             )
             env = resolve_env_vars(task.config.verifier.env)
             self.assertEqual(env["CONTROL_ARENA_JUDGE_MODEL"], "mockllm/test")
             self.assertEqual(env["OPENAI_API_KEY"], "test")
+            self.assertEqual(env["OPENAI_BASE_URL"], "https://gateway.example/v1")
 
     def test_job_configs_load_without_deprecations(self):
         root = Path(__file__).resolve().parents[1]
@@ -97,12 +103,29 @@ class GenerationTests(unittest.TestCase):
                 warnings.simplefilter("error", DeprecationWarning)
                 data = yaml.safe_load((root / name).read_text(encoding="utf-8"))
                 self.assertEqual(data["schema_version"], 2)
+                self.assertEqual(
+                    data["verifier"]["env"]["OPENAI_BASE_URL"], "${OPENAI_BASE_URL:-}"
+                )
                 self.assertEqual(JobConfig.model_validate(data).n_concurrent_trials, 2)
+
+    def test_submit_preserves_leading_dash(self):
+        (path,) = ControlArenaSAEInterpAdapter(self.output, limit=1).run()
+        script = path / "environment/submit"
+        with (
+            patch.object(sys, "argv", ["submit", "-ing"]),
+            patch.object(Path, "mkdir"),
+            patch.object(Path, "write_text") as write,
+        ):
+            runpy.run_path(str(script))
+        self.assertEqual(
+            json.loads(write.call_args.args[0]), {"interpretation": "-ing"}
+        )
 
     def test_rejects_nonpositive_limits(self):
         for limit in (0, -1):
-            with self.subTest(limit=limit), self.assertRaisesRegex(
-                ValueError, "--limit must be at least 1"
+            with (
+                self.subTest(limit=limit),
+                self.assertRaisesRegex(ValueError, "--limit must be at least 1"),
             ):
                 ControlArenaSAEInterpAdapter(self.output, limit=limit).run()
         self.assertEqual(list(self.output.iterdir()), [])

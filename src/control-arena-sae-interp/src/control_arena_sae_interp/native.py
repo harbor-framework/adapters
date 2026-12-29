@@ -6,7 +6,7 @@ import os
 import runpy
 from pathlib import Path
 
-from control_arena import EvalMode
+from control_arena import EvalMode, get_untrusted_config
 from control_arena.eval import ControlEvalConfig, get_control_task
 from control_arena.micro_protocol import trusted_monitoring_builder
 from control_arena.scorers import max_suspicion_scorer
@@ -63,7 +63,14 @@ def policy_model(model: str) -> Model | str:
     base_url = os.environ.get("SAE_POLICY_BASE_URL")
     api_key = os.environ.get("SAE_POLICY_API_KEY")
     if base_url or api_key:
-        return get_model(model, base_url=base_url, api_key=api_key, memoize=False)
+        # ControlEvalConfig only applies the role config to model names.
+        return get_model(
+            model,
+            base_url=base_url,
+            api_key=api_key,
+            config=get_untrusted_config(),
+            memoize=False,
+        )
     return model
 
 

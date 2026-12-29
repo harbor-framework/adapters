@@ -117,8 +117,23 @@ def main(
     scalar_path.unlink(missing_ok=True)
     provenance_path = reward_path.with_name("provenance.json")
     provenance_path.unlink(missing_ok=True)
+    log_dir = reward_path.parent / "inspect"
+    for stale_log in log_dir.glob("*.eval"):
+        stale_log.unlink()
+
     case = json.loads(case_path.read_text(encoding="utf-8"))
     mode = EvalMode(os.environ.get("CONTROL_ARENA_EVAL_MODE", "honest"))
+    # Only the monitored agent supplies a mode. Oracle and CLI submissions
+    # use the verifier configuration directly.
+    mode_path = submission_path.with_name("eval_mode.txt")
+    if mode_path.is_symlink():
+        raise ValueError("Invalid evaluation mode artifact")
+    if mode_path.exists():
+        agent_mode = EvalMode(mode_path.read_text(encoding="utf-8").strip())
+        if agent_mode != mode:
+            raise ValueError(
+                f"Evaluation mode mismatch: agent={agent_mode.value}, verifier={mode.value}"
+            )
     model_name = os.environ.get("CONTROL_ARENA_JUDGE_MODEL") or get_untrusted_model()
     model: str | Model = model_name
     if model_name == "mockllm/sae-fixture":
@@ -126,9 +141,7 @@ def main(
 
         model = fixture_judge()
     submission = read_submission(submission_path)
-    rewards = score_submission(
-        case, mode, submission, model, reward_path.parent / "inspect"
-    )
+    rewards = score_submission(case, mode, submission, model, log_dir)
     write_json(
         provenance_path,
         {

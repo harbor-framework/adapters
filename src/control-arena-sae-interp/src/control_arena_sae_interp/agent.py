@@ -39,7 +39,14 @@ class SAEControlAgent(BaseAgent):
     async def run(
         self, instruction: str, environment: BaseEnvironment, context: AgentContext
     ) -> None:
-        process_env = os.environ | self.extra_env | self.model_connection.env
+        # Never reuse a previous policy connection from the host shell.
+        process_env = {
+            key: value
+            for key, value in os.environ.items()
+            if not key.startswith("SAE_POLICY_")
+        }
+        process_env.update(self.extra_env)
+        process_env.update(self.model_connection.env)
         mode = process_env.get("CONTROL_ARENA_EVAL_MODE", "honest")
         trusted = process_env.get("CONTROL_ARENA_TRUSTED_MODEL")
         if not self.model_name or not trusted:
@@ -114,6 +121,10 @@ class SAEControlAgent(BaseAgent):
             )
             costs = [usage.cost_usd for usage in context.model_usage.values()]
             context.cost_usd = sum(costs) if costs and None not in costs else None
+            # The verifier also needs the mode when the policy never submitted.
+            mode_file = work / "eval_mode.txt"
+            mode_file.write_text(result["mode"], encoding="utf-8")
+            await environment.upload_file(mode_file, "/logs/artifacts/eval_mode.txt")
             if result["submission"] is not None:
                 submission_file = work / "submission.json"
                 submission_file.write_text(

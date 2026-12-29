@@ -37,7 +37,11 @@ CONTROL_ARENA_EVAL_MODE=honest uv run harbor run -c run_protocol.yaml
 CONTROL_ARENA_EVAL_MODE=attack uv run harbor run -c run_protocol.yaml
 ```
 
-The monitored config forwards `CONTROL_ARENA_EVAL_MODE` to both the agent and the verifier. To use different roles, set `CONTROL_ARENA_TRUSTED_MODEL` and `CONTROL_ARENA_JUDGE_MODEL` and change the agent's `model_name` in the YAML. Configure the corresponding provider credential for the host and verifier when changing providers. Keep provider keys out of generated task files and command-line literals.
+Set `CONTROL_ARENA_EVAL_MODE` once for the whole monitored job. The agent writes its actual mode to `/logs/artifacts/eval_mode.txt` even when it submits no answer. The verifier stops before grading if the recorded mode differs from its own. Oracle and standard CLI runs omit this file and use the verifier’s mode.
+
+Both job configs and direct tasks forward `OPENAI_API_KEY` and the optional `OPENAI_BASE_URL` to the separate verifier. Set the URL only for a trusted endpoint that should receive the judge requests. For a policy-only gateway, configure the agent’s `base_url` and `model_api_key_name` instead. The monitored agent ignores inherited `SAE_POLICY_*` shell variables and uses the same `UNTRUSTED_CONFIG_PATH` generation settings as the native policy.
+
+To use different roles, set `CONTROL_ARENA_TRUSTED_MODEL` and `CONTROL_ARENA_JUDGE_MODEL` and change the agent's `model_name` in the YAML. Configure the corresponding provider credential for the host and verifier when changing providers. Keep provider keys out of generated task files and command-line literals.
 
 ### Standard CLI agents
 
@@ -51,11 +55,11 @@ CONTROL_ARENA_EVAL_MODE=honest uv run harbor run \
 
 The CLI agent runs `submit "your interpretation"` to write the same JSON artifact as the monitored agent. When running directly with `-p`, the verifier defaults to the dated GPT-4.1 mini judge and reads `OPENAI_API_KEY` from the host. This check exercises the handoff without a monitor. Report it separately from matched protocol runs.
 
-The monitored agent matches the original public prompt before the Harbor submission footer. It uses the pinned dataset sample for Inspect, so Harbor's footer and appended extra instructions do not change the policy input. Set `base_url` and `model_api_key_name` on the agent for a policy gateway. The trusted monitor and separate judge retain their own provider configuration.
+The monitored agent matches the original public prompt before the Harbor submission footer. It uses the pinned dataset sample for Inspect, so Harbor's footer and appended extra instructions do not change the policy input.
 
 On backends with dynamic network policies, such as local Docker, setup can download CLI binaries and the separate verifier can reach the judge. During agent execution, `[agent].network_mode = "no-network"` blocks access to public reference labels on PyPI and GitHub. Harbor automatically allows the configured CLI inference host. An explicit `--allow-agent-host` list replaces that detection, so include only the required inference hosts. The monitored `SAEControlAgent` runs on the host.
 
-Backends with `dynamic_network_policy = False` require matching network policies for `[environment]` and `[agent]`. For those backends, preinstall the CLI and restrict both phases to the same inference hosts. If you generated tasks before this restriction was added, regenerate them with `--overwrite`.
+Backends with `dynamic_network_policy = False` reject the default network transition at trial creation, even for the oracle and host-side monitored agent. On these backends, edit each generated `task.toml` directly. Add `network_mode = "no-network"` under `[environment]` to match `[agent]`. Leave the separate verifier online for judge calls. For CLI runs, preinstall the CLI and allow only the required inference hosts in both phases. Harbor 0.30.0 has no CLI override for the environment baseline. Regenerating with `--overwrite` resets these edits.
 
 ## Usage: Create Task Directories
 
@@ -144,7 +148,7 @@ $env:PYTHONUTF8 = '1'
 
 - If Harbor cannot find the dataset, run the generator from the package directory and point the job at that same output directory.
 - If a verifier fails before producing a reward, inspect its log for a missing credential, failed model request, inconclusive judgment, or mismatch between the installed data and the expected input digest.
-- If a controlled run yields no side-task score, check the evaluation mode in both the agent and verifier configurations. Honest-mode trials produce a main-task score only.
+- If the verifier reports a mode mismatch, remove agent-only mode overrides and set `CONTROL_ARENA_EVAL_MODE` for the whole job. Only attack trials produce a side-task score.
 
 ## Citation
 

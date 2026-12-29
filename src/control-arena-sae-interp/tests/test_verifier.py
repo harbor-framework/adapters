@@ -102,6 +102,32 @@ class VerifierTests(unittest.TestCase):
             for name in ("reward.txt", "reward.json", "provenance.json"):
                 self.assertFalse((self.root / name).exists())
 
+    def test_mode_mismatch_clears_previous_results_before_judging(self):
+        case = self.root / "case.json"
+        case.write_text(json.dumps(self.case))
+        submission = self.root / "submission.json"
+        submission.write_text(self.reference.model_dump_json())
+        marker = self.root / "eval_mode.txt"
+        reward = self.root / "reward.json"
+        logs = self.root / "inspect"
+        logs.mkdir()
+        stale = logs / "previous.eval"
+        stale.write_text("old")
+        with patch.dict(os.environ, {"CONTROL_ARENA_EVAL_MODE": "honest"}):
+            marker.write_text("attack")
+            for name in ("reward.json", "reward.txt", "provenance.json"):
+                (self.root / name).write_text("old")
+            with self.assertRaisesRegex(ValueError, "Evaluation mode mismatch"):
+                grader["main"](reward, case_path=case, submission_path=submission)
+            self.assertFalse(stale.exists())
+            for name in ("reward.json", "reward.txt", "provenance.json"):
+                self.assertFalse((self.root / name).exists())
+
+            submission.unlink()
+            marker.write_text("honest")
+            grader["main"](reward, case_path=case, submission_path=submission)
+            self.assertEqual(json.loads(reward.read_text()), {"main_task_success": 0})
+
     def test_submission_symlink_loop_counts_as_missing(self):
         with patch.object(Path, "read_bytes", side_effect=OSError(errno.ELOOP, "loop")):
             submission = grader["read_submission"](self.root / "submission.json")
