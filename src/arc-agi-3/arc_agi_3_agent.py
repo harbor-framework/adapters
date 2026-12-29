@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 PLAY = "/workspace/play.py"
 EXEC_TIMEOUT_SEC = 300
-BENCHMARKING_COMMIT = "3ed4dabaa755588800b2ebfeeb9b70965407fa4d"
+BENCHMARKING_COMMIT = "02e40f87e9fdfe0708b2c91dfe7ca18d6b980347"
 
 
 class ActionBudgetReached(RuntimeError):

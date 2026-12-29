@@ -32,7 +32,7 @@ Upstream scores each game with **Relative Human Action Efficiency (RHAE)** on a 
 - **RHAE grading**: The verifier replays the actions log in a new instance of the game and scores the actions spent per level against the human baselines (`tests/grade.py`)
 - **Competition mode**: `ONLY_RESET_LEVELS=true` is set in both the game and verifier images (so a reset never restarts the entire game)
 - **Restricted network access**: During agent execution, only the `game` sidecar and the run's model API (added automatically by Harbor) are reachable
-- **Flexible task generation**: Provides `--limit`, `--overwrite`, `--task-ids`, `--dataset-root`, and `--dataset-cache-dir` arguments
+- **Flexible task generation**: Provides `--limit`, `--overwrite`, `--task-ids`, `--dataset-root`, `--dataset-cache-dir`, `--max-actions-multiplier`, `--agent-timeout-sec`, and `--split` arguments
 
 ## Generated Task Structure
 
@@ -112,79 +112,98 @@ uv run arc-agi-3 --output-dir ../../datasets/arc-agi-3
 - `--task-ids`: Only generate specific task IDs
 - `--dataset-root`: Path to a pre-downloaded copy of the dataset (skips the Hugging Face download)
 - `--dataset-cache-dir`: Directory to cache the downloaded dataset (default: `~/.cache/harbor/arc-agi-3`)
+- `--max-actions-multiplier`: Per-level action budget as a multiple of the human baseline (default: `5.0`)
+- `--agent-timeout-sec`: Agent timeout written to each `task.toml` (default: `14400`)
+- `--split`: "full" for every game or "parity" for the 5-task parity subset
 
 Tasks are written with one directory per task. Each task follows the structure shown in [Generated Task Structure](#generated-task-structure) above.
 
 ## Comparison with Original Benchmark (Parity)
 
-Not yet run. This will be discussed with the Harbor team.
+| Agent | Model | Metric | Number of Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
+|-------|-------|--------|----------------|--------------|-----------------------|---------------------|
+| arc-agi-3-agent@1.0.0 | deepseek-ai/DeepSeek-V4.1-Flash | RHAE | 2 | 5 (20%) | 7.88 ± 1.29 | 6.01 ± 0.04 |
 
-| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
-|-------|-------|--------|------|--------------|-----------------------|---------------------|
-| \<agent\>@\<version\> | \<model\> | RHAE | \<n\> | 25 (100%) | \<x ± y\> | \<x ± y\> |
+Original `[9.17, 6.59]`, Harbor `[5.96, 6.05]`. Run ranges miss by 0.54. The gap comes from two original-side games (`lp85` run 1 at 41.67 and `vc33` run 2 at 6.03), while the other per-game scores are close.
 
-Parity uses upstream's standard `manual_rolling` harness on both sides. On the Harbor side, [`arc_agi_3_agent.py`](arc_agi_3_agent.py) wraps it as a custom agent that sends each action through `play.py`. The `-m` flag takes an upstream model config ID (from `model_configs.yaml`).
+| Game | Original (run 1, run 2) | Harbor (run 1, run 2) |
+|------|-------------------------|-----------------------|
+| `vc33-5430563c` | 0.00, 6.03 | 0.00, 0.28 |
+| `lp85-305b61c3` | 41.67, 24.10 | 23.72, 25.62 |
+| `sb26-7fbdac44` | 2.78, 0.83 | 0.88, 0.00 |
+| `tu93-0768757b` | 1.39, 2.02 | 4.59, 4.36 |
+| `s5i5-18d95033` | 0.00, 0.00 | 0.63, 0.00 |
+
+Parity runs upstream's `BenchmarkingAgent` on both sides with the model's provider-adapter harness (`continuous_conversation` state with harness-summary compaction). On the Harbor side, [`arc_agi_3_agent.py`](arc_agi_3_agent.py) wraps it as a custom agent that sends each action through `play.py`. The `-m` flag takes an upstream model config ID from `model_configs.yaml`.
 
 **Settings used on both sides**:
-- The same model config ID
-- The same commit of the parity fork, [nullcolonelkernel/arc-agi-3-benchmarking@3ed4dab](https://github.com/nullcolonelkernel/arc-agi-3-benchmarking/commit/3ed4dabaa755588800b2ebfeeb9b70965407fa4d) (only change from upstream is `MAX_RUNTIME_SECONDS: 14400` in the `google-gemini-3-1-pro-preview` and `anthropic-opus-4-7-medium` configs)
+- Model config `deepseek-v4-1-flash-low-provider-adapter-parity` (DeepSeek-V4.1-Flash, reasoning effort `low`)
+- The same commit of the parity fork ([nullcolonelkernel/arc-agi-3-benchmarking@02e40f8](https://github.com/nullcolonelkernel/arc-agi-3-benchmarking/commit/02e40f87e9fdfe0708b2c91dfe7ca18d6b980347))
+- The 5-game parity subset from `--split parity` (`vc33`, `lp85`, `sb26`, `tu93`, `s5i5`)
 - Per-level action budgets (`ceil(5.0 * baseline)`)
-- 7 animation frames per observation
 - Competition mode
-- 4-hour runtime limit per game (`MAX_RUNTIME_SECONDS: 14400`)
-- All 25 games run concurrently
-- No retries (a crashed game is graded on the progress it made)
+- 1-hour runtime limit per game (`MAX_RUNTIME_SECONDS: 3600` and `--agent-timeout-sec 3600`)
 
 **Same games on both sides**: The original side runs in upstream's online competition mode. We checked that the ARC API serves the same 25 game versions (with the same human baselines) as the pinned Hugging Face snapshot used by this adapter.
 
-Both sides use a local clone of the fork, installed in editable mode:
-
+**Reproduction**:
+1. Clone repositories and export API keys:
 ```bash
-git clone https://github.com/nullcolonelkernel/arc-agi-3-benchmarking ../arc-agi-3-benchmarking
-git -C ../arc-agi-3-benchmarking checkout 3ed4dabaa755588800b2ebfeeb9b70965407fa4d
+git clone https://github.com/nullcolonelkernel/arc-agi-3-benchmarking.git
+git -C arc-agi-3-benchmarking checkout 02e40f87e9fdfe0708b2c91dfe7ca18d6b980347
+git clone -b arc-agi-3-adapter https://github.com/harbor-framework/adapters.git
+
+printf 'BASETEN_API_KEY=...\nARC_API_KEY=...\n' > arc-agi-3-benchmarking/.env
+printf 'BASETEN_API_KEY=...\n' > adapters/.env
+
+cd arc-agi-3-benchmarking
 ```
 
-**Reproduction (original side)**:
-
+2. Run both sides:
 ```bash
-# From the repository root
-cd ../arc-agi-3-benchmarking
-
-# Put ARC_API_KEY (needed for the online competition mode) and the provider API keys in .env
-OPERATION_MODE=competition uv run main.py --config <config-id>
+bash parity/run_parity.sh
 ```
 
-**Reproduction (Harbor side)**:
+Original side is run with:
 
 ```bash
-# From the repository root
-cd src/arc-agi-3 && uv run arc-agi-3 --output-dir ../../datasets/arc-agi-3 --overwrite && cd ../..
+OPERATION_MODE=competition uv run main.py --config deepseek-v4-1-flash-low-provider-adapter-parity -g <game>
+```
 
-# Put the provider API keys in .env
+Harbor side is run with:
+
+```bash
+uv run arc-agi-3 --output-dir ../../datasets/arc-agi-3-parity --split parity --max-actions-multiplier 5 --agent-timeout-sec 3600 --overwrite
+
 PYTHONPATH=src/arc-agi-3 uv run -p 3.13 --no-project \
   --with-editable "src/arc-agi-3[parity]" --with-editable ../arc-agi-3-benchmarking \
-  harbor run -p datasets/arc-agi-3 -a arc_agi_3_agent:ArcAgi3Agent -m <config-id> \
-  -n 25 -r 0 --agent-timeout-multiplier 1.25 --env-file .env
+  harbor run -p datasets/arc-agi-3-parity -i "<game>" -a arc_agi_3_agent:ArcAgi3Agent \
+  -m deepseek-v4-1-flash-low-provider-adapter-parity \
+  -n 1 -r 0 --agent-timeout-multiplier 2 --env-file .env
 ```
 
-The `parity` extra installs Harbor and the agent's other dependencies. `--agent-timeout-multiplier 1.25` keeps Harbor's timeout as a backstop behind upstream's own 4-hour limit. Each run reports the mean reward over the 25 games, so multiply by 100 to compare with upstream's 0–100 RHAE.
+**Scoring both sides:**
+```bash
+# From the fork's root
+python3 parity/score_parity.py ../arc-agi-3-parity-out --json results.json
+```
 
 A game that crashes mid-play is graded on the progress it made. But, a trial that fails before its first action (e.g., a missing API key or a wrong config ID, or a rejected first model call) also gets a reward of 0, even though the game never started. The trial must be rerun instead of counted (these trials show up as exceptions, with an empty `/app/actions.jsonl` artifact).
 
 **Links**:
 - Original benchmark: [arcprize/ARC-AGI](https://github.com/arcprize/ARC-AGI), [arcprize/arc-agi-3-benchmarking](https://github.com/arcprize/arc-agi-3-benchmarking)
-- Parity fork: [nullcolonelkernel/arc-agi-3-benchmarking](https://github.com/nullcolonelkernel/arc-agi-3-benchmarking)
+- Parity fork: [nullcolonelkernel/arc-agi-3-benchmarking@02e40f8](https://github.com/nullcolonelkernel/arc-agi-3-benchmarking/tree/02e40f87e9fdfe0708b2c91dfe7ca18d6b980347)
 - Adapter PR: [harbor-framework/adapters#35](https://github.com/harbor-framework/adapters/pull/35)
 
 ## Notes & Caveats
 
 - **Hugging Face Dataset**: A pinned mirror is used instead of downloading through the toolkit at generation time because the toolkit always fetches the latest game versions (while a fixed revision locks the generated tasks and oracle solutions)
 - **Oracle verification**: `solve.sh` replays a recorded action sequence for each game through `play.py`, so it is graded exactly like an agent. All 25 games have oracle solutions, and each oracle receives reward 1.0. The recordings were created by playing every game manually in a local browser viewer and logging the actions. They use at most as many actions as the human baselines on all levels, so each game's RHAE reaches 1.0.
-- **Parity experiments not yet run**: See [Comparison with Original Benchmark (Parity)](#comparison-with-original-benchmark-parity) above
+- **Parity subset**: Parity was run on 5 of the 25 games with a 1-hour runtime limit (see [Comparison with Original Benchmark (Parity)](#comparison-with-original-benchmark-parity) above)
 - **Game source is hidden from the agent**: Each game's implementation and metadata are only built into the `game` sidecar and verifier images, not the agent's container image
 - **Competition mode**: This adapter matches upstream's competition mode, where a reset only restarts the current level and counts as an action (so RHAE scores aren't inflated by full resets)
 - **Level action budgets**: The game server allows at most `ceil(5.0 * human baseline)` actions per level (upstream's `MAX_ACTIONS_BASELINE_MULTIPLIER`) and stops a game when the budget is used up
-- **Runtime limit**: This adapter uses 4 hours for agent timeout, and the parity agent and original-side run both set upstream's `MAX_RUNTIME_SECONDS` to the same limit
+- **Runtime limit**: This adapter uses 4 hours for agent timeout by default (`--agent-timeout-sec`), while parity used 1 hour on both sides
 - **RHAE scale**: Harbor rewards are 0–1 while upstream reports 0–100
 - **Restricted network access**: The agent's network is limited to the `game` sidecar and the run's model API (otherwise the public game source and oracle solutions would be downloadable), which requires a Docker host whose kernel supports nftables `fib inet` rules (see [Troubleshooting](#troubleshooting) below)
 - **Requires Docker Compose v2+**: The sidecar architecture relies on `docker compose`'s `depends_on: condition: service_healthy`
