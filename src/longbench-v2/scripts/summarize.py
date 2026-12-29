@@ -12,6 +12,7 @@ explicitly:
   failed     = attempted - scored, split into
                - trial exception (environment/agent/verifier crashed)
                - verifier ran but wrote no reward
+               - the trial's result.json is unreadable
                - graded, but Harbor marked the reward invalid (reward_valid =
                  false: an API/transport error such as a rate limit or a
                  connection failure happened before grading; Harbor leaves these
@@ -52,13 +53,31 @@ def collect(job_dirs: list[Path]) -> tuple[list[dict], list[dict]]:
         # parent directory of several jobs be passed without the job summaries
         # being counted as trials.
         trial_dirs = []
+        unreadable = []
         for p in job_dir.rglob("result.json"):
             d = p.parent
             if d == job_dir or not (d / "config.json").is_file():
                 continue
-            r = _load_json(p) or {}
+            r = _load_json(p)
+            if r is None:
+                # Unreadable result.json: decide trial vs. job from config.json
+                # (a trial config names its `task` / `trial_name`, a job config
+                # has `tasks` / `n_attempts`) or from the trial directory layout,
+                # and count a trial as failed rather than dropping it silently.
+                cfg = _load_json(d / "config.json") or {}
+                is_trial = (
+                    "trial_name" in cfg or "task" in cfg or (d / "agent").is_dir() or (d / "verifier").is_dir()
+                )
+                if is_trial and not ("tasks" in cfg or "n_attempts" in cfg):
+                    unreadable.append(d)
+                continue
             if "task_name" in r or "trial_name" in r:
                 trial_dirs.append(d)
+        for trial_dir in sorted(set(unreadable)):
+            failed.append(
+                {"trial": trial_dir.name, "task_name": None, "domain": None, "difficulty": None,
+                 "length": None, "status": None, "failure": "result.json missing or unreadable"}
+            )
         for trial_dir in sorted(set(trial_dirs)):
             trial = _load_json(trial_dir / "result.json") or {}
             verifier = _load_json(trial_dir / "verifier" / "result.json")
@@ -109,11 +128,13 @@ def main() -> None:
 
     n_exc = sum(1 for f in failed if f["failure"].startswith("exception"))
     n_invalid = sum(1 for f in failed if f["failure"].startswith("reward invalid"))
+    n_unreadable = sum(1 for f in failed if f["failure"].startswith("result.json"))
     print(f"attempted trials : {attempted}")
     print(f"scored trials    : {len(scored)}")
     print(
         f"failed trials    : {len(failed)}  (trial exceptions: {n_exc}, "
-        f"verifier without reward: {len(failed) - n_exc - n_invalid}, reward invalid: {n_invalid})"
+        f"verifier without reward: {len(failed) - n_exc - n_invalid - n_unreadable}, "
+        f"reward invalid: {n_invalid}, unreadable result: {n_unreadable})"
     )
     if failed:
         print("  failed:")

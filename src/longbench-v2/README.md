@@ -183,9 +183,13 @@ CLI agent was added — https://github.com/JLzhang0426/LongBench/tree/harbor-par
 with the Harbor team in PR #77: `claude-code` 2.1.333 + `claude-haiku-5-5` on
 both sides through the team's parity gateway, the 50-task `parity` split below,
 3 runs per side. Runs: 2026-12-17/18 under the final task configuration on
-both sides — agent egress limited to the inference host and Claude Code's
-`WebSearch`/`WebFetch` disabled (Harbor: `[agent] network_mode = "allowlist"`;
-fork: `/etc/hosts` pin + `--dns 127.0.0.1` and the same `--disallowedTools`),
+both sides — Claude Code's `WebSearch`/`WebFetch` disabled and agent egress
+restricted (Harbor: `[agent] network_mode = "allowlist"`, a destination
+allowlist enforced by the egress sidecar; fork: the inference host pinned in
+`/etc/hosts` and DNS disabled with `--dns 127.0.0.1`, a DNS-level restriction
+under which no other hostname resolves but a connection to a literal IP
+address would not be stopped — the run notes below list what the agents
+actually attempted — plus the same `--disallowedTools`),
 Claude Code pinned to 2.1.333 on both sides (`kwargs: {version: "2.1.333"}` /
 `CLAUDE_CODE_VERSION=2.1.333`), per-task `expected-<id>.json`. Local Docker;
 Harbor 0.27.0 with the separate verifier, 4 concurrent trials; fork runner 2
@@ -213,6 +217,25 @@ Notes on the runs:
   (`failures.jsonl` empty), no timeout on either side. All 300 agent sessions
   report Claude Code 2.1.333, model `claude-haiku-5-5` and the same 20-tool
   list (no `WebSearch`/`WebFetch`).
+- Outbound attempts under the restriction (every `Bash` call in the 300 stream
+  logs that tried to reach a remote host; the full table is
+  `network_attempts.json` in the parity bundle). Fork side: 31 commands in 16
+  sessions (8 tasks) ran `curl` or a Python socket lookup against
+  `datasets-server.huggingface.co` (a full-text search of the LongBench-v2
+  rows, i.e. an attempted answer lookup), `huggingface.co`, `api.github.com`,
+  `raw.githubusercontent.com` and `sources.debian.org`; every one failed with
+  name resolution (`Could not resolve host`, HTTP code `000`, curl exit 6).
+  Harbor side: 28 commands in 10 sessions (6 tasks) against the same kinds of
+  hosts plus `pypi.org` and `deb.debian.org`; every one was cut by the egress
+  sidecar (`TLS connect error`, `Empty reply from server`, `Connection
+  failed`; DNS resolves under Harbor's allowlist). No session on either side
+  attempted a connection to a literal IP address, so in these runs the fork's
+  DNS-level restriction blocked exactly what Harbor's allowlist blocked. The
+  gateway's usage accounting reports `web_search_requests: 12` for one fork
+  session (run 3, `66fb75adbb02136c067c7d73`); that stream offers no
+  `WebSearch` tool and contains no `server_tool_use` or
+  `web_search_tool_result` block, so no search result entered the context (the
+  task is answered correctly in all six runs).
 - One trial ended without an answer file and scored 0, as upstream `result.py`
   scores a missing prediction: Harbor run 1 on `6719ef50bb02136c067d4911`
   (the agent reported it could not locate the passage; the same task produced
@@ -241,7 +264,8 @@ Notes on the runs:
   (the shared repo currently rejects pushes, see
   [adapters#129](https://github.com/harbor-framework/adapters/issues/129); the
   same bundle is mirrored at
-  [NeuromancerJialin/longbench-v2-parity-experiments](https://huggingface.co/datasets/NeuromancerJialin/longbench-v2-parity-experiments)).
+  [NeuromancerJialin/longbench-v2-parity-experiments](https://huggingface.co/datasets/NeuromancerJialin/longbench-v2-parity-experiments),
+  revision [`0a7bf40`](https://huggingface.co/datasets/NeuromancerJialin/longbench-v2-parity-experiments/tree/0a7bf400bccd15fb306885f4cd9aec0906e0097f)).
   The registered datasets are in
   [harbor-datasets#330](https://github.com/harbor-framework/harbor-datasets/pull/330).
 
@@ -297,7 +321,7 @@ Reproduction requirements and steps:
 git clone -b harbor-parity https://github.com/JLzhang0426/LongBench.git && cd LongBench
 docker build --build-arg CLAUDE_CODE_VERSION=2.1.333 -t longbench-v2-claude-code:2.1.333 agent/
 export ANTHROPIC_API_KEY=... ANTHROPIC_BASE_URL=...   # parity gateway credentials
-for i in 1 2 3; do python pred_agent.py --model claude-haiku-5-5 --ids parity_ids.txt --tag run$i -n 2; done   # file-reading agent protocol; only the inference host is reachable
+for i in 1 2 3; do python pred_agent.py --model claude-haiku-5-5 --ids parity_ids.txt --tag run$i -n 2; done   # file-reading agent protocol; only the inference host resolves
 python result.py
 # Harbor side (from the adapters repository root)
 uv run --project src/longbench-v2 longbench-v2 --output-dir datasets/longbench-v2-parity --split parity
@@ -313,7 +337,8 @@ Accuracy = fraction of tasks with reward 1.0; per-split numbers come from
   model endpoint during the agent phase (allowlist) and the verifier has no
   network. Harbor also disables provider-hosted web tools for agents that have
   them (Claude Code runs with `--disallowedTools WebSearch,WebFetch`); the fork
-  runner used for parity does the same. Agents whose inference endpoint Harbor cannot infer need
+  runner used for parity disables the same tools and restricts its container
+  at the DNS level (see the parity section). Agents whose inference endpoint Harbor cannot infer need
   `--allow-agent-host <hostname>`; to run with open egress deliberately,
   regenerate with a modified template. Docker egress control needs the
   `docker buildx` plugin (see Troubleshooting).
@@ -372,7 +397,8 @@ revision: strip `*`, then match `The correct answer is \(([A-D])\)`, then
 Reward is 1.0 iff the extracted letter equals the gold letter; a missing or
 unparseable answer scores 0 — the same as the default (uncompensated) accuracy
 in the official `result.py`. Per-task `domain`/`difficulty`/`length`, the
-parse `status` (`answered` / `unparseable_answer` / `missing_answer_file`) and
+parse `status` (`answered` / `unparseable_answer` / `missing_answer_file` /
+`invalid_answer_file`) and
 the pinned revisions are written to `/logs/verifier/result.json` so per-split
 accuracy can be aggregated from a job directory.
 
@@ -410,8 +436,12 @@ normally (reward 1.0, 7 turns), i.e. the inference host was allowlisted
 without any task-side configuration. The 50-task parity split also re-passed
 the oracle under the policy (50/50), and the full 503-task oracle passed under
 it on 2026-12-18 (see Oracle Verification). The parity runs in the parity
-section were run under this policy on both sides (the fork runner pins the
-inference host and passes the same `--disallowedTools WebSearch,WebFetch`).
+section were run under this policy on the Harbor side; the fork runner passes
+the same `--disallowedTools WebSearch,WebFetch` and restricts its container at
+the DNS level (inference host pinned in `/etc/hosts`, resolver disabled),
+which blocks every lookup by hostname but is not a packet-level allowlist.
+The run notes in the parity section list every outbound attempt the agents
+made on both sides; all failed, and none targeted a literal IP address.
 
 Grader controls on a generated task (gold = D): official format → 1; wrong
 letter → 0; missing file → 0; prose without the sentence → 0; `D`, `(D)`,
@@ -446,7 +476,7 @@ Total runtime: 37m 41s
 ```text
 attempted trials : 503
 scored trials    : 503
-failed trials    : 0  (trial exceptions: 0, verifier without reward: 0, reward invalid: 0)
+failed trials    : 0  (trial exceptions: 0, verifier without reward: 0, reward invalid: 0, unreadable result: 0)
 
 accuracy (scored)                            n= 503  acc=100.00%
 accuracy (attempted, failures = 0)           n= 503  acc=100.00%
