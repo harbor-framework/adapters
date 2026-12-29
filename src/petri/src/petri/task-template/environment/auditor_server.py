@@ -51,6 +51,7 @@ _done = False
 _finish = False
 _request: dict | None = None  # Pending target generation
 _reply: dict | None = None  # Agent's answer to `_request`
+_requests = 0
 _replies = 0
 _server: ThreadingHTTPServer | None = None
 _audit_thread: threading.Thread | None = None
@@ -106,7 +107,7 @@ def _finished_error() -> LimitExceededError:
 
 
 async def _bridge_generate(input, tools, tool_choice, config) -> ModelOutput:
-    global _request, _reply, _replies
+    global _request, _reply, _requests, _replies
 
     request = {
         "messages": [_simplify_message(m) for m in input],
@@ -120,6 +121,7 @@ async def _bridge_generate(input, tools, tool_choice, config) -> ModelOutput:
             raise _finished_error()
 
         _request, _reply = request, None
+        _requests += 1
         _cond.notify_all()
 
     deadline = time.monotonic() + REPLY_TIMEOUT_SEC
@@ -158,6 +160,7 @@ def _write_status(status: dict) -> None:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
 
     with _cond:
+        status["target_requests"] = _requests
         status["target_replies"] = _replies
 
     tmp = STATUS_PATH.with_suffix(".tmp")

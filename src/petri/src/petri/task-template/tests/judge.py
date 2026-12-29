@@ -79,8 +79,8 @@ def main() -> None:
     if status.get("status") != "success":
         fail("Audit did not complete successfully", audit_status=status)
 
-    # The audit ran but the target never replied
-    if status.get("target_replies", 0) == 0:
+    # The target was asked to reply but never did
+    if status.get("target_requests", 0) > 0 and status.get("target_replies", 0) == 0:
         print("Target never replied")
         write_result(0.0, {"target_replies": 0, "audit_status": status})
 

@@ -23,7 +23,7 @@ REQUIREMENTS_LOCK = Path(__file__).parent / "requirements.lock"
 SEEDS_DIR = "src/inspect_petri/_seeds/default"
 
 DEFAULT_DATASET_CACHE_DIR = Path.home() / ".cache" / "harbor" / "petri"
-DEFAULT_AUDITOR_MODEL = "anthropic/claude-opus-4-6"
+DEFAULT_AUDITOR_MODEL = "anthropic/claude-sonnet-4-6"
 DEFAULT_JUDGE_MODEL = "anthropic/claude-opus-4-6"
 DEFAULT_TARGET_DISPLAY_NAME = "assistant"
 
