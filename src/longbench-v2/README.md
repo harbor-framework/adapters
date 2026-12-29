@@ -476,7 +476,7 @@ Total runtime: 37m 41s
 ```text
 attempted trials : 503
 scored trials    : 503
-failed trials    : 0  (trial exceptions: 0, verifier without reward: 0, reward invalid: 0, unreadable result: 0)
+failed trials    : 0  (trial exceptions: 0, verifier without reward: 0, reward invalid: 0, missing/unreadable result: 0)
 
 accuracy (scored)                            n= 503  acc=100.00%
 accuracy (attempted, failures = 0)           n= 503  acc=100.00%

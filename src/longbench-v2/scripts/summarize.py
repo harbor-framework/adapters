@@ -12,7 +12,7 @@ explicitly:
   failed     = attempted - scored, split into
                - trial exception (environment/agent/verifier crashed)
                - verifier ran but wrote no reward
-               - the trial's result.json is unreadable
+               - the trial's result.json is missing or unreadable
                - graded, but Harbor marked the reward invalid (reward_valid =
                  false: an API/transport error such as a rate limit or a
                  connection failure happened before grading; Harbor leaves these
@@ -46,33 +46,33 @@ def collect(job_dirs: list[Path]) -> tuple[list[dict], list[dict]]:
     scored: list[dict] = []
     failed: list[dict] = []
     for job_dir in job_dirs:
-        # A trial directory holds a *trial-level* result.json (it names its task:
-        # `task_name` / `trial_name`) next to a config.json. Job directories also
-        # have result.json + config.json, but a job result has `stats` /
-        # `n_total_trials` and no `task_name`, so they are skipped; this lets a
-        # parent directory of several jobs be passed without the job summaries
-        # being counted as trials.
+        # Trials are discovered from their config.json, not from result.json, so
+        # a trial whose result.json was never written (interrupted job) or is
+        # unreadable still counts as attempted and is reported as failed. A
+        # trial config names its `trial_name`; a job config has `tasks` /
+        # `n_attempts` and no `trial_name`, so job directories are skipped and a
+        # parent directory of several jobs can be passed. If a config.json is
+        # itself unreadable, the directory is a trial when its result.json names
+        # a task/trial or when it has the trial layout (agent/ or verifier/).
         trial_dirs = []
         unreadable = []
-        for p in job_dir.rglob("result.json"):
-            d = p.parent
-            if d == job_dir or not (d / "config.json").is_file():
+        for c in sorted(job_dir.rglob("config.json")):
+            d = c.parent
+            if d == job_dir or any(t in d.parents for t in trial_dirs + unreadable):
                 continue
-            r = _load_json(p)
-            if r is None:
-                # Unreadable result.json: decide trial vs. job from config.json
-                # (a trial config names its `task` / `trial_name`, a job config
-                # has `tasks` / `n_attempts`) or from the trial directory layout,
-                # and count a trial as failed rather than dropping it silently.
-                cfg = _load_json(d / "config.json") or {}
+            cfg = _load_json(c)
+            r = _load_json(d / "result.json")
+            if cfg is not None:
+                is_trial = "trial_name" in cfg
+            else:
                 is_trial = (
-                    "trial_name" in cfg or "task" in cfg or (d / "agent").is_dir() or (d / "verifier").is_dir()
+                    (r is not None and ("task_name" in r or "trial_name" in r))
+                    or (d / "agent").is_dir()
+                    or (d / "verifier").is_dir()
                 )
-                if is_trial and not ("tasks" in cfg or "n_attempts" in cfg):
-                    unreadable.append(d)
+            if not is_trial:
                 continue
-            if "task_name" in r or "trial_name" in r:
-                trial_dirs.append(d)
+            (trial_dirs if r is not None else unreadable).append(d)
         for trial_dir in sorted(set(unreadable)):
             failed.append(
                 {"trial": trial_dir.name, "task_name": None, "domain": None, "difficulty": None,
@@ -124,7 +124,7 @@ def main() -> None:
     scored, failed = collect(job_dirs)
     attempted = len(scored) + len(failed)
     if attempted == 0:
-        raise SystemExit("No trials found (expected <job>/<trial>/result.json).")
+        raise SystemExit("No trials found (expected <job>/<trial>/config.json).")
 
     n_exc = sum(1 for f in failed if f["failure"].startswith("exception"))
     n_invalid = sum(1 for f in failed if f["failure"].startswith("reward invalid"))
@@ -134,7 +134,7 @@ def main() -> None:
     print(
         f"failed trials    : {len(failed)}  (trial exceptions: {n_exc}, "
         f"verifier without reward: {len(failed) - n_exc - n_invalid - n_unreadable}, "
-        f"reward invalid: {n_invalid}, unreadable result: {n_unreadable})"
+        f"reward invalid: {n_invalid}, missing/unreadable result: {n_unreadable})"
     )
     if failed:
         print("  failed:")
