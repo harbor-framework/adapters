@@ -60,7 +60,7 @@ class GraderFailureDistinctionTest(unittest.TestCase):
             hidden_path.write_text(
                 textwrap.dedent(hidden_content)
                 if hidden_content is not None
-                else "def get_hidden_inputs():\n    return [[1.0]]\n"
+                else "_PROB_PATH = '/tests/reference.py'\n\ndef get_hidden_inputs():\n    return [[1.0]]\n"
             )
 
         env = os.environ.copy()
@@ -699,6 +699,12 @@ class GraderFailureDistinctionTest(unittest.TestCase):
     def test_kbv_hidden_fatal_in_stage2_routes_to_fail_infra(self) -> None:
         proc, verifier_dir = self._run_test_sh(
             variant="kernelbench-verified",
+            hidden_content="""
+            _PROB_PATH = '/tests/reference.py'
+
+            def get_hidden_inputs():
+                raise RuntimeError("corrupted hidden generator in Stage 2")
+            """,
             stub_files={
                 "torch.py": self._ok_torch_stub(),
                 "src/__init__.py": "",
@@ -728,7 +734,9 @@ class GraderFailureDistinctionTest(unittest.TestCase):
                     return {"mean": 2.0}
 
                 def eval_kernel_against_ref(*args, **kwargs):
-                    raise RuntimeError("[Hidden] FATAL: use_hidden_tests=True but failed to load <hidden>")
+                    if load_hidden_inputs("<hidden>") is None:
+                        raise RuntimeError("[Hidden] FATAL: use_hidden_tests=True but failed to load <hidden>")
+                    raise AssertionError("expected hidden loader failure")
                 """,
             },
         )
@@ -738,6 +746,143 @@ class GraderFailureDistinctionTest(unittest.TestCase):
         details = json.loads((verifier_dir / "details.json").read_text())
         self.assertTrue(details["infra_error"])
         self.assertIn("[Hidden] FATAL:", details["error"])
+
+    def test_kbv_candidate_spoofed_hidden_fatal_scores_zero(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            variant="kernelbench-verified",
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "src/__init__.py": "",
+                "src/eval.py": """
+                import torch
+
+                class _Model:
+                    def to(self, *args, **kwargs):
+                        return self
+
+                def load_hidden_inputs(path):
+                    return [[torch.Tensor()]]
+
+                def load_original_model_and_inputs(ref, ns):
+                    return _Model, lambda: [], lambda: [torch.Tensor()]
+
+                def set_seed(s):
+                    pass
+
+                def time_execution_with_cuda_event(*args, **kwargs):
+                    return [2.0]
+
+                def get_memory_stats(*args, **kwargs):
+                    return {"peak_bytes": 1024}
+
+                def get_timing_stats(times):
+                    return {"mean": 2.0}
+
+                def eval_kernel_against_ref(*args, **kwargs):
+                    assert load_hidden_inputs("<hidden>") == [[1.0]]
+                    raise RuntimeError("[Hidden] FATAL: spoofed by adversarial candidate")
+                """,
+            },
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        reward = json.loads((verifier_dir / "reward.json").read_text())
+        self.assertEqual(reward["reward"], 0)
+        self.assertEqual((verifier_dir / "reward.txt").read_text().strip(), "0")
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertFalse(details.get("infra_error", False))
+        self.assertIn("spoofed by adversarial candidate", details["error"])
+
+    def test_kbv_candidate_lock_prefix_filename_scores_zero(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            variant="kernelbench-verified",
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "src/__init__.py": "",
+                "src/eval.py": """
+                import torch
+
+                class _Model:
+                    def to(self, *args, **kwargs):
+                        return self
+
+                def load_hidden_inputs(path):
+                    return [[torch.Tensor()]]
+
+                def load_original_model_and_inputs(ref, ns):
+                    return _Model, lambda: [], lambda: [torch.Tensor()]
+
+                def set_seed(s):
+                    pass
+
+                def time_execution_with_cuda_event(*args, **kwargs):
+                    return [2.0]
+
+                def get_memory_stats(*args, **kwargs):
+                    return {"peak_bytes": 1024}
+
+                def get_timing_stats(times):
+                    return {"mean": 2.0}
+
+                def eval_kernel_against_ref(*args, **kwargs):
+                    print("[Eval] Lock file error during compilation, Please retry. Error: [Errno 2] No such file or directory: '/workspace/lock.json'")
+                    return None
+                """,
+            },
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        reward = json.loads((verifier_dir / "reward.json").read_text())
+        self.assertEqual(reward["reward"], 0)
+        self.assertEqual((verifier_dir / "reward.txt").read_text().strip(), "0")
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertFalse(details.get("infra_error", False))
+        self.assertIn("lock.json", details["error"])
+
+    def test_kbv_missing_prob_path_fails_closed_as_infra(self) -> None:
+        proc, verifier_dir = self._run_test_sh(
+            variant="kernelbench-verified",
+            hidden_content="""
+            def get_hidden_inputs():
+                return [[1.0]]
+            """,
+            stub_files={
+                "torch.py": self._ok_torch_stub(),
+                "src/__init__.py": "",
+                "src/eval.py": """
+                import torch
+
+                class _Model:
+                    def to(self, *args, **kwargs):
+                        return self
+
+                def load_hidden_inputs(path):
+                    return [[torch.Tensor()]]
+
+                def load_original_model_and_inputs(ref, ns):
+                    return _Model, lambda: [], lambda: [torch.Tensor()]
+
+                def set_seed(s):
+                    pass
+
+                def time_execution_with_cuda_event(*args, **kwargs):
+                    return [2.0]
+
+                def get_memory_stats(*args, **kwargs):
+                    return {"peak_bytes": 1024}
+
+                def get_timing_stats(times):
+                    return {"mean": 2.0}
+
+                def eval_kernel_against_ref(*args, **kwargs):
+                    raise AssertionError("should fail closed before Stage 2")
+                """,
+            },
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertFalse((verifier_dir / "reward.json").exists())
+        self.assertFalse((verifier_dir / "reward.txt").exists())
+        details = json.loads((verifier_dir / "details.json").read_text())
+        self.assertTrue(details["infra_error"])
+        self.assertIn("_PROB_PATH", details["error"])
 
     def test_kbv_compile_lock_returns_none_preserves_missing_attempt(self) -> None:
         proc, verifier_dir = self._run_test_sh(
