@@ -309,7 +309,8 @@ noise (e.g. 1.01×), and a Pallas oracle scores its real speedup over XLA. The s
 | `run_jaxbench_gke_tpu_v6e_xla_oracle.yaml` | `datasets/jaxbench-xla-oracle` (`--oracle baseline`) | XLA baseline for every task | 49 |
 | `run_jaxbench_gke_tpu_v6e_pallas_oracle.yaml` | `datasets/jaxbench` (default) | Upstream Pallas kernel | 3 (`3p`, `4p`, `8p`) |
 
-The XLA oracle is correct on 49/49 tasks.
+The XLA oracle is correct on 49/49 tasks. That run used the original in-process grader; it was not repeated in full
+on the isolated grader (see "Grader isolation added after parity" below for what was run on it).
 
 **Final kernel vs. best-so-far.** The paper scores the best kernel found within a 144-sample budget; Harbor
 grades the agent's final `/workspace/kernel.py` after a single agent run. Scores from this adapter are
@@ -350,6 +351,15 @@ kernel does; one (a `30k` parity kernel) uses `jax.devices()`, and it exports it
   - The original 12p parity-kernel trial compared (`2026-10-20__17-02-20`) is a diagnostic run outside the
     canonical 15-task parity set.
   - This replays archived kernels on five workloads; it is not a new oracle or agent run over all 49 tasks.
+- The grader was hardened again after that replay (closed temp and verifier directories, time limits, TPU device
+  reporting). For that change:
+  - All 49 baselines, the Pallas oracles and the recorded parity kernels were exported with the graders before and
+    after it. Of the 147 kernels that export, 146 give the same program (ignoring source locations), including every
+    oracle kernel. The exception is the `30k` kernel above, which now exports its Pallas path.
+  - Three kernels were run through the final grader on TPU v6e: the `30k` kernel is correct at 1.02×; a kernel that
+    never finishes is stopped at the time limit and scores 1×; and a kernel that tries to plant files in the
+    grader's directories and overwrite the reward has every write refused and scores 1×.
+  - The full 49-task oracle was not rerun on TPU with the final grader.
 
 **Pinned JAX.** Upstream JAXBench does not pin JAX. The task image pins `jax[tpu]==0.12.0`,
 `jaxlib==0.12.0`, `libtpu==0.0.50` and `numpy==2.5.4`, the versions the parity experiment ran with on both
