@@ -8,7 +8,7 @@ tasks in the Harbor format at the configured output directory.
 import argparse
 from pathlib import Path
 
-from .adapter import DEFAULT_DATASET_CACHE_DIR, ArcAgi3Adapter
+from .adapter import AGENT_TIMEOUT_SEC, DEFAULT_DATASET_CACHE_DIR, MAX_ACTIONS_BASELINE_MULTIPLIER, ArcAgi3Adapter
 
 # Default output dir: <repo>/datasets/<adapter_id>
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[4] / "datasets" / "arc-agi-3"
@@ -51,6 +51,24 @@ def main() -> None:
         default=DEFAULT_DATASET_CACHE_DIR,
         help="Where to download the arc-agi-3-public HF dataset",
     )
+    parser.add_argument(
+        "--max-actions-multiplier",
+        type=float,
+        default=MAX_ACTIONS_BASELINE_MULTIPLIER,
+        help="Per-level action budget as a multiple of the human baseline",
+    )
+    parser.add_argument(
+        "--agent-timeout-sec",
+        type=float,
+        default=AGENT_TIMEOUT_SEC,
+        help="Agent timeout in seconds written to each task.toml",
+    )
+    parser.add_argument(
+        "--split",
+        choices=["full", "parity"],
+        default="full",
+        help="\"full\" for every game or \"parity\" for the 5-game parity subset",
+    )
     args = parser.parse_args()
 
     adapter = ArcAgi3Adapter(
@@ -60,6 +78,9 @@ def main() -> None:
         task_ids=args.task_ids,
         dataset_root=args.dataset_root,
         dataset_cache_dir=args.dataset_cache_dir,
+        max_actions_multiplier=args.max_actions_multiplier,
+        agent_timeout_sec=args.agent_timeout_sec,
+        split=args.split,
     )
 
     adapter.run()

@@ -25,6 +25,8 @@ ORACLES_DIR = Path(__file__).parent / "oracles"
 MAX_ACTIONS_BASELINE_MULTIPLIER = 5.0
 AGENT_TIMEOUT_SEC = 4 * 60 * 60
 
+PARITY_TASK_IDS = ["vc33-5430563c", "lp85-305b61c3", "sb26-7fbdac44", "tu93-0768757b", "s5i5-18d95033"]
+
 _GAME_CLASS_PATTERN = re.compile(r"^class (\w+)\(ARCBaseGame\):", re.MULTILINE)
 
 
@@ -97,6 +99,9 @@ class ArcAgi3Adapter:
         task_ids: list[str] | None = None,
         dataset_root: Path | None = None,
         dataset_cache_dir: Path = DEFAULT_DATASET_CACHE_DIR,
+        max_actions_multiplier: float = MAX_ACTIONS_BASELINE_MULTIPLIER,
+        agent_timeout_sec: float = AGENT_TIMEOUT_SEC,
+        split: str = "full",
         **kwargs,
     ):
         """
@@ -109,14 +114,27 @@ class ArcAgi3Adapter:
             task_ids: The task IDs to generate.
             dataset_root: Path to a pre-downloaded arc-agi-3-public HF dataset.
             dataset_cache_dir: Where to download the arc-agi-3-public HF dataset.
+            max_actions_multiplier: Per-level action budget as a multiple of the human baseline.
+            agent_timeout_sec: Agent timeout written to task.toml.
+            split: "full" for every game or "parity" for the 5-task parity subset.
             **kwargs: Additional arguments.
         """
+        if split not in ("full", "parity"):
+            raise ValueError(f"`split` must be \"full\" or \"parity\", got {split!r}")
+        if max_actions_multiplier <= 0:
+            raise ValueError(f"`max_actions_multiplier` must be positive, got {max_actions_multiplier}")
+        if agent_timeout_sec <= 0:
+            raise ValueError(f"`agent_timeout_sec` must be positive, got {agent_timeout_sec}")
+
         self.output_dir = output_dir
         self.limit = limit
         self.overwrite = overwrite
         self.task_ids = task_ids
         self.dataset_root = Path(dataset_root).resolve() if dataset_root else None
         self.dataset_cache_dir = Path(dataset_cache_dir)
+        self.max_actions_multiplier = max_actions_multiplier
+        self.agent_timeout_sec = agent_timeout_sec
+        self.split = split
 
     def run(self) -> None:
         """
@@ -152,6 +170,11 @@ class ArcAgi3Adapter:
             (p for p in games_dir.iterdir() if p.is_dir() and not p.name.startswith(".")),
             key=lambda p: p.name,
         )
+
+        if self.split == "parity":
+            game_dirs = [g for g in game_dirs if self._task_id(g) in PARITY_TASK_IDS]
+            if len(game_dirs) != len(PARITY_TASK_IDS):
+                raise ValueError(f"Expected {len(PARITY_TASK_IDS)} parity games, found {len(game_dirs)}")
 
         if self.task_ids:
             wanted = { t.lower() for t in self.task_ids }
@@ -236,7 +259,7 @@ class ArcAgi3Adapter:
         class_name = class_match.group(1)
 
         tags = metadata.get("tags", [])
-        level_action_budgets = [math.ceil(MAX_ACTIONS_BASELINE_MULTIPLIER * h) for h in baseline_actions]
+        level_action_budgets = [math.ceil(self.max_actions_multiplier * h) for h in baseline_actions]
 
         module_substitutions = {
             "__MODULE__": module,
@@ -267,7 +290,7 @@ class ArcAgi3Adapter:
             {
                 "{task_id}": task_id,
                 "{keywords}": json.dumps(sorted({"arc-agi-3", *tags})),
-                "{agent_timeout_sec}": str(float(AGENT_TIMEOUT_SEC)),
+                "{agent_timeout_sec}": str(float(self.agent_timeout_sec)),
             },
         )
 

@@ -139,7 +139,7 @@ class ArcAgi3Agent(BaseAgent):
             config=self.model_name,
         )
 
-        agent.MAX_RUNTIME_SECONDS = AGENT_TIMEOUT_SEC
+        agent.MAX_RUNTIME_SECONDS = min(agent.MAX_RUNTIME_SECONDS, AGENT_TIMEOUT_SEC)
         error = None
         failed_before_first_action = None
 
