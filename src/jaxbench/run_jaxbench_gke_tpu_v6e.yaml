@@ -1,0 +1,58 @@
+# JAXBench — GKE with a single-chip TPU v6e node (all 49 level1 tasks)
+#
+# Every task requests one TPU v6e chip via task.toml ([environment.tpu] type="v6e",
+# topology="1x1"). TPUs are only available through Harbor's GKE environment.
+#
+# Prerequisites: a GKE cluster with a ct6e-standard-1t (v6e 1x1) node pool, an Artifact
+# Registry Docker repo, the Cloud Build API enabled, and gcloud's gke-gcloud-auth-plugin
+# on PATH. Fill in the kwargs below or pass them with --ek (${VAR} templates are NOT
+# expanded in kwargs).
+#
+# Usage (from the repository root):
+#   uvx --from 'harbor[gke]==0.23.0' harbor jobs start -c src/jaxbench/run_jaxbench_gke_tpu_v6e.yaml \
+#     --ek cluster_name=<cluster> --ek region=<region> \
+#     --ek registry_location=<region> --ek registry_name=<artifact_registry_repo>
+
+jobs_dir: jobs
+timeout_multiplier: 1.0
+# One v6e chip: extra concurrent trials would only wait Pending for the TPU.
+n_concurrent_trials: 1
+quiet: false
+
+datasets:
+  - path: datasets/jaxbench
+
+# Default: oracle agent for verification
+agents:
+  - name: oracle
+
+# Uncomment to run with an agent instead (parity agent; see run_jaxbench_gke_tpu_v6e_parity.yaml
+# for the full parity settings, including the LiteLLM pin and API key variables):
+# agents:
+#   - name: mini-swe-agent
+#     model_name: openai/deepseek-v4.1-flash
+#     kwargs:
+#       version: "2.4.6"
+
+environment:
+  type: gke
+  force_build: false
+  delete: true
+  # Placeholders: set them to your GKE cluster here or override with `--ek key=value`.
+  # project_id defaults to $GOOGLE_CLOUD_PROJECT or the active gcloud project.
+  kwargs:
+    cluster_name: <gke-cluster>
+    region: <region>
+    namespace: default
+    registry_location: <artifact-registry-location>
+    registry_name: <artifact-registry-repo>
+  # env:
+  #   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+
+# JAXBench paper aggregates (arXiv:2607.20466, Table 2): mean of per-task `reward`
+# (built-in) plus the geometric mean of floored speedups.
+metrics:
+  - type: mean
+  - type: uv-script
+    kwargs:
+      script_path: src/jaxbench/metrics/geomean.py
