@@ -1,0 +1,94 @@
+[
+  {
+    "adapter_name": "kernelbench",
+    "agent": "codex@0.179.0",
+    "model": "openai/gpt-6.2-sol",
+    "date": "2026-12-22",
+    "adapted_benchmark_size": 249,
+    "parity_benchmark_size": 30,
+    "number_of_runs": 2,
+    "notes": "Scenario 2 parity on the fixed 30-task stratified --split parity subset (12 L1 / 12 L2 / 6 L3, including all 4 KBV input-blind tasks) on dedicated NVIDIA H100 80GB HBM3 GPUs with pytorch/pytorch:2.9.1-cuda13.0-cudnn9-devel and reasoning_effort=medium. 0/120 exceptions across both sides. Per-task binary metrics (compiled, correct, fast_1) overlap cleanly; mean speedup is excluded from parity range checks because it is heavy-tailed.",
+    "original_parity_repo": "https://github.com/hqhq1025/KernelBench/tree/caade4a2ffe2e044b7b5cd0a2302a816fc2d4c76",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/111"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/404"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/401"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "KernelBench",
+        "metric": "compiled",
+        "original": "1.0000 ± 0.0000",
+        "harbor": "1.0000 ± 0.0000",
+        "original_runs": [1.0, 1.0],
+        "harbor_runs": [1.0, 1.0]
+      },
+      {
+        "benchmark_name": "KernelBench",
+        "metric": "correct",
+        "original": "0.9833 ± 0.0167",
+        "harbor": "0.9667 ± 0.0000",
+        "original_runs": [0.9667, 1.0],
+        "harbor_runs": [0.9667, 0.9667]
+      },
+      {
+        "benchmark_name": "KernelBench",
+        "metric": "fast_1",
+        "original": "0.9000 ± 0.0000",
+        "harbor": "0.9000 ± 0.0000",
+        "original_runs": [0.9, 0.9],
+        "harbor_runs": [0.9, 0.9]
+      }
+    ]
+  },
+  {
+    "adapter_name": "kernelbench",
+    "agent": "codex@0.179.0",
+    "model": "openai/gpt-6.2-sol",
+    "date": "2026-12-22",
+    "adapted_benchmark_size": 246,
+    "parity_benchmark_size": 30,
+    "number_of_runs": 2,
+    "notes": "Scenario 2 parity on the same fixed 30-task stratified --split parity subset (12 L1 / 12 L2 / 6 L3, including all 4 input-blind tasks) graded with hidden inputs and a PyTorch TF32 baseline on dedicated NVIDIA H100 80GB HBM3 GPUs with pytorch/pytorch:2.9.1-cuda13.0-cudnn9-devel and reasoning_effort=medium. 0/120 exceptions across both sides.",
+    "original_parity_repo": "https://github.com/hqhq1025/KernelBench/tree/caade4a2ffe2e044b7b5cd0a2302a816fc2d4c76",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/111"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/404"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/401"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "KernelBench-Verified",
+        "metric": "compiled",
+        "original": "1.0000 ± 0.0000",
+        "harbor": "1.0000 ± 0.0000",
+        "original_runs": [1.0, 1.0],
+        "harbor_runs": [1.0, 1.0]
+      },
+      {
+        "benchmark_name": "KernelBench-Verified",
+        "metric": "correct",
+        "original": "1.0000 ± 0.0000",
+        "harbor": "1.0000 ± 0.0000",
+        "original_runs": [1.0, 1.0],
+        "harbor_runs": [1.0, 1.0]
+      },
+      {
+        "benchmark_name": "KernelBench-Verified",
+        "metric": "fast_1",
+        "original": "0.9333 ± 0.0333",
+        "harbor": "0.9500 ± 0.0167",
+        "original_runs": [0.9667, 0.9],
+        "harbor_runs": [0.9667, 0.9333]
+      }
+    ]
+  }
+]
