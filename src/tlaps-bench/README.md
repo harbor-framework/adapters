@@ -13,7 +13,9 @@ This adapter converts the [TLAPS-Bench proof-from-scratch suite](https://github.
 | `verified` (oracle subset) | 75 | 138 | 75 |
 | `parity` (proposed sample) | 6 | 38 | 1 |
 
-The last two rows are adapter selections within the corpus. The oracle configuration uses `verified`. All 125 modules can be evaluated by an agent. Model parity and publication are pending.
+All 125 modules can be evaluated by an agent. The last two rows select subsets of the corpus. Use `current` to match upstream’s default evaluation and `verified` to run the oracle.
+
+Harbor 0.32.0 on Linux arm64 [passed all 75 reference modules](https://github.com/harbor-framework/adapters/pull/210) with 138 of 138 trusted proof units, zero retries and zero exclusions. FLASH accounts for 15 targets and the 74 retired modules account for 123. Model parity and dataset publication are pending.
 
 ## What is TLAPS-Bench?
 
