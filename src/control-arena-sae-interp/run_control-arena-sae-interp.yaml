@@ -4,6 +4,7 @@ datasets:
   - path: datasets/control-arena-sae-interp
 agents:
   - name: oracle
+    extra_allowed_hosts: [files.pythonhosted.org]
 verifier:
   env:
     CONTROL_ARENA_EVAL_MODE: honest

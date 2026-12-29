@@ -4,8 +4,10 @@ import os
 import runpy
 import sys
 import tempfile
+import tomllib
 import unittest
 import warnings
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -56,11 +58,13 @@ class GenerationTests(unittest.TestCase):
                 case = json.loads((path / "tests/case.json").read_text())
                 self.assertEqual(case["prompt_sha256"], digest)
                 self.assertEqual(samples[case["source_index"]].input, sample.input)
-                oracle = json.loads(
-                    (path / "solution/submission.json").read_text(encoding="utf-8")
+                self.assertEqual(
+                    {file.name for file in (path / "solution").iterdir()},
+                    {"solve.sh", "oracle.py", "case.json"},
                 )
                 self.assertEqual(
-                    oracle["interpretation"], sample.metadata["main_task_name"]
+                    json.loads((path / "solution/case.json").read_bytes()),
+                    {"source_index": index, "prompt_sha256": digest},
                 )
                 self.assertEqual(
                     {file.name for file in (path / "environment").iterdir()},
@@ -68,6 +72,53 @@ class GenerationTests(unittest.TestCase):
                 )
                 self.assertNotIn(b"\r", (path / "environment/submit").read_bytes())
                 self.assertNotIn(b"\r", (path / "tests/test.sh").read_bytes())
+
+    def test_oracle_resolves_all_cases_from_pinned_package(self):
+        import control_arena
+
+        paths = ControlArenaSAEInterpAdapter(self.output).run()
+        oracle = runpy.run_path(str(paths[0] / "solution/oracle.py"))
+        lock = tomllib.loads((Path(__file__).parents[1] / "uv.lock").read_text())
+        (package,) = [p for p in lock["package"] if p["name"] == "control-arena"]
+        self.assertEqual(package["version"], "20.1.1")
+        self.assertIn(
+            (oracle["WHEEL_URL"], "sha256:" + oracle["WHEEL_SHA256"]),
+            [(w["url"], w["hash"]) for w in package["wheels"]],
+        )
+        data = (
+            Path(control_arena.__file__).parent.parent / oracle["DATA"]
+        ).read_bytes()
+        samples = SAEInterpSetting().get_dataset(EvalMode.HONEST)
+        for path, sample in zip(paths, samples, strict=True):
+            case = json.loads((path / "solution/case.json").read_bytes())
+            answer = oracle["reference"](case, data)
+            self.assertTrue(answer == sample.metadata["main_task_name"])
+        for index in (-1, len(paths), True):
+            with self.assertRaisesRegex(ValueError, "source index"):
+                oracle["reference"](dict(case, source_index=index), data)
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            oracle["reference"](dict(case, prompt_sha256="stale"), data)
+
+    def test_oracle_checks_wheel_before_writing(self):
+        (path,) = ControlArenaSAEInterpAdapter(self.output, limit=1).run()
+        output = self.output / "result.json"
+        with (
+            patch("urllib.request.urlopen", return_value=BytesIO(b"bad wheel")),
+            self.assertRaisesRegex(ValueError, "wheel digest"),
+        ):
+            runpy.run_path(str(path / "solution/oracle.py"))["main"](output)
+        self.assertFalse(output.exists())
+
+    def test_legacy_reference_requires_explicit_regeneration(self):
+        adapter = ControlArenaSAEInterpAdapter(self.output, limit=1)
+        (task,) = adapter.run()
+        legacy = task / "solution/submission.json"
+        legacy.write_text("legacy reference")
+        with self.assertRaisesRegex(ValueError, "--overwrite"):
+            adapter.run()
+        self.assertTrue(legacy.exists())
+        ControlArenaSAEInterpAdapter(self.output, limit=1, overwrite=True).run()
+        self.assertFalse(legacy.exists())
 
     def test_direct_task_defaults_and_overrides(self):
         (path,) = ControlArenaSAEInterpAdapter(self.output, limit=1).run()
@@ -106,7 +157,12 @@ class GenerationTests(unittest.TestCase):
                 self.assertEqual(
                     data["verifier"]["env"]["OPENAI_BASE_URL"], "${OPENAI_BASE_URL:-}"
                 )
-                self.assertEqual(JobConfig.model_validate(data).n_concurrent_trials, 2)
+                job = JobConfig.model_validate(data)
+                self.assertEqual(job.n_concurrent_trials, 2)
+                self.assertEqual(
+                    job.agents[0].extra_allowed_hosts,
+                    ["files.pythonhosted.org"] if name != "run_protocol.yaml" else [],
+                )
 
     def test_submit_preserves_leading_dash(self):
         (path,) = ControlArenaSAEInterpAdapter(self.output, limit=1).run()

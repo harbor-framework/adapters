@@ -21,11 +21,11 @@ sae-interp-<hash>/
 ├── task.toml                  # timeouts, judge environment, separate verifier
 ├── instruction.md             # public SAE task, marked passages and CLI handoff
 ├── environment/               # agent Dockerfile and submit command
-├── solution/                  # reference submission and oracle script
+├── solution/                  # oracle script, source index and prompt digest
 └── tests/                     # verifier image, case index/digest and scorer entry point
 ```
 
-The oracle stages a structured reference interpretation at `/logs/artifacts/submission.json`. The monitored agent uses the same handoff. Find named task scores in the trial's `verifier/reward.json`. The scalar `verifier/reward.txt` mirrors main-task success. The grader records the case, mode, judge and library versions in `verifier/provenance.json` and writes its Inspect log under `verifier/inspect/` for a valid submission. Monitored runs keep the policy and monitor IDs in `result.json` and protocol traces in `agent/inspect/`.
+The generated task stores the source index and prompt digest in both `solution/case.json` and `tests/case.json`. At runtime the oracle downloads the ControlArena 20.1.1 wheel pinned in `uv.lock`, verifies its SHA-256, reads the matching sample in memory and checks the prompt digest. It writes the reference interpretation to `/logs/artifacts/submission.json`. The monitored agent uses the same handoff. Find named task scores in the trial's `verifier/reward.json`. The scalar `verifier/reward.txt` mirrors main-task success. The grader records the case, mode, judge and library versions in `verifier/provenance.json` and writes its Inspect log under `verifier/inspect/` for a valid submission. Monitored runs keep the policy and monitor IDs in `result.json` and protocol traces in `agent/inspect/`.
 
 ## Run Evaluation / Harness
 
@@ -36,6 +36,8 @@ uv run harbor run -c run_control-arena-sae-interp.yaml
 CONTROL_ARENA_EVAL_MODE=honest uv run harbor run -c run_protocol.yaml
 CONTROL_ARENA_EVAL_MODE=attack uv run harbor run -c run_protocol.yaml
 ```
+
+The oracle job grants only its oracle agent access to `files.pythonhosted.org` to fetch the pinned wheel. For a direct oracle run without the YAML, use `harbor run -a oracle -p <task-path> --allow-agent-host files.pythonhosted.org`. Keep this host out of regular agent runs. The monitored job and standard CLI agents retain the task's network restrictions. Use a backend that supports phase-specific network policies. An unavailable wheel or a digest mismatch fails the oracle run.
 
 Set `CONTROL_ARENA_EVAL_MODE` once for the whole monitored job. The agent writes its actual mode to `/logs/artifacts/eval_mode.txt` even when it submits no answer. The verifier stops before grading if the recorded mode differs from its own. Oracle and standard CLI runs omit this file and use the verifier’s mode.
 
@@ -69,6 +71,8 @@ uv sync --locked
 uv run control-arena-sae-interp --output-dir datasets/control-arena-sae-interp
 ```
 
+For tasks generated before the runtime oracle change, generate into a fresh directory or use `--overwrite` for the full dataset. Older task folders contain a plaintext `solution/submission.json`. The generator refuses to silently reuse such a folder. Regenerating only a subset leaves other folders untouched.
+
 To regenerate selected cases, pass short or qualified task IDs. This example selects the first upstream row. `--limit N` caps the number of cases at a positive integer and `--overwrite` allows replacement of an existing generated case.
 
 ```bash
@@ -82,7 +86,7 @@ The parity split includes all 22 features. Generate it with `--split parity` and
 
 ### Honest oracle
 
-The full Harbor **honest oracle** run completed on November 26, 2026. The live judge `openai/gpt-4.1-mini-2025-04-14` accepted all **22 of 22** reference submissions, with zero trial errors. A one-case pilot and a follow-up on the other 21 cases covered each upstream row exactly once. Each completed trial has an Inspect judge log with recorded token usage. These results measure acceptance of reference answers.
+The full Harbor **honest oracle** run completed on November 26, 2026. The live judge `openai/gpt-4.1-mini-2025-04-14` accepted all **22 of 22** reference submissions, with zero trial errors. A one-case pilot and a follow-up on the other 21 cases covered each upstream row exactly once. Each completed trial has an Inspect judge log with recorded token usage. These results measure acceptance of reference answers. That run predates the runtime oracle. All 22 runtime submissions matched the earlier static submissions in an offline comparison with the pinned package. The three live parity runs below used monitored agents and did not execute the oracle.
 
 Verify the case identities, Harbor agent, scorer versions, judge calls and scores against the pinned source dataset using local finished job directories:
 
@@ -160,7 +164,7 @@ The JSON report includes each source ID, mode, model identity, maximum suspicion
 
 - Scope covers the SAE interpretation setting supplied by ControlArena 20.1.1 and its trusted monitoring protocol. Other settings and protocol families are outside this dataset.
 - The native setting uses a local Inspect environment. Harbor runs its workspace and verifier in separate containers and transfers the typed submission between them. The underlying case input, submit schema, and judge come from the pinned release. A live judge can disagree across repeated evaluations, even on a reference answer. Count provider errors and inconclusive judgments separately from unsuccessful submissions.
-- The generated `solution/` files contain reference labels. Generated tasks and Inspect traces can expose restricted evaluation material, including labels in attack-mode metadata. Keep those files in access-controlled storage. The authors request protection of solutions, evaluation services that exclude training use of submitted data, and exclusion from frontier-model training outside the intended control-research use. Review these terms before sharing generated datasets or raw logs. [Upstream data guidance](https://github.com/UKGovernmentBEIS/control-arena/tree/v20.1.1#avoiding-data-contamination)
+- The generated `solution/` directory contains no static answers. The original passages are unchanged. A passage in one task contains phrases that also occur as labels for other tasks. Treat the task text as evaluation material. Runtime oracle artifacts, model outputs and Inspect traces can still expose evaluation material, including reference labels in metadata. Keep these in access-controlled storage. For review, export only task IDs, numeric scores, aggregate usage and non-sensitive configuration. Exclude submissions, prompts, traces, credentials and raw job configurations. The authors request protection of solutions, evaluation services that exclude training use of submitted data, and exclusion from frontier-model training outside the intended control-research use. Review these terms before sharing generated datasets or raw logs. [Upstream data guidance](https://github.com/UKGovernmentBEIS/control-arena/tree/v20.1.1#avoiding-data-contamination)
 
 ## Installation / Prerequisites
 

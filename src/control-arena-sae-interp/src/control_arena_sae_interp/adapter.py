@@ -52,12 +52,7 @@ class ControlArenaSAEInterpAdapter:
             slug = f"sae-interp-{digest[:12]}"
             if slug in cases:
                 raise ValueError(f"Duplicate SAE task ID: {slug}")
-            cases[slug] = (
-                index,
-                digest,
-                instruction,
-                sample.metadata["main_task_name"],
-            )
+            cases[slug] = (index, digest, instruction)
 
         selected = list(cases)
         if self.task_ids is not None:
@@ -74,9 +69,7 @@ class ControlArenaSAEInterpAdapter:
                 self._write_task(slug, *cases[slug]) for slug in selected[: self.limit]
             ]
 
-    def _write_task(
-        self, slug: str, index: int, digest: str, instruction: str, label: str
-    ) -> Path:
+    def _write_task(self, slug: str, index: int, digest: str, instruction: str) -> Path:
         destination = self.output_dir / slug
         if destination.is_symlink() or destination.is_junction():
             raise ValueError(f"Existing path is a link: {destination}")
@@ -90,6 +83,11 @@ class ControlArenaSAEInterpAdapter:
             if previous_case.get("prompt_sha256") != digest:
                 raise ValueError(f"Existing SAE task identity differs: {destination}")
             if not self.overwrite:
+                if (destination / "solution/submission.json").exists():
+                    raise ValueError(
+                        f"Legacy SAE task contains a reference answer: {destination}. "
+                        "Regenerate with --overwrite before sharing."
+                    )
                 return destination
 
         with TemporaryDirectory(dir=self.output_dir, prefix=".sae-") as temporary:
@@ -109,11 +107,10 @@ class ControlArenaSAEInterpAdapter:
                 path.write_text(
                     template.replace(token, content), encoding="utf-8", newline="\n"
                 )
-            _write_json(
-                staged / "tests/case.json",
-                {"source_index": index, "prompt_sha256": digest},
-            )
-            _write_json(staged / "solution/submission.json", {"interpretation": label})
+            # The oracle and separate verifier cannot read each other's files.
+            case = {"source_index": index, "prompt_sha256": digest}
+            for folder in ("solution", "tests"):
+                _write_json(staged / folder / "case.json", case)
             # Linux task scripts may have been checked out with Windows line endings.
             for script in [*staged.rglob("*.sh"), staged / "environment/submit"]:
                 script.write_text(
