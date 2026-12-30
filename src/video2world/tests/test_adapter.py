@@ -1469,6 +1469,238 @@ class ReviewFixTests(unittest.TestCase):
         self.assertTrue(resolved["sim"].mounts)
         self.assertTrue(resolved["isaac"].mounts)
 
+    def _fake_v2w_modules(self):
+        import types
+
+        v2w_pkg = types.ModuleType("v2w")
+        benchmark = types.ModuleType("v2w.benchmark")
+        paths = types.ModuleType("v2w.paths")
+        runner = types.ModuleType("v2w.runner")
+        scoring = types.ModuleType("v2w.scoring")
+
+        class Configuration:
+            def __init__(self, family, sample, spec):
+                self.family = family
+                self.sample = sample
+                self.spec = spec
+                self.evaluator = spec.get("evaluator") or spec.get("eval2")
+                self.sample_dir = Path("/data/samples") / sample
+
+        benchmark.Configuration = Configuration
+        benchmark.EVALUATORS = {
+            "fb": ("python", "v2w.tracks.furniture.evaluate", []),
+            "cloth": ("twin_python", "v2w.tracks.cloth.evaluate", []),
+        }
+        paths.REPO = Path("/opt/video2world")
+        paths.tool = lambda name: f"/bin/{name}"
+        paths.env = lambda **extra: {k: str(v) for k, v in extra.items()}
+
+        def dump(path, value):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(value))
+
+        class Experiment:
+            def __init__(self, root):
+                self.root = Path(root)
+
+            def dir(self, cfg):
+                return self.root / cfg.family / cfg.sample
+
+            def evaluate(self, cfg, retry=False):
+                d = self.dir(cfg)
+                dump(
+                    d / "eval/eval.json",
+                    {"sample": cfg.sample, "build": False, "error_kind": "agent"},
+                )
+
+            def metrics(self, cfg):
+                d = self.dir(cfg)
+                ev = json.loads((d / "eval/eval.json").read_text())
+                dump(d / "metrics.json", ev)
+
+        runner.Experiment = Experiment
+        runner.EVAL_TIMEOUT = 60
+        runner.dump = dump
+        runner.infra_error = lambda ev: None
+
+        scoring.load_config = dict
+        scoring.make_scope = lambda rows, cfg: rows
+        scoring.score = lambda metrics, scope, cfg: (
+            {
+                "readiness": "ready",
+                "v2w_score": 0.0
+                if next(iter(metrics.values())).get("error_kind") == "agent"
+                else 58.04,
+            }
+        )
+        scoring.write_report = lambda report, out: (
+            out.mkdir(parents=True, exist_ok=True),
+            (out / "summary.json").write_text(json.dumps(report)),
+        )
+        v2w_pkg.benchmark = benchmark
+        v2w_pkg.paths = paths
+        v2w_pkg.runner = runner
+        v2w_pkg.scoring = scoring
+        return {
+            "v2w": v2w_pkg,
+            "v2w.benchmark": benchmark,
+            "v2w.paths": paths,
+            "v2w.runner": runner,
+            "v2w.scoring": scoring,
+        }
+
+    def test_malformed_protocol_json_scores_zero_and_retains_submission(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            missing = root / "missing"
+            missing.mkdir()
+            self.assertIsNone(bridge.protocol_error(missing))
+            valid = root / "valid"
+            valid.mkdir()
+            (valid / "protocol.json").write_text("{}")
+            self.assertIsNone(bridge.protocol_error(valid))
+
+        row = {
+            "family": "droid-pick-place",
+            "sample": "s",
+            "metric_family": {"evaluator": "fb"},
+        }
+        fake_mods = self._fake_v2w_modules()
+        for kind in ("truncated", "non_object", "directory"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                pkg = root / "pkg"
+                pkg.mkdir()
+                if kind == "truncated":
+                    (pkg / "protocol.json").write_text("{broken")
+                elif kind == "non_object":
+                    (pkg / "protocol.json").write_text("[1, 2]")
+                else:
+                    (pkg / "protocol.json").mkdir()
+                self.assertIsNotNone(bridge.protocol_error(pkg))
+
+                cfg = root / "config.json"
+                cfg.write_text(
+                    json.dumps(
+                        {
+                            "configuration": row,
+                            "upstream_revision": UPSTREAM_REVISION,
+                            "manifest_sha256": MANIFEST_SHA256,
+                        }
+                    )
+                )
+                out = root / "verifier"
+                args = argparse.Namespace(
+                    root=root, data=root, config=cfg, package=pkg, out=out
+                )
+                with (
+                    patch.dict(sys.modules, fake_mods),
+                    patch("video2world.bridge.preflight"),
+                    patch(
+                        "video2world.bridge.subprocess.run",
+                        side_effect=AssertionError("evaluator must not run on invalid protocol.json"),
+                    ),
+                ):
+                    bridge.grade(args)
+                self.assertEqual((out / "reward.txt").read_text(), "0\n")
+                self.assertTrue((out / "package_error.txt").is_file())
+                metrics = json.loads((out / "metrics.json").read_text())
+                self.assertEqual(metrics["build"], False)
+                self.assertEqual(metrics["error_kind"], "agent")
+                kept = out / "upstream/experiment/droid-pick-place/s/pkg/protocol.json"
+                self.assertTrue(kept.exists())
+
+    def test_library_id_path_validation_rejects_traversal(self):
+        bad_ids = (
+            "/data/samples/s/gt_pkg",
+            "../../data/gt_pkg",
+            "sub/model",
+            "sub\\model",
+            "..",
+            ".",
+            "",
+            123,
+        )
+        for bad in bad_ids:
+            with self.subTest(library_id=bad), tempfile.TemporaryDirectory() as temp:
+                pkg = Path(temp) / "pkg"
+                pkg.mkdir()
+                (pkg / "protocol.json").write_text(
+                    json.dumps(
+                        {
+                            "scene": {
+                                "objects": [
+                                    {"name": "obj", "kind": "library", "library_id": bad}
+                                ]
+                            }
+                        }
+                    )
+                )
+                errors = bridge.package_path_errors(pkg)
+                self.assertTrue(any("library_id" in e for e in errors), errors)
+
+        with tempfile.TemporaryDirectory() as temp:
+            pkg = Path(temp) / "pkg"
+            pkg.mkdir()
+            (pkg / "scene.json").write_text(
+                json.dumps(
+                    {
+                        "objects": [
+                            {"name": "obj", "kind": "library", "library_id": "../secret"}
+                        ]
+                    }
+                )
+            )
+            (pkg / "protocol.json").write_text(json.dumps({"scene_file": "scene.json"}))
+            errors = bridge.package_path_errors(pkg)
+            self.assertTrue(any("library_id" in e for e in errors), errors)
+
+            (pkg / "scene.json").write_text(
+                json.dumps(
+                    {
+                        "objects": [
+                            {"name": "obj", "kind": "library", "library_id": "eggplant"}
+                        ]
+                    }
+                )
+            )
+            self.assertEqual(bridge.package_path_errors(pkg), [])
+
+    def test_evaluate_invokes_exact_upstream_command_and_scores_same_package(self):
+        row = {
+            "family": "droid-pick-place",
+            "sample": "s",
+            "metric_family": {"evaluator": "fb"},
+        }
+        fake_mods = self._fake_v2w_modules()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            pkg = root / "pkg"
+            pkg.mkdir()
+            (pkg / "protocol.json").write_text("{}")
+            out = root / "out"
+            out.mkdir()
+            seen = {}
+
+            def fake_run(cmd, **kwargs):
+                seen["cmd"] = cmd
+                ev_dir = out / "upstream/experiment/droid-pick-place/s/eval"
+                (ev_dir / "eval.json").write_text(json.dumps({"build": True}))
+
+            with (
+                patch.dict(sys.modules, fake_mods),
+                patch("video2world.bridge.subprocess.run", side_effect=fake_run),
+            ):
+                bridge.evaluate(row, pkg, out)
+                report = json.loads((out / "report/summary.json").read_text())
+                bridge.write_reward(report, out)
+
+            self.assertEqual(
+                seen["cmd"][:5],
+                ["/bin/python", "-m", "v2w.tracks.furniture.evaluate", "--run", str(out / "upstream/experiment/droid-pick-place/s/pkg")],
+            )
+            self.assertEqual(float((out / "reward.txt").read_text()), report["v2w_score"] / 100)
+
 
 if __name__ == "__main__":
     unittest.main()

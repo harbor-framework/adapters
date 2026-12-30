@@ -42,6 +42,21 @@ def _check_relative_path(
     return resolved
 
 
+def _check_library_id(value: object, label: str, errors: list[str]) -> None:
+    if (
+        not isinstance(value, str)
+        or not value
+        or "/" in value
+        or "\\" in value
+        or value in (".", "..")
+        or Path(value).is_absolute()
+        or Path(value).parts != (value,)
+    ):
+        errors.append(
+            f"{label} must be a single library model identifier without path separators: {value!r}"
+        )
+
+
 def _check_entities_paths(
     root: Path, scene: dict, label: str, errors: list[str]
 ) -> None:
@@ -58,6 +73,24 @@ def _check_entities_paths(
         name = entity.get("name", "<unnamed>")
         for field in ("mesh_path", "collision_path", "geometry_npz", "asset_path"):
             _check_relative_path(root, entity.get(field), f"{label}.{name}.{field}", errors)
+        if "library_id" in entity and entity["library_id"] is not None:
+            _check_library_id(entity["library_id"], f"{label}.{name}.library_id", errors)
+
+
+def protocol_error(root: Path) -> str | None:
+    """Return an error string if protocol.json exists but is not a valid JSON object."""
+    protocol_path = root / "protocol.json"
+    if not protocol_path.exists() and not protocol_path.is_symlink():
+        return None
+    if protocol_path.is_symlink() or not protocol_path.is_file():
+        return "protocol.json must be a regular file"
+    try:
+        parsed = json.loads(protocol_path.read_text())
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        return f"protocol.json is not valid JSON: {exc}"
+    if not isinstance(parsed, dict):
+        return "protocol.json must be a JSON object"
+    return None
 
 
 def package_path_errors(root: Path) -> list[str]:
@@ -242,6 +275,9 @@ def grade(args) -> None:
         (out / "package_error.txt").write_text(f"{exc}\n")
         package.mkdir(parents=True, exist_ok=True)
     else:
+        proto_err = protocol_error(args.package)
+        if proto_err:
+            (out / "package_error.txt").write_text(f"{proto_err}\n")
         shutil.copytree(args.package, package)
     evaluate(row, package, out)
     report = json.loads((out / "report/summary.json").read_text())
@@ -258,13 +294,26 @@ def evaluate(configuration: dict, package: Path, work: Path) -> None:
     directory = exp.dir(config)
     directory.mkdir(parents=True)
     package.rename(directory / "pkg")
+    protocol_path = directory / "pkg/protocol.json"
+    proto_err = protocol_error(directory / "pkg")
+    has_protocol = protocol_path.is_file()
     runner.dump(
         directory / "agent.json",
-        {"package": (directory / "pkg/protocol.json").is_file()},
+        {"package": has_protocol and not proto_err},
     )
-    if not (directory / "pkg/protocol.json").is_file():
+    if not has_protocol and not proto_err:
         # Upstream's defined missing-submission failure, retained in the denominator.
         exp.evaluate(config, retry=False)
+    elif proto_err:
+        runner.dump(
+            directory / "eval/eval.json",
+            {
+                "sample": config.sample,
+                "build": False,
+                "error": proto_err,
+                "error_kind": "agent",
+            },
+        )
     else:
         tool, module, extra = benchmark.EVALUATORS[config.evaluator]
         ev = directory / "eval"
@@ -419,7 +468,8 @@ def serve(args) -> None:
                 ) as tmp:
                     pkg = Path(tmp) / "pkg"
                     unpack(self.rfile.read(size), pkg)
-                    path_errors = package_path_errors(pkg)
+                    proto_err = protocol_error(pkg)
+                    path_errors = [proto_err] if proto_err else package_path_errors(pkg)
                     result = {
                         "errors": path_errors
                         or checks.errors(c.profile, pkg, c.sample_dir)
