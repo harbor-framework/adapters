@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
+import evaluate_upstream
 import pytest
 import run_validation
 import summarize_parity
@@ -122,19 +125,18 @@ def test_loads_the_output_of_the_upstream_evaluation(tmp_path: Path):
     assert run == {"validation-0": 1.0, "validation-1": 0.0}
 
 
-def test_empty_upstream_responses_need_one_rule(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-):
+def test_empty_upstream_responses_need_one_rule(tmp_path: Path):
     rows = [
         {"id": "validation_0", "response": " ", "extracted_answer": "A"},
         {"id": "validation_1", "response": None, "extracted_answer": "A"},
         {"id": "validation_2", "response": "x", "extracted_answer": "A"},
     ]
     rows = [row | {"correct": True} for row in rows]
-    # Upstream writes this row when the judge call failed.
+    # A real verdict may have no extraction.
     rows.append(
         {
             "id": "validation_3",
+            "judge_failed": False,
             "response": "y",
             "extracted_answer": "",
             "correct": False,
@@ -146,7 +148,17 @@ def test_empty_upstream_responses_need_one_rule(
         summarize_parity.load_run(path, "reward")
     run = summarize_parity.load_run(path, "reward", empty_as_zero=True)
     assert list(run.values()) == [0.0, 0.0, 1.0, 0.0]
-    assert "['validation-3']" in capsys.readouterr().err
+
+
+def test_empty_as_zero_needs_no_judge_verdict(tmp_path: Path):
+    row = {
+        "id": "val_1",
+        "response": "",
+        "correct": False,
+        "extracted_answer": "",
+        "judge_failed": True,
+    }
+    assert summarize_parity.load_upstream(tmp_path, [row], True) == {"val-1": 0.0}
 
 
 def test_mock_scores_cannot_enter_a_parity_report(tmp_path: Path):
@@ -156,3 +168,64 @@ def test_mock_scores_cannot_enter_a_parity_report(tmp_path: Path):
     job = write_job(tmp_path / "job", rewards)
     with pytest.raises(summarize_parity.ParityError, match="mock judge"):
         summarize_parity.load_run(job, "reward")
+
+
+@pytest.mark.parametrize("other_id", ["validation_1", "validation-1"])
+@pytest.mark.parametrize("correct", [True, False])
+def test_duplicate_upstream_ids(tmp_path: Path, other_id: str, correct: bool):
+    row = {
+        "id": "validation_1",
+        "response": "A",
+        "extracted_answer": "A",
+        "correct": correct,
+    }
+    rows = [row, dict(row, id=other_id, correct=not correct)]
+    with pytest.raises(
+        summarize_parity.ParityError, match="duplicate task validation-1"
+    ):
+        summarize_parity.load_upstream(tmp_path, rows, False)
+
+
+def test_record_failures_before_upstream_converts_them_to_misses(tmp_path: Path):
+    # Exercise the entry point with the pinned evaluator's two module boundaries.
+    utils = tmp_path / "utils"
+    utils.mkdir()
+    (utils / "__init__.py").touch()
+    (utils / "eval_utils.py").write_text(
+        """
+from types import SimpleNamespace
+
+async def generate_from_openai_chat_completion_structured_format(**kwargs):
+    return [SimpleNamespace(extracted_answer="", correct=False), None]
+
+async def get_acc_async(examples, client):
+    outputs = await generate_from_openai_chat_completion_structured_format(client=client)
+    assert outputs[1] is None
+    return 0.0, [dict(row, extracted_answer="", correct=False) for row in examples]
+"""
+    )
+    (tmp_path / "acc_evaluation.py").write_text(
+        """
+import json
+from utils.eval_utils import get_acc_async
+
+async def main():
+    examples = [{"id": "val_1", "response": "x"}, {"id": "val_2", "response": "y"}]
+    _, rows = await get_acc_async(examples, None)
+    print(json.dumps(rows))
+"""
+    )
+    output = subprocess.check_output(
+        [sys.executable, evaluate_upstream.__file__], cwd=tmp_path
+    )
+    rows = json.loads(output)
+    assert [row["judge_failed"] for row in rows] == [False, True]
+    assert summarize_parity.load_upstream(tmp_path, rows[:1], False) == {"val-1": 0.0}
+    with pytest.raises(summarize_parity.ParityError, match="verdicts for .*val-2"):
+        summarize_parity.load_upstream(tmp_path, rows, True)
+
+
+def test_ambiguous_legacy_miss_needs_review(tmp_path: Path):
+    row = {"id": "val_1", "response": "x", "extracted_answer": "", "correct": False}
+    with pytest.raises(summarize_parity.ParityError, match="unresolved.*val-1"):
+        summarize_parity.load_upstream(tmp_path, [row], False)

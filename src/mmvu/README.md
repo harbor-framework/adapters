@@ -126,15 +126,25 @@ dataset above. Use a distinct `ROUND` for each paired run.
 ROUND=1
 (
   set -e
+  evaluator="$PWD/src/mmvu/scripts/evaluate_upstream.py"
   cd "$MMVU_ROOT"
   python3 main.py --model "$MODEL" --prompt cot --data_path data/validation.json \
     --total_frames 32 --max_num -1 --output_dir "outputs-$ROUND"
-  python3 acc_evaluation.py --output_dir "outputs-$ROUND/validation_cot" \
+  python3 "$evaluator" --output_dir "outputs-$ROUND/validation_cot" \
     --eval_dir "processed-$ROUND"
 )
 harbor run -p datasets/mmvu-gpt4o -a "$AGENT" -m "$HARBOR_MODEL" \
   --job-name "parity-$ROUND"
 ```
+
+The wrapper runs upstream `acc_evaluation.py` and records `judge_failed` on each
+result before a missing verdict becomes a wrong answer. Inspect failed IDs and
+re-evaluate the affected outputs in a fresh `--eval_dir` (upstream skips cached
+files). The summary rejects duplicate task IDs and failed verdicts for
+nonempty responses. With `--empty-as-zero`, empty responses always score zero
+regardless of the judge. For older files,
+a wrong answer with a nonempty response and no extraction needs re-evaluation
+because the file cannot distinguish a failed call from a genuine miss.
 
 After three runs, compare means, sample SEM and run ranges. Use
 `--empty-as-zero` only if both sides agree to score empty responses zero.

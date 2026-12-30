@@ -38,30 +38,41 @@ def load_upstream(
     path: Path, rows: list[dict[str, Any]], empty_as_zero: bool
 ) -> dict[str, float]:
     """Read upstream verdicts under the task IDs and the empty-response rule."""
-    names = {row["id"]: row["id"].replace("_", "-") for row in rows}
-    empty = {row["id"] for row in rows if not (row["response"] or "").strip()}
-    if empty and not empty_as_zero:
-        accepted = sum(bool(row["correct"]) for row in rows if row["id"] in empty)
+    scores = {}
+    unresolved = []
+    empty = accepted = 0
+    for row in rows:
+        name = row["id"].replace("_", "-")
+        if name in scores:
+            raise ParityError(f"{path}: duplicate task {name}")
+        correct = row.get("correct")
+        is_empty = not (row["response"] or "").strip()
+        if is_empty:
+            empty += 1
+            accepted += int(correct is True)
+            # With --empty-as-zero the judge verdict cannot affect this score.
+            scores[name] = 0.0
+            continue
+        # Older files cannot distinguish a failed call from a genuine miss.
+        ambiguous = not correct and not row.get("extracted_answer")
+        if (
+            not isinstance(correct, bool)
+            or row.get("judge_failed", ambiguous) is not False
+        ):
+            unresolved.append(name)
+        scores[name] = float(correct is True)
+    if unresolved:
         raise ParityError(
-            f"{path}: {len(empty)} empty responses, {accepted} of them judged correct; "
+            f"{path}: {len(unresolved)} unresolved judge verdicts for {unresolved[:10]}. "
+            "Re-evaluate with evaluate_upstream.py in a fresh evaluation directory"
+        )
+    if empty and not empty_as_zero:
+        raise ParityError(
+            f"{path}: {empty} empty responses, {accepted} of them judged correct; "
             "Harbor scores an empty response 0. Agree on one rule for both sides, "
             "then pass --empty-as-zero to apply the Harbor rule"
         )
-    unclear = [
-        names[row["id"]]
-        for row in rows
-        if row["id"] not in empty and not row["correct"] and not row["extracted_answer"]
-    ]
-    if unclear:
-        print(
-            f"warning: {path}: wrong without an extracted answer: {unclear[:10]}; "
-            "upstream also records a failed judge call like this, so check them",
-            file=sys.stderr,
-        )
-    return {
-        names[row["id"]]: float(row["correct"] and row["id"] not in empty)
-        for row in rows
-    }
+    return scores
 
 
 def load_run(
