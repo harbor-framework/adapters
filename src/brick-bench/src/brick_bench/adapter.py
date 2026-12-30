@@ -232,8 +232,8 @@ class BrickBenchAdapter:
             all_tasks = [by_id[tid] for tid in self.task_ids]
 
         if self.limit is not None:
-            if self.limit < 0:
-                raise ValueError(f"--limit must be non-negative, got {self.limit}")
+            if self.limit <= 0:
+                raise ValueError(f"--limit must be positive, got {self.limit}")
             all_tasks = all_tasks[: self.limit]
 
         return all_tasks

@@ -1,5 +1,5 @@
 datasets:
-  - path: datasets/brick-bench
+  - path: ../../datasets/brick-bench
 
 # Default: oracle agent for verification
 agents:

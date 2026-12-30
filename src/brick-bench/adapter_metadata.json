@@ -2,7 +2,7 @@
   {
     "adapter_name": "brick-bench",
     "adapter_builders": [
-      "Harbor Team"
+      "Vyomkesh Vishwakarma (dvyomkesh.vishwakarma@gmail.com)"
     ],
     "original_benchmark": [
       {
@@ -28,8 +28,8 @@
         ],
         "parity_matching_agents": [],
         "parity_unmatching_agents": [],
-        "parity_costs": null,
-        "notes": "WIP adapter awaiting maintainer approval for parity runs and full 300-task oracle sweep. Static generation verified across all 300 tasks; E2E Harbor oracle + negative-control validation performed on 9 representative tasks (3 per setting). Single-trial Harbor reward reports Valid-gated VQA (vqa_gated when valid else 0.0) alongside valid and vqa_flat metrics; pairwise Align/Design ELO remains a multi-system post-run step over saved /logs/verifier/renders/."
+        "parity_costs": "TBD",
+        "notes": "WIP adapter awaiting maintainer approval for parity runs, creative-benchmark oracle acceptance criteria, and GPU access. Static generation verified across all 300 tasks; parity_experiment.json will be added once parity runs complete. Single-trial Harbor reward reports Valid-gated VQA (vqa_gated when valid else 0.0) alongside valid and vqa_flat metrics; pairwise Align/Design ELO remains a multi-system post-run step over saved /logs/verifier/renders/."
       }
     ]
   }

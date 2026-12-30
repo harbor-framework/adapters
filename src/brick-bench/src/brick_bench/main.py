@@ -7,6 +7,8 @@ from pathlib import Path
 
 from .adapter import SPLITS, BrickBenchAdapter
 
+DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[4] / "datasets" / "brick-bench"
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -16,7 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("datasets/brick-bench"),
+        default=DEFAULT_OUTPUT_DIR,
         help="Destination directory for generated Harbor task folders.",
     )
     parser.add_argument(
