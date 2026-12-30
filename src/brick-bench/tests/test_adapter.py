@@ -207,6 +207,7 @@ def test_generate_all_300_tasks_and_layout(tmp_path: Path):
         assert (task_dir / "solution" / "build.py").is_file()
         tests_df = (task_dir / "tests" / "Dockerfile").read_text(encoding="utf-8")
         assert "chmod 0600 /tests/task.json" in tests_df
+        assert "chmod -R 0700 /opt/hf-cache" in tests_df
         assert "VERIFY_PYTHON_VERSION=\"3.14.7\"" in tests_df
         assert "BRICKAGENT_LDRAW=/opt/ldraw" in tests_df
         assert (task_dir / "tests" / "test.sh").is_file()

@@ -14,6 +14,8 @@ ARG GLB_URL="https://keeper.mpdl.mpg.de/seafhttp/f/737aee1bec9849849791/"
 ARG GLB_SHA256="4bbc99fec48914e24fa06547a4586cc9a1f479280f8c1f5822385d24337c1dd0"
 ARG NODE="22.23.2"
 ARG VERIFY_PYTHON_VERSION="3.14.7"
+ARG VLM_MODEL="google/gemma-4-31B-it"
+ARG VLM_REVISION="842da3794eaa0b77d5f08bae87a17459d91ff475"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONNOUSERSITE=1 \
@@ -38,7 +40,7 @@ RUN apt-get update \
         numpy pillow \
         "bricknet-render==${BRICKNET_RENDER_VERSION}" \
         "bpy>=5.1" \
-        "transformers>=5.5.0" accelerate uv \
+        "transformers>=5.5.0" accelerate hf-xet uv \
     && uv python install "${VERIFY_PYTHON_VERSION}" \
     && uv venv --python "${VERIFY_PYTHON_VERSION}" /opt/verify-venv \
     && uv pip install --python /opt/verify-venv/bin/python --no-cache \
@@ -69,6 +71,13 @@ RUN mkdir -p /opt/ldraw /opt/bricknet/cvx /opt/bricknet/glb /opt/brickagent /opt
     && echo /opt > "$(/opt/verify-venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')/brickagent.pth" \
     && chmod -R a+rX /opt/ldraw /opt/bricknet /opt/brickagent /opt/viewer /opt/verify-venv /opt/uv-python \
     && useradd -m -s /bin/bash builder
+
+# Bake the pinned Gemma 4 31B VQA judge snapshot into a shared layer before COPY . /tests/
+# (Harbor separate verifiers do not inherit agent environment.mounts; caching here avoids
+# re-downloading ~59 GB per trial and keeps the snapshot root-only).
+RUN mkdir -p /opt/hf-cache/hub \
+    && python -c "from huggingface_hub import snapshot_download; snapshot_download('${VLM_MODEL}', revision='${VLM_REVISION}', cache_dir='/opt/hf-cache/hub')" \
+    && chmod -R 0700 /opt/hf-cache
 
 COPY . /tests/
 RUN chmod 0755 /tests \

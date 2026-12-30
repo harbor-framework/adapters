@@ -29,7 +29,7 @@
         "parity_matching_agents": [],
         "parity_unmatching_agents": [],
         "parity_costs": "TBD",
-        "notes": "WIP adapter awaiting maintainer approval for parity runs, creative-benchmark oracle acceptance criteria, and GPU access. Static generation verified across all 300 tasks; parity_experiment.json will be added once parity runs complete. Single-trial Harbor reward reports Valid-gated VQA (vqa_gated when valid else 0.0) alongside valid and vqa_flat metrics; pairwise Align/Design ELO remains a multi-system post-run step over saved /logs/verifier/renders/."
+        "notes": "WIP adapter awaiting maintainer approval for parity runs and creative-benchmark oracle criteria. Static generation verified across all 300 tasks on Harbor 0.27.0 and 0.32.0; E2E Harbor 0.32.0 GPU validation passed 9/9 oracle tasks (valid=1.0, mean vqa_gated=0.9923, 0 exceptions) plus 8 negative/security/Py3.14/verifier-error controls. parity_experiment.json will be added once parity runs complete."
       }
     ]
   }
