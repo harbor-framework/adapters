@@ -41,19 +41,42 @@ def load_upstream(summaries: list[Path]) -> dict[str, Any]:
     A task can have a number although its trial failed. As upstream, count only the
     numbers of scoreable trials.
     """
-    return {
-        f"{path.parent.name}-{row['task_id']}": {
-            "reward": row["outcome_score"],
-            "task_success": None
-            if row["task_success"] is None
-            else float(row["task_success"]),
-        }
-        if row["status"] in SCOREABLE
-        else None
-        for path in summaries
-        for row in json.loads(path.read_text(encoding="utf-8"))["tasks"]
-        if row["status"] != "not_selected"
-    }
+    scores = {}
+    for path in summaries:
+        has_records = (path.parent / "tasks").is_dir()
+        for row in json.loads(path.read_text(encoding="utf-8"))["tasks"]:
+            if row["status"] == "not_selected":
+                continue
+            name = f"{path.parent.name}-{row['task_id']}"
+            if name in scores:
+                raise ParityError(f"{path}: duplicate task {name}")
+            if row["status"] not in SCOREABLE:
+                scores[name] = None
+                continue
+            # Upstream keeps the deterministic score on judge errors. The
+            # judge status lives in the task record, not in summary.json.
+            if has_records or row.get("result_path"):
+                check_judge(path.parent, row["task_id"])
+            success = row["task_success"]
+            scores[name] = {
+                "reward": row["outcome_score"],
+                "task_success": None if success is None else float(success),
+            }
+    return scores
+
+
+def check_judge(suite: Path, task_id: str) -> None:
+    # Runs may have moved since the runner wrote its absolute result_path.
+    tasks = (suite / "tasks").resolve()
+    record = (tasks / task_id / "result.json").resolve()
+    if not record.is_relative_to(tasks) or not record.is_file():
+        raise ParityError(f"{suite}: missing task record for {task_id}")
+    result = json.loads(record.read_text(encoding="utf-8"))
+    if result.get("task_id") != task_id:
+        raise ParityError(f"{record}: expected task {task_id}")
+    judge = result.get("semantic_judge") or {}
+    if judge.get("status") == "error":
+        raise ParityError(f"{record}: unresolved semantic judge")
 
 
 def load_run(path: Path, metric: str) -> dict[str, float]:
@@ -75,6 +98,8 @@ def load_run(path: Path, metric: str) -> dict[str, float]:
         scores = json.loads(path.read_text(encoding="utf-8"))
     run, missing = {}, []
     for name, value in scores.items():
+        if isinstance(value, dict) and value.get("semantic_judge_unresolved"):
+            raise ParityError(f"{path}: {name} has an unresolved semantic judge")
         score = value.get(metric) if isinstance(value, dict) else value
         if isinstance(score, bool) or not isinstance(score, int | float):
             missing.append(name)
@@ -111,6 +136,29 @@ def summarize(
         if set(run) != tasks:
             difference = sorted(set(run) ^ tasks)
             raise ParityError(f"runs cover different tasks: {difference[:10]}")
+    report = summarize_tasks(original, harbor, metric)
+    suites = {}
+    for suite in ("general", "multimodal"):
+        prefix = suite + "-"
+        if any(name.startswith(prefix) for name in tasks):
+            suites[suite] = summarize_tasks(
+                select_suite(original, prefix), select_suite(harbor, prefix), metric
+            )
+    report["suites"] = suites
+    return report
+
+
+def select_suite(runs: list[dict[str, float]], prefix: str) -> list[dict[str, float]]:
+    return [
+        {name: score for name, score in run.items() if name.startswith(prefix)}
+        for run in runs
+    ]
+
+
+def summarize_tasks(
+    original: list[dict[str, float]], harbor: list[dict[str, float]], metric: str
+) -> dict[str, Any]:
+    tasks = original[0].keys()
     left, right = summarize_side(original), summarize_side(harbor)
     overlap = max(left["runs"]) >= min(right["runs"]) and max(right["runs"]) >= min(
         left["runs"]

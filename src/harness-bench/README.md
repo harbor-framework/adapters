@@ -180,8 +180,15 @@ harbor run -p "$DATA" -a codex --agent-kwarg version=0.145.0 -m "openai/$MODEL" 
   -n 4 --job-name "parity-$ROUND"
 ```
 
-Resolve invalid trials before summarizing. The script checks task coverage
-and reports the mean, sample SEM and overlap of run ranges.
+Resolve invalid trials before summarizing. Keep the upstream `tasks/` directory
+beside each `summary.json` for judge checks. The script checks task coverage
+and rejects unresolved semantic judgments. For legacy summaries with neither
+a `tasks/` directory nor result references, verify judge status manually.
+
+The report shows the mean, sample SEM and overlap of run ranges for all
+tasks together and for each suite under
+`suites.general` and `suites.multimodal`. Check both suites for each metric.
+Opposite shifts can cancel out in the combined score.
 
 ```bash
 for metric in reward task_success; do

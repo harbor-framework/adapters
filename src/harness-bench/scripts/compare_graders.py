@@ -213,6 +213,14 @@ def summarize(result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def grader_error(result: dict[str, Any]) -> str | None:
+    if "infrastructure_error" in result:
+        return result["infrastructure_error"] or "infrastructure_error"
+    if result.get("oracle_contract_failure"):
+        return result.get("error") or "oracle_contract_failure"
+    return result.get("error")
+
+
 def compare(original: dict[str, Any], harbor: dict[str, Any]) -> dict[str, Any]:
     left, right = summarize(original), summarize(harbor)
     differences = {
@@ -221,12 +229,12 @@ def compare(original: dict[str, Any], harbor: dict[str, Any]) -> dict[str, Any]:
         if left.get(key) != right.get(key)
     }
     return {
-        "match": not differences,
+        "match": not differences and "infrastructure_error" not in left,
         "original": left,
         "harbor": right,
         "differences": differences,
-        "original_error": original.get("infrastructure_error") or original.get("error"),
-        "harbor_error": harbor.get("infrastructure_error") or harbor.get("error"),
+        "original_error": grader_error(original),
+        "harbor_error": grader_error(harbor),
     }
 
 

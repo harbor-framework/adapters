@@ -193,3 +193,86 @@ def test_compare_requires_submissions(monkeypatch, capsys):
         compare_graders.main()
     assert exc.value.code == 2
     assert "--modes or --jobs" in capsys.readouterr().err
+
+
+def test_combined_overlap_can_hide_disjoint_suites():
+    original = [
+        {"general-a": 0.0, "general-b": 0.0, "multimodal-a": 1.0},
+        {"general-a": 1.0, "general-b": 0.0, "multimodal-a": 1.0},
+    ]
+    harbor = [{"general-a": 1.0, "general-b": 1.0, "multimodal-a": 0.0}] * 2
+    report = summarize_parity.summarize(original, harbor, "reward")
+    assert report["ranges_overlap"]
+    suites = report["suites"]
+    assert suites["general"]["original"]["summary"] == "25.00 ± 25.00"
+    assert suites["general"]["harbor"]["mean"] == 100
+    assert suites["multimodal"]["original"]["mean"] == 100
+    assert suites["multimodal"]["harbor"]["mean"] == 0
+    assert not suites["general"]["ranges_overlap"]
+    assert not suites["multimodal"]["ranges_overlap"]
+
+
+def test_duplicate_selected_task_is_rejected(tmp_path: Path):
+    path = tmp_path / "general/summary.json"
+    path.parent.mkdir()
+    row = {
+        "task_id": "a",
+        "status": "completed",
+        "outcome_score": 1,
+        "task_success": True,
+    }
+    path.write_text(json.dumps({"tasks": [row, row]}))
+    with pytest.raises(summarize_parity.ParityError, match="duplicate task general-a"):
+        summarize_parity.load_run(tmp_path, "reward")
+
+
+def test_unresolved_semantic_judge_cannot_enter_parity(tmp_path: Path):
+    job = write_job(
+        tmp_path / "job", {"general-a": {"reward": 0.7, "semantic_judge_unresolved": 1}}
+    )
+    with pytest.raises(summarize_parity.ParityError, match="general-a.*unresolved"):
+        summarize_parity.load_run(job, "reward")
+
+
+def test_two_failed_graders_do_not_match():
+    row = compare_graders.compare(
+        {"infrastructure_error": "OOM"}, {"infrastructure_error": "missing module"}
+    )
+    assert not row["match"]
+
+
+def test_contract_failure_explains_a_mismatch():
+    failure = {"oracle_contract_failure": True}
+    row = compare_graders.compare(failure, failure)
+    assert not row["match"]
+    assert row["original_error"] == row["harbor_error"] == "oracle_contract_failure"
+
+
+@pytest.mark.parametrize("with_reference", [True, False])
+def test_upstream_judge_error_invalidates_the_deterministic_score(
+    tmp_path: Path, with_reference: bool
+):
+    suite = tmp_path / "general"
+    record = suite / "tasks/a/result.json"
+    record.parent.mkdir(parents=True)
+    task = {
+        "task_id": "a",
+        "status": "completed",
+        "outcome_score": 0.7,
+        "task_success": False,
+    }
+    if with_reference:
+        task["result_path"] = "/old/run/tasks/a/result.json"
+    (suite / "summary.json").write_text(json.dumps({"tasks": [task]}))
+    with pytest.raises(summarize_parity.ParityError, match="missing task record"):
+        summarize_parity.load_run(tmp_path, "reward")
+    record.write_text(
+        json.dumps({"task_id": "a", "semantic_judge": {"status": "error"}})
+    )
+    with pytest.raises(summarize_parity.ParityError, match="unresolved"):
+        summarize_parity.load_run(tmp_path, "reward")
+    record.write_text(
+        json.dumps({"task_id": "a", "semantic_judge": {"status": "skipped"}})
+    )
+    assert summarize_parity.load_run(tmp_path, "reward") == {"general-a": 0.7}
+    assert summarize_parity.load_run(tmp_path, "task_success") == {"general-a": 0.0}
