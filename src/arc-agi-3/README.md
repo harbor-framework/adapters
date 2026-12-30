@@ -124,7 +124,7 @@ Tasks are written with one directory per task. Each task follows the structure s
 |-------|-------|--------|----------------|--------------|-----------------------|---------------------|
 | arc-agi-3-agent@1.0.0 | deepseek-ai/DeepSeek-V4.1-Flash | RHAE | 2 | 5 (20%) | 7.88 ± 1.29 | 6.01 ± 0.04 |
 
-Original `[9.17, 6.59]`, Harbor `[5.96, 6.05]`. Run ranges miss by 0.54. The gap comes from two original-side games (`lp85` run 1 at 41.67 and `vc33` run 2 at 6.03), while the other per-game scores are close.
+Original `[9.1659, 6.5945]`, Harbor `[5.964, 6.052]` (full-precision run means from `score_parity.py`). Run ranges miss by 0.54. The gap comes from two original-side games (`lp85` run 1 at 41.67 and `vc33` run 2 at 6.03), while the other per-game scores are close.
 
 | Game | Original (run 1, run 2) | Harbor (run 1, run 2) |
 |------|-------------------------|-----------------------|
@@ -139,7 +139,7 @@ Parity runs upstream's `BenchmarkingAgent` on both sides with the model's provid
 **Settings used on both sides**:
 - Model config `deepseek-v4-1-flash-low-provider-adapter-parity` (DeepSeek-V4.1-Flash, reasoning effort `low`)
 - The same commit of the parity fork ([nullcolonelkernel/arc-agi-3-benchmarking@02e40f8](https://github.com/nullcolonelkernel/arc-agi-3-benchmarking/commit/02e40f87e9fdfe0708b2c91dfe7ca18d6b980347))
-- The 5-game parity subset from `--split parity` (`vc33`, `lp85`, `sb26`, `tu93`, `s5i5`)
+- The 5-game parity subset from `--split parity` (`vc33`, `lp85`, `sb26`, `tu93`, `s5i5`), which are the 5 games with the smallest level-1 human baselines
 - Per-level action budgets (`ceil(5.0 * baseline)`)
 - Competition mode
 - 1-hour runtime limit per game (`MAX_RUNTIME_SECONDS: 3600` and `--agent-timeout-sec 3600`)
@@ -151,29 +151,32 @@ Parity runs upstream's `BenchmarkingAgent` on both sides with the model's provid
 ```bash
 git clone https://github.com/nullcolonelkernel/arc-agi-3-benchmarking.git
 git -C arc-agi-3-benchmarking checkout 02e40f87e9fdfe0708b2c91dfe7ca18d6b980347
-git clone -b arc-agi-3-adapter https://github.com/harbor-framework/adapters.git
+git clone -b arc-agi-3-adapter https://github.com/nullcolonelkernel/adapters.git
 
 printf 'BASETEN_API_KEY=...\nARC_API_KEY=...\n' > arc-agi-3-benchmarking/.env
 printf 'BASETEN_API_KEY=...\n' > adapters/.env
-
-cd arc-agi-3-benchmarking
 ```
 
 2. Run both sides:
 ```bash
+cd arc-agi-3-benchmarking
 bash parity/run_parity.sh
 ```
 
 Original side is run with:
 
 ```bash
+# From the fork's root
 OPERATION_MODE=competition uv run main.py --config deepseek-v4-1-flash-low-provider-adapter-parity -g <game>
 ```
 
 Harbor side is run with:
 
 ```bash
+# From the fork's root
+cd ../adapters/src/arc-agi-3
 uv run arc-agi-3 --output-dir ../../datasets/arc-agi-3-parity --split parity --max-actions-multiplier 5 --agent-timeout-sec 3600 --overwrite
+cd ../..
 
 PYTHONPATH=src/arc-agi-3 uv run -p 3.13 --no-project \
   --with-editable "src/arc-agi-3[parity]" --with-editable ../arc-agi-3-benchmarking \
@@ -184,7 +187,7 @@ PYTHONPATH=src/arc-agi-3 uv run -p 3.13 --no-project \
 
 **Scoring both sides:**
 ```bash
-# From the fork's root
+cd ../arc-agi-3-benchmarking
 python3 parity/score_parity.py ../arc-agi-3-parity-out --json results.json
 ```
 

@@ -10,6 +10,7 @@ import logging
 import os
 import shlex
 import shutil
+import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,18 @@ logger = logging.getLogger(__name__)
 PLAY = "/workspace/play.py"
 EXEC_TIMEOUT_SEC = 300
 BENCHMARKING_COMMIT = "02e40f87e9fdfe0708b2c91dfe7ca18d6b980347"
+
+
+def _task_agent_timeout_sec(environment: BaseEnvironment) -> float:
+    """Return the task's `[agent] timeout_sec` from its task.toml, or AGENT_TIMEOUT_SEC if unavailable."""
+    try:
+        task_toml = Path(environment.environment_dir).parent / "task.toml"
+
+        return float(tomllib.loads(task_toml.read_text())["agent"]["timeout_sec"])
+    except (AttributeError, OSError, KeyError, TypeError, ValueError, tomllib.TOMLDecodeError):
+        logger.warning(f"Could not read the task's agent timeout, using {AGENT_TIMEOUT_SEC}s")
+
+        return AGENT_TIMEOUT_SEC
 
 
 class ActionBudgetReached(RuntimeError):
@@ -101,7 +114,7 @@ class HarborEnvironmentWrapper(EnvironmentWrapper):
 
 
 class ArcAgi3Agent(BaseAgent):
-    """Uses upstream's ARC-AGI-3 `manual_rolling` standard harness against a Harbor task."""
+    """Runs upstream's ARC-AGI-3 `BenchmarkingAgent` with the model config's harness against a Harbor task."""
 
     def __init__(self, *args: Any, extra_env: dict[str, str] | None = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -126,7 +139,7 @@ class ArcAgi3Agent(BaseAgent):
         arc_env = HarborEnvironmentWrapper(environment, asyncio.get_running_loop(), info)
         arc_env._set_last_response(observation)
 
-        # Upstream runs on the host and reads its API keys from os.environ
+        # Upstream runs on the host and reads its API keys from os.environ (process-global, so concurrent trials share these values)
         os.environ.update(self._extra_env)
 
         agent = BenchmarkingAgent(
@@ -139,7 +152,7 @@ class ArcAgi3Agent(BaseAgent):
             config=self.model_name,
         )
 
-        agent.MAX_RUNTIME_SECONDS = min(agent.MAX_RUNTIME_SECONDS, AGENT_TIMEOUT_SEC)
+        agent.MAX_RUNTIME_SECONDS = min(agent.MAX_RUNTIME_SECONDS, _task_agent_timeout_sec(environment))
         error = None
         failed_before_first_action = None
 

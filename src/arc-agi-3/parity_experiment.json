@@ -24,8 +24,8 @@
         "metric": "RHAE",
         "original": "7.88 ± 1.29",
         "harbor": "6.01 ± 0.04",
-        "original_runs": [9.17, 6.59],
-        "harbor_runs": [5.96, 6.05]
+        "original_runs": [9.165925925925928, 6.594497587254331],
+        "harbor_runs": [5.964, 6.052]
       }
     ]
   }

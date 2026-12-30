@@ -5,7 +5,6 @@ n_concurrent_trials: 4
 quiet: false
 environment:
   type: docker
-  # type: daytona
   force_build: true
   delete: true
   # env:

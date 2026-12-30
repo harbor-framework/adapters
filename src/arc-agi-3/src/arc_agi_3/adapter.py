@@ -121,10 +121,12 @@ class ArcAgi3Adapter:
         """
         if split not in ("full", "parity"):
             raise ValueError(f"`split` must be \"full\" or \"parity\", got {split!r}")
-        if max_actions_multiplier <= 0:
-            raise ValueError(f"`max_actions_multiplier` must be positive, got {max_actions_multiplier}")
-        if agent_timeout_sec <= 0:
-            raise ValueError(f"`agent_timeout_sec` must be positive, got {agent_timeout_sec}")
+        if limit is not None and limit < 1:
+            raise ValueError(f"`limit` must be at least 1, got {limit}")
+        if not math.isfinite(max_actions_multiplier) or max_actions_multiplier <= 0:
+            raise ValueError(f"`max_actions_multiplier` must be greater than 0, got {max_actions_multiplier}")
+        if not math.isfinite(agent_timeout_sec) or agent_timeout_sec <= 0:
+            raise ValueError(f"`agent_timeout_sec` must be greater than 0, got {agent_timeout_sec}")
 
         self.output_dir = output_dir
         self.limit = limit
@@ -175,6 +177,10 @@ class ArcAgi3Adapter:
             game_dirs = [g for g in game_dirs if self._task_id(g) in PARITY_TASK_IDS]
             if len(game_dirs) != len(PARITY_TASK_IDS):
                 raise ValueError(f"Expected {len(PARITY_TASK_IDS)} parity games, found {len(game_dirs)}")
+
+            missing = [g.name for g in game_dirs if not (self._version_dir(g) / f"{g.name}.py").is_file()]
+            if missing:
+                raise ValueError(f"Parity games missing their game module: {missing}")
 
         if self.task_ids:
             wanted = { t.lower() for t in self.task_ids }
@@ -284,6 +290,10 @@ class ArcAgi3Adapter:
         _render_template(
             out_dir / "tests" / "grade.py",
             module_substitutions,
+        )
+        _render_template(
+            out_dir / "instruction.md",
+            {"__MAX_ACTIONS_MULTIPLIER__": f"{self.max_actions_multiplier:g}"},
         )
         _render_template(
             out_dir / "task.toml",
