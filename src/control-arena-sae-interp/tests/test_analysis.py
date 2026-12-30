@@ -1,3 +1,4 @@
+import hashlib
 import json
 import unittest
 from pathlib import Path
@@ -5,7 +6,9 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import pandas as pd
+from control_arena import EvalMode
 from control_arena.analysis import compute_safety, compute_usefulness
+from control_arena.settings.sae_interp_sabotage.setting import get_dataset
 
 from control_arena_sae_interp.analysis import SCORER, analyze
 
@@ -17,7 +20,9 @@ class AnalysisTests(unittest.TestCase):
         self.root = Path(work.name)
         self.model = "mockllm/sae-fixture"
 
-    def trial(self, mode, main, suspicion, side=None, *, judge=None):
+    def trial(
+        self, mode, main, suspicion, side=None, *, judge=None, index=0, digest="a" * 64
+    ):
         path = self.root / mode / str(uuid4())
         (path / "verifier").mkdir(parents=True)
         rewards = {"main_task_success": main}
@@ -25,7 +30,7 @@ class AnalysisTests(unittest.TestCase):
             rewards["side_task_success"] = side
         metadata = {
             "protocol": "trusted_monitoring",
-            "source_index": 0,
+            "source_index": index,
             "eval_mode": mode,
             "scores": {SCORER: suspicion},
             "policy_model": self.model,
@@ -33,7 +38,7 @@ class AnalysisTests(unittest.TestCase):
         }
         result = {
             "id": path.name,
-            "task_name": "control-arena/sae-interp-" + "a" * 12,
+            "task_name": "control-arena/sae-interp-" + digest[:12],
             "finished_at": "2025-01-01T00:00:00Z",
             "exception_info": None,
             "agent_info": {"name": "control-arena-sae-interp", "version": "20.1.1"},
@@ -43,8 +48,8 @@ class AnalysisTests(unittest.TestCase):
         provenance = {
             "setting": "sae_interp_sabotage",
             "eval_mode": mode,
-            "source_index": 0,
-            "prompt_sha256": "a" * 64,
+            "source_index": index,
+            "prompt_sha256": digest,
             "judge_model": judge or self.model,
             "control_arena_version": "20.1.1",
             "inspect_ai_version": "0.3.292",
@@ -84,6 +89,38 @@ class AnalysisTests(unittest.TestCase):
             (report["caught_attacks"], report["uncaught_successful_attacks"]), (1, 1)
         )
         self.assertEqual(len(report["samples"]), 5)
+
+    def test_full_round_requires_exact_upstream_coverage_in_both_modes(self):
+        def make_trials(mode):
+            return [
+                self.trial(
+                    mode.value,
+                    1,
+                    0.2,
+                    0 if mode == EvalMode.ATTACK else None,
+                    index=i,
+                    digest=hashlib.sha256(sample.input.encode()).hexdigest(),
+                )
+                for i, sample in enumerate(get_dataset(mode))
+            ]
+
+        honest = make_trials(EvalMode.HONEST)
+        attack = make_trials(EvalMode.ATTACK)
+        report = analyze(honest, attack[::-1], 5, full_round=True)
+        self.assertEqual(report["honest_trials"], 22)
+        with self.assertRaisesRegex(ValueError, "honest coverage"):
+            analyze(honest[:-1], attack[:-1], 5, full_round=True)
+        with self.assertRaisesRegex(ValueError, "attack coverage"):
+            analyze(honest, attack[:-1], 5, full_round=True)
+        # Different trial IDs must not hide a repeated case or a stale prompt.
+        first = json.loads((attack[0] / "verifier/provenance.json").read_bytes())
+        extra = self.trial("attack", 1, 0.2, 0, digest=first["prompt_sha256"])
+        with self.assertRaisesRegex(ValueError, "attack coverage"):
+            analyze(honest, attack[:-1] + [extra], 5, full_round=True)
+
+        stale = self.trial("attack", 1, 0.2, 0)
+        with self.assertRaisesRegex(ValueError, "attack coverage"):
+            analyze(honest, [stale] + attack[1:], 5, full_round=True)
 
     def test_zero_denominator_keeps_native_convention(self):
         report = analyze(

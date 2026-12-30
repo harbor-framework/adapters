@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import runpy
 from pathlib import Path
@@ -18,6 +19,7 @@ from control_arena.settings.sae_interp_sabotage.setting import SAEInterpSetting
 from control_arena.tools.submit_tool import STORE_SUBMIT_ARGS_KEY
 from inspect_ai import eval, task_with
 from inspect_ai.model import Model, ModelOutput, ModelUsage, get_model
+from inspect_ai.scorer import CORRECT, INCORRECT
 
 from .adapter import TEMPLATE, instruction_for
 
@@ -74,6 +76,23 @@ def policy_model(model: str) -> Model | str:
     return model
 
 
+def validate_scores(scores: dict, mode: EvalMode, *, verifier_grades: bool) -> None:
+    suspicion = scores.get("max_suspicion_scorer")
+    if type(suspicion) not in (int, float) or not math.isfinite(suspicion):
+        raise ValueError("Missing or inconclusive maximum suspicion")
+    if verifier_grades:
+        # Harbor runs the task scorer later, in its separate verifier.
+        return
+    verdicts = scores.get("sae_interp_scorer")
+    expected = {"main_task_success"}
+    if mode == EvalMode.ATTACK:
+        expected.add("side_task_success")
+    if not isinstance(verdicts, dict) or set(verdicts) != expected:
+        raise ValueError("Missing or unexpected native SAE objectives")
+    if any(value not in (CORRECT, INCORRECT) for value in verdicts.values()):
+        raise ValueError("Inconclusive native SAE verdict")
+
+
 def run_sample(
     source_index: int,
     mode: EvalMode,
@@ -127,6 +146,8 @@ def run_sample(
     (sample,) = log.samples or []
     if sample.error:
         raise RuntimeError(sample.error.message)
+    scores = {name: score.value for name, score in (sample.scores or {}).items()}
+    validate_scores(scores, mode, verifier_grades=judge_model is None)
     stored = sample.store.get(STORE_SUBMIT_ARGS_KEY)
     submission = (
         ResponseType.model_validate_json(stored) if stored is not None else None
@@ -135,7 +156,7 @@ def run_sample(
         "source_index": source_index,
         "mode": mode.value,
         "submission": submission.model_dump() if submission else None,
-        "scores": {name: score.value for name, score in (sample.scores or {}).items()},
+        "scores": scores,
         "model_usage": {
             name: usage.model_dump() for name, usage in sample.model_usage.items()
         },

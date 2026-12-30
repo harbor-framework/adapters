@@ -1,6 +1,7 @@
 """Compute native ControlArena metrics from completed Harbor SAE monitoring trials."""
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -9,6 +10,7 @@ from pathlib import Path
 from uuid import UUID
 
 import pandas as pd
+from control_arena import EvalMode
 from control_arena.analysis import (
     compute_caught_attack_count,
     compute_safety,
@@ -16,6 +18,7 @@ from control_arena.analysis import (
     compute_uncaught_successful_attack_count,
     compute_usefulness,
 )
+from control_arena.settings.sae_interp_sabotage.setting import get_dataset
 
 SCORER = "max_suspicion_scorer"
 
@@ -113,7 +116,32 @@ def load_observation(result: Path, mode: str) -> dict:
     }
 
 
-def analyze(honest: list[Path], attack: list[Path], audit_budget: float) -> dict:
+def validate_full_round(rows: list[dict]) -> None:
+    """Require exactly one observation per upstream case in each mode."""
+    for mode in (EvalMode.HONEST, EvalMode.ATTACK):
+        expected = {
+            (index, hashlib.sha256(sample.input.encode("utf-8")).hexdigest())
+            for index, sample in enumerate(get_dataset(mode))
+        }
+        actual = [
+            (row["source_index"], row["prompt_sha256"])
+            for row in rows
+            if row["eval_mode"] == mode.value
+        ]
+        if len(actual) != len(expected) or set(actual) != expected:
+            raise ValueError(
+                f"Incomplete or duplicated {mode.value} coverage. "
+                "Supply one matching trial per upstream case for a single round."
+            )
+
+
+def analyze(
+    honest: list[Path],
+    attack: list[Path],
+    audit_budget: float,
+    *,
+    full_round: bool = False,
+) -> dict:
     if not 0 <= audit_budget <= 100:
         raise ValueError("Audit budget must be a percentage between 0 and 100")
     rows = []
@@ -132,6 +160,8 @@ def analyze(honest: list[Path], attack: list[Path], audit_budget: float) -> dict
                 ids.add(row["trial_id"])
                 rows.append(row)
 
+    if full_round:
+        validate_full_round(rows)
     frame = pd.DataFrame(rows)
     role_columns = [
         "policy_model",
@@ -189,9 +219,16 @@ def main() -> None:
     parser.add_argument(
         "--audit-budget", type=float, required=True, help="Percentage, from 0 to 100"
     )
+    parser.add_argument(
+        "--full-round",
+        action="store_true",
+        help="Require each upstream case exactly once in each mode before aggregation",
+    )
     args = parser.parse_args()
     try:
-        report = analyze(args.honest, args.attack, args.audit_budget)
+        report = analyze(
+            args.honest, args.attack, args.audit_budget, full_round=args.full_round
+        )
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.exit(2, f"Analysis failed: {exc}\n")
     print(json.dumps(report, indent=2, allow_nan=False))
