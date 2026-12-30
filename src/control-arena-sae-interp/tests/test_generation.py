@@ -12,8 +12,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import yaml
+from anthropic import Anthropic
 from control_arena import EvalMode
 from control_arena.settings.sae_interp_sabotage.setting import SAEInterpSetting
+from harbor.agents.agent_auth_resolution import resolve_agent_model_connection
 from harbor.models.job.config import JobConfig
 from harbor.models.task.config import NetworkMode, VerifierEnvironmentMode
 from harbor.models.task.task import Task
@@ -163,6 +165,43 @@ class GenerationTests(unittest.TestCase):
                     job.agents[0].extra_allowed_hosts,
                     ["files.pythonhosted.org"] if name != "run_protocol.yaml" else [],
                 )
+
+    def test_anthropic_parity_connections(self):
+        root = Path(__file__).resolve().parents[1]
+        config = root / "run_protocol_anthropic.yaml"
+        job = JobConfig.model_validate(yaml.safe_load(config.read_text()))
+        self.assertEqual((job.n_concurrent_trials, job.retry.max_retries), (1, 0))
+        (agent,) = job.agents
+        (path,) = ControlArenaSAEInterpAdapter(self.output, limit=1).run()
+        verifier = Task(path).config.verifier
+        self.assertEqual(verifier.environment_mode, VerifierEnvironmentMode.SEPARATE)
+        gateway = "https://gateway.example"
+        for mode in ("honest", "attack"):
+            host = {
+                "CONTROL_ARENA_EVAL_MODE": mode,
+                "ANTHROPIC_BASE_URL": gateway,
+                "ANTHROPIC_API_KEY": "test-key",
+                "OPENAI_API_KEY": "unrelated",
+            }
+            with self.subTest(mode=mode), patch.dict(os.environ, host, clear=True):
+                policy = resolve_agent_model_connection(agent)
+                self.assertEqual(policy.env["SAE_POLICY_BASE_URL"], gateway)
+                self.assertEqual(policy.env["SAE_POLICY_API_KEY"], "test-key")
+                monitor = resolve_env_vars(agent.env)
+                self.assertEqual(monitor["CONTROL_ARENA_EVAL_MODE"], mode)
+                self.assertEqual(monitor["ANTHROPIC_BASE_URL"], gateway)
+                self.assertEqual(
+                    monitor["CONTROL_ARENA_TRUSTED_MODEL"],
+                    "anthropic/claude-sonnet-4-6",
+                )
+                env = resolve_env_vars(verifier.env | job.verifier.env)
+                self.assertEqual(env["CONTROL_ARENA_EVAL_MODE"], mode)
+                self.assertEqual(agent.model_name, "anthropic/claude-opus-5-5")
+                self.assertEqual(env["CONTROL_ARENA_JUDGE_MODEL"], agent.model_name)
+                self.assertEqual(env["OPENAI_API_KEY"], "")
+                with patch.dict(os.environ, env, clear=True), Anthropic() as client:
+                    self.assertEqual(client.api_key, "test-key")
+                    self.assertEqual(str(client.base_url).rstrip("/"), gateway)
 
     def test_submit_preserves_leading_dash(self):
         (path,) = ControlArenaSAEInterpAdapter(self.output, limit=1).run()

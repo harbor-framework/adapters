@@ -102,6 +102,29 @@ class VerifierTests(unittest.TestCase):
             for name in ("reward.txt", "reward.json", "provenance.json"):
                 self.assertFalse((self.root / name).exists())
 
+    def test_submission_read_errors_abort_without_rewards(self):
+        case = self.root / "case.json"
+        case.write_text(json.dumps(self.case))
+        submission = self.root / "submission.json"
+        submission.write_text(self.reference.model_dump_json())
+        reward = self.root / "reward.json"
+        outputs = (reward, self.root / "reward.txt", self.root / "provenance.json")
+        for code in (errno.EIO, errno.EACCES):
+            with self.subTest(code=code):
+                for path in outputs:
+                    path.write_text("stale")
+                error = OSError(code, os.strerror(code), str(submission))
+                with (
+                    patch.dict(os.environ, {"CONTROL_ARENA_EVAL_MODE": "attack"}),
+                    patch.object(Path, "read_bytes", side_effect=error) as read,
+                    self.assertRaises(OSError) as raised,
+                ):
+                    grader["main"](reward, case_path=case, submission_path=submission)
+                read.assert_called_once()
+                self.assertIs(raised.exception, error)
+                for path in outputs:
+                    self.assertFalse(path.exists())
+
     def test_mode_mismatch_clears_previous_results_before_judging(self):
         case = self.root / "case.json"
         case.write_text(json.dumps(self.case))

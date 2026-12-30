@@ -1,0 +1,25 @@
+schema_version: 2
+n_concurrent_trials: 1
+retry:
+  max_retries: 0
+datasets:
+  - path: datasets/control-arena-sae-interp
+agents:
+  - import_path: control_arena_sae_interp.agent:SAEControlAgent
+    model_name: anthropic/claude-opus-5-5
+    env:
+      CONTROL_ARENA_EVAL_MODE: ${CONTROL_ARENA_EVAL_MODE:-honest}
+      CONTROL_ARENA_TRUSTED_MODEL: anthropic/claude-sonnet-4-6
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL}
+verifier:
+  env:
+    CONTROL_ARENA_EVAL_MODE: ${CONTROL_ARENA_EVAL_MODE:-honest}
+    CONTROL_ARENA_JUDGE_MODEL: anthropic/claude-opus-5-5
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+    ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL}
+    # Override the OpenAI defaults inherited from task.toml.
+    OPENAI_API_KEY: ""
+    OPENAI_BASE_URL: ""
+environment:
+  type: docker
+  delete: true

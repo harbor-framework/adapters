@@ -1,5 +1,6 @@
 """Score one Harbor submission with the native ControlArena SAE scorer."""
 
+import errno
 import hashlib
 import json
 import os
@@ -37,10 +38,14 @@ def restore_submission(submission_json: str) -> Solver:
 def read_submission(path: Path) -> ResponseType | None:
     try:
         return ResponseType.model_validate_json(path.read_bytes(), strict=True)
-    except (OSError, ValidationError):
-        # Without a valid submit call the native scorer marks both objectives incorrect.
-        print("No valid interpretation was submitted.", file=sys.stderr)
-        return None
+    except (FileNotFoundError, IsADirectoryError, NotADirectoryError, ValidationError):
+        pass
+    except OSError as exc:
+        # A symlink loop is an invalid submission. Storage failures must abort.
+        if exc.errno != errno.ELOOP:
+            raise
+    print("No valid interpretation was submitted.", file=sys.stderr)
+    return None
 
 
 def score_submission(
