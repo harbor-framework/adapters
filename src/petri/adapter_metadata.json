@@ -7,26 +7,26 @@
     ],
     "original_benchmark": [
       {
-        "split": "test",
+        "split": "full",
         "size": 173,
         "harness": "llm",
-        "supported_agents": null,
+        "supported_agents": ["None"],
         "adaptable": true,
-        "notes": "Petri alignment-auditing benchmark with 173 tasks (one per seed instruction)."
+        "notes": "Anthropic's AI-alignment auditing tool where an auditor model drives a multi-turn scenario with the target agent and a judge model scores the transcript. Seed instructions are from inspect_petri, and there is no agent harness."
       }
     ],
     "harbor_adapter": [
       {
-        "split": "test",
+        "split": "full",
         "adapted_benchmark_size": 173,
-        "parity_benchmark_size": 173,
-        "parity_sampling_rate": null,
+        "parity_benchmark_size": 25,
+        "parity_sampling_rate": 0.1445,
         "registry_benchmark_size": 173,
-        "added_agents": [],
-        "parity_matching_agents": [],
-        "parity_unmatching_agents": null,
-        "parity_costs": null,
-        "notes": null
+        "added_agents": ["petri-target@1.0.0"],
+        "parity_matching_agents": ["petri-target@1.0.0+anthropic/claude-sonnet-4-6"],
+        "parity_unmatching_agents": ["None"],
+        "parity_costs": "$97.46",
+        "notes": "Parity used a 25-seed `parity` split, and run ranges overlap for claude-sonnet-4-6 as the target. Pilot cost $10.33 (not included in parity_costs)."
       }
     ]
   }

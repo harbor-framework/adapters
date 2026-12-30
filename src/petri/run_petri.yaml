@@ -1,14 +1,12 @@
+schema_version: 2
 jobs_dir: jobs
-n_attempts: 1
+n_samples: 1
+n_concurrent_trials: 4
+quiet: false
 timeout_multiplier: 1.0
-orchestrator:
-  type: local
-  n_concurrent_trials: 4
-  quiet: false
 environment:
   type: docker
   # type: daytona
-  force_build: true
   delete: true
   # env:
   #   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
@@ -20,3 +18,13 @@ agents:
   #   model_name: anthropic/claude-haiku-4-5
 datasets:
   - path: datasets/petri
+
+# Parity target
+# agents:
+#   - import_path: petri.target_agent:PetriTargetAgent
+#     model_name: openai/gpt-4.1-2025-04-14
+
+# Standard CLI agent as target:
+# agents:
+#   - name: claude-code
+#     model_name: anthropic/claude-haiku-4-5-20251001
