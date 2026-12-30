@@ -1,0 +1,17 @@
+# Give the separate verifier access to the Docker daemon that runs the three
+# benchmark images. On a Docker host (or a DinD container running Harbor) the
+# daemon socket is /var/run/docker.sock; remove/adjust this mount when using a
+# remote daemon (set DOCKER_HOST instead) or a runtime without a socket.
+services:
+  main:
+    build:
+      # Forward host proxy settings to the image build (empty when unset).
+      args:
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-}
+        http_proxy: ${http_proxy:-}
+        https_proxy: ${https_proxy:-}
+        no_proxy: ${no_proxy:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock

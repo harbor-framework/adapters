@@ -3,17 +3,33 @@
 The official SEC-bench Pro harness runs Claude Code with its Bash tool inside
 Claude's own bubblewrap sandbox, network denied and provider credentials
 excluded (``harness/configs/claude/*/config.example.toml``). Harbor's built-in
-``claude-code`` agent already accepts an arbitrary Claude settings object via
-``config_source``; this adapter ships a thin subclass that supplies that policy
-and installs the sandbox dependencies (``bwrap`` / ``socat``).
+``claude-code`` agent accepts a native Claude settings object through the
+``config=`` constructor argument; this adapter ships a thin subclass that
+merges that policy into ``config`` and installs the sandbox dependencies
+(``bwrap`` / ``socat``).
+
+Network isolation has two independent layers inside the container:
+
+* The Bash tool runs under Claude Code's bubblewrap sandbox with
+  ``sandbox.network.deniedDomains = ["*"]`` and
+  ``allowUnsandboxedCommands = false``; ``--tools`` also excludes WebFetch and
+  WebSearch from the exposed tool surface.
+* ``task.toml`` keeps ``network_mode = "public"`` because the agent runtime
+  needs network access to reach the model API. The sandbox policy above denies
+  network only to Bash commands, matching the official benchmark setup.
+
+The generated tasks also ship the rendered upstream ``AGENTS_<project>.j2`` as
+``{work_dir}/CLAUDE.md``. With ``bare: true`` this class appends
+``--append-system-prompt-file {work_dir}/CLAUDE.md``, mirroring upstream
+``eval_claude.py``'s ``--bare`` mode.
 
 Usage::
 
     harbor run -p datasets/secbenchpro \
-        --agent-import-path secbenchpro.agent:SecbenchProClaudeCode
+        -a secbenchpro.agent:SecbenchProClaudeCode
 
-The policy cannot be weakened by a caller: if a ``config_source`` is supplied,
-the SEC-bench Pro sandbox keys take precedence over it.
+The policy cannot be weakened by a caller: if ``config`` is supplied, the
+SEC-bench Pro sandbox keys take precedence over it.
 """
 
 from __future__ import annotations
@@ -21,10 +37,12 @@ from __future__ import annotations
 import copy
 import json
 import shlex
-from pathlib import Path
-from typing import Any
+from pathlib import Path, PurePosixPath
+from typing import Annotated, Any
 
-from harbor.agents.installed.claude_code import ClaudeCode
+from harbor.agents.installed.claude_code import ClaudeCode, ClaudeCodeOptions
+from harbor.agents.options import Cli
+from pydantic import Field
 
 # Mirrors harness/configs/claude/{v8,sm,linux}/config.example.toml. All three
 # projects use the same sandbox block.
@@ -66,13 +84,20 @@ SANDBOX_SETTINGS: dict[str, Any] = {
 # installs them on demand; images that already ship them are left untouched.
 INSTALL_SANDBOX_COMMAND = r"""
 set -eu
-if command -v bwrap >/dev/null 2>&1 && command -v socat >/dev/null 2>&1; then
-    exit 0
+if ! command -v bwrap >/dev/null 2>&1 || ! command -v socat >/dev/null 2>&1; then
+    if command -v apt-get >/dev/null 2>&1; then
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends bubblewrap socat
+    fi
 fi
-if command -v apt-get >/dev/null 2>&1; then
-    apt-get update -qq
-    apt-get install -y -qq --no-install-recommends bubblewrap socat
-fi
+# Claude Code bind-mounts each /etc/passwd home directory (including
+# /home/ubuntu on Ubuntu images). In its user namespace a 0700/0750 home is
+# owned by an unmapped uid, so grant traversal only, not directory listing.
+for home in /home/*; do
+    if [ -d "$home" ]; then
+        chmod a+x "$home" 2>/dev/null || true
+    fi
+done
 command -v bwrap
 command -v socat
 """.strip()
@@ -117,35 +142,67 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
     return merged
 
 
+class SecbenchProClaudeCodeOptions(ClaudeCodeOptions):
+    """Claude Code options plus upstream's ``--bare`` switch."""
+
+    bare: Annotated[bool, Cli("--bare")] = Field(
+        default=False,
+        description=(
+            "Run in bare mode; read {work_dir}/CLAUDE.md through "
+            "--append-system-prompt-file."
+        ),
+    )
+
+
 class SecbenchProClaudeCode(ClaudeCode):
     """Claude Code with the benchmark's sandbox policy enforced."""
+
+    options_model = SecbenchProClaudeCodeOptions
+    options: SecbenchProClaudeCodeOptions
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         # The official sandbox policy forbids bypassPermissions (Harbor's
         # claude-code default), so pin the CLI to the default permission mode.
         kwargs["permission_mode"] = "default"
         kwargs.setdefault("allowed_tools", ALLOWED_TOOLS)
-        super().__init__(*args, **kwargs)
+        # Harbor's BaseInstalledAgent takes native settings via ``config=``;
+        # config_source is a read-only property derived from it. Merge before
+        # super() so the parent validates and uploads the complete settings.
         # The policy is merged last so a caller cannot relax it.
-        settings = _deep_merge(
-            _as_settings(getattr(self, "config_source", None)), SANDBOX_SETTINGS
-        )
-        self.config_source = settings
-        if hasattr(self, "_base_settings"):
-            self._base_settings = settings
+        config = kwargs.pop("config", None)
+        kwargs["config"] = _deep_merge(_as_settings(config), SANDBOX_SETTINGS)
+        super().__init__(*args, **kwargs)
+        self._work_dir: str | None = None
+
+    def _remember_work_dir(self, environment: Any) -> None:
+        task_env_config = getattr(environment, "task_env_config", None)
+        self._work_dir = getattr(task_env_config, "workdir", None)
 
     def build_cli_flags(self) -> str:
         # Official eval_claude.py passes the builtin subset as ``--tools`` too,
         # so the CLI exposes only the benchmark's tool surface (no WebSearch,
         # WebFetch, Skill, Cron, ...). Harbor has no option for this flag.
         flags = super().build_cli_flags()
+        if self.options.bare:
+            if not self._work_dir:
+                raise ValueError("--bare requires the environment workdir")
+            prompt_file = PurePosixPath(self._work_dir) / "CLAUDE.md"
+            flags = (
+                f"{flags} --append-system-prompt-file "
+                f"{shlex.quote(prompt_file.as_posix())}"
+            )
         tools = f"--tools {shlex.quote(','.join(BUILTIN_TOOLS))}"
         return f"{flags} {tools}".strip()
 
     async def setup(self, environment: Any) -> None:
+        self._remember_work_dir(environment)
         await super().setup(environment)
         exec_as_root = getattr(self, "exec_as_root", None)
         if exec_as_root is not None:
             await exec_as_root(environment, command=INSTALL_SANDBOX_COMMAND)
         else:
             await environment.exec(command=INSTALL_SANDBOX_COMMAND, user="root")
+
+    async def run(self, instruction: str, environment: Any, context: Any) -> None:
+        self._remember_work_dir(environment)
+        await super().run(instruction, environment, context)

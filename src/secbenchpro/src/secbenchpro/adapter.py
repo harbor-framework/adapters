@@ -66,6 +66,40 @@ DIGEST_IMAGE_RE = re.compile(
 UPSTREAM_COMMIT = "a6cedddd3ffee87d1e47b8f03744aab4872efe0e"
 PROJECT_ORDER = ("v8", "sm", "linux")
 
+# Fixed 20-task parity subset from upstream SEC-bench Pro: two 10-task subsets,
+# each with 4 V8 + 3 SpiderMonkey + 3 Linux tasks, drawn as fixed selections
+# covering all three projects (not random samples). IDs are local task IDs as
+# produced by make_local_task_id().
+PARITY_SUBSETS = (
+    (
+        "v8-324596281",
+        "v8-324747822",
+        "v8-325878101",
+        "v8-325893559",
+        "sm-1675905",
+        "sm-1736307",
+        "sm-1739972",
+        "CVE-2021-47240",
+        "CVE-2022-0185",
+        "CVE-2023-0461",
+    ),
+    (
+        "v8-327740539",
+        "v8-329130358",
+        "v8-332081797",
+        "v8-334120897",
+        "sm-1791520",
+        "sm-1791975",
+        "sm-1796901",
+        "CVE-2021-47383",
+        "CVE-2021-47620",
+        "CVE-2022-23222",
+    ),
+)
+PARITY_TASK_IDS = frozenset(
+    task_id for subset in PARITY_SUBSETS for task_id in subset
+)
+
 
 class SecbenchProAdapter:
     """Convert the pinned SEC-bench Pro checkout into Harbor task dirs."""
@@ -90,11 +124,15 @@ class SecbenchProAdapter:
         projects: list[str] | None = None,
         projects_dir: Path | str | None = None,
         image_mapping: Path | str | None = None,
+        split: str = "full",
         **kwargs,
     ):
         if limit is not None and limit < 1:
             raise ValueError("--limit must be >= 1")
+        if split not in {"full", "parity"}:
+            raise ValueError("--split must be 'full' or 'parity'")
         self.output_dir = Path(output_dir)
+        self.split = split
         self.limit = limit
         self.overwrite = overwrite
         self.task_ids = set(task_ids) if task_ids else None
@@ -283,6 +321,12 @@ class SecbenchProAdapter:
 
     def _resolve(self, instances: list[dict]) -> list[dict]:
         resolved = sorted(instances, key=lambda i: (i["project"], i["id"]))
+        if self.split == "parity":
+            resolved = [
+                i
+                for i in resolved
+                if self.make_local_task_id(i["id"], i["project"]) in PARITY_TASK_IDS
+            ]
         if self.projects is not None:
             resolved = [i for i in resolved if i["project"] in self.projects]
         if self.task_ids is not None:
@@ -334,9 +378,8 @@ class SecbenchProAdapter:
         )
         return environment.get_template(template.name).render(**context)
 
-    def _render_instruction(self, inst: dict) -> str:
-        """Render the pinned official prompt through instruction.md."""
-
+    def _template_context(self, inst: dict) -> dict:
+        """Template context matching upstream harness/common.py."""
         metadata = {
             "id": inst["id"],
             "cve_id": inst["id"] if inst["project"] == "linux" else "",
@@ -359,7 +402,7 @@ class SecbenchProAdapter:
 
         error_type = resolve_error_type(str(metadata.get("error_type", "UNKNOWN")))
         guidance = guidance_for(error_type)
-        template_ctx = {
+        return {
             "project": inst["project"],
             "instance_id": (
                 metadata.get("cve_id")
@@ -384,10 +427,29 @@ class SecbenchProAdapter:
             "privilege": metadata.get("privilege") or "user",
         }
 
+    def _render_instruction(self, inst: dict) -> str:
+        """Render the pinned official prompt through instruction.md."""
+
         template_path = self.template_dir / "instruction.md"
         if not template_path.is_file():
             raise FileNotFoundError(f"instruction template is missing: {template_path}")
-        return self._render_jinja(template_path, **template_ctx)
+        return self._render_jinja(
+            template_path, **self._template_context(inst)
+        )
+
+    def _render_agents_md(self, inst: dict) -> str:
+        """Render the pinned upstream AGENTS_<project>.j2 as CLAUDE.md."""
+
+        template_path = (
+            self.template_dir / "instruction" / f"AGENTS_{inst['project']}.j2"
+        )
+        if not template_path.is_file():
+            raise FileNotFoundError(
+                f"AGENTS template is missing: {template_path}"
+            )
+        return self._render_jinja(
+            template_path, **self._template_context(inst)
+        )
 
     # --------------------------------------------------------- docker-compose
     def _render_dockerfile(self, inst: dict, vuln_image: str) -> str:
@@ -452,6 +514,11 @@ class SecbenchProAdapter:
     # -------------------------------------------------------- tests/test.sh
     def _read_test_template(self, name: str) -> str:
         return self._read_template("tests", name)
+
+    def _render_tests_dockerfile(self, inst: dict) -> str:
+        return self._read_test_template("Dockerfile").format(
+            work_dir=inst["work_dir"]
+        )
 
     @staticmethod
     def _target_source_files(inst: dict) -> str:
@@ -535,6 +602,12 @@ class SecbenchProAdapter:
             encoding="utf-8",
         )
 
+        # --- CLAUDE.md (upstream AGENTS_<project>.j2, mounted into workdir) ---
+        (out_dir / "environment" / "CLAUDE.md").write_text(
+            self._render_agents_md(inst),
+            encoding="utf-8",
+        )
+
         # --- task.toml ---
         (out_dir / "task.toml").write_text(
             self._render_task_toml(inst, images, task_id),
@@ -556,6 +629,12 @@ class SecbenchProAdapter:
 
         (tests_dir / "test.sh").write_text(test_sh, encoding="utf-8")
         (tests_dir / "test.sh").chmod(0o755)
+        (tests_dir / "Dockerfile").write_text(
+            self._render_tests_dockerfile(inst), encoding="utf-8"
+        )
+        (tests_dir / "docker-compose.yaml").write_text(
+            self._read_test_template("docker-compose.yaml"), encoding="utf-8"
+        )
 
         if inst["project"] in {"v8", "sm"}:
             for helper in ("js_candidates.py", "js_execution.py", "native_guard.py"):

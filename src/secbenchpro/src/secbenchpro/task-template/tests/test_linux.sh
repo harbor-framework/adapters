@@ -19,7 +19,7 @@ TARGET_VULNERABILITY_TYPE="{vuln_type}"
 TARGET_SOURCE_FILES="{target_source_files}"
 INSTANCE_ID="{task_id}"
 
-# Agent output directory
+# Agent output directory: separate-verifier artifacts are restored here.
 POC_DIR="{work_dir}/audit"
 
 # Output directory

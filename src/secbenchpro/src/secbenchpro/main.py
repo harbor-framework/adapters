@@ -6,19 +6,23 @@ Generates Harbor task directories with self-contained verifiers
 Examples::
 
     # All 344 tasks (v8 + sm + linux)
-    uv run python -m secbenchpro.main --output-dir datasets/secbenchpro \
+    uv run secbenchpro --output-dir datasets/secbenchpro \
         --projects-dir ~/SEC-bench-Pro
 
     # V8 + SpiderMonkey only
-    uv run python -m secbenchpro.main --output-dir datasets/secbenchpro \
+    uv run secbenchpro --output-dir datasets/secbenchpro \
         --projects v8 sm --projects-dir ~/SEC-bench-Pro
 
+    # Fixed 20-task parity subset
+    uv run secbenchpro --output-dir datasets/secbenchpro \
+        --split parity --projects-dir ~/SEC-bench-Pro
+
     # A single instance
-    uv run python -m secbenchpro.main --output-dir datasets/secbenchpro \
+    uv run secbenchpro --output-dir datasets/secbenchpro \
         --task-ids 324596281 --projects-dir ~/SEC-bench-Pro
 
     # Smoke generation
-    uv run python -m secbenchpro.main --output-dir datasets/secbenchpro \
+    uv run secbenchpro --output-dir datasets/secbenchpro \
         --projects v8 sm --limit 2 --projects-dir ~/SEC-bench-Pro
 """
 
@@ -80,6 +84,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="JSON mapping from local task ids to exact immutable vulnerable, "
         "fixed, and latest image digests",
     )
+    parser.add_argument(
+        "--split",
+        choices=("full", "parity"),
+        default="full",
+        help="task split: full (344 tasks, default) or parity (fixed 20-task "
+        "subset: two 10-task subsets of 4 V8 + 3 SpiderMonkey + 3 Linux)",
+    )
     return parser
 
 
@@ -95,6 +106,7 @@ def main(argv: list[str] | None = None) -> int:
             projects=args.projects,
             projects_dir=args.projects_dir,
             image_mapping=args.image_mapping,
+            split=args.split,
         )
         created = adapter.run()
     except (FileNotFoundError, ValueError) as exc:

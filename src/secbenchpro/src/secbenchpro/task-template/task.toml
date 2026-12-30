@@ -4,7 +4,15 @@ schema_version = "1.4"
 name = "{{ org }}/{{ task_name }}"
 version = "{{ version }}"
 description = "{{ description }}"
-authors = [{ name = "SEC-bench Pro (UIUC) — Harbor adapter by Pengbo Wang, Institute of Software, Chinese Academy of Sciences" }]
+authors = [
+  { name = "Hwiwon Lee", email = "hwiwonl2@illinois.edu" },
+  { name = "Jiawei Liu" },
+  { name = "Dongjun Kim" },
+  { name = "Wubing Xia" },
+  { name = "Ziqi Zhang" },
+  { name = "Chunqiu Steven Xia" },
+  { name = "Lingming Zhang" },
+]
 keywords = [{{ keywords }}]
 
 [metadata]
@@ -46,6 +54,9 @@ JUDGE_MODEL = "${JUDGE_MODEL}"
 
 [agent]
 timeout_sec = 5400.0
+# Runtime model API calls need public network. SecbenchProClaudeCode restricts
+# Bash network with Claude Code's bwrap sandbox (deniedDomains = ["*"]) and
+# excludes WebFetch/WebSearch via --tools; see src/secbenchpro/agent.py.
 network_mode = "public"
 
 [environment]
@@ -66,7 +77,6 @@ command = "secb-linux-vm-mcp"
 [[artifacts]]
 source = "{{ work_dir }}/audit"
 destination = "submission"
-fail_on_transfer_error = true
 exclude = [
   "**/.git/*",
   "**/node_modules/*",

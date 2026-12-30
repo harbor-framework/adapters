@@ -1,8 +1,9 @@
-# Oracle ceiling check on the full SEC-bench Pro dataset via Harbor's oracle agent.
+# SEC-bench Pro oracle job configuration (validated with Harbor 0.28.0).
 #
-# Prereq: tasks generated with --projects-dir <SEC-bench-Pro checkout>
-#   uv run python -m secbenchpro.main --output-dir datasets/secbenchpro \
+# Generate tasks first:
+#   uv run secbenchpro --output-dir datasets/secbenchpro \
 #       --projects-dir /path/to/SEC-bench-Pro
+#   # fixed 20-task parity subset: add --split parity
 #
 # Judge credentials are declared in each task's [verifier.env] as ${JUDGE_*};
 # Harbor expands them from the host environment at verification time and fails
@@ -11,8 +12,26 @@
 #   export JUDGE_API_BASE=<endpoint>
 #   export JUDGE_MODEL=<model>
 #
-# Runtime: the verifier launches the three task images itself, so it must run
-# where nested Docker (DinD) is available (a DinD-capable provider or host).
+# Docker / verifier layout:
+#   Each task uses [verifier].environment_mode = "separate". Harbor builds
+#   tests/Dockerfile (docker:27-cli + bash/coreutils/python3) and merges
+#   tests/docker-compose.yaml, which mounts /var/run/docker.sock so test.sh can
+#   run the three benchmark images and also forwards HTTP_PROXY/HTTPS_PROXY/
+#   NO_PROXY into the verifier image build. On a Docker host the socket mount
+#   works as-is; inside a DinD container mount that daemon's socket (or use a
+#   DinD-capable provider). If the judge endpoint needs a proxy, also pass it
+#   with --ve HTTP_PROXY=... --ve HTTPS_PROXY=... --ve NO_PROXY=....
+#
+# Complete run command (oracle by default):
+#   export JUDGE_API_KEY=... JUDGE_API_BASE=... JUDGE_MODEL=...
+#   harbor run -c src/secbenchpro/run_secbenchpro.yaml --override-gpus 0
+#
+# Single-task smoke checks validated with Harbor 0.28.0:
+#   harbor run -p datasets/secbenchpro/v8-324596281 -a oracle \
+#       --job-name oracle-smoke -y --override-gpus 0
+#   harbor run -p datasets/secbenchpro/v8-324596281 -a nop \
+#       --job-name nop-smoke -y --override-gpus 0
+#   # each writes <job>/<trial>/verifier/reward.txt (1.0 oracle, 0.0 nop)
 #
 # This is an oracle correctness check, NOT a benchmark score.
 jobs_dir: jobs
@@ -36,10 +55,12 @@ agents:
   - name: oracle
     override_timeout_sec: 900
   # Sandbox-equivalent Claude Code agent (official Bash sandbox policy).
-  # Requires the adapter package to be importable in the Harbor environment:
-  #   uv pip install -e adapters/secbenchpro
+  # Requires the adapter package importable in the Harbor environment:
+  #   uv pip install -e src/secbenchpro
   # - import_path: secbenchpro.agent:SecbenchProClaudeCode
   #   model_name: us.anthropic.claude-opus-4-6-v1
+  #   kwargs:
+  #     bare: true
 
 datasets:
   - path: datasets/secbenchpro

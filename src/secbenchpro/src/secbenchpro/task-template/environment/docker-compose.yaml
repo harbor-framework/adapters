@@ -7,7 +7,17 @@ services:
     # Linux tasks boot QEMU VMs through the secb MCP server and need
     # /dev/kvm; the official harness also runs them privileged.
     privileged: true
+{% else %}
+    # Claude Code's weaker nested sandbox creates a user namespace; Docker's
+    # default seccomp/AppArmor profiles reject it. The official harness passes
+    # the same options when claude_sandbox is enabled (eval_claude.py).
+    security_opt:
+      - apparmor=unconfined
+      - seccomp=unconfined
 {% endif %}
+    volumes:
+      # Render the upstream AGENTS_<project>.j2 into the container workdir.
+      - "./CLAUDE.md:{{ work_dir }}/CLAUDE.md:ro"
     healthcheck:
       test: ["CMD-SHELL", "true"]
       interval: 5s
