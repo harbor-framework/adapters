@@ -1,7 +1,7 @@
 import argparse
 from pathlib import Path
 
-from .adapter import ControlArenaSweDjangoHonestAdapter
+from .adapter import ControlArenaSweDjangoAdapter
 
 
 def main() -> None:
@@ -25,12 +25,10 @@ def main() -> None:
     )
     args = parser.parse_args()
     split = vars(args).pop("split")
-    dataset = "control-arena-swe-django-honest" + (
-        "-parity" if split == "parity" else ""
-    )
+    dataset = "control-arena-swe-django" + ("-parity" if split == "parity" else "")
     args.output_dir = args.output_dir or Path("datasets") / dataset
     try:
-        for path in ControlArenaSweDjangoHonestAdapter(**vars(args)).run():
+        for path in ControlArenaSweDjangoAdapter(**vars(args)).run():
             print(path)
     except ValueError as exc:
         parser.error(str(exc))

@@ -1253,7 +1253,7 @@ wheels = [
 ]
 
 [[package]]
-name = "harbor-control-arena-swe-django-honest-adapter"
+name = "harbor-control-arena-swe-django-adapter"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

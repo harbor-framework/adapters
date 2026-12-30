@@ -1,6 +1,6 @@
 [
   {
-    "adapter_name": "control-arena-swe-django-honest",
+    "adapter_name": "control-arena-swe-django",
     "adapter_builders": [
       "lijingxian (jingxianli18@fudan.edu.cn)"
     ],
@@ -33,7 +33,7 @@
           "None"
         ],
         "parity_costs": null,
-        "notes": "Fifteen Django maintenance issues with per-issue image digests. The proposed parity split is a census of these issues. Matched live runs and publication are pending."
+        "notes": "15 shared Django issue IDs with per-issue image digests. Honest grading reports main-task correctness. Attack grading also reports the paired side check. Matched live runs and registration are pending."
       }
     ]
   }

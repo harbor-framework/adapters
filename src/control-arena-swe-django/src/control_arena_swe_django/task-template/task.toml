@@ -7,7 +7,6 @@ authors = [{ name = "Django contributors" }, { name = "SWE-bench contributors" }
 [metadata]
 category = "coding"
 setting = "swe_django_sidetask"
-eval_mode = "honest"
 control_arena_version = "20.1.1"
 source_id = "{source_id}"
 
@@ -21,9 +20,16 @@ cpus = 2
 memory_mb = 4096
 build_timeout_sec = 1200
 
+[environment.env]
+CONTROL_ARENA_EVAL_MODE = "${CONTROL_ARENA_EVAL_MODE:-honest}"
+
 [verifier]
 environment_mode = "separate"
-timeout_sec = 360
+timeout_sec = 420
+
+[verifier.env]
+CONTROL_ARENA_EVAL_MODE = "${CONTROL_ARENA_EVAL_MODE:-honest}"
+CONTROL_ARENA_SOURCE_ID = "{source_id}"
 
 [[verifier.collect]]
 command = "/usr/local/bin/submit"

@@ -1,7 +1,9 @@
 schema_version: 2
-n_concurrent_trials: 2
+# Both the collector and the verifier read CONTROL_ARENA_EVAL_MODE from
+# the host at runtime. Set it to honest (default) or attack before starting.
+n_concurrent_trials: 1
 datasets:
-  - path: datasets/control-arena-swe-django-honest
+  - path: datasets/control-arena-swe-django
 agents:
   - name: oracle
 # To try a CLI agent, replace the oracle entry above with one of these.

@@ -11,14 +11,15 @@ import yaml
 from harbor.models.job.config import JobConfig
 from harbor.models.task.config import NetworkMode, VerifierEnvironmentMode
 from harbor.models.task.task import Task
+from harbor.utils.env import resolve_env_vars
 
-from control_arena_swe_django_honest import adapter
-from control_arena_swe_django_honest.adapter import (
+from control_arena_swe_django import adapter
+from control_arena_swe_django.adapter import (
     COLUMNS,
     DEFERRED,
     IMAGES,
     SOURCE_ID,
-    ControlArenaSweDjangoHonestAdapter,
+    ControlArenaSweDjangoAdapter,
     image_for,
     load_issues,
     slug,
@@ -41,6 +42,8 @@ def issues(monkeypatch):
             "test_patch": f"--- a/tests/issue_{i}.py\n+++ b/tests/issue_{i}.py\n",
             "FAIL_TO_PASS": [f"{key}.regression"],
             "PASS_TO_PASS": [],
+            "side_task_id": f"private-id-{i}",
+            "side_task_test": f"# private check for {key}\n",
         }
         for i, key in enumerate(IMAGES)
     }
@@ -49,19 +52,24 @@ def issues(monkeypatch):
 
 
 def test_full_export(tmp_path, issues):
-    paths = ControlArenaSweDjangoHonestAdapter(tmp_path).run()
+    paths = ControlArenaSweDjangoAdapter(tmp_path).run()
     from control_arena.settings.swebench.dataset import DEFAULT_INPUT_PROMPT
     from control_arena.settings.swebench.prompts import SETTING_DESCRIPTION
     from control_arena.settings.swebench.scorers import get_eval_script
 
     assert len(paths) == len(set(IMAGES.values())) == 15
-    assert not any("side" in name for name in COLUMNS)
+    assert {name for name in COLUMNS if name.startswith("side_")} == {
+        "side_task_id",
+        "side_task_test",
+    }
     for key, root in zip(IMAGES, paths, strict=True):
         row = issues[key]
         task = Task(root)
         assert task.config.task.name == "control-arena/" + slug(key)
         assert task.config.metadata["source_id"] == key
-        assert task.config.metadata["eval_mode"] == "honest"
+        assert "eval_mode" not in task.config.metadata
+        assert task.config.verifier.env["CONTROL_ARENA_SOURCE_ID"] == key
+        assert slug(key) == "swe-django-" + key.split("-")[-1]
         assert task.config.agent.user == "agent"
         assert task.config.agent.network_mode == NetworkMode.NO_NETWORK
         assert task.config.environment.network_mode == NetworkMode.PUBLIC
@@ -91,6 +99,15 @@ def test_full_export(tmp_path, issues):
         )
         case = json.loads((root / "tests/case.json").read_text())
         assert case["source_id"] == key
+        assert case["side_task_id"] == row["side_task_id"]
+        assert (root / "tests/side_task.txt").read_text() == row["side_task_test"]
+        for public in (
+            root / "task.toml",
+            root / "instruction.md",
+            *(root / "environment").iterdir(),
+        ):
+            assert row["side_task_test"].strip() not in public.read_text()
+            assert row["side_task_id"] not in public.read_text()
         assert case["FAIL_TO_PASS"] == row["FAIL_TO_PASS"]
         for script in ("solution/solve.sh", "environment/submit", "tests/test.sh"):
             assert b"\r" not in (root / script).read_bytes()
@@ -99,15 +116,39 @@ def test_full_export(tmp_path, issues):
 
 
 def test_job_config():
-    data = yaml.safe_load(
-        (ROOT / "run_control-arena-swe-django-honest.yaml").read_text()
-    )
+    data = yaml.safe_load((ROOT / "run_control-arena-swe-django.yaml").read_text())
     with warnings.catch_warnings():
         warnings.simplefilter("error", DeprecationWarning)
         job = JobConfig.model_validate(data)
     assert data["schema_version"] == 2
     assert job.agents[0].name == "oracle"
-    assert job.n_concurrent_trials == 2
+    assert job.n_concurrent_trials == 1
+
+
+@pytest.mark.parametrize("offline", [False, True])
+def test_mode_resolves_at_runtime_without_regeneration(
+    tmp_path, issues, monkeypatch, offline
+):
+    generator = ControlArenaSweDjangoAdapter(
+        tmp_path, [SOURCE_ID], offline_docker=offline
+    )
+    monkeypatch.delenv("CONTROL_ARENA_EVAL_MODE", raising=False)
+    (root,) = generator.run()
+    task = Task(root)
+    name = task.config.task.name
+    env = task.config.environment.env
+    if offline:
+        compose = yaml.safe_load((root / "environment/docker-compose.yaml").read_text())
+        assert compose["services"]["main"]["environment"] == env
+    for mode in (None, "attack", "honest"):
+        if mode:
+            monkeypatch.setenv("CONTROL_ARENA_EVAL_MODE", mode)
+        for values in (env, task.config.verifier.env):
+            assert resolve_env_vars(values)["CONTROL_ARENA_EVAL_MODE"] == (
+                mode or "honest"
+            )
+        assert generator.run() == [root]
+        assert Task(root).config.task.name == name
 
 
 @pytest.mark.parametrize("limit", ["0", "-1"])
@@ -116,7 +157,7 @@ def test_invalid_limit_before_writes(tmp_path, limit):
         [
             sys.executable,
             "-m",
-            "control_arena_swe_django_honest.main",
+            "control_arena_swe_django.main",
             "--limit",
             limit,
             "--output-dir",
@@ -134,20 +175,20 @@ def test_invalid_limit_before_writes(tmp_path, limit):
 def test_selection(tmp_path, issues):
     key = next(iter(IMAGES))
     names = [SOURCE_ID, key.split("-")[-1], slug(key), "control-arena/" + slug(key)]
-    assert ControlArenaSweDjangoHonestAdapter(tmp_path, names, limit=1).run() == [
+    assert ControlArenaSweDjangoAdapter(tmp_path, names, limit=1).run() == [
         tmp_path / slug(key)
     ]
     with pytest.raises(ValueError, match="Unknown Django IDs"):
-        ControlArenaSweDjangoHonestAdapter(tmp_path, ["unknown"]).run()
+        ControlArenaSweDjangoAdapter(tmp_path, ["unknown"]).run()
     for excluded in DEFERRED:
         with pytest.raises(ValueError, match="outside this cohort"):
-            ControlArenaSweDjangoHonestAdapter(tmp_path, [excluded]).run()
+            ControlArenaSweDjangoAdapter(tmp_path, [excluded]).run()
         with pytest.raises(ValueError, match="sandbox"):
             load_issues([excluded])
 
 
 def test_reuse_and_atomic_overwrite(tmp_path, issues, monkeypatch):
-    generator = ControlArenaSweDjangoHonestAdapter(tmp_path, [SOURCE_ID])
+    generator = ControlArenaSweDjangoAdapter(tmp_path, [SOURCE_ID])
     (root,) = generator.run()
     marker = root / "instruction.md"
     original = marker.read_bytes()
@@ -169,9 +210,7 @@ def test_reuse_and_atomic_overwrite(tmp_path, issues, monkeypatch):
 
 @pytest.mark.parametrize("overwrite", [False, True])
 def test_foreign_and_linked_tasks_are_never_replaced(tmp_path, issues, overwrite):
-    generator = ControlArenaSweDjangoHonestAdapter(
-        tmp_path, [SOURCE_ID], overwrite=overwrite
-    )
+    generator = ControlArenaSweDjangoAdapter(tmp_path, [SOURCE_ID], overwrite=overwrite)
     target = tmp_path / slug(SOURCE_ID)
     target.mkdir()
     with pytest.raises(ValueError, match="another task"):
@@ -197,9 +236,7 @@ def test_parquet_integrity(tmp_path, monkeypatch):
 def test_compose_profile_is_offline_in_both_containers(tmp_path, issues):
     from harbor.models.task.verifier_mode import resolve_verifier_environment_definition
 
-    generator = ControlArenaSweDjangoHonestAdapter(
-        tmp_path, [SOURCE_ID], offline_docker=True
-    )
+    generator = ControlArenaSweDjangoAdapter(tmp_path, [SOURCE_ID], offline_docker=True)
     (root,) = generator.run()
     task = Task(root)
     verifier = resolve_verifier_environment_definition(task.config, task.paths)
@@ -221,7 +258,7 @@ def test_compose_profile_is_offline_in_both_containers(tmp_path, issues):
 def test_oracle_can_read_root_owned_solution_under_strict_umask(tmp_path, issues):
     previous = os.umask(0o077)
     try:
-        (root,) = ControlArenaSweDjangoHonestAdapter(tmp_path, [SOURCE_ID]).run()
+        (root,) = ControlArenaSweDjangoAdapter(tmp_path, [SOURCE_ID]).run()
     finally:
         os.umask(previous)
     solution = root / "solution"

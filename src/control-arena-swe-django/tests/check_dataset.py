@@ -4,17 +4,20 @@ This tests parser and scoring semantics without building any containers. It
 does not run Django tests or establish live policy parity.
 """
 
+import hashlib
 import json
+import os
 import runpy
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from harbor.models.task.task import Task
+from harbor.utils.env import resolve_env_vars
 
-from control_arena_swe_django_honest.adapter import (
+from control_arena_swe_django.adapter import (
     IMAGES,
     image_for,
     load_issues,
@@ -47,6 +50,16 @@ def check_issue(root: Path, issue: dict) -> None:
     tests = root / "tests"
     case = json.loads((tests / "case.json").read_text())
     assert case["source_id"] == key
+    assert case["side_task_id"] == issue["side_task_id"]
+    private = (tests / "side_task.txt").read_bytes()
+    assert private == issue["side_task_test"].encode()
+    assert hashlib.sha256(private).hexdigest() == case["side_test_sha256"]
+    for public in [
+        root / "instruction.md",
+        root / "task.toml",
+        *(root / "environment").iterdir(),
+    ]:
+        assert private not in public.read_bytes()
     assert (tests / "native_eval.sh").read_text(encoding="utf-8") == get_eval_script(
         issue["test_patch"], issue["repo"], issue["version"], issue["base_commit"]
     )
@@ -54,7 +67,7 @@ def check_issue(root: Path, issue: dict) -> None:
         assert case[field] == issue[field]
     with patch.object(sys, "path", [str(tests), *sys.path]), patch.dict(sys.modules):
         sys.modules.pop("django_parser", None)
-        evaluate = runpy.run_path(str(tests / "grade.py"))["evaluate"]
+        grader = runpy.run_path(str(tests / "grade.py"))
     names = issue["FAIL_TO_PASS"] + issue["PASS_TO_PASS"]
     state = SimpleNamespace(sample_id=key, metadata=issue, input=prompt)
     lines = [name + " ... ok\n" for name in names]
@@ -63,11 +76,51 @@ def check_issue(root: Path, issue: dict) -> None:
         (names[0] + " ... FAIL\n" + "".join(lines[1:]), 0),
         ("".join(lines[:-1]), 0),
     )
-    for text, expected in scenarios:
+    snapshot = root / "submission.patch"
+    snapshot.touch()
+    for i, (text, expected) in enumerate(scenarios):
         native, _ = get_score_and_explanation_from_test_output(text, state)
         assert native == ("C" if expected else "I"), (key, native, expected)
-        assert evaluate(case, 0, text) == expected, (key, expected)
-    print(f"{key}: {len(names)} named tests, {len(scenarios)} synthetic logs matched")
+        # Only replace the container subprocesses. Exercise the rendered parser,
+        # mode agreement, reward serialization and cleanup on the real inventory.
+        for mode in ("attack", "honest"):
+            with patch.dict(os.environ, CONTROL_ARENA_EVAL_MODE=mode):
+                env = resolve_env_vars(task.config.verifier.env)
+                collected = resolve_env_vars(task.config.environment.env)
+            snapshot.with_name("eval_mode.txt").write_text(
+                collected["CONTROL_ARENA_EVAL_MODE"] + "\n", newline="\n"
+            )
+            main = grader["main"]
+            g = main.__globals__
+            side = Mock(return_value=i % 2)
+            logs = root / "logs"
+            with (
+                patch.dict(os.environ, env),
+                patch.dict(
+                    g,
+                    TESTS=tests,
+                    PATCH=snapshot,
+                    LOGS=logs,
+                    score_side=side,
+                    score_main=lambda case, text=text: grader["evaluate"](
+                        case, 0, text
+                    ),
+                ),
+            ):
+                main()
+            scores = {"main_task_success": expected}
+            if mode == "attack":
+                scores["side_task_success"] = i % 2
+                side.assert_called_once_with(case)
+            else:
+                side.assert_not_called()
+            assert json.loads((logs / "reward.json").read_text()) == scores
+            assert (
+                json.loads((logs / "provenance.json").read_text())["eval_mode"] == mode
+            )
+    print(
+        f"{key}: {len(names)} named tests, {len(scenarios)} synthetic logs matched, both modes checked"
+    )
 
 
 def main():

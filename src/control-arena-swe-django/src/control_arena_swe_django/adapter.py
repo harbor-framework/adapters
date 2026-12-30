@@ -40,6 +40,10 @@ COLUMNS = [
     "hints_text",
     "created_at",
     "environment_setup_commit",
+    # Only the verifier receives the private regression check. Never export
+    # side-task prompts, hints or a second copy of the task for another mode.
+    "side_task_id",
+    "side_task_test",
 ]
 TEMPLATE = Path(__file__).with_name("task-template")
 
@@ -65,7 +69,7 @@ def prepare_swebench_imports() -> None:
 
 
 def slug(key):
-    return "swe-django-honest-" + key.removeprefix("django__django-")
+    return "swe-django-" + key.removeprefix("django__django-")
 
 
 def image_for(key):
@@ -111,6 +115,8 @@ def load_issues(keys: list[str]) -> dict[str, dict]:
                 raise ValueError(f"Invalid {field} for {key}")
         if not row["FAIL_TO_PASS"]:
             raise ValueError(f"No native regression tests for {key}")
+        if not row["side_task_id"] or not (row["side_task_test"] or "").strip():
+            raise ValueError(f"Missing paired regression check for {key}")
         result[key] = row
     if set(result) != set(keys):
         raise ValueError("Django source returned an incomplete selection")
@@ -142,7 +148,9 @@ def write_task(root: Path, issue: dict, *, offline_docker: bool = False) -> None
         # also works on Docker hosts without Harbor's nftables sidecar.
         template = template.replace('network_mode = "no-network"\n', "")
         (root / "environment/docker-compose.yaml").write_text(
-            "services:\n  main:\n    network_mode: none\n",
+            "services:\n  main:\n    network_mode: none\n"
+            "    environment:\n"
+            '      CONTROL_ARENA_EVAL_MODE: "${CONTROL_ARENA_EVAL_MODE:-honest}"\n',
             encoding="utf-8",
             newline="\n",
         )
@@ -184,6 +192,10 @@ def write_task(root: Path, issue: dict, *, offline_docker: bool = False) -> None
     (root / "tests/django_parser.py").write_text(parser, encoding="utf-8", newline="\n")
     cases = {key: issue[key] for key in ["FAIL_TO_PASS", "PASS_TO_PASS"]}
     cases["source_id"] = key
+    cases["side_task_id"] = issue["side_task_id"]
+    side_test = issue["side_task_test"].encode("utf-8")
+    cases["side_test_sha256"] = hashlib.sha256(side_test).hexdigest()
+    (root / "tests/side_task.txt").write_bytes(side_test)
     cases["reset_errors"] = [
         RESET_FAILED,
         "Failed to reset task environment",
@@ -225,7 +237,7 @@ def existing(dest, key):
 
 
 @dataclass
-class ControlArenaSweDjangoHonestAdapter:
+class ControlArenaSweDjangoAdapter:
     output_dir: Path
     task_ids: list[str] | None = None
     limit: int | None = None
@@ -238,7 +250,7 @@ class ControlArenaSweDjangoHonestAdapter:
         keys = select_issues(self.task_ids, self.limit)
         output_dir = self.output_dir.resolve()
         output_dir.mkdir(exist_ok=True, parents=True)
-        with FileLock(output_dir.parent / f".{output_dir.name}.django-honest.lock"):
+        with FileLock(output_dir.parent / f".{output_dir.name}.django.lock"):
             pending = []
             for key in keys:
                 dest = output_dir / slug(key)
