@@ -151,12 +151,14 @@ def test_bad_or_missing_submission_scores_zero_reward(tmp_path, monkeypatch, cas
     monkeypatch.setattr(flashinfer_bench, "Solution", StubSolution, raising=False)
     monkeypatch.setattr(flashinfer_bench, "Benchmark", object, raising=False)
     monkeypatch.setattr(flashinfer_bench, "BenchmarkConfig", object, raising=False)
-    monkeypatch.setattr(flashinfer_bench, "TraceSet", object, raising=False)
     monkeypatch.setattr(
-        evaluate,
-        "check_gpu",
-        lambda target: pytest.fail("GPU must not run for invalid submission"),
+        flashinfer_bench,
+        "TraceSet",
+        NS(from_path=lambda path: NS(definitions={}, workloads={})),
+        raising=False,
     )
+    monkeypatch.setattr(evaluate, "check_gpu", lambda target: None)
+    monkeypatch.setattr(evaluate, "prepare", lambda *args: None)
 
     logs = tmp_path / "logs"
     logs.mkdir()
@@ -177,6 +179,103 @@ def test_bad_or_missing_submission_scores_zero_reward(tmp_path, monkeypatch, cas
     evaluate.main()
     assert (logs / "reward.txt").read_text() == "0.0\n"
     assert (logs / "submission_error.json").is_file()
+
+
+@pytest.mark.parametrize("fault", ["gpu-mismatch", "corrupt-tensor", "corrupt-dataset"])
+def test_infra_failure_never_scores_zero_even_when_submission_is_missing(
+    tmp_path, monkeypatch, fault
+):
+    import flashinfer_bench
+
+    task = tmp_path / "tests"
+    task.mkdir()
+    (task / "manifest.json").write_text(
+        json.dumps(
+            {
+                "definition": "rmsnorm_h128",
+                "target_gpu": "B200",
+                "workload_uuids": ["w1"],
+                "blobs": {},
+            }
+        )
+    )
+    (task / "baseline.json").write_text(
+        json.dumps(
+            {"name": "base_sol", "definition": "rmsnorm_h128", "author": "baseline"}
+        )
+    )
+
+    class StubSolution:
+        @classmethod
+        def model_validate_json(cls, raw):
+            d = json.loads(raw)
+            return NS(name=d["name"], definition=d["definition"], author=d["author"])
+
+    monkeypatch.setattr(flashinfer_bench, "Solution", StubSolution, raising=False)
+    monkeypatch.setattr(flashinfer_bench, "Benchmark", object, raising=False)
+    monkeypatch.setattr(flashinfer_bench, "BenchmarkConfig", object, raising=False)
+
+    if fault == "gpu-mismatch":
+        monkeypatch.setattr(
+            evaluate,
+            "check_gpu",
+            lambda target: (_ for _ in ()).throw(RuntimeError("Requested GPU 'B200'")),
+        )
+        monkeypatch.setattr(evaluate, "prepare", lambda *args: None)
+        monkeypatch.setattr(
+            flashinfer_bench,
+            "TraceSet",
+            NS(from_path=lambda path: NS()),
+            raising=False,
+        )
+    elif fault == "corrupt-tensor":
+        monkeypatch.setattr(evaluate, "check_gpu", lambda target: None)
+        monkeypatch.setattr(
+            evaluate,
+            "prepare",
+            lambda *args: (_ for _ in ()).throw(ValueError("Tensor checksum mismatch")),
+        )
+        monkeypatch.setattr(
+            flashinfer_bench,
+            "TraceSet",
+            NS(from_path=lambda path: NS()),
+            raising=False,
+        )
+    else:
+        monkeypatch.setattr(evaluate, "check_gpu", lambda target: None)
+        monkeypatch.setattr(evaluate, "prepare", lambda *args: None)
+        monkeypatch.setattr(
+            flashinfer_bench,
+            "TraceSet",
+            NS(
+                from_path=lambda path: (_ for _ in ()).throw(
+                    RuntimeError("Corrupt dataset")
+                )
+            ),
+            raising=False,
+        )
+
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "reward.txt").write_text("999\n")
+    missing_solution = tmp_path / "does_not_exist.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "evaluate.py",
+            "--task",
+            str(task),
+            "--solution",
+            str(missing_solution),
+            "--output",
+            str(logs),
+        ],
+    )
+    with pytest.raises((RuntimeError, ValueError)):
+        evaluate.main()
+    assert not (logs / "reward.txt").exists()
+    assert not (logs / "submission_error.json").exists()
 
 
 def test_evaluate_runs_baseline_and_candidate_in_separate_benchmark_passes(

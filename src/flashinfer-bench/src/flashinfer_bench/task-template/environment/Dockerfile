@@ -17,8 +17,9 @@ RUN git init /opt/deep-gemm && cd /opt/deep-gemm \
     && git fetch --depth 1 origin @@DEEP_GEMM_REVISION@@ \
     && git checkout --detach FETCH_HEAD \
     && git submodule update --init --recursive --depth 1 \
-    && CUDA_HOME="${CUDA_HOME:-/usr/local/cuda}" DG_USE_LOCAL_VERSION=0 \
-       pip install --no-cache-dir --no-build-isolation --no-deps .
+    && CUDA_HOME="${CUDA_HOME:-/usr/local/cuda}" DG_FORCE_BUILD=1 DG_USE_LOCAL_VERSION=0 \
+       pip install --no-cache-dir --no-build-isolation --no-deps . \
+    && rm -rf /opt/deep-gemm
 WORKDIR /workspace
 COPY data /workspace/data
 COPY manifest.json /workspace/manifest.json

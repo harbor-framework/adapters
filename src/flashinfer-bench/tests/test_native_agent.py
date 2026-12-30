@@ -25,7 +25,11 @@ def test_native_agent_passes_harbor_preflight_with_reasoning_effort():
 
 
 def test_reference_yaml_validates_against_harbor_job_config():
+    import tomllib
+
     root = Path(__file__).parents[1]
+    pyproject = tomllib.loads((root / "pyproject.toml").read_text())
+    assert pyproject["project"]["optional-dependencies"]["harbor"] == ["harbor>=0.27.0"]
     raw = yaml.safe_load((root / "run_flashinfer-bench.yaml").read_text())
     assert "orchestrator" not in raw
     cfg = JobConfig.model_validate(raw)

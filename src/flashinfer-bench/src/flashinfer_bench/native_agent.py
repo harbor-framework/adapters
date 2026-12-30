@@ -37,8 +37,9 @@ class FlashInferNativeAgent(BaseAgent):
         return "15618a67e8d7b7f49ca61b5ba3b9f26a876d0bee"
 
     def _resolve_env(self, key: str) -> str | None:
-        if key in self._extra_env:
-            return self._extra_env[key]
+        extra_env = self.extra_env
+        if key in extra_env:
+            return extra_env[key]
         return os.environ.get(key)
 
     async def setup(self, environment):

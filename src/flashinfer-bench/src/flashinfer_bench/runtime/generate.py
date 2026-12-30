@@ -53,14 +53,13 @@ def make_generator(base_cls, **kwargs):
                 code, definition, round_num, candidate_idx
             )
             if not self.use_ffi:
-                solution.spec.destination_passing_style = False
+                # Reconstruct Solution via model_validate instead of mutating spec
+                # in place so frozen Solution.model_post_init recomputes _hash_cache.
+                data = solution.model_dump()
+                data["spec"]["destination_passing_style"] = False
                 if self.language.lower() == "cuda":
-                    try:
-                        from flashinfer_bench import SupportedBindings
-
-                        solution.spec.binding = SupportedBindings.TORCH
-                    except ImportError:
-                        solution.spec.binding = "torch"
+                    data["spec"]["binding"] = "torch"
+                solution = type(solution).model_validate(data)
             return solution
 
     return PatchedKernelGenerator(**kwargs)

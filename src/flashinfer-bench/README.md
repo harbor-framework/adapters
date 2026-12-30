@@ -82,12 +82,13 @@ The execution path has four stages:
    to `/workspace/solution.json`. CLI agents receive `instruction.md` (with a
    `Solution` JSON example and `BuildSpec` notes); the native agent invokes
    upstream `KernelGenerator` directly without injecting `instruction.md`.
-4. **Evaluate from fresh state.** Harbor 0.27.0 transfers only
+4. **Evaluate from fresh state.** Harbor (`>=0.27.0`) transfers only
    `/workspace/solution.json` into a separate offline verifier
-   (`environment_mode = "separate"`, `network_mode = "no-network"`). It loads
-   pristine workloads and baseline with empty traces, runs baseline and candidate
-   in separate closed `Benchmark` passes on the same GPU so candidate code cannot
-   pollute baseline state, and writes the upstream score and traces.
+   (`environment_mode = "separate"`, `network_mode = "no-network"`). It checks
+   GPU and pinned inputs first (so infrastructure faults fail without a reward),
+   loads pristine workloads and baseline with empty traces, runs baseline and
+   candidate in separate closed `Benchmark` passes on the same GPU so candidate
+   code cannot pollute baseline state, and writes the upstream score and traces.
 
 ### Native generation protocol
 
@@ -544,7 +545,8 @@ uv run --extra harbor --with torch==2.8.0 --with safetensors==0.6.2 \
 ## Installation / Prerequisites
 
 - **Host:** Python 3.12+, `uv` and Git. Each adapter is an independent uv project;
-  `uv sync --extra harbor` installs the tested Harbor 0.27.0 dependency.
+  `uv sync --extra harbor` installs Harbor (`>=0.27.0`, verified on `0.27.0` and
+  `0.32.0`).
 - **Execution:** Linux amd64 Docker with NVIDIA Container Toolkit and one
   matching CUDA GPU; the reference configuration targets B200.
 - **Network:** public Git/source and tensor downloads during build (set `HF_TOKEN`

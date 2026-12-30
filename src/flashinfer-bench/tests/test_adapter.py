@@ -125,6 +125,21 @@ def test_source_repository_recovers_from_wedged_git_cache(tmp_path, monkeypatch)
     assert ("fetch", "--depth", "1", "origin", adapter.DATASET_REVISION) in calls
 
 
+def test_dockerfile_forces_reproducible_pinned_deep_gemm_build(source, tmp_path):
+    out = tmp_path / "out"
+    adapter.FlashInferBenchAdapter(out).run()
+    dockerfile = (out / "rmsnorm-h128/environment/Dockerfile").read_text()
+    assert adapter.UPSTREAM_REVISION in dockerfile
+    assert adapter.DEEP_GEMM_REVISION in dockerfile
+    assert "DG_FORCE_BUILD=1" in dockerfile
+    assert "DG_USE_LOCAL_VERSION=0" in dockerfile
+    assert "rm -rf /opt/deep-gemm" in dockerfile
+    assert dockerfile.count("git submodule update --init --recursive --depth 1") == 2
+    assert "flashinfer-cubin==0.6.4" in dockerfile
+    assert "torchao==0.13.0" in dockerfile
+    assert "/opt/flashinfer-tensors" in dockerfile
+
+
 def test_pinned_blob_manifest(source, tmp_path):
     path = "blob/workloads/tensor.safetensors"
     digest = hashlib.sha256(b"tensor").hexdigest()

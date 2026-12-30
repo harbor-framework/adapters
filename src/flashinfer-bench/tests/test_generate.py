@@ -125,9 +125,54 @@ def test_uses_responses_reasoning(model, effort, expected):
     assert generate.uses_responses_reasoning(model, effort) is expected
 
 
-def test_patched_generator_fixes_dps_cuda_binding_and_reasoning_effort():
+def test_patched_generator_fixes_dps_cuda_binding_hash_and_reasoning_effort():
+    import hashlib
+
     responses_calls = []
     chat_calls = []
+
+    class FrozenSpec:
+        def __init__(self, language, destination_passing_style=True, binding=None):
+            object.__setattr__(self, "language", language)
+            object.__setattr__(
+                self, "destination_passing_style", destination_passing_style
+            )
+            object.__setattr__(self, "binding", binding)
+
+        def __setattr__(self, name, value):
+            raise TypeError("FrozenSpec is immutable")
+
+        def model_dump(self):
+            return {
+                "language": self.language,
+                "destination_passing_style": self.destination_passing_style,
+                "binding": self.binding,
+            }
+
+    class FrozenSolution:
+        """Mirrors upstream frozen Solution whose _hash_cache is memoized at init."""
+
+        def __init__(self, spec):
+            object.__setattr__(self, "spec", spec)
+            object.__setattr__(self, "_hash_cache", self._compute_hash())
+
+        def __setattr__(self, name, value):
+            raise TypeError("FrozenSolution is immutable")
+
+        def _compute_hash(self):
+            h = hashlib.sha1()
+            h.update((self.spec.language + "|" + (self.spec.binding or "")).encode())
+            return h.hexdigest()
+
+        def hash(self):
+            return self._hash_cache
+
+        def model_dump(self):
+            return {"spec": self.spec.model_dump()}
+
+        @classmethod
+        def model_validate(cls, data):
+            return cls(spec=FrozenSpec(**data["spec"]))
 
     class FakeBaseGenerator:
         def __init__(self, **kwargs):
@@ -164,7 +209,13 @@ def test_patched_generator_fixes_dps_cuda_binding_and_reasoning_effort():
         def _create_solution_from_code(
             self, code, definition, round_num, candidate_idx=0
         ):
-            return NS(spec=NS(destination_passing_style=True, binding=None))
+            return FrozenSolution(
+                spec=FrozenSpec(
+                    language=self.language,
+                    destination_passing_style=True,
+                    binding=None,
+                )
+            )
 
     triton_gen = generate.make_generator(
         FakeBaseGenerator,
@@ -182,6 +233,7 @@ def test_patched_generator_fixes_dps_cuda_binding_and_reasoning_effort():
     triton_sol = triton_gen._create_solution_from_code("code", None, 1)
     assert triton_sol.spec.destination_passing_style is False
     assert triton_sol.spec.binding is None
+    assert triton_sol.hash() == triton_sol._compute_hash()
 
     cuda_gen = generate.make_generator(
         FakeBaseGenerator,
@@ -192,6 +244,11 @@ def test_patched_generator_fixes_dps_cuda_binding_and_reasoning_effort():
     )
     asyncio.run(cuda_gen._generate_code_from_prompt("prompt"))
     assert len(chat_calls) == 1
+    unpatched_cuda_hash = FrozenSolution(
+        spec=FrozenSpec(language="cuda", destination_passing_style=True, binding=None)
+    ).hash()
     cuda_sol = cuda_gen._create_solution_from_code("code", None, 1)
     assert cuda_sol.spec.destination_passing_style is False
     assert cuda_sol.spec.binding == "torch"
+    assert cuda_sol.hash() == cuda_sol._compute_hash()
+    assert cuda_sol.hash() != unpatched_cuda_hash

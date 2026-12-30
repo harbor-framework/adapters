@@ -92,6 +92,12 @@ def main():
 
     manifest = json.loads((args.task / "manifest.json").read_text())
     baseline = Solution.model_validate_json((args.task / "baseline.json").read_text())
+    # Verify host GPU and pinned task inputs before inspecting the submission so
+    # infrastructure failures always fail without a reward instead of scoring 0.0.
+    check_gpu(manifest["target_gpu"])
+    root = args.task / "data"
+    prepare(root, manifest, DEFAULT_CACHE)
+    data = TraceSet.from_path(str(root))
     try:
         candidate = load_candidate(args.solution, manifest, baseline, Solution)
     except SubmissionError as exc:
@@ -104,10 +110,6 @@ def main():
         print(f"Submission rejected (reward=0.0): {exc}", file=sys.stderr)
         return
 
-    check_gpu(manifest["target_gpu"])
-    root = args.task / "data"
-    prepare(root, manifest, DEFAULT_CACHE)
-    data = TraceSet.from_path(str(root))
     config = BenchmarkConfig.default()
     (args.output / "eval_config.json").write_text(config.model_dump_json(indent=2))
 
