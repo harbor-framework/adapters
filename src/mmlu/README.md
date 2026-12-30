@@ -1,6 +1,6 @@
 # MMLU → Harbor Adapter
 
-[Reproduce the paired results](REPRODUCE.md) · `mmlu-answer-replay@0.1.0` · [Evidence index](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/390)
+[Run the shipped-instruction comparison](REPRODUCE.md#shipped-instruction-comparison) · [Check historical replay](REPRODUCE.md#historical-chat-replay) · [Evidence index](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/390)
 
 ## Overview
 
@@ -85,13 +85,21 @@ uv run --project src/mmlu --locked mmlu --task-ids mmlu/mmlu-test-abstract-algeb
 
 ## Comparison with Original Benchmark (Parity)
 
-**Historical zero-shot replay.** Both sides independently sampled one response per question at temperature 0 with a 4-token limit, identical prompts and no tools. The original side accepts the correct uppercase letter with an optional line ending. Harbor grades the independent reply from the answer file. This zero-shot comparison differs from the [original five-shot likelihood evaluator](https://github.com/hendrycks/test/blob/4450500f923c49f1fb1dd3d99108a0bd9717b660/evaluate.py).
+### Shipped-instruction comparison
+
+The [paired runner](src/mmlu/paired.py) asks the reference model for a letter using the pinned CSV. In a fresh Harbor trial the agent sends the complete task instruction, including the answer path, to the same model with the same generation settings. It writes the returned text verbatim. The model has no file tool. The prompts intentionally differ to measure the effect of requesting file submission. See [offline checks and live commands](REPRODUCE.md#shipped-instruction-comparison).
+
+The [request hashes and scores](https://huggingface.co/datasets/steinwang/harbor-parity-gsm8k-mmlu-public/tree/809e999a3a0227392891a0cc081c6758a0ae194d/adapters/mmlu/paired-audit-20261227) cover one complete round (520/570 reference, 419/570 Harbor) and a partial second round (191/207 and 160/207, including five offline recoveries). The complete round shows a **17.72 percentage point gap**. All 119 invalid Harbor responses count as zero. These data do not establish parity. The [follow-up](#live-instruction-follow-up) below describes the same first round and additional diagnostics.
+
+### Historical zero-shot replay
+
+The scores in `parity_experiment.json` describe a chat replay control. The model never saw the file instruction in those runs. Both sides independently sampled one response per question at temperature 0 with a 4-token limit, identical prompts and no tools. The original side accepts the correct uppercase letter with an optional line ending. Harbor grades the independent reply from the answer file. This zero-shot comparison differs from the [original five-shot likelihood evaluator](https://github.com/hendrycks/test/blob/4450500f923c49f1fb1dd3d99108a0bd9717b660/evaluate.py).
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Performance | Harbor Performance |
 | --- | --- | --- | ---: | ---: | --- | --- |
 | Paired chat with native answer replay | `gpt-4.1-mini-2025-04-14` | Accuracy (%) | 3 | 570 per round | 78.95 ± 0.00 | 78.60 ± 0.18 |
 
-We report the mean and sample SEM across rounds. Each round uses the same ten IDs per subject ranked by SHA-256 of `mmlu-parity-panel-v1/<task ID>`. The [attempt summary](evidence/README.md) explains exclusions and recovery. See [both-side reproduction](REPRODUCE.md#repeat-generation) for request export and scoring.
+We report the mean and sample SEM across rounds. Each round uses the same ten IDs per subject ranked by SHA-256 of `mmlu-parity-panel-v1/<task ID>`. The [attempt summary](evidence/README.md) explains exclusions and recovery. See [both-side reproduction](REPRODUCE.md#historical-generation) for request export and scoring.
 The [experiment record](parity_experiment.json) contains the run percentages. The [evidence index](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/390) links the [public score records](https://huggingface.co/datasets/steinwang/harbor-parity-gsm8k-mmlu-public/tree/6493b3ae65c266b7aa580ca314ba307570b3ca20/adapters/mmlu) and their SHA-256 manifest. See [offline verification](REPRODUCE.md) for the scope of the redactions.
 
 The paired runs used `826353a`. Compared with `77715b2`, the task files differ only in resource settings and pre-grading cleanup. The question, answer, image, solution and grading code were unchanged between those two revisions. Later fixes changed the grader and therefore every task digest. The historical file grader allowed surrounding whitespace. The current grader follows the exact reference rule. Rechecking all 3,420 paired records and 2,328 available follow-up records under that rule changed zero rewards. The historical control runs and live measurements predate those fixes.

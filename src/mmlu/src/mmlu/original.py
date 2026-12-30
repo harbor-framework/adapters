@@ -10,11 +10,14 @@ MODEL = "gpt-4.1-mini-2025-04-14"
 PANEL = Path(__file__).with_name("parity-ids.txt")
 
 
-def request(example):
+def prompt(example):
     choices = "\n".join(f"{key}. {text}" for key, text in zip("ABCD", example.choices, strict=True))
-    prompt = f"{example.question}\n\n{choices}\n\nRespond with exactly one uppercase letter (A, B, C, or D)."
+    return f"{example.question}\n\n{choices}\n\nRespond with exactly one uppercase letter (A, B, C, or D)."
+
+
+def request(example):
     return {"model": MODEL, "temperature": 0, "max_completion_tokens": 4,
-            "messages": [{"role": "user", "content": prompt}]}
+            "messages": [{"role": "user", "content": prompt(example)}]}
 
 
 def score(reply, gold):

@@ -1,4 +1,44 @@
-# Reproduce MMLU parity
+# Reproduce MMLU comparisons
+
+## Shipped-instruction comparison
+
+Run from `src/mmlu`. Set `MMLU_SOURCE` to the directory of 57 original test CSVs or its parent. The [runner](src/mmlu/paired.py) checks the pinned test digest, frozen panel and generated instructions. The reference prompt comes from [the CSV harness](src/mmlu/original.py). On the Harbor side, `InstructionAgent.run` checks the exact UTF-8 bytes against `instruction.md` and sends the instruction supplied by Harbor, including its final newline. It uploads the response to `/app/output/answer.txt` for separate verification. Null or missing text becomes an empty file. No trimming or answer extraction is applied.
+
+Both requests use one user turn, `gpt-5.6-luna` as reported by the endpoint, temperature 0, low reasoning effort, a 1,024-token completion budget and no tools. The different output instructions test sensitivity to file submission. This zero-shot comparison cannot establish equivalence to upstream five-shot likelihood scoring.
+
+### Check existing requests without inference
+
+Build a fresh panel and download the [December 27 audit](https://huggingface.co/datasets/steinwang/harbor-parity-gsm8k-mmlu-public/tree/809e999a3a0227392891a0cc081c6758a0ae194d/adapters/mmlu/paired-audit-20261227) once. With dependencies and inputs on disk, the last command runs offline without Docker or a model key.
+
+```bash
+set -e
+uv run --locked mmlu --source "$MMLU_SOURCE" --split parity --output-dir runs/paired-panel
+SNAPSHOT="$(mktemp -d)"
+hf download steinwang/harbor-parity-gsm8k-mmlu-public --repo-type dataset \
+  --revision 809e999a3a0227392891a0cc081c6758a0ae194d \
+  --include 'adapters/mmlu/paired-audit-20261227/*' --local-dir "$SNAPSHOT"
+AUDIT="$SNAPSHOT/adapters/mmlu/paired-audit-20261227"
+(cd "$AUDIT" && echo '272a378dd4726f7784fa38290bbf6af137831c05a3861123db9773f23ed9e329  SHA256SUMS' | shasum -a 256 -c - && shasum -a 256 -c SHA256SUMS)
+uv run --locked python -m mmlu.paired --source "$MMLU_SOURCE" --panel runs/paired-panel \
+  --audit "$AUDIT/paired-scores.csv"
+```
+
+This checks both canonical request hashes and the normalized scores for 570 pairs in round 1 and the first 207 in round 2. The records predate this runner. Hashes cannot authenticate server execution. Five round-2 pairs were graded offline after timeouts. Keep the partial round separate.
+
+### Collect a new pair of runs
+
+This step makes paid requests. Start Docker and set `MMLU_CHAT_URL` to the full HTTPS chat completions URL and `MMLU_API_KEY` in the host environment. Use a private directory outside the repository for `RUNS`. The runner stores raw responses. Each fresh pair makes two calls in sequence. Start with five questions across subjects.
+
+```bash
+uv run --locked python -m mmlu.paired --source "$MMLU_SOURCE" --panel runs/paired-panel \
+  --live "${RUNS:?}/pilot" --limit 5
+```
+
+Inspect both prompts, replies, submitted files and rewards before scaling up. For a separate full round, use `--live "$RUNS/round-1" --limit 570` (1,140 requests). Review any gap before adding rounds. Keep one directory per round. Rerunning the same command skips completed pairs and reuses received responses for interrupted trials. A recorded request without a saved response stops the run for reconciliation. Keep invalid and wrong replies in the scores.
+
+## Historical chat replay
+
+The following commands reproduce only the older GPT-4.1-mini control. Both model requests asked for a chat letter. Use the paired runner above to test the shipped instruction.
 
 Download the [public evidence](https://huggingface.co/datasets/steinwang/harbor-parity-gsm8k-mmlu-public/tree/6493b3ae65c266b7aa580ca314ba307570b3ca20/adapters/mmlu) with the Hugging Face CLI. No account, model key or inference run is required to check these scores. From the adapter directory, use Python 3.12 and a fresh output directory.
 
@@ -23,7 +63,7 @@ The checker pins two independent SHA-256 summaries. One covers the historical ma
 
 When a private evidence directory includes `builds/paired.json`, the checker also verifies replayed bytes against the retained response and the native file proof. It recalculates each reward from the raw reply or submission and the pinned panel gold before aggregating. Both paths check the historical task digests and the rebuilt panel fingerprint.
 
-## Repeat generation
+### Historical generation
 
 The [reference harness](src/mmlu/original.py) reconstructs the modified original side from the pinned CSVs independently of task templates. From this adapter directory, set `MMLU_SOURCE` to the test CSV directory or its parent. Export once and compare with the panel requests above.
 
