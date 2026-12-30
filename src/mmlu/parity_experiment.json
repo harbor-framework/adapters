@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "mmlu",
+    "agent": "mmlu-answer-replay@0.1.0",
+    "model": "gpt-4.1-mini-2025-04-14",
+    "date": "2026-12-20",
+    "adapted_benchmark_size": 14042,
+    "parity_benchmark_size": 570,
+    "number_of_runs": 3,
+    "notes": "Protocol-modified MMLU. Three paired rounds of zero-shot letter generation, temperature 0, four tokens, no tools. Harbor 0.30.0 replayed the independent second answer. The pinned fork provides a reconstruction of the original-side baseline. Neither score estimates upstream five-shot likelihood accuracy. Scores are percentages with sample SEM. See REPRODUCE.md for version boundaries and evidence limits.",
+    "original_parity_repo": "https://github.com/stein-wang0226/adapters/tree/bc0a314e8607b68b5203c6c387812ef7f197e49e/src/mmlu",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/163"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/394"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/390"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "MMLU English (matched zero-shot generation)",
+        "metric": "accuracy_percent",
+        "original": "78.95 ± 0.00",
+        "original_runs": [
+          78.94736842105263,
+          78.94736842105263,
+          78.94736842105263
+        ],
+        "harbor": "78.60 ± 0.18",
+        "harbor_runs": [
+          78.42105263157895,
+          78.42105263157895,
+          78.94736842105263
+        ]
+      }
+    ]
+  }
+]

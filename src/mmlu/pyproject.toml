@@ -1,0 +1,20 @@
+[project]
+name = "harbor-mmlu-adapter"
+version = "0.1.0"
+description = "English MMLU test tasks for Harbor"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["harbor>=0.27.0"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[project.scripts]
+mmlu = "mmlu.main:main"
+
+[build-system]
+requires = ["uv_build>=0.9.18,<1"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "mmlu"

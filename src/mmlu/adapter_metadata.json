@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "mmlu",
+    "adapter_builders": [
+      "hychen (38706+hychen@users.noreply.github.com)",
+      "stein-wang0226 (101868035+stein-wang0226@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "test",
+        "size": 14042,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "test",
+        "adapted_benchmark_size": 14042,
+        "parity_benchmark_size": 570,
+        "parity_sampling_rate": 0.04059250818971656,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "mmlu-answer-replay@0.1.0"
+        ],
+        "parity_matching_agents": [
+          "mmlu-answer-replay@0.1.0+gpt-4.1-mini-2025-04-14"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$0.1581144",
+        "notes": "Three paired rounds. Estimated list price for returned responses only at $0.40, $0.10 and $1.60 per million input, cached input and output tokens. Registry pending."
+      }
+    ]
+  }
+]
