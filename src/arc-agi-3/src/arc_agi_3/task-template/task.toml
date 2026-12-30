@@ -1,0 +1,63 @@
+version = "1.0"
+
+artifacts = [
+    { source = "/logs/game/action_log.jsonl", service = "game" },
+    { source = "/tmp/arc_verifier_snapshot.json", service = "game" },
+]
+
+[task]
+name = "arcprize/arc-agi-3__{game_id}"
+authors = [
+    { name = "ARC Prize Foundation" },
+]
+keywords = ["arc-agi", "arc-agi-3", "interactive-games", "abstract-reasoning"]
+
+[metadata]
+difficulty = "hard"
+category = "games"
+tags = ["arc-agi-3"]
+game_id = "{game_id}"
+total_levels = {total_levels}
+
+[verifier]
+timeout_sec = 60.0
+environment_mode = "separate"
+
+[verifier.environment]
+network_mode = "no-network"
+cpus = 1
+memory_mb = 1024
+storage_mb = 2048
+
+[[verifier.collect]]
+service = "game"
+timeout_sec = 30.0
+command = '''
+python3 -c '
+import json
+from pathlib import Path
+from urllib.request import urlopen
+
+snapshot = {}
+for route in ("health", "progress"):
+    with urlopen("http://127.0.0.1:8000/" + route, timeout=10) as response:
+        payload = json.load(response)
+    if payload.get("ok") is not True:
+        raise ValueError("Runtime rejected " + route)
+    snapshot[route] = payload
+path = Path("/tmp/arc_verifier_snapshot.json")
+temporary = path.with_suffix(".tmp")
+temporary.write_text(json.dumps(snapshot))
+temporary.replace(path)
+'
+'''
+
+[agent]
+timeout_sec = 172800.0
+
+[environment]
+build_timeout_sec = 900.0
+cpus = 4
+memory_mb = 8192
+storage_mb = 10240
+gpus = 0
