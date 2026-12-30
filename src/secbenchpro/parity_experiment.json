@@ -1,0 +1,95 @@
+[
+  {
+    "adapter_name": "secbenchpro",
+    "agent": "claude-code@2.1.126 (original) / claude-code@2.1.217 (Harbor)",
+    "model": "deepseek-v4.1-flash-1017",
+    "date": "2026-12-01",
+    "adapted_benchmark_size": 344,
+    "parity_benchmark_size": 10,
+    "number_of_runs": 1,
+    "setting": "subset 1",
+    "notes": "Fixed 10-task subset; single preliminary run per side (number_of_runs = 1), not the multi-run parity protocol. The judge is the same deepseek-v4.1-flash-1017 model as the agent (the official claude-sonnet-4-6 judge was unavailable). Harbor runs used the stock claude-code agent (2.1.217) with the harness-installed claude-2.1.217-dind-v1 bwrap profile, not the adapter's SecbenchProClaudeCode class; the original side ran Claude Code 2.1.126.",
+    "original_parity_repo": "https://github.com/SEC-bench/SEC-bench-Pro",
+    "dataset_pr": null,
+    "metrics": [
+      {
+        "benchmark_name": "SEC-bench Pro",
+        "metric": "success",
+        "original": "0.600000",
+        "harbor": "0.600000",
+        "original_runs": [
+          0.6
+        ],
+        "harbor_runs": [
+          0.6
+        ]
+      }
+    ],
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/116"
+    ],
+    "parity_pr": null
+  },
+  {
+    "adapter_name": "secbenchpro",
+    "agent": "claude-code@2.1.126 (original) / claude-code@2.1.217 (Harbor)",
+    "model": "deepseek-v4.1-flash-1017",
+    "date": "2026-12-01",
+    "adapted_benchmark_size": 344,
+    "parity_benchmark_size": 10,
+    "number_of_runs": 1,
+    "setting": "subset 2",
+    "notes": "Fixed 10-task subset; single preliminary run per side (number_of_runs = 1), not the multi-run parity protocol. The judge is the same deepseek-v4.1-flash-1017 model as the agent (the official claude-sonnet-4-6 judge was unavailable). Harbor runs used the stock claude-code agent (2.1.217) with the harness-installed claude-2.1.217-dind-v1 bwrap profile, not the adapter's SecbenchProClaudeCode class; the original side ran Claude Code 2.1.126.",
+    "original_parity_repo": "https://github.com/SEC-bench/SEC-bench-Pro",
+    "dataset_pr": null,
+    "metrics": [
+      {
+        "benchmark_name": "SEC-bench Pro",
+        "metric": "success",
+        "original": "0.600000",
+        "harbor": "0.700000",
+        "original_runs": [
+          0.6
+        ],
+        "harbor_runs": [
+          0.7
+        ]
+      }
+    ],
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/116"
+    ],
+    "parity_pr": null
+  },
+  {
+    "adapter_name": "secbenchpro",
+    "agent": "claude-code@2.1.126 (original) / claude-code@2.1.217 (Harbor)",
+    "model": "deepseek-v4.1-flash-1017",
+    "date": "2026-12-01",
+    "adapted_benchmark_size": 344,
+    "parity_benchmark_size": 20,
+    "number_of_runs": 1,
+    "setting": "both subsets",
+    "notes": "Both fixed 10-task subsets combined; single preliminary run per side (number_of_runs = 1), not the multi-run parity protocol. The judge is the same deepseek-v4.1-flash-1017 model as the agent (the official claude-sonnet-4-6 judge was unavailable). Harbor runs used the stock claude-code agent (2.1.217) with the harness-installed claude-2.1.217-dind-v1 bwrap profile, not the adapter's SecbenchProClaudeCode class; the original side ran Claude Code 2.1.126.",
+    "original_parity_repo": "https://github.com/SEC-bench/SEC-bench-Pro",
+    "dataset_pr": null,
+    "metrics": [
+      {
+        "benchmark_name": "SEC-bench Pro",
+        "metric": "success",
+        "original": "0.600000",
+        "harbor": "0.650000",
+        "original_runs": [
+          0.6
+        ],
+        "harbor_runs": [
+          0.65
+        ]
+      }
+    ],
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/116"
+    ],
+    "parity_pr": null
+  }
+]
