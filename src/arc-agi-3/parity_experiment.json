@@ -1,0 +1,33 @@
+[
+  {
+    "adapter_name": "arc-agi-3",
+    "agent": "arc-agi-3-agent@1.0.0",
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+    "date": "2026-12-28",
+    "adapted_benchmark_size": 25,
+    "parity_benchmark_size": 5,
+    "number_of_runs": 2,
+    "notes": "Parity on a 5-task subset (vc33-5430563c, lp85-305b61c3, sb26-7fbdac44, tu93-0768757b, s5i5-18d95033), identical on both sides and across all runs. Each run's score is the mean RHAE (0-100) over the 5 games. Run ranges don't overlap (original min 6.59 vs. Harbor max 6.05), while most per-game scores are close.",
+    "original_parity_repo": "https://github.com/nullcolonelkernel/arc-agi-3-benchmarking/tree/02e40f87e9fdfe0708b2c91dfe7ca18d6b980347/parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/35"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/425"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/414",
+      "https://huggingface.co/datasets/nullcolonelkernel/parity-experiments/tree/941a125b8364b06a1916d95fb4e12d883101475a/adapters/arc-agi-3"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "ARC-AGI-3",
+        "metric": "RHAE",
+        "original": "7.88 ± 1.29",
+        "harbor": "6.01 ± 0.04",
+        "original_runs": [9.165925925925928, 6.594497587254331],
+        "harbor_runs": [5.964, 6.052]
+      }
+    ]
+  }
+]

@@ -1,0 +1,37 @@
+[
+  {
+    "adapter_name": "arc-agi-3",
+    "adapter_builders": [
+      "Tristan Roath (troath@berkeley.edu)",
+      "Tyler Roath (tyroath@berkeley.edu)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "public",
+        "size": 25,
+        "harness": "llm",
+        "supported_agents": ["None"],
+        "adaptable": true,
+        "notes": "ARC-AGI-3 interactive-game benchmark with 25 tasks (one per game)."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "public",
+        "adapted_benchmark_size": 25,
+        "parity_benchmark_size": 5,
+        "parity_sampling_rate": 0.2,
+        "registry_benchmark_size": 25,
+        "added_agents": [
+          "arc-agi-3-agent"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [
+          "arc-agi-3-agent@1.0.0+deepseek-ai/DeepSeek-V4.1-Flash"
+        ],
+        "parity_costs": "$56.32",
+        "notes": "Parity on the 5-game subset, 2 runs per side. Run ranges miss by 0.54, driven by two original-side games (lp85 run 1: 41.67, vc33 run 2: 6.03). Pilot cost $3.79 (not included in parity_costs)."
+      }
+    ]
+  }
+]
