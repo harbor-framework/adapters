@@ -618,20 +618,17 @@ def extract_exact_answer(text):
 
 
 def write_answer_files(answer):
-    if answer is None:
-        answer = ""
+    text = "" if answer is None else str(answer)
+    app_dir = Path("/app")
+    app_dir.mkdir(parents=True, exist_ok=True)
+    (app_dir / "prediction.txt").write_text(text, encoding="utf-8")
+
     try:
         logs_dir = Path("/logs/agent")
         logs_dir.mkdir(parents=True, exist_ok=True)
-        (logs_dir / "answer.txt").write_text(str(answer), encoding="utf-8")
-    except Exception as e:
-        print(f"Failed to write /logs/agent/answer.txt: {e}")
-    try:
-        app_dir = Path("/app")
-        app_dir.mkdir(parents=True, exist_ok=True)
-        (app_dir / "prediction.txt").write_text(str(answer), encoding="utf-8")
-    except Exception as e:
-        print(f"Failed to write /app/prediction.txt: {e}")
+        (logs_dir / "answer.txt").write_text(text, encoding="utf-8")
+    except OSError as error:
+        print(f"Failed to write /logs/agent/answer.txt: {error}")
 
 
 def main():

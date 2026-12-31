@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import shlex
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, cast
@@ -14,7 +15,7 @@ import pytest
 pytest.importorskip("harbor")
 
 from harbor.agents.factory import AgentFactory
-from harbor.agents.installed.base import BaseInstalledAgent
+from harbor.agents.installed.base import BaseInstalledAgent, NonZeroAgentExitCodeError
 from harbor.environments.base import BaseEnvironment, ExecResult
 from harbor.models.agent.context import AgentContext
 from jinja2 import Environment, FileSystemLoader
@@ -124,6 +125,24 @@ def test_runner_requires_prepared_bm25_before_connecting_to_solver(
     openai.OpenAI.assert_not_called()
 
 
+def test_runner_propagates_prediction_write_failure(monkeypatch, tmp_path):
+    agent = DeepResearchAgent(logs_dir=tmp_path)
+    environment = RecordingEnvironment()
+    asyncio.run(agent.setup(cast(BaseEnvironment, environment)))
+    rendered = environment.uploads["/installed-agent/install_deep_research_agent.sh"]
+    runner = rendered.split("<< 'RUNNER_EOF'\n", 1)[1].split("\nRUNNER_EOF", 1)[0]
+    monkeypatch.setitem(sys.modules, "openai", Mock())
+    monkeypatch.setitem(sys.modules, "transformers", Mock())
+    namespace = {"__name__": "browsecomp_fixture"}
+    exec(compile(runner, "run_deep_research_agent.py", "exec"), namespace)
+    namespace["Path"] = lambda path: tmp_path / path.lstrip("/")
+
+    prediction = tmp_path / "app/prediction.txt"
+    prediction.mkdir(parents=True)
+    with pytest.raises(IsADirectoryError):
+        namespace["write_answer_files"]("synthetic answer")
+
+
 def test_actual_harbor_run_preserves_prompt_and_env_precedence(monkeypatch, tmp_path):
     monkeypatch.setenv("MAX_TURNS", "999")
     monkeypatch.setenv("OPENAI_API_KEY", "host-fixture-token")
@@ -152,7 +171,11 @@ def test_actual_harbor_run_preserves_prompt_and_env_precedence(monkeypatch, tmp_
 
     assert len(environment.commands) == 1
     executed = environment.commands[0]
-    arguments = shlex.split(executed["command"])
+    outer = shlex.split(executed["command"])
+    bash_start = outer.index("bash")
+    assert outer[bash_start : bash_start + 3] == ["bash", "-o", "pipefail"]
+    assert outer[bash_start + 3] == "-c"
+    arguments = shlex.split(outer[bash_start + 4])
     assert arguments[arguments.index("--instruction") + 1] == (
         f"Preserve this question:\n{instruction}"
     )
@@ -166,6 +189,33 @@ def test_actual_harbor_run_preserves_prompt_and_env_precedence(monkeypatch, tmp_
     assert "BROWSECOMP_JUDGE_API_KEY" not in executed["env"]
     assert executed["env"]["SEARCH_AGENT_INDEX_PATH"] == "/app/indices/bm25"
     assert "set -o pipefail" in executed["command"]
+
+
+def test_shell_pipeline_preserves_runner_exit_and_log(tmp_path, monkeypatch):
+    runner = tmp_path / "python3"
+    runner.write_text("#!/bin/sh\nprintf 'synthetic runner output\\n'\nexit 17\n")
+    runner.chmod(0o700)
+    monkeypatch.setenv("PATH", os.pathsep.join([str(tmp_path), os.environ["PATH"]]))
+    log_path = tmp_path / "deep-research-agent.txt"
+
+    class LocalShell(RecordingEnvironment):
+        async def exec(self, command: str, **kwargs: Any) -> ExecResult:
+            command = command.replace(
+                "/logs/agent/deep-research-agent.txt", shlex.quote(str(log_path))
+            )
+            result = subprocess.run(
+                ["/bin/sh", "-c", command], capture_output=True, text=True, check=False
+            )
+            return ExecResult(
+                return_code=result.returncode,
+                stdout=result.stdout,
+                stderr=result.stderr,
+            )
+
+    agent = DeepResearchAgent(logs_dir=tmp_path, model_name="openai/gpt-4o")
+    with pytest.raises(NonZeroAgentExitCodeError, match=r"exit 17\b"):
+        asyncio.run(agent.run("Synthetic question", LocalShell(), AgentContext()))
+    assert log_path.read_text() == "synthetic runner output\n"
 
 
 def test_actual_harbor_run_propagates_runner_failure(tmp_path):

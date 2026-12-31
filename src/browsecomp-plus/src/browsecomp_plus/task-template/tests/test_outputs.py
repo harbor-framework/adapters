@@ -30,7 +30,8 @@ VERIFIER_LOG_DIR = Path("/logs/verifier")
 DEFAULT_JUDGE_MODEL = "gpt-6.1-terra"
 FIELD_NAMES = r"extracted_final_answer|\[correct_answer\]|reasoning|correct|confidence"
 FIELD_LABEL = re.compile(
-    rf"^[ \t]*(?:({FIELD_NAMES}):|\*\*({FIELD_NAMES}):\*\*|\*\*({FIELD_NAMES})\*\*:)[ \t]*",
+    rf"^[ \t]*(?P<marker>\*\*|__)?(?P<field>{FIELD_NAMES})"
+    r"(?:(?P=marker)[ \t]*:|[ \t]*:(?P=marker)?)[ \t]*",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -43,7 +44,7 @@ def parse_judge_response(judge_response: str | None) -> dict:
     fields = {}
     verdicts = []
     for index, label in enumerate(labels):
-        field = next(group for group in label.groups() if group).lower()
+        field = label["field"].lower()
         end = (
             labels[index + 1].start()
             if index + 1 < len(labels)
@@ -56,6 +57,14 @@ def parse_judge_response(judge_response: str | None) -> dict:
 
         first_line = value.partition("\n")[0].strip()
         if field == "correct":
+            marker = label["marker"]
+            if marker and label[0].count(marker) == 1:
+                # An opener before the label can wrap the entire verdict line.
+                first_line = (
+                    first_line.removesuffix(marker).rstrip()
+                    if first_line.endswith(marker)
+                    else ""
+                )
             verdicts.append(first_line.lower())
         else:
             fields[field] = first_line
@@ -86,8 +95,8 @@ def _normalize(text: str) -> str:
     return t
 
 
-def _normalize_year_range(text: str) -> str:
-    """Expand shortened year ranges like 1988-96 to 1988-1996."""
+def _normalize_year_range(text: str) -> str | None:
+    """Expand a shortened year only if it yields a nondecreasing range."""
     t = _normalize(text)
     match = re.fullmatch(r"(\d{4})\s*-\s*(\d{2,4})", t)
     if not match:
@@ -96,6 +105,8 @@ def _normalize_year_range(text: str) -> str:
     start, end = match.groups()
     if len(end) == 2:
         end = start[:2] + end
+        if int(end) < int(start):
+            return None
     return f"{start}-{end}"
 
 

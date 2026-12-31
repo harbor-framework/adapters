@@ -62,7 +62,8 @@ def fake_judge(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("label", "correct"), [("correct: yes", True), ("correct: no", False)]
+    ("label", "correct"),
+    [("correct: yes", True), ("correct : no", False), ("**correct: no**", False)],
 )
 def test_judge_parser_accepts_a_single_standalone_verdict(grader, label, correct):
     response = (
@@ -89,6 +90,9 @@ def test_judge_parser_accepts_a_single_standalone_verdict(grader, label, correct
         "correct: no, with reservations",
         "correct:\nyes",
         "correct: yes\ncorrect: no",
+        "correct: yes\nreasoning: Explanation\n**correct: no**\nconfidence: 100",
+        "correct: yes\ncorrect : no",
+        "correct: yes\n__correct : no__",
         "correct: no\n**correct:** no",
         "correct: yes\ncorrect: uncertain",
     ],
@@ -135,6 +139,26 @@ def test_openai_reasoning_judge_uses_supported_params_and_structured_data(
         "correct_answer": "Reference answer",
     }
     assert "Judge Output: parsed verdict=no" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("submission", "reference"),
+    [("1999-1901", "1999-01"), ("1999-01", "1999-1901"), ("1999-01", "1999-01")],
+)
+def test_ambiguous_shortened_year_ranges_require_the_judge(
+    grader, fake_judge, submission, reference
+):
+    _, request = fake_judge
+    result = grader["run_judge"]("Synthetic question", submission, reference)
+    assert result["correct"] is False
+    request.assert_called_once()
+
+
+def test_unambiguous_shortened_year_range_keeps_exact_match(grader, fake_judge):
+    client, _ = fake_judge
+    result = grader["run_judge"]("Synthetic question", "1988-96", "1988-1996")
+    assert result["correct"] is True
+    client.assert_not_called()
 
 
 @pytest.mark.parametrize(

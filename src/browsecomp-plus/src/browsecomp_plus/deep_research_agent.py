@@ -170,4 +170,6 @@ python3 /run_deep_research_agent.py \\
         run_command += f"""    --instruction {escaped_instruction} \\
     2>&1 | tee /logs/agent/deep-research-agent.txt
 """
-        await self.exec_as_agent(environment, command=run_command.strip(), env=env)
+        # Harbor may execute commands through POSIX sh, which lacks pipefail.
+        command = f"bash -o pipefail -c {shlex.quote(run_command.strip())}"
+        await self.exec_as_agent(environment, command=command, env=env)
