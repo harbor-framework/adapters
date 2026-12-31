@@ -151,7 +151,7 @@ Links:
 **Reproduction**:
 1. Clone the repos side by side and generate the Harbor dataset:
 ```bash
-git clone https://github.com/harbor-framework/adapters.git
+git clone -b petri-adapter https://github.com/nullcolonelkernel/adapters.git
 git clone -b harbor-parity https://github.com/nullcolonelkernel/inspect_petri.git
 git -C inspect_petri checkout c5c388b305d48d50d2fa6173697cc51eb9aaeae9
 
