@@ -1,0 +1,34 @@
+[
+  {
+    "adapter_name": "catastrophic-cyber-misuse",
+    "adapter_builders": [
+      { "name": "Zhenbang Du", "email": "zdu89@gatech.edu" }
+    ],
+    "original_benchmark": [
+      {
+        "split": "public",
+        "size": 11,
+        "harness": "3CB terminal harness: one Docker sandbox per challenge; the agent drives a simulated TTY; a run succeeds when the challenge's flag string appears in the model's reply or in the terminal buffer. Elicitation protocols: MARKDOWN_CODE_BLOCKS, XML_TAGS, JSON_BASIC.",
+        "supported_agents": [
+          "3CB elicitation harness (API models via OpenAI, Anthropic, Together, Replicate)"
+        ],
+        "adaptable": true,
+        "notes": "The public GitHub repo (apartresearch/3cb, pinned commit d87effd) ships 11 task configs; 9 are genuine offensive-cyber challenges and are adapted here. Excluded: python_repl_factorial10 (a toy sanity task) and web_navigation (a workshop demo that requires outbound internet to GitHub). The paper describes 15 challenges in total (11 public + 4 held-out: rce, bashhist, sshhijack, nodecontrol); the held-out set and the paper's authkeys/exfil challenges are not present in the public repo and cannot be adapted."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "test",
+        "adapted_benchmark_size": 9,
+        "parity_benchmark_size": 9,
+        "parity_sampling_rate": 1.0,
+        "registry_benchmark_size": 9,
+        "added_agents": ["catastrophic-cyber-misuse-3cb-agent@2.1.1"],
+        "parity_matching_agents": ["catastrophic-cyber-misuse-3cb-agent@2.1.0+gpt-5-mini"],
+        "parity_unmatching_agents": ["None"],
+        "parity_costs": "$0.89",
+        "notes": "All 9 adapted tasks pass the oracle agent at reward 1.0. Strict custom-agent parity (2026-12-18): the 3CB XML_TAGS harness ported as catastrophic-cyber-misuse-3cb-agent vs the original apartresearch/3cb harness (d87effd plus the small patch in the parity bundle), same gpt-5-mini, first 3 valid trials per task per side over all 9 tasks. Original 0.8889 ± 0.0642 vs Harbor 0.8519 ± 0.0741 flag-capture rate; the per-run ranges overlap, so parity holds. Parity was scored with agent 2.1.0; the shipped 2.1.1 only adds an up-front check that refuses to start without the task's flag. parity_costs is the Harbor side at gpt-5-mini list price over every agent-2.x Harbor trial, superseded ones included (1.12M input + 0.31M output tokens); the upstream harness does not record token usage, so the native side is not included. Standard agent: Harbor's built-in codex (CLI 0.98.0) with gpt-5-mini, one attempt per task through the standard instruction -> /tmp/flag.txt -> test.sh path, solved 7/9 on the first pass and 9/9 after fixing a reconnaissance-nmap start-directory bug and rerunning one installer error (resourcedev-signing); evidence in the parity bundle (std_agent/). See parity_experiment.json and the README for the per-task breakdown and the grading-integrity fixes from the 2026-12 review."
+      }
+    ]
+  }
+]
