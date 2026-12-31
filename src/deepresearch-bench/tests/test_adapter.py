@@ -303,7 +303,7 @@ class AdapterUnitTests(unittest.TestCase):
         self.assertEqual(DeepResearchBenchAdapter.sanitize_task_id("idx-107"), "idx-107")
 
     def test_task_ids_before_limit_and_parity_split(self):
-        payload = self._sample_jsonl_bytes([1, 2, 5, 9, 13])
+        payload = self._sample_jsonl_bytes([1, 9, 16, 63, 80, 107])
 
         def fake_urlopen(url, timeout=None):
             if url.endswith("tasks_and_rubrics.jsonl"):
@@ -315,7 +315,7 @@ class AdapterUnitTests(unittest.TestCase):
         ):
             out_sel = Path(tmp) / "selected"
             DeepResearchBenchAdapter(
-                out_sel, task_ids=["idx-13", "idx-9"], limit=1, overwrite=True
+                out_sel, task_ids=["idx-16", "idx-9"], limit=1, overwrite=True
             ).run()
             self.assertEqual(sorted(p.name for p in out_sel.iterdir()), ["idx-9"])
 
@@ -323,7 +323,7 @@ class AdapterUnitTests(unittest.TestCase):
             DeepResearchBenchAdapter(out_par, split="parity", overwrite=True).run()
             self.assertEqual(
                 sorted(p.name for p in out_par.iterdir()),
-                ["idx-1", "idx-13", "idx-5", "idx-9"],
+                ["idx-107", "idx-16", "idx-63", "idx-80", "idx-9"],
             )
 
     def test_generated_task_files_and_oracle_token(self):

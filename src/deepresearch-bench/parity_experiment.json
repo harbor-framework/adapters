@@ -2,13 +2,13 @@
   {
     "adapter_name": "deepresearch-bench",
     "agent": "claude-code@2.1.177",
-    "model": "deepseek-v4-pro",
-    "date": "2026-06-15",
+    "model": "deepseek-ai/deepseek-v4-pro-0813",
+    "date": "2026-12-31",
     "adapted_benchmark_size": 132,
     "parity_benchmark_size": 5,
     "number_of_runs": 3,
-    "notes": "Prompt-level parity, NOT a harbor run: both sides ran the same claude-code CLI (2.1.177, deepseek-v4-pro via the parity gateway) inside one long-lived container (fork run_parity.py, 1800 s agent cap). The only difference between sides is the instruction text: the raw upstream prompt vs the adapter's instruction.md. The Harbor task environment, test.sh and [verifier.env] were not exercised; a harbor-run Harbor side is still to be done, coordinated with the Harbor team. Both sides were scored by the adapter's tests/run_test.py (gemini-2.5-pro via the gateway's OpenAI-compatible endpoint), not by upstream run_evaluation.py/aggregate_scores.py. That run_test.py version also differed from upstream in judge input: its prompt omitted the template's second example item, and it passed the agent-facing prompt (with the 'do not view these articles' rule) instead of content.task; both are now fixed. The 27 saved reports were re-scored with the unmodified upstream evaluator (fork parity_harness/official_rescore.py) and with the current separate-container verifier, both with gemini-3.1-pro-preview via the gateway: 53/53 judge prompts byte-identical, 1954/2014 rubric items agree (97.0%), mean per-report score difference (Harbor minus official) +0.001, max abs 0.056 (artifacts/dual_grader_31pro). The empty-output policy is: a missing, empty or non-regular-file /workspace/output.md scores 0.0 (agent failure); judge/storage errors are verifier errors. Coverage: 5 cases (idx 9,13,17,5,1) of 132, 3 scored runs per side. Attempt ledger (fork artifacts/driver.log): 34 generation attempts, 7 produced an empty report. Two runs were empty on the first attempt and re-rolled once, and the re-roll was kept (idx-9 original r3, idx-13 harbor r3). Three runs stayed empty after re-roll (idx-13 original r1 and harbor r2, two attempts each; idx-5 harbor r3, one attempt); results.json records them as null and the arrays below score them 0.0. Harbor r1 reports for all 5 cases were reused from an earlier run of the same setup that is not in driver.log. Full proof bundle (reports, per-rubric judge logs, results.json, driver.log) at original_parity_repo (pinned commit 3ba8f8e).",
-    "original_parity_repo": "https://github.com/johnxwork/DeepResearch-Bench-II/tree/3ba8f8e/parity_harness",
+    "notes": "Symmetric harbor run parity pilot on Harbor 0.28.0 (environment_mode = 'separate', 1800s agent timeout, 900s setup timeout, no empty-output re-rolls): 5 cases (idx-9, idx-16, idx-63, idx-80, idx-107) x 3 runs per side = 30 new trials. Both sides ran claude-code@2.1.177 with dated model ID deepseek-ai/deepseek-v4-pro-0813 via https://api.aiand.com (--disallowedTools WebSearch, CLAUDE_CODE_ATTRIBUTION_HEADER=0, CLAUDE_CODE_DISABLE_1M_CONTEXT=1, CLAUDE_CODE_MAX_CONTEXT_TOKENS=1048576). Judge on both sides was gemini-3.1-pro-preview via https://app.ppapi.ai/v1: Harbor used tests/run_test.py in its separate verifier container; Original used unmodified upstream imlrz/DeepResearch-Bench-II@ffdff61 run_evaluation.py + aggregate_scores.py via local relay (0 unresolved eval errors). Empty/missing/non-file /workspace/output.md scored 0.0 with no re-rolls. 5/5 tasks and the 5-case mean per run overlap by range (ddof=1 sample SEM); across the 4 tasks without an all-timeout side (idx-9, idx-16, idx-63, idx-80), Original mean 0.438 vs Harbor mean 0.437. Attempt ledger: 7/30 trials timed out at 1800s (Harbor: idx-16, idx-80, idx-107 x1 each; Original: idx-80 r3 and idx-107 r1-r3); 7/7 timeout trajectories invoked Claude Code 2.1.177's built-in Skill+Workflow sub-agent loop (329-581 tool calls) before writing /workspace/output.md, explaining Original's 0.000 vs Harbor's 0.540 on idx-107 (2 Harbor idx-107 runs stayed on direct Bash+WebFetch and scored 0.815/0.806). Trajectory exposure audit: 0 hits across both sides for imlrz/DeepResearch-Bench-II, tasks_and_rubrics.jsonl, muset-ai/DeepResearch-Bench-II-Dataset, or Qwen-3-Max-DeepResearch. Note on served_models: Harbor logged only deepseek-ai/deepseek-v4-pro-0813; Original logged one extra 0-token '<synthetic>' client-side error event inside timed-out idx-80/r3 ('400 Model does not support PDF input'). Prior Dec 13 dual-grader check on 27 saved June reports (gemini-3.1-pro-preview, separate verifier vs unmodified ffdff61): 53/53 identical prompts, 1954/2014 (97.0%) item agreement, mean (Harbor minus Official) +0.0010, max abs 0.0556 (parity_harness/artifacts/dual_grader_31pro). Pilot oracle on Harbor 0.28.0: 5/5 reward 1.0, 0 exceptions (secret token path). Cost: ~$25 total (~$5.86 judge on app.ppapi.ai + ~$19-$21 agent on api.aiand.com: ~$13.78 Harbor, ~$2.69 completed Original, plus ~$2-$5 unlogged from 4 timed-out Original runs). Full bundle archived at original_parity_repo (pinned commit 45c2deb57b0e9b8410b4277b958fcba0421479c8) and HF discussion #260.",
+    "original_parity_repo": "https://github.com/johnxwork/DeepResearch-Bench-II/tree/45c2deb57b0e9b8410b4277b958fcba0421479c8/parity_harness",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/51",
       "https://github.com/harbor-framework/harbor/pull/1662"
@@ -23,81 +23,97 @@
       {
         "benchmark_name": "DeepResearch-Bench-II (idx-9)",
         "metric": "Rubric score (fraction of items satisfied)",
-        "original": "0.751 ± 0.023",
-        "harbor": "0.593 ± 0.169",
+        "original": "0.746 ± 0.009",
+        "harbor": "0.751 ± 0.005",
         "original_runs": [
-          0.714,
-          0.794,
-          0.746
+          0.761905,
+          0.746032,
+          0.730159
         ],
         "harbor_runs": [
-          0.762,
-          0.762,
-          0.254
+          0.746032,
+          0.746032,
+          0.761905
         ]
       },
       {
-        "benchmark_name": "DeepResearch-Bench-II (idx-13)",
+        "benchmark_name": "DeepResearch-Bench-II (idx-16)",
         "metric": "Rubric score (fraction of items satisfied)",
-        "original": "0.433 ± 0.219",
-        "harbor": "0.436 ± 0.218",
+        "original": "0.417 ± 0.056",
+        "harbor": "0.256 ± 0.128",
         "original_runs": [
+          0.519231,
+          0.326923,
+          0.403846
+        ],
+        "harbor_runs": [
+          0.384615,
           0.0,
-          0.598425,
-          0.700787
-        ],
-        "harbor_runs": [
-          0.669291,
-          0.0,
-          0.637795
+          0.384615
         ]
       },
       {
-        "benchmark_name": "DeepResearch-Bench-II (idx-17)",
+        "benchmark_name": "DeepResearch-Bench-II (idx-63)",
         "metric": "Rubric score (fraction of items satisfied)",
-        "original": "0.363 ± 0.020",
-        "harbor": "0.341 ± 0.027",
+        "original": "0.427 ± 0.028",
+        "harbor": "0.443 ± 0.021",
         "original_runs": [
-          0.333,
-          0.356,
-          0.4
+          0.46875,
+          0.4375,
+          0.375
         ],
         "harbor_runs": [
-          0.356,
-          0.378,
-          0.289
+          0.484375,
+          0.421875,
+          0.421875
         ]
       },
       {
-        "benchmark_name": "DeepResearch-Bench-II (idx-5)",
+        "benchmark_name": "DeepResearch-Bench-II (idx-80)",
         "metric": "Rubric score (fraction of items satisfied)",
-        "original": "0.257 ± 0.030",
-        "harbor": "0.174 ± 0.087",
+        "original": "0.162 ± 0.094",
+        "harbor": "0.297 ± 0.164",
         "original_runs": [
-          0.25,
-          0.208333,
-          0.3125
+          0.162162,
+          0.324324,
+          0.0
         ],
         "harbor_runs": [
-          0.25,
-          0.270833,
+          0.567568,
+          0.324324,
           0.0
         ]
       },
       {
-        "benchmark_name": "DeepResearch-Bench-II (idx-1)",
+        "benchmark_name": "DeepResearch-Bench-II (idx-107)",
         "metric": "Rubric score (fraction of items satisfied)",
-        "original": "0.569 ± 0.010",
-        "harbor": "0.460 ± 0.127",
+        "original": "0.000 ± 0.000",
+        "harbor": "0.540 ± 0.270",
         "original_runs": [
-          0.586,
-          0.552,
-          0.569
+          0.0,
+          0.0,
+          0.0
         ],
         "harbor_runs": [
-          0.569,
-          0.603,
-          0.207
+          0.814516,
+          0.0,
+          0.806452
+        ]
+      },
+      {
+        "benchmark_name": "DeepResearch-Bench-II (5-case mean per run)",
+        "metric": "Rubric score (fraction of items satisfied)",
+        "original": "0.350 ± 0.025",
+        "harbor": "0.458 ± 0.087",
+        "original_runs": [
+          0.38241,
+          0.366956,
+          0.301801
+        ],
+        "harbor_runs": [
+          0.599421,
+          0.298446,
+          0.474969
         ]
       }
     ]

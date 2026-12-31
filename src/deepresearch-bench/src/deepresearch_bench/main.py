@@ -40,7 +40,7 @@ def main() -> None:
         "--split",
         choices=["full", "parity"],
         default="full",
-        help="Dataset split to generate: 'full' (132 tasks) or 'parity' (33-task parity subset)",
+        help="Dataset split to generate: 'full' (132 tasks) or 'parity' (5-task parity subset: idx-9, idx-16, idx-63, idx-80, idx-107)",
     )
     args = parser.parse_args()
 

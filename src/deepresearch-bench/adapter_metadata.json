@@ -27,13 +27,13 @@
           "None"
         ],
         "parity_matching_agents": [
-          "claude-code@2.1.177+deepseek-v4-pro"
+          "claude-code@2.1.177+deepseek-ai/deepseek-v4-pro-0813"
         ],
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": "$356",
-        "notes": "Research agent is claude-code (Harbor-native); no custom agent added. Recorded parity is prompt-level only: the same claude-code + deepseek-v4-pro CLI on the raw upstream prompt vs the adapter's instruction.md, in one container, both scored by tests/run_test.py; it did not go through harbor run (see parity_experiment.json notes). 5 of 132 cases (idx 9,13,17,5,1) x 3 runs per side, all overlapping by range. Cost: ~$12 per run (agent rollout + judge pass); ~$356 total for the 5-case experiment including re-rolls. The full 33-case parity subset at 3 runs per side would be ~$2,400, which is why coverage stopped at 5. Oracle: 130/132 via a per-task secret token in solution/ (the judge is not exercised); idx-79 and idx-104 have no upstream reference report."
+        "parity_costs": "$25",
+        "notes": "Research agent is claude-code (Harbor-native); no custom agent added. Symmetric Harbor 0.28.0 parity pilot (environment_mode = 'separate'): 5 of 132 cases (idx-9, idx-16, idx-63, idx-80, idx-107; matching --split parity) x 3 runs per side = 30 trials, zero empty-output re-rolls, zero exposure audit hits, zero API/infra errors. Agent: claude-code@2.1.177 + deepseek-ai/deepseek-v4-pro-0813 via https://api.aiand.com (--disallowedTools WebSearch, 1800s cap). Judge: gemini-3.1-pro-preview via https://app.ppapi.ai/v1 (Harbor tests/run_test.py vs unmodified upstream imlrz/DeepResearch-Bench-II@ffdff61 run_evaluation.py + aggregate_scores.py). All 5 cases and the 5-case mean per run (0.350 +/- 0.025 vs 0.458 +/- 0.087) overlap by range; 7/30 trials hit the 1800s cap (all 7 invoked Skill+Workflow sub-agent loops, including Original idx-107 3/3). Cost: ~$25 total (~$5.86 judge + ~$19-$21 agent across AI& and 2077AI). Oracle: 5/5 pilot reward 1.0 on Harbor 0.28.0 (0 exceptions) and 130/132 across full dataset via secret per-task token (idx-79 and idx-104 lack upstream reference reports)."
       }
     ]
   }

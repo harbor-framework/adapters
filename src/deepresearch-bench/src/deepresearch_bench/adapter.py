@@ -19,10 +19,9 @@ TEMPLATE_DIR = Path(__file__).parent / "task-template"
 # Upstream has no reference report PDF for these tasks (HTTP 404).
 KNOWN_MISSING_REPORTS = {"idx-79", "idx-104"}
 
-# The parity split is the deterministic subset of cases with idx % 4 == 1
-# (33 of 132 cases, evenly spaced across the idx-ordered dataset).
-PARITY_IDX_MODULUS = 4
-PARITY_IDX_REMAINDER = 1
+# The parity split matches the 5 tasks evaluated in the recorded Harbor 0.28.0
+# symmetric parity pilot (idx-9, idx-16, idx-63, idx-80, idx-107).
+PARITY_TASK_INDICES = (9, 16, 63, 80, 107)
 
 
 class DeepResearchBenchAdapter:
@@ -74,14 +73,10 @@ class DeepResearchBenchAdapter:
     def run(self) -> None:
         cases = self.load_cases()
         if self.split == "parity":
-            cases = [
-                c
-                for c in cases
-                if c["idx"] % PARITY_IDX_MODULUS == PARITY_IDX_REMAINDER
-            ]
-            print(
-                f"Parity split selected: {len(cases)} cases (idx % {PARITY_IDX_MODULUS} == {PARITY_IDX_REMAINDER})"
-            )
+            parity_set = set(PARITY_TASK_INDICES)
+            cases = [c for c in cases if c["idx"] in parity_set]
+            labels = ", ".join(f"idx-{i}" for i in PARITY_TASK_INDICES)
+            print(f"Parity split selected: {len(cases)} cases ({labels})")
         if self.task_ids:
             wanted = set(self.task_ids)
             cases = [

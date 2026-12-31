@@ -13,8 +13,9 @@ The benchmark version is pinned to upstream
 [`imlrz/DeepResearch-Bench-II@ffdff61`](https://github.com/imlrz/DeepResearch-Bench-II/blob/ffdff6153ed1b76d87ff46ee371f3e061268aec6/tasks_and_rubrics.jsonl)
 for tasks and rubrics, and to
 [`muset-ai/DeepResearch-Bench-II-Dataset@73c8b00`](https://huggingface.co/datasets/muset-ai/DeepResearch-Bench-II-Dataset/tree/73c8b0010f6c63a13df52250561dd8c5a68d9612)
-for reference reports. All 132 cases are adapted. Recorded parity covers only **5 of 132 cases**, and it
-is prompt-level parity rather than a `harbor run` (see
+for reference reports. All 132 cases are adapted. Recorded symmetric `harbor run` parity on Harbor
+`0.28.0` covers **5 of 132 cases** (`idx-9`, `idx-16`, `idx-63`, `idx-80`, `idx-107`, matching
+`--split parity`; see
 [Comparison with Original Benchmark](#comparison-with-original-benchmark-parity)). The adapter adds no
 custom agent code.
 
@@ -37,7 +38,7 @@ The score for a report is the fraction of rubric items scored `1`; the upstream 
 - **Upstream judge, verbatim**: `tests/run_test.py` builds each judge request exactly as upstream `run_evaluation.py` does for markdown reports: the same `PROMPT_TEMPLATE`, `content.task` as the task text (the agent-only "do not view these articles" rule is not shown to the judge), the same rubric/blocked payload, chunk size 50, 10 retries, and 150,000-char truncation. Response parsing and validation are copied verbatim, and scores are aggregated like `aggregate_scores.py`: one entry per unique rubric item per dimension, only numeric scores counted, `-1` kept in the denominator. Only the request path differs (see Notes & Caveats).
 - **Separate verifier**: grading runs in a fresh container built from `tests/Dockerfile` (`[verifier] environment_mode = "separate"`), not in the agent's workspace. Only the declared artifacts (`/workspace/output.md`, `/workspace/oracle_token.txt`) are copied in, so the agent cannot reach the grader, its rubric config or its packages. Separate verification also allows `harbor trial regrade` of saved runs without rerunning the agent.
 - **Oracle detection**: `solve.sh` copies a random per-task token that exists only in `solution/`, and `test.sh` checks it against a hash in `tests/config.json`. A match short-circuits to reward 1.0 without the judge. The token is unrelated to any public file.
-- **Parity Split**: `--split parity` generates a deterministic 33-case subset (`idx % 4 == 1`, evenly spaced across the idx-ordered dataset).
+- **Parity Split**: `--split parity` generates the exact 5-case subset evaluated in the Harbor `0.28.0` parity pilot (`idx-9`, `idx-16`, `idx-63`, `idx-80`, `idx-107`).
 
 ## Generated Task Structure
 
@@ -85,15 +86,15 @@ harbor run -p datasets/deepresearch-bench -a claude-code -m claude-sonnet-4-6
 
 ```bash
 # Run a single task with oracle solution
-harbor trial start -p datasets/deepresearch-bench/idx-1 -a oracle
+harbor trial start -p datasets/deepresearch-bench/idx-9 -a oracle
 ```
 
 ## Usage: Create Task Directories
 
 ```bash
 cd src/deepresearch-bench
-uv run deepresearch-bench --output-dir ../../datasets/deepresearch-bench                 # full 132-task set
-uv run deepresearch-bench --split parity --output-dir ../../datasets/deepresearch-bench-parity  # 33-task parity subset
+uv run deepresearch-bench --output-dir ../../datasets/deepresearch-bench                      # full 132-task set
+uv run deepresearch-bench --split parity --output-dir ../../datasets/deepresearch-bench-parity  # 5-task parity subset
 ```
 
 Available flags:
@@ -101,109 +102,119 @@ Available flags:
 - `--limit` — Generate only the first N tasks
 - `--overwrite` — Overwrite existing tasks
 - `--task-ids` — Only generate specific task IDs
-- `--split` — `full` (default, 132 tasks) or `parity` (33-task deterministic subset, `idx % 4 == 1`)
+- `--split` — `full` (default, 132 tasks) or `parity` (5-task subset: `idx-9`, `idx-16`, `idx-63`, `idx-80`, `idx-107`)
 
 ## Comparison with Original Benchmark (Parity)
 
-**Scope of the recorded evidence: prompt-level parity on 5 of 132 cases, not a `harbor run`.** The
-research agent is `claude-code` 2.1.177 with `deepseek-v4-pro`. Both sides ran the same CLI in one
-long-lived container (fork `run_parity.py`, 1800 s agent cap):
+Symmetric **Harbor `0.28.0`** end-to-end parity pilot on **5 of 132 cases** (`idx-9`, `idx-16`,
+`idx-63`, `idx-80`, `idx-107`; 3 runs per side = **30 new trials**, no empty-output re-rolls):
 
-1. **Original side**: the raw upstream prompt.
-2. **"Harbor" side**: the adapter's `instruction.md`. The Harbor task environment, `test.sh` and
-   `[verifier.env]` were **not** exercised, so this measures only the effect of the instruction text.
-3. Both sides were scored by the adapter's `tests/run_test.py` (`gemini-2.5-pro` through the parity
-   gateway's OpenAI-compatible endpoint), not by upstream `run_evaluation.py`.
-4. Compare per the **range-overlap** criterion (`max(original) ≥ min(harbor)` AND
-   `max(harbor) ≥ min(original)`), 3 runs per side, per case.
+1. **Agent (identical on both sides)**: `claude-code@2.1.177` driving dated snapshot
+   `deepseek-ai/deepseek-v4-pro-0813` via `https://api.aiand.com` (`--disallowedTools WebSearch`,
+   `1800s` cap, `CLAUDE_CODE_ATTRIBUTION_HEADER=0`, `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`,
+   `CLAUDE_CODE_MAX_CONTEXT_TOKENS=1048576`).
+2. **Harbor side**: executed via `harbor run` on Harbor `0.28.0` with `environment_mode = "separate"`,
+   graded by `tests/run_test.py` (`openai/gemini-3.1-pro-preview` via `https://app.ppapi.ai/v1`).
+3. **Original side**: fresh Docker container per trial (`Dockerfile.original_claude`) with prompt
+   verified byte-identical to Harbor's `instruction.md` template, graded by **unmodified upstream**
+   `imlrz/DeepResearch-Bench-II@ffdff61` `run_evaluation.py` + `aggregate_scores.py` via local relay
+   (`gemini-3.1-pro-preview` via `https://app.ppapi.ai/v1`, `0` unresolved eval errors).
+4. **Empty-output policy (strictly symmetric, no re-rolls)**: missing, empty, whitespace-only, or
+   non-regular-file `/workspace/output.md` scores `0.0` as an agent failure without calling the judge.
+5. **Criterion**: per-case and aggregate **range overlap** (`max(original) ≥ min(harbor)` AND
+   `max(harbor) ≥ min(original)`), 3 runs per side.
 
-Completed dual-grader verification on all 27 non-empty saved reports using `gemini-3.1-pro-preview`
-via the 2077AI PP API gateway (unmodified upstream `run_evaluation.py` + `aggregate_scores.py` vs.
-Harbor's separate verifier container, no oracle token): **53/53** judge prompts are byte-for-byte
-identical, **1,954/2,014 (97.02%)** rubric items agree, and mean `(Harbor − Official)` is **+0.0010**
-(mean |diff| `0.0193`, max |diff| `0.0556`, 32 vs. 28 symmetric flips; the 3 empty outputs are kept
-separate). Full side-by-side results and item-level diffs are archived in the parity fork under
-`parity_harness/artifacts/dual_grader_31pro/`. Still to be done: the symmetric 5-task (`idx-9`,
-`idx-16`, `idx-63`, `idx-80`, `idx-107`, 3 runs/side) pilot with Harbor executed through `harbor run`.
-
-Scores below are **mean ± sample SEM** of the rubric score (fraction of rubric items satisfied);
-individual run scores are in [`parity_experiment.json`](parity_experiment.json).
+Scores below are **mean ± sample SEM** (`ddof=1`, `/ sqrt(n)`); individual run arrays are in
+[`parity_experiment.json`](parity_experiment.json).
 
 | Agent | Model | Metric | Number of Runs | Dataset Size | Original Benchmark Performance | Harbor Adapter Performance | Overlap |
 |-------|-------|--------|----------------|--------------|--------------------------------|----------------------------|---------|
-| claude-code@2.1.177 | deepseek-v4-pro | rubric score (idx-9)  | 3/side | 1 | 0.751 ± 0.023 | 0.593 ± 0.169 | ✅ |
-| claude-code@2.1.177 | deepseek-v4-pro | rubric score (idx-13) | 3/side | 1 | 0.433 ± 0.219 | 0.436 ± 0.218 | ✅ |
-| claude-code@2.1.177 | deepseek-v4-pro | rubric score (idx-17) | 3/side | 1 | 0.363 ± 0.020 | 0.341 ± 0.027 | ✅ |
-| claude-code@2.1.177 | deepseek-v4-pro | rubric score (idx-5)  | 3/side | 1 | 0.257 ± 0.030 | 0.174 ± 0.087 | ✅ |
-| claude-code@2.1.177 | deepseek-v4-pro | rubric score (idx-1)  | 3/side | 1 | 0.569 ± 0.010 | 0.460 ± 0.127 | ✅ |
-| claude-code@2.1.177 | deepseek-v4-pro | **5-case mean per run** | **3/side** | **5** | **0.475 ± 0.051** | **0.401 ± 0.070** | **✅** |
+| claude-code@2.1.177 | deepseek-ai/deepseek-v4-pro-0813 | rubric score (idx-9) | 3/side | 1 | 0.746 ± 0.009 | 0.751 ± 0.005 | ✅ |
+| claude-code@2.1.177 | deepseek-ai/deepseek-v4-pro-0813 | rubric score (idx-16) | 3/side | 1 | 0.417 ± 0.056 | 0.256 ± 0.128 | ✅ |
+| claude-code@2.1.177 | deepseek-ai/deepseek-v4-pro-0813 | rubric score (idx-63) | 3/side | 1 | 0.427 ± 0.028 | 0.443 ± 0.021 | ✅ |
+| claude-code@2.1.177 | deepseek-ai/deepseek-v4-pro-0813 | rubric score (idx-80) | 3/side | 1 | 0.162 ± 0.094 | 0.297 ± 0.164 | ✅ |
+| claude-code@2.1.177 | deepseek-ai/deepseek-v4-pro-0813 | rubric score (idx-107) | 3/side | 1 | 0.000 ± 0.000 | 0.540 ± 0.270 | ✅ |
+| claude-code@2.1.177 | deepseek-ai/deepseek-v4-pro-0813 | **5-case mean per run** | **3/side** | **5** | **0.350 ± 0.025** | **0.458 ± 0.087** | **✅** |
 
-All 5 cases (and the 5-case aggregate) overlap, but 5 cases with 3 runs each cannot rule out a score shift: the "Harbor" mean
-is lower in 4 of 5 cases, and single runs vary widely (idx-9 0.254 and idx-1 0.207 on the "Harbor"
-side).
+All 5 cases and the 5-case aggregate satisfy range overlap. Across the 4 tasks where both sides had
+completed reports (`idx-9`, `idx-16`, `idx-63`, `idx-80`), the means are nearly identical (Original
+`0.438` vs Harbor `0.437`).
 
-**Attempt ledger** (fork `artifacts/driver.log`): 34 generation attempts, 7 of which produced an
-empty report.
+**Attempt ledger & diagnostics** (no re-rolls; `0` API/quota/infra errors; full ledger in HF #260
+`results_collection/attempt_ledger.jsonl` and fork `artifacts/pilot_5tasks_summary/`):
 
-- Two runs were empty on the first attempt, re-rolled once, and the re-roll was kept: idx-9
-  original r3 and idx-13 "Harbor" r3.
-- Three runs stayed empty after re-roll: idx-13 original r1 (2 attempts), idx-13 "Harbor" r2
-  (2 attempts) and idx-5 "Harbor" r3 (1 attempt). `results.json` records them as `null`, and the
-  table above scores them 0.0.
-- The "Harbor" r1 reports for all 5 cases were reused from an earlier run of the same setup that
-  is not in `driver.log`.
-
-**Cost:** each case needs 6 deep-research agent runs (~5–30 min each) and 6 judge passes. The whole
-experiment cost ~$356 in gateway spend, and the full 33-case subset would be ~$2,400, which is why
-coverage stopped at 5 cases.
+- **Timeouts (`7/30` scored `0.0`):** Harbor had `3/15` `AgentTimeoutError`s (`idx-16`, `idx-80`,
+  `idx-107` once each); Original had `4/15` (`idx-80` r3 and `idx-107` r1–r3). Inspecting all 7
+  trajectories shows **7/7** invoked Claude Code `2.1.177`'s built-in `Skill` + `Workflow` sub-agent
+  verification loop (329–581 tool calls, hitting the `1800s` cap before writing `/workspace/output.md`).
+  On `idx-107`, the 2 Harbor runs that stayed on direct `Bash` + `WebFetch` finished in ~11 min and
+  scored `0.815` / `0.806`, whereas all 3 Original runs triggered `Skill` + `Workflow` and timed out
+  (`0.000`, overlapping Harbor's `0.0` boundary).
+- **Served models:** Harbor logged only `deepseek-ai/deepseek-v4-pro-0813`. Original logged one
+  additional 0-token `<synthetic>` client-side error event inside timed-out `idx-80/r3` (`400 Model
+  does not support PDF input` when Claude Code attempted to `Read` a downloaded PDF); all actual model
+  requests on both sides served `deepseek-ai/deepseek-v4-pro-0813`.
+- **Trajectory exposure audit:** `0` hits across both sides for `imlrz/DeepResearch-Bench-II`,
+  `tasks_and_rubrics.jsonl`, `muset-ai/DeepResearch-Bench-II-Dataset`, or `Qwen-3-Max-DeepResearch`.
+- **Prior dual-grader check (Dec 13, 27 saved June reports, `gemini-3.1-pro-preview`):** unmodified
+  upstream `ffdff61` vs Harbor separate verifier container achieved **53/53** byte-identical judge
+  prompts, **1,954/2,014 (97.02%)** rubric-item agreement, and mean `(Harbor − Official) = +0.0010`
+  (mean |diff| `0.0193`, max |diff| `0.0556`, archived in fork
+  `parity_harness/artifacts/dual_grader_31pro/`).
+- **Cost:** **~\$25 total** — **\$5.86** judge (`app.ppapi.ai`, exact billing delta) plus ~**\$19–\$21**
+  agent (`api.aiand.com`: ~\$13.78 across all 15 Harbor trials + ~\$2.69 across 11 completed Original
+  trials + ~\$2–\$5 unlogged from 4 timed-out Original runs without a final `result.usage` event).
 
 ### Reproduction
 
-Both sides are produced by the forked upstream repo's driver
-([`johnxwork/DeepResearch-Bench-II@3ba8f8e` › `parity_harness/`](https://github.com/johnxwork/DeepResearch-Bench-II/tree/3ba8f8e/parity_harness)):
+The parity harness and full proof bundle are in
+[`johnxwork/DeepResearch-Bench-II@45c2deb` › `parity_harness/`](https://github.com/johnxwork/DeepResearch-Bench-II/tree/45c2deb57b0e9b8410b4277b958fcba0421479c8/parity_harness)
+and [HF discussion #260](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/260):
 
 ```bash
-# In the forked DeepResearch-Bench-II repo:
-python parity_harness/check_provenance.py --write-instructions --split parity  # original instr == upstream prompt
-python parity_harness/run_parity.py                                            # 3+3 runs/case, scored by run_test.py
-cat parity_harness/artifacts/results.json
+export ANTHROPIC_BASE_URL="https://api.aiand.com"
+export AGENT_API_KEY=...
+export JUDGE_BASE_URL="https://app.ppapi.ai/v1"
+export JUDGE_API_KEY=...
+
+# Harbor side (from adapters repo root)
+cd src/deepresearch-bench
+uv run deepresearch-bench --split parity --output-dir ../../datasets/deepresearch-bench-parity --overwrite
+cd ../..
+harbor run -c src/deepresearch-bench/run_claude_code_deepseek_parity.yaml -y
+
+# Original side + unmodified upstream grading (from forked DeepResearch-Bench-II repo)
+docker build -t drb2-original-claude:2.1.177 -f parity_harness/Dockerfile.original_claude parity_harness
+python3 parity_harness/run_pilot_original.py \
+  --upstream <upstream-ffdff61-checkout> \
+  --adapter-template <adapters>/src/deepresearch-bench/src/deepresearch_bench/task-template/instruction.md \
+  --out-dir parity_harness/artifacts/pilot_5tasks_original
 ```
-
-For a Harbor-side run through Harbor itself (not yet recorded):
-
-```bash
-uv run deepresearch-bench --split parity --output-dir ../../datasets/deepresearch-bench-parity
-harbor run -c src/deepresearch-bench/run_claude_code_deepseek_parity.yaml -a claude-code -m deepseek-v4-pro
-```
-
-Every recorded score is traceable in the fork's `parity_harness/artifacts/`: each report
-(`reports/p-<side>-r<run>-<idx>.md`), its per-rubric judge log
-(`judge_logs/score-<side>-<run>-<idx>.log`), and the rubric it was graded against
-(`configs/<idx>.json`).
 
 ### Relevant Links
 - **Original Benchmark Repository**: [imlrz/DeepResearch-Bench-II](https://github.com/imlrz/DeepResearch-Bench-II)
-- **Forked Original-Side Harness + Proof Bundle**: [johnxwork/DeepResearch-Bench-II@3ba8f8e `parity_harness/`](https://github.com/johnxwork/DeepResearch-Bench-II/tree/3ba8f8e/parity_harness)
+- **Forked Original-Side Harness + Proof Bundle**: [johnxwork/DeepResearch-Bench-II@45c2deb `parity_harness/`](https://github.com/johnxwork/DeepResearch-Bench-II/tree/45c2deb57b0e9b8410b4277b958fcba0421479c8/parity_harness)
 - **Reference Reports Dataset**: [muset-ai/DeepResearch-Bench-II-Dataset](https://huggingface.co/datasets/muset-ai/DeepResearch-Bench-II-Dataset)
+- **HF Parity Artifact Bundle**: [harborframework/parity-experiments#260](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/260)
 - **Harbor Adapter PR**: [adapters#51](https://github.com/harbor-framework/adapters/pull/51) (migrated from [harbor#1662](https://github.com/harbor-framework/harbor/pull/1662), which holds the earlier review history)
+- **Dataset PR**: [harbor-datasets#241](https://github.com/harbor-framework/harbor-datasets/pull/241)
 
 ## Notes & Caveats
 
-- **Benchmark version**: tasks/rubrics at upstream `ffdff61` (last change to `tasks_and_rubrics.jsonl`, 2026-05-14) and reference reports at HF `73c8b00`. Both predate the parity runs (2026-06-15).
-- **Limited parity coverage**: see the scope statement in the Parity section. The other 127 cases have no model-parity evidence.
+- **Benchmark version**: tasks/rubrics at upstream `ffdff61` (last change to `tasks_and_rubrics.jsonl`, 2026-05-14) and reference reports at HF `73c8b00`. Both predate the parity runs (2026-12-31).
+- **Limited parity coverage**: the symmetric Harbor `0.28.0` pilot covers 5 of 132 cases (`idx-9`, `idx-16`, `idx-63`, `idx-80`, `idx-107`, matching `--split parity`). The other 127 cases have no model-parity evidence.
 - **Deviations from the upstream judge**:
-  - *Request path*: upstream calls Gemini through its own REST client; this adapter calls it through `litellm` (`gemini/gemini-2.5-pro` by default). The recorded parity used `openai/gemini-2.5-pro` through an OpenAI-compatible gateway.
-  - *Recorded parity used an earlier judge input*: the scores in the Parity section came from a `run_test.py` whose judge prompt omitted the template's second example item and passed the full agent prompt (including the "do not view" rule) as the task. Both are fixed; the official-evaluator re-score of the saved reports measures the effect.
+  - *Request path*: upstream calls Gemini through its own REST client; this adapter calls it through `litellm` (`gemini/gemini-2.5-pro` by default). The recorded pilot used `openai/gemini-3.1-pro-preview` through an OpenAI-compatible gateway on both sides.
   - *Report format*: upstream also accepts PDF/DOCX reports and attaches PDFs to the Gemini request directly. Here the instruction asks for markdown, and only `/workspace/output.md` is graded.
 - **Judge failures vs. empty/non-file output**: `test.sh` first deletes any existing `reward.txt`. A missing, empty, whitespace-only, or non-regular-file (e.g. a directory) `/workspace/output.md` is a valid graded outcome and scores `0.0` as an agent failure, without calling the judge. Infrastructure failures (judge/API errors after 10 retries, missing `GEMINI_API_KEY`, missing config) exit non-zero **without** writing a reward, so Harbor records a verifier error instead of a `0` (upstream likewise records an error and leaves that report out of aggregation). Regression check (run from `src/deepresearch-bench/`):
   `docker build -t drb2-verifier:latest src/deepresearch_bench/task-template/tests && ./scripts/test_output_policy.sh`
 - **Reference-report downloads fail closed**: generation aborts on any download error except the known-missing upstream reports (HTTP 404 for `idx-79`, `idx-104`).
-- **Timeouts**: agent 3600 s, verifier 1800 s (worst-case tasks have up to 195 rubric items → 4 judge batches with retries). The recorded parity used a 1800 s agent cap.
-- **Judge Model**: The verifier defaults to `gemini/gemini-2.5-pro` (set via `MODEL_NAME` in `[verifier.env]`) to match the official upstream judge; grading requires `GEMINI_API_KEY`. Because Google no longer offers `gemini-2.5-pro` to new API users, `MODEL_NAME` can be overridden (e.g., `gemini-3.1-pro-preview`, used in the 27-report dual-grader check); any override must be mirrored on both sides of a parity run.
-- **Web Access**: Tasks require live web research. Agents must have network access and working search tooling inside the container; `claude-code` uses its own WebSearch/WebFetch.
-- **Public rubric and reference exposure**: Because the instruction uses the verbatim upstream prompt and agents require live web access, an agent could search for the prompt text, fetch `tasks_and_rubrics.jsonl` from GitHub (`imlrz/DeepResearch-Bench-II`) to see the grading rubric, or fetch public reference reports from Hugging Face (`muset-ai/DeepResearch-Bench-II-Dataset`). This is shared with the upstream benchmark; it does not trigger the oracle fast path (which requires the secret per-task token), and parity trajectories should be audited for fetches to those domains.
+- **Timeouts**: agent 3600 s, verifier 1800 s (worst-case tasks have up to 195 rubric items → 4 judge batches with retries). The recorded parity pilot used an 1800 s agent cap and 900 s agent setup cap.
+- **Judge Model**: The verifier defaults to `gemini/gemini-2.5-pro` (set via `MODEL_NAME` in `[verifier.env]`) to match the official upstream judge; grading requires `GEMINI_API_KEY`. Because Google no longer offers `gemini-2.5-pro` to new API users, `MODEL_NAME` can be overridden (e.g., `gemini-3.1-pro-preview`, used in the parity pilot and 27-report dual-grader check); any override must be mirrored on both sides of a parity run.
+- **Web Access**: Tasks require live web research. Agents must have network access and working search/fetch tooling inside the container. When using third-party Anthropic-compatible gateways that do not serve Anthropic's server-side `WebSearch`, pass `disallowed_tools: "WebSearch"` symmetrically (`WebFetch` and `Bash`/`curl` remain available, as in the recorded pilot).
+- **Public rubric and reference exposure**: Because the instruction uses the verbatim upstream prompt and agents require live web access, an agent could search for the prompt text, fetch `tasks_and_rubrics.jsonl` from GitHub (`imlrz/DeepResearch-Bench-II`) to see the grading rubric, or fetch public reference reports from Hugging Face (`muset-ai/DeepResearch-Bench-II-Dataset`). This is shared with the upstream benchmark; it does not trigger the oracle fast path (which requires the secret per-task token), and parity trajectories are audited for fetches to those domains (`0` hits in the recorded pilot).
 - **Languages**: Cases are a mix of English and Chinese; agents are expected to respond in the language of the prompt.
-- **Oracle Reward**: oracle = 100% **by construction** (token match), not a judge score; the oracle does not exercise `run_test.py`. Verified on Harbor `0.28.0` with `environment_mode = "separate"` on `idx-9` (`oracle` = 1.0, `nop` = 0.0, 0 exceptions), and across all 132 tasks previously (**130/130 reward 1.0** on tasks with a reference report). The judge path itself is verified by the 27-report dual-grader check above.
+- **Oracle Reward**: oracle = 100% **by construction** (token match), not a judge score; the oracle does not exercise `run_test.py`. Verified on Harbor `0.28.0` with `environment_mode = "separate"` across the 5 pilot tasks (**5/5 reward 1.0, 0 exceptions**; archived in HF #260 `oracle/`), plus `idx-9` (`oracle` = 1.0, `nop` = 0.0, 0 exceptions), and across all 132 tasks previously (**130/130 reward 1.0** on tasks with a reference report). The judge path itself is verified by the 27-report dual-grader check and the 15-trial Harbor parity run above.
 - **Missing upstream reference reports (idx-79, idx-104)**: 2 of the 132 cases have no reference report in the public reports dataset (HTTP 404; the HF folder holds 130 reports). These tasks are still generated (they have prompts and rubrics, so agents can be judged), but they have no oracle solution, so the oracle scores them 0.0.
 - **Duplicate rubric items**: idx-116 lists 6 rubric items twice. As upstream does, each duplicate is sent to the judge but counted once.
 
@@ -216,19 +227,19 @@ Every recorded score is traceable in the fork's `parity_harness/artifacts/`: eac
 - **`GEMINI_API_KEY`** for the judge — the verifier defaults to `gemini/gemini-2.5-pro` (passed via
   `[verifier.env]`, scoped to the verifier, never exposed to the agent).
 - **Agent credentials** for whatever research agent you run (e.g. `ANTHROPIC_API_KEY` /
-  `ANTHROPIC_BASE_URL` for `claude-code`).
+  `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` for `claude-code`).
 - The verifier image (`tests/Dockerfile`) provides `jq`, `python3` and `litellm` for `test.sh` / `run_test.py`; the agent image does not include them.
 
 ## Troubleshooting
 
 - **Reward is 0.0 with no judge output**: the agent didn't write `/workspace/output.md`, or wrote an
-  empty one. That is scored `0.0`, without calling the judge.
+  empty one (or timed out before writing it). That is scored `0.0`, without calling the judge.
 - **Verifier error with no reward**: the judge failed (e.g. `GEMINI_API_KEY` missing, quota, outage).
   `run_test.py` exits non-zero without writing a reward; fix the cause and re-run verification.
 - **Judge timeouts on large cases**: worst-case cases have up to 195 rubric items (4 judge batches
   with retries). The verifier timeout is 1800 s; raise it if you change chunk size or the judge model.
-- **Parity gateway `403 token quota is not enough`**: the shared parity gateway enforces a per-key
-  token budget; runs are sequential and persist after each one, so resume once quota is restored.
+- **Gateway quota or billing errors**: runs are sequential and persist after each one, so resume once
+  quota is restored.
 - **Download failure during generation**: generation stops if `tasks_and_rubrics.jsonl` can't be
   fetched; rerun once the network is available. Reference-report failures are listed at the end.
 
@@ -250,4 +261,4 @@ This adapter is developed and maintained by [Zhaowei Xu](mailto:zhaoweix@outlook
 
 ## Acknowledgement
 
-> API inference compute for running parity tests is generously supported by [2077AI](https://www.2077ai.com/).
+> API inference compute for running parity tests is generously supported by [2077AI](https://www.2077ai.com/) (judge & dual-grader) and [AI&](https://aiand.com/) (agent rollouts).
