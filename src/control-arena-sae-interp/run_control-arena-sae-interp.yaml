@@ -1,0 +1,16 @@
+schema_version: 2
+n_concurrent_trials: 2
+datasets:
+  - path: datasets/control-arena-sae-interp
+agents:
+  - name: oracle
+    extra_allowed_hosts: [files.pythonhosted.org]
+verifier:
+  env:
+    CONTROL_ARENA_EVAL_MODE: honest
+    CONTROL_ARENA_JUDGE_MODEL: ${CONTROL_ARENA_JUDGE_MODEL:-openai/gpt-4.1-mini-2025-04-14}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+environment:
+  type: docker
+  delete: true
