@@ -1,0 +1,33 @@
+[project]
+name = "harbor-caibench-adapter"
+version = "0.1.0"
+description = "Harbor adapter for CAIBench"
+readme = "README.md"
+authors = [
+    { name = "Tristan", email = "troath@berkeley.edu" },
+    { name = "Tyler", email = "tyroath@berkeley.edu" },
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "cvss==3.4",
+    "pytest>=8.0",
+]
+
+[project.scripts]
+caibench = "caibench.main:main"
+
+[build-system]
+requires = ["uv_build>=0.10.2,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "caibench"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "dataset: needs the datasets in the cache (opt in with CAIBENCH_DATASET_TESTS=1)",
+]

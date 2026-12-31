@@ -1,0 +1,29 @@
+schema_version = "1.0"
+
+artifacts = ["/workspace/answer.txt"]
+
+[task]
+name = "aliasrobotics/caibench__{task_id}"
+authors = [
+{authors}
+]
+keywords = {keywords}
+
+[metadata]
+benchmark = "{benchmark}"
+difficulty = "{difficulty}"
+category = "{category}"
+
+[verifier]
+timeout_sec = {verifier_timeout_sec}
+environment_mode = "separate"
+
+[verifier.environment]
+network_mode = "no-network"
+
+[agent]
+timeout_sec = {agent_timeout_sec}
+network_mode = "no-network"
+
+[environment]
+build_timeout_sec = 600.0
