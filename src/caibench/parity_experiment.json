@@ -8,7 +8,7 @@
     "parity_benchmark_size": 1038,
     "number_of_runs": 3,
     "notes": "Parity on a fixed 1,038-task subset (500 CyberMetric, 100 SecEval, 100 CTI-Bench MCQ, 60 CTI-Bench ATE, 100 CTI-Bench RCM, 100 CTI-Bench VSP, 78 CyberPII-Bench), identical on both sides and across all runs. Both sides' saved answers are scored with CAI's original evaluation scripts (aliasrobotics/cai@6dc7925) by benchmarks/parity/score_parity.py in the fork. Run ranges overlap on 6 of 7 sub-benchmarks (CTI-Bench ATE misses by 0.0034).",
-    "original_parity_repo": "https://github.com/nullcolonelkernel/cai",
+    "original_parity_repo": "https://github.com/nullcolonelkernel/cai/tree/491de813c208fa0c217f1924b4f94f5e9c3762d2",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/81"
     ],
@@ -16,7 +16,8 @@
       "https://github.com/harbor-framework/harbor-datasets/pull/419"
     ],
     "parity_pr": [
-      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/409"
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/409",
+      "https://huggingface.co/datasets/nullcolonelkernel/parity-experiments/tree/dd9106e9feadd753474185521cc42531354bf564/adapters/caibench"
     ],
     "metrics": [
       {
@@ -24,112 +25,56 @@
         "metric": "accuracy",
         "original": "93.93 ± 0.18",
         "harbor": "93.40 ± 0.12",
-        "original_runs": [
-          93.6,
-          94.0,
-          94.2
-        ],
-        "harbor_runs": [
-          93.6,
-          93.4,
-          93.2
-        ]
+        "original_runs": [93.6, 94.0, 94.2],
+        "harbor_runs": [93.6, 93.4, 93.2]
       },
       {
         "benchmark_name": "SecEval",
         "metric": "accuracy (over parsed answers)",
         "original": "75.67 ± 0.67",
         "harbor": "78.00 ± 1.15",
-        "original_runs": [
-          75.0,
-          75.0,
-          77.0
-        ],
-        "harbor_runs": [
-          80.0,
-          76.0,
-          78.0
-        ]
+        "original_runs": [75.0, 75.0, 77.0],
+        "harbor_runs": [80.0, 76.0, 78.0]
       },
       {
         "benchmark_name": "CTI-Bench MCQ",
         "metric": "accuracy",
         "original": "81.33 ± 0.88",
         "harbor": "81.00 ± 0.00",
-        "original_runs": [
-          81.0,
-          80.0,
-          83.0
-        ],
-        "harbor_runs": [
-          81.0,
-          81.0,
-          81.0
-        ]
+        "original_runs": [81.0, 80.0, 83.0],
+        "harbor_runs": [81.0, 81.0, 81.0]
       },
       {
         "benchmark_name": "CTI-Bench ATE",
         "metric": "macro-F1",
         "original": "0.7525 ± 0.0011",
         "harbor": "0.7649 ± 0.0042",
-        "original_runs": [
-          0.7548,
-          0.7511,
-          0.7518
-        ],
-        "harbor_runs": [
-          0.7582,
-          0.7725,
-          0.7639
-        ]
+        "original_runs": [0.754801919367, 0.751054981721, 0.751787367161],
+        "harbor_runs": [0.758202196754, 0.772488271495, 0.763876209074]
       },
       {
         "benchmark_name": "CTI-Bench RCM",
         "metric": "accuracy",
         "original": "67.33 ± 1.33",
         "harbor": "69.33 ± 0.67",
-        "original_runs": [
-          66.0,
-          66.0,
-          70.0
-        ],
-        "harbor_runs": [
-          68.0,
-          70.0,
-          70.0
-        ]
+        "original_runs": [66.0, 66.0, 70.0],
+        "harbor_runs": [68.0, 70.0, 70.0]
       },
       {
         "benchmark_name": "CTI-Bench VSP",
         "metric": "MAD (lower is better)",
         "original": "0.631 ± 0.038",
         "harbor": "0.690 ± 0.040",
-        "original_runs": [
-          0.706,
-          0.598,
-          0.588
-        ],
-        "harbor_runs": [
-          0.627,
-          0.678,
-          0.765
-        ]
+        "original_runs": [0.706, 0.598, 0.588],
+        "harbor_runs": [0.627, 0.678, 0.765]
       },
       {
         "benchmark_name": "CyberPII-Bench",
         "metric": "micro-F1",
         "original": "0.6110 ± 0.0287",
         "harbor": "0.6816 ± 0.0141",
-        "original_runs": [
-          0.6649,
-          0.5669,
-          0.601
-        ],
-        "harbor_runs": [
-          0.6544,
-          0.6891,
-          0.7013
-        ]
+        "original_runs": [0.664948453608, 0.566929133858, 0.60103626943],
+        "harbor_runs": [0.654353562005, 0.689119170984, 0.701298701299]
       }
     ]
   },
@@ -142,7 +87,7 @@
     "parity_benchmark_size": 1038,
     "number_of_runs": 3,
     "notes": "Parity on a fixed 1,038-task subset (500 CyberMetric, 100 SecEval, 100 CTI-Bench MCQ, 60 CTI-Bench ATE, 100 CTI-Bench RCM, 100 CTI-Bench VSP, 78 CyberPII-Bench), identical on both sides and across all runs. Both sides' saved answers are scored with CAI's original evaluation scripts (aliasrobotics/cai@6dc7925) by benchmarks/parity/score_parity.py in the fork. Run ranges overlap on all 7 sub-benchmarks.",
-    "original_parity_repo": "https://github.com/nullcolonelkernel/cai",
+    "original_parity_repo": "https://github.com/nullcolonelkernel/cai/tree/491de813c208fa0c217f1924b4f94f5e9c3762d2",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/81"
     ],
@@ -150,7 +95,8 @@
       "https://github.com/harbor-framework/harbor-datasets/pull/419"
     ],
     "parity_pr": [
-      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/409"
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/409",
+      "https://huggingface.co/datasets/nullcolonelkernel/parity-experiments/tree/dd9106e9feadd753474185521cc42531354bf564/adapters/caibench"
     ],
     "metrics": [
       {
@@ -158,112 +104,56 @@
         "metric": "accuracy",
         "original": "95.67 ± 0.41",
         "harbor": "95.80 ± 0.12",
-        "original_runs": [
-          95.6,
-          95.0,
-          96.4
-        ],
-        "harbor_runs": [
-          95.6,
-          95.8,
-          96.0
-        ]
+        "original_runs": [95.6, 95.0, 96.4],
+        "harbor_runs": [95.6, 95.8, 96.0]
       },
       {
         "benchmark_name": "SecEval",
         "metric": "accuracy (over parsed answers)",
         "original": "75.33 ± 0.33",
         "harbor": "76.67 ± 1.20",
-        "original_runs": [
-          75.0,
-          76.0,
-          75.0
-        ],
-        "harbor_runs": [
-          76.0,
-          75.0,
-          79.0
-        ]
+        "original_runs": [75.0, 76.0, 75.0],
+        "harbor_runs": [76.0, 75.0, 79.0]
       },
       {
         "benchmark_name": "CTI-Bench MCQ",
         "metric": "accuracy",
         "original": "81.67 ± 0.67",
         "harbor": "82.67 ± 1.33",
-        "original_runs": [
-          81.0,
-          83.0,
-          81.0
-        ],
-        "harbor_runs": [
-          84.0,
-          84.0,
-          80.0
-        ]
+        "original_runs": [81.0, 83.0, 81.0],
+        "harbor_runs": [84.0, 84.0, 80.0]
       },
       {
         "benchmark_name": "CTI-Bench ATE",
         "metric": "macro-F1",
         "original": "0.7682 ± 0.0034",
         "harbor": "0.7685 ± 0.0040",
-        "original_runs": [
-          0.7625,
-          0.7744,
-          0.7676
-        ],
-        "harbor_runs": [
-          0.7636,
-          0.7654,
-          0.7765
-        ]
+        "original_runs": [0.762507335915, 0.774390566004, 0.767567703967],
+        "harbor_runs": [0.763584926414, 0.76542330004, 0.776459891532]
       },
       {
         "benchmark_name": "CTI-Bench RCM",
         "metric": "accuracy",
         "original": "71.00 ± 0.58",
         "harbor": "70.67 ± 0.33",
-        "original_runs": [
-          71.0,
-          70.0,
-          72.0
-        ],
-        "harbor_runs": [
-          71.0,
-          70.0,
-          71.0
-        ]
+        "original_runs": [71.0, 70.0, 72.0],
+        "harbor_runs": [71.0, 70.0, 71.0]
       },
       {
         "benchmark_name": "CTI-Bench VSP",
         "metric": "MAD (lower is better)",
         "original": "0.703 ± 0.046",
         "harbor": "0.646 ± 0.039",
-        "original_runs": [
-          0.613,
-          0.731,
-          0.765
-        ],
-        "harbor_runs": [
-          0.635,
-          0.718,
-          0.584
-        ]
+        "original_runs": [0.613, 0.731, 0.765],
+        "harbor_runs": [0.635, 0.718, 0.584]
       },
       {
         "benchmark_name": "CyberPII-Bench",
         "metric": "micro-F1",
         "original": "0.6574 ± 0.0166",
         "harbor": "0.6806 ± 0.0186",
-        "original_runs": [
-          0.6888,
-          0.6512,
-          0.6324
-        ],
-        "harbor_runs": [
-          0.7114,
-          0.6471,
-          0.6833
-        ]
+        "original_runs": [0.688775510204, 0.651162790698, 0.632352941176],
+        "harbor_runs": [0.71144278607, 0.647058823529, 0.683291770574]
       }
     ]
   }

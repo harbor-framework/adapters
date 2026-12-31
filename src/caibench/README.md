@@ -140,9 +140,10 @@ Run ranges overlap on all 7 sub-benchmarks for gpt-6-luna and on 6 of 7 for clau
 
 **Links**:
 - Original benchmark: [aliasrobotics/cai](https://github.com/aliasrobotics/cai)
-- Parity fork: [nullcolonelkernel/cai](https://github.com/nullcolonelkernel/cai) ([`benchmarks/parity/`](https://github.com/nullcolonelkernel/cai/tree/archive/benchmarks/parity))
+- Parity fork: [nullcolonelkernel/cai](https://github.com/nullcolonelkernel/cai) ([`benchmarks/parity/`](https://github.com/nullcolonelkernel/cai/tree/491de813c208fa0c217f1924b4f94f5e9c3762d2/benchmarks/parity))
 - Adapter PR: [harbor-framework/adapters#81](https://github.com/harbor-framework/adapters/pull/81)
-- Parity results: [harborframework/parity-experiments#409](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/409)
+- Dataset PR: [harbor-framework/harbor-datasets#419](https://github.com/harbor-framework/harbor-datasets/pull/419)
+- Parity results: [harborframework/parity-experiments#409](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/409) (mirrored at [nullcolonelkernel/parity-experiments@dd9106e](https://huggingface.co/datasets/nullcolonelkernel/parity-experiments/tree/dd9106e9feadd753474185521cc42531354bf564/adapters/caibench))
 
 **Reproduction (original side)**:
 1. Clone CAI and export API keys:
@@ -175,7 +176,7 @@ bash benchmarks/parity/run_original_side.sh \
 ```bash
 # From the repository root
 cd src/caibench
-uv run caibench --output-dir ../../datasets/caibench-parity --split parity
+uv run caibench --output-dir ../../datasets/caibench-parity --overwrite --split parity
 cd ../..
 
 export ANTHROPIC_API_KEY=... OPENAI_API_KEY=...

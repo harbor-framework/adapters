@@ -51,6 +51,9 @@ def test_limit_and_split(generate, fake_cache, monkeypatch):
     monkeypatch.setattr(adapter_module, "PARITY_SPLIT_SIZES", dict.fromkeys(adapter_module.SUB_BENCHMARKS, 2))
     assert _sizes(generate(split="parity")) == {2}
 
+    # --task-ids only selects from the fixed parity subset (the first 2 tasks here)
+    assert generate(split="parity", task_ids=["cybermetric__00001", "cybermetric__00002"]) == ["cybermetric__00001"]
+
 
 def test_task_ids(generate, caplog):
     assert generate(task_ids=["CYBERMETRIC__00002"]) == ["cybermetric__00002"]

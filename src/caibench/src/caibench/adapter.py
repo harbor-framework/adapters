@@ -370,6 +370,8 @@ class CAIBenchAdapter:
         self._generated = 0
         self._generated_in_sub_benchmark = 0
         self._sub_benchmark_quota: int | None = None
+        self._seen_in_sub_benchmark = 0
+        self._parity_size: int | None = None
         self._matched_task_ids: set[str] = set()
         self._fetched_this_run: set[Path] = set()
 
@@ -409,9 +411,14 @@ class CAIBenchAdapter:
         return quotas
 
     def _should_continue(self) -> bool:
+        if self._parity_size is not None and self._seen_in_sub_benchmark >= self._parity_size:
+            return False
+
         return self._sub_benchmark_quota is None or self._generated_in_sub_benchmark < self._sub_benchmark_quota
 
     def _wanted(self, task_id: str) -> bool:
+        self._seen_in_sub_benchmark += 1
+
         if self.task_ids is None:
             return True
 
@@ -472,6 +479,8 @@ class CAIBenchAdapter:
                 continue
 
             self._generated_in_sub_benchmark = 0
+            self._seen_in_sub_benchmark = 0
+            self._parity_size = PARITY_SPLIT_SIZES[name] if self.split == "parity" else None
             generators[name]()
 
         logger.info(f"Generated {self._generated} tasks")
