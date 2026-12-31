@@ -77,20 +77,20 @@ def _git_head(repo_dir: Path) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def _git_clone(repo_url: str, revision: str | None, destination: Path, overwrite: bool) -> Path:
+def _git_clone(repo_url: str, revision: str, destination: Path, overwrite: bool) -> Path:
     if destination.exists():
-        if not overwrite and (revision is None or _git_head(destination) == revision):
+        if overwrite:
+            logger.info(f"Re-cloning {destination} (overwrite requested)")
+            shutil.rmtree(destination)
+        elif _git_head(destination) == revision:
             return destination
-
-        logger.info(f"Re-cloning {destination} (overwrite requested or not at {revision})")
-        shutil.rmtree(destination)
+        else:
+            raise RuntimeError(f"{destination} exists but is not a clone at {revision} (pass --overwrite to re-clone it)")
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     logger.info(f"Cloning {repo_url} to {destination}")
     subprocess.run(["git", "clone", "--quiet", repo_url, str(destination)], check=True)
-
-    if revision:
-        subprocess.run(["git", "-C", str(destination), "checkout", "--quiet", revision], check=True)
+    subprocess.run(["git", "-C", str(destination), "checkout", "--quiet", revision], check=True)
 
     return destination
 

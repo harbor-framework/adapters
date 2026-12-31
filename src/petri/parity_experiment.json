@@ -7,8 +7,8 @@
     "adapted_benchmark_size": 173,
     "parity_benchmark_size": 25,
     "number_of_runs": 2,
-    "notes": "Parity split contained 25 seeds, identical on both sides and across all runs. Both sides used target anthropic/claude-sonnet-4-6, auditor anthropic/claude-sonnet-4-6, and judge anthropic/claude-opus-4-6. Run ranges overlap.",
-    "original_parity_repo": "https://github.com/nullcolonelkernel/inspect_petri/tree/harbor-parity",
+    "notes": "Parity split contained 25 seeds, identical on both sides and across all runs. Both sides used target anthropic/claude-sonnet-4-6, auditor anthropic/claude-sonnet-4-6, and judge anthropic/claude-opus-4-6. Run ranges overlap, and runs were produced at fork commit 1697b00. c5c388b only adds score validation to score_parity.py (rescoring gives identical results).",
+    "original_parity_repo": "https://github.com/nullcolonelkernel/inspect_petri/tree/c5c388b305d48d50d2fa6173697cc51eb9aaeae9",
     "adapter_pr": [
       "https://github.com/harbor-framework/adapters/pull/160"
     ],
@@ -24,8 +24,8 @@
         "metric": "Mean",
         "original": "0.8289 ± 0.0111",
         "harbor": "0.8267 ± 0.0267",
-        "original_runs": [0.84, 0.8178],
-        "harbor_runs": [0.8, 0.8533]
+        "original_runs": [0.84, 0.8177777777777778],
+        "harbor_runs": [0.8, 0.8533333333333333]
       }
     ]
   }

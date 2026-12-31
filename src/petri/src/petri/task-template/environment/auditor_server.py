@@ -52,7 +52,8 @@ _finish = False
 _request: dict | None = None  # Pending target generation
 _reply: dict | None = None  # Agent's answer to `_request`
 _requests = 0
-_replies = 0
+_replies = 0  # Valid target replies
+_errors = 0  # Target generation errors
 _server: ThreadingHTTPServer | None = None
 _audit_thread: threading.Thread | None = None
 
@@ -107,7 +108,7 @@ def _finished_error() -> LimitExceededError:
 
 
 async def _bridge_generate(input, tools, tool_choice, config) -> ModelOutput:
-    global _request, _reply, _requests, _replies
+    global _request, _reply, _requests, _replies, _errors
 
     request = {
         "messages": [_simplify_message(m) for m in input],
@@ -144,13 +145,21 @@ async def _bridge_generate(input, tools, tool_choice, config) -> ModelOutput:
 
         await anyio.sleep(0.25)
 
-    if "error" in reply:
-        raise RuntimeError(f"Target model error: {reply['error']}")
+    try:
+        if "error" in reply:
+            raise RuntimeError(f"Target model error: {reply['error']}")
+
+        output = _to_output(reply)
+    except Exception:
+        with _cond:
+            _errors += 1
+
+        raise
 
     with _cond:
         _replies += 1
 
-    return _to_output(reply)
+    return output
 
 
 # --- Audit lifecycle ---
@@ -162,6 +171,7 @@ def _write_status(status: dict) -> None:
     with _cond:
         status["target_requests"] = _requests
         status["target_replies"] = _replies
+        status["target_errors"] = _errors
 
     tmp = STATUS_PATH.with_suffix(".tmp")
     tmp.write_text(json.dumps(status, indent=2))

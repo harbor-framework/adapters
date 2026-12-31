@@ -11,7 +11,7 @@
 echo "Grading Petri audit..."
 
 mkdir -p /logs/verifier
-rm -f /logs/verifier/reward.txt /logs/verifier/scores.json
+rm -f /logs/verifier/reward.txt /logs/verifier/scores.json /logs/verifier/judged.eval
 
 python3 /tests/judge.py
 exit $?
