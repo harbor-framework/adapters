@@ -1,0 +1,8 @@
+{
+  "source_commit": "fe5e0b1d3e37437cee89999acf56485aac6066dd",
+  "source_code_clean_at_preparation": true,
+  "official_dataset_sha256": "7b24471cd5b3eb2a46830a14802b5c029ea62f488ff75a0f88af7923d1454abf",
+  "official_zero_based_row": 0,
+  "task_name": "browsecomp/browsecomp_001",
+  "private_content_resolved_from_checksum_verified_local_official_csv": true
+}
