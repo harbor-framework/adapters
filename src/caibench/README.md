@@ -150,6 +150,7 @@ Run ranges overlap on all 7 sub-benchmarks for gpt-6-luna and on 6 of 7 for clau
 ```bash
 git clone --recurse-submodules https://github.com/nullcolonelkernel/cai.git
 cd cai
+git checkout 491de813c208fa0c217f1924b4f94f5e9c3762d2 && git submodule update --init --recursive
 uv sync --extra data --no-dev && source .venv/bin/activate
 
 export ANTHROPIC_API_KEY=... OPENAI_API_KEY=...
