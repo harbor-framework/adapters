@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "frontierscience-olympiad",
+    "adapter_builders": [
+      "Haochen Zhao (jtnkc@icloud.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "olympiad",
+        "size": 100,
+        "harness": "agent",
+        "supported_agents": [
+          "claude-code@2.1.352"
+        ],
+        "adaptable": true,
+        "notes": "Inspect fork, Olympic format, Scenario 2"
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "olympiad",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 100,
+        "parity_sampling_rate": 1.0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [
+          "claude-code@2.1.352+deepseek-ai/DeepSeek-V4.1-Flash-1214"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": null,
+        "notes": "All 100 tasks evaluated in three paired runs. 32 H20 GPUs for 2,322 seconds (20.64 GPU-hours). GPU rates and judge charges unavailable. USD cost unknown. Excludes setup, pilot and controls."
+      }
+    ]
+  }
+]

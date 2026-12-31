@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "frontierscience-olympiad",
+    "agent": "claude-code@2.1.352",
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "date": "2026-12-29",
+    "adapted_benchmark_size": 100,
+    "parity_benchmark_size": 100,
+    "number_of_runs": 3,
+    "notes": "Local Olympiad adaptation of the linked Inspect fork (29cd2c6); exact source and execution order in PARITY.md. Harbor 0.29.0, Inspect AI 0.3.298, OpenAI SDK 3.76.1, OpenAI-compatible judge (model undisclosed). Paired pilot excluded. Full pairs overlapped in time. 274/300 decisions agree; one valid Harbor zero after output limit. Accuracy in percentage points; uncertainty is sample SEM.",
+    "original_parity_repo": "https://github.com/sakura657/inspect_evals/tree/29cd2c6/src/inspect_evals/frontierscience/parity",
+    "adapter_pr": [
+      "https://github.com/harbor-framework/adapters/pull/211"
+    ],
+    "dataset_pr": [
+      "https://github.com/harbor-framework/harbor-datasets/pull/428"
+    ],
+    "parity_pr": [
+      "https://huggingface.co/datasets/harbor-index/parity-experiments-1/discussions/18"
+    ],
+    "metrics": [
+      {
+        "benchmark_name": "FrontierScience-Olympiad",
+        "metric": "Accuracy (%)",
+        "original": "77.00 ± 0.00",
+        "harbor": "76.33 ± 1.86",
+        "original_runs": [
+          77.0,
+          77.0,
+          77.0
+        ],
+        "harbor_runs": [
+          75.0,
+          80.0,
+          74.0
+        ]
+      }
+    ]
+  }
+]
