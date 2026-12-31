@@ -31,6 +31,7 @@ from __future__ import annotations
 import base64
 import os
 import re
+import stat
 import sys
 import time
 from pathlib import Path
@@ -197,10 +198,18 @@ def grade_answer() -> bool:
     sampler = LLMSampler(*_resolve_eval_api_config()) if mode == "llm" else None
     print(f"Grader protocol: {GRADER_PROTOCOL_VERSION}; mode: {mode}")
     expected = base64.b64decode(EXPECTED_ANSWER_B64, validate=True).decode("utf-8")
+    answer_path = Path(ANSWER_FILE)
     try:
-        answer = Path(ANSWER_FILE).read_text(encoding="utf-8").strip()
+        # Check before opening: a FIFO or device is not a text submission.
+        if not stat.S_ISREG(answer_path.stat().st_mode):
+            print("Incorrect submission: answer.txt is not a regular file")
+            return False
+        answer = answer_path.read_text(encoding="utf-8").strip()
     except FileNotFoundError:
         print("Incorrect submission: answer.txt is missing")
+        return False
+    except (IsADirectoryError, UnicodeDecodeError):
+        print("Incorrect submission: answer.txt must be a regular UTF-8 text file")
         return False
     if not answer:
         print("Incorrect submission: answer.txt is empty")

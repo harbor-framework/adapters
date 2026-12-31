@@ -1,10 +1,13 @@
 """Offline controls for the emitted BrowseComp verifier; no model calls."""
 
 import base64
+import errno
 import hashlib
 import importlib.util
 import os
+import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -34,6 +37,11 @@ def grader(monkeypatch):
         "BROWSECOMP_GRADER_MODE",
     ):
         monkeypatch.delenv(name, raising=False)
+
+    def unexpected_request(*args, **kwargs):
+        pytest.fail("offline verifier test attempted a real model call")
+
+    monkeypatch.setattr(requests, "post", unexpected_request)
     spec = importlib.util.spec_from_file_location(
         "browsecomp_grader", TEMPLATE / "test_outputs.py"
     )
@@ -410,3 +418,101 @@ def test_unmatched_judge_model_cannot_be_silently_selected(grader, monkeypatch):
     monkeypatch.setenv("JUDGE_MODEL", "gpt-4o")
     with pytest.raises(grader.JudgeError):
         grader.LLMSampler("synthetic-key")
+
+
+@pytest.mark.parametrize("mode", ["strict", "llm"])
+@pytest.mark.parametrize("invalid_kind", ["directory", "invalid_utf8"])
+def test_agent_created_invalid_submission_is_incorrect(
+    grader, synthetic_answer, monkeypatch, mode, invalid_kind
+):
+    monkeypatch.setenv("BROWSECOMP_GRADER_MODE", mode)
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-key")
+    if invalid_kind == "directory":
+        synthetic_answer.unlink()
+        synthetic_answer.mkdir()
+    else:
+        synthetic_answer.write_bytes(b"\xff")
+    assert grader.main() == 10
+
+
+@pytest.mark.parametrize("mode", ["strict", "llm"])
+@pytest.mark.parametrize("operation", ["stat", "read_text"])
+@pytest.mark.parametrize("error_type", [PermissionError, OSError])
+def test_real_submission_io_failure_remains_verifier_error(
+    grader, synthetic_answer, monkeypatch, capsys, mode, operation, error_type
+):
+    monkeypatch.setenv("BROWSECOMP_GRADER_MODE", mode)
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-key")
+    original = getattr(Path, operation)
+
+    def fail_on_answer(path, *args, **kwargs):
+        if path == synthetic_answer:
+            raise error_type(
+                errno.EACCES if error_type is PermissionError else errno.EIO,
+                "synthetic private I/O detail",
+            )
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, operation, fail_on_answer)
+    assert grader.main() == 2
+    assert "synthetic private I/O detail" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "invalid_kind",
+    [
+        "directory",
+        "invalid_utf8",
+        pytest.param(
+            "fifo",
+            marks=pytest.mark.skipif(
+                not hasattr(os, "mkfifo"), reason="FIFO requires POSIX"
+            ),
+        ),
+    ],
+)
+def test_production_shell_scores_invalid_submission_with_real_python(
+    tmp_path, invalid_kind
+):
+    answer = tmp_path / "answer.txt"
+    if invalid_kind == "directory":
+        answer.mkdir()
+    elif invalid_kind == "fifo":
+        os.mkfifo(answer)
+    else:
+        answer.write_bytes(b"\xff")
+    grader_path = tmp_path / "test_outputs.py"
+    grader_path.write_text(
+        (TEMPLATE / "test_outputs.py")
+        .read_text(encoding="utf-8")
+        .replace("__ANSWER_B64__", base64.b64encode(b"synthetic answer").decode())
+        .replace("__QUESTION_LITERAL__", "Synthetic question"),
+        encoding="utf-8",
+    )
+    logs = tmp_path / "logs"
+    script = tmp_path / "test.sh"
+    script.write_text(
+        (TEMPLATE / "test.sh")
+        .read_text(encoding="utf-8")
+        .replace("/logs/verifier", shlex.quote(str(logs)))
+        .replace("/tests/test_outputs.py", shlex.quote(str(grader_path)))
+        .replace("python3 ", shlex.quote(sys.executable) + " "),
+        encoding="utf-8",
+    )
+    # Explicit strict mode requires no credentials or network calls in the child.
+    env = {
+        "PATH": os.defpath,
+        "ANSWER_FILE": str(answer),
+        "BROWSECOMP_GRADER_MODE": "strict",
+        "PYTHONNOUSERSITE": "1",
+    }
+    result = subprocess.run(
+        ["bash", str(script)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert (logs / "reward.txt").read_text(encoding="utf-8").strip() == "0"
