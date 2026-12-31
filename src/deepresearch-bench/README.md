@@ -168,8 +168,11 @@ completed reports (`idx-9`, `idx-16`, `idx-63`, `idx-80`), the means are nearly 
 ### Reproduction
 
 The parity harness and full proof bundle are in
-[`johnxwork/DeepResearch-Bench-II@45c2deb` › `parity_harness/`](https://github.com/johnxwork/DeepResearch-Bench-II/tree/45c2deb57b0e9b8410b4277b958fcba0421479c8/parity_harness)
-and [HF discussion #260](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/260):
+[`johnxwork/DeepResearch-Bench-II@45c2deb` › `parity_harness/`](https://github.com/johnxwork/DeepResearch-Bench-II/tree/45c2deb57b0e9b8410b4277b958fcba0421479c8/parity_harness),
+tracked at [HF discussion #260](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/260),
+and mirrored at
+[`zhaoweix/deepresearch-bench-parity-experiments@c7af444`](https://huggingface.co/datasets/zhaoweix/deepresearch-bench-parity-experiments/tree/c7af444fd5c9838c1ec0f227ec70718d107f32d1/adapters/deepresearch-bench)
+(mirrored because `harborframework/parity-experiments` exceeds HF Hub's 1M-file limit):
 
 ```bash
 export ANTHROPIC_BASE_URL="https://api.aiand.com"
@@ -195,7 +198,7 @@ python3 parity_harness/run_pilot_original.py \
 - **Original Benchmark Repository**: [imlrz/DeepResearch-Bench-II](https://github.com/imlrz/DeepResearch-Bench-II)
 - **Forked Original-Side Harness + Proof Bundle**: [johnxwork/DeepResearch-Bench-II@45c2deb `parity_harness/`](https://github.com/johnxwork/DeepResearch-Bench-II/tree/45c2deb57b0e9b8410b4277b958fcba0421479c8/parity_harness)
 - **Reference Reports Dataset**: [muset-ai/DeepResearch-Bench-II-Dataset](https://huggingface.co/datasets/muset-ai/DeepResearch-Bench-II-Dataset)
-- **HF Parity Artifact Bundle**: [harborframework/parity-experiments#260](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/260)
+- **HF Parity Artifact Bundle**: [harborframework/parity-experiments#260](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/260) (files mirrored at [zhaoweix/deepresearch-bench-parity-experiments@c7af444](https://huggingface.co/datasets/zhaoweix/deepresearch-bench-parity-experiments/tree/c7af444fd5c9838c1ec0f227ec70718d107f32d1/adapters/deepresearch-bench) due to the 1M-file Hub limit on `harborframework/parity-experiments`)
 - **Harbor Adapter PR**: [adapters#51](https://github.com/harbor-framework/adapters/pull/51) (migrated from [harbor#1662](https://github.com/harbor-framework/harbor/pull/1662), which holds the earlier review history)
 - **Dataset PR**: [harbor-datasets#241](https://github.com/harbor-framework/harbor-datasets/pull/241)
 
