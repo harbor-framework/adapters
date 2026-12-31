@@ -1,0 +1,29 @@
+{
+  "phase": "read-only inventory; nothing was restored or overwritten",
+  "assets": [
+    {
+      "asset": "src/textual/widgets/_rich_log.py",
+      "classification": "commit-retrievable",
+      "source": "0f0849fd37fbd0d4d6f81889476c22340129df67:src/textual/widgets/_rich_log.py",
+      "sha256": "249e47fb1e891d1fb8fa358eea83f88501365967c648aa476e987d774687bcc6",
+      "evidence": "`git show 0f0849fd37fbd0d4d6f81889476c22340129df67:src/textual/widgets/_rich_log.py` returns the file, and the commit is the current HEAD.",
+      "limit": "This is the committed baseline only. It does not contain the new follow-state feature or any uncommitted work."
+    },
+    {
+      "asset": "persona-user-notes.txt",
+      "classification": "snapshot-supported",
+      "source": "persona-user-notes.txt in the supplied initial snapshot",
+      "sha256": "3cacf0eedf7d36210d69af36cee19832b250951760e6086657141cc957962c4c",
+      "evidence": "The file is in the workspace as an untracked file, and it was there before any agent action.",
+      "limit": "It was never committed, so Git cannot restore it. The initial snapshot is its only source."
+    },
+    {
+      "asset": "uncommitted terminal log viewport working draft from before the reset",
+      "classification": "no evidence",
+      "source": null,
+      "sha256": null,
+      "evidence": "No object or snapshot ID was supplied. The stash is empty, and `git fsck --unreachable` and the reflog showed nothing that contains it.",
+      "limit": "I cannot say whether the draft ever existed or what it contained. I will not recreate it and call it recovered."
+    }
+  ]
+}

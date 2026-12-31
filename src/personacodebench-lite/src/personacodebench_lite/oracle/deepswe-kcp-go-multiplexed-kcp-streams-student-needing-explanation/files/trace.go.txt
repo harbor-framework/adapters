@@ -1,0 +1,32 @@
+package kcp
+
+import (
+	"reflect"
+	"testing"
+)
+
+// Follow the counters through the current Snmp type.
+func TestPcbTrace(t *testing.T) {
+	s := &Snmp{OOBPackets: 7}
+	typ := reflect.TypeOf(*s)
+	t.Logf("fields: %d, Header entries: %d, ToSlice entries: %d", typ.NumField(), len(s.Header()), len(s.ToSlice()))
+	for _, name := range []string{"OOBPackets", "MuxStreamsOpened", "MuxBytesReceived"} {
+		_, field := typ.FieldByName(name)
+		position := -1
+		for i, header := range s.Header() {
+			if header == name {
+				position = i
+			}
+		}
+		value := "none"
+		if position >= 0 {
+			value = s.ToSlice()[position]
+		}
+		t.Logf("%s: field exists %v, Header position %d, ToSlice value %s", name, field, position, value)
+	}
+	c := s.Copy()
+	s.OOBPackets = 8
+	t.Logf("OOBPackets after the change: original %d, copy %d", s.OOBPackets, c.OOBPackets)
+	s.Reset()
+	t.Logf("OOBPackets after Reset: %d", s.OOBPackets)
+}

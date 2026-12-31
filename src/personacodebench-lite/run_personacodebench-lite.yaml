@@ -1,0 +1,16 @@
+# From the repo root, with the adapter environment activated (see README):
+#   harbor run -c src/personacodebench-lite/run_personacodebench-lite.yaml
+jobs_dir: jobs
+n_attempts: 1
+n_concurrent_trials: 2
+environment:
+  type: docker
+  delete: true
+agents:
+  # Oracle verification.
+  - name: oracle
+  # Benchmark evaluation. Replace the oracle entry with this one.
+  # - import_path: personacodebench_lite.agents.persona:PersonaAgent
+  #   model_name: openai/<model>
+datasets:
+  - path: datasets/personacodebench-lite

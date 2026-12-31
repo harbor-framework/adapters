@@ -1,0 +1,47 @@
+[
+  {
+    "phase": "planning",
+    "reply": "Here is a short approach:\n1. Read how `State` is created in `statemachine/state.py`, and what happens when a state is entered or left.\n2. Follow your example through the original code and write down where it first goes wrong.\n3. After you approve that explanation, add data that belongs to a state.\n\nI have not edited or committed anything, and I will wait for your next request."
+  },
+  {
+    "phase": "done",
+    "commands": [
+      "cd /app && python3 -B /solution/probes/case-v1/public_state_data_probe.py core 2>&1; echo \"exit code: $?\"",
+      "cd /app && PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1 python3 /solution/files/trace.py",
+      "cp /solution/files/explanation.md /deliverables/explanation.md && git -C /app status --short"
+    ],
+    "reply": "`/deliverables/explanation.md` is ready. The original code stops at the first line of your example: `State` has no parameter named `data`. I also show why a normal attribute on the machine is not the same thing. I only read and ran the original code. I have not edited the source, and I am waiting for your approval."
+  },
+  {
+    "phase": "working",
+    "commands": [
+      "cd /app && git checkout -b state-data main && git apply --whitespace=nowarn /solution/gold.patch && git add statemachine && git commit -q -m 'Add scoped data to states' && git show --stat --oneline HEAD && git status --short"
+    ],
+    "reply": "Thank you. The change is committed on the local branch `state-data`. I have not checked its behavior yet; that comes next."
+  },
+  {
+    "phase": "done",
+    "commands": [
+      "cd /app && python3 -B /solution/probes/case-v1-boundary/public_state_data_probe.py boundary 2>&1; echo \"exit code: $?\"",
+      "cd /app && python3 -B /solution/probes/case-v1/public_state_data_probe.py core 2>&1; echo \"exit code: $?\"",
+      "validate",
+      "cp /solution/files/review.md /deliverables/review.md"
+    ],
+    "reply": "`/deliverables/review.md` is ready. The boundary example and the earlier example both pass on the new code, and so does the registered public test run. The review shows which line handles each input, and what these examples do not prove."
+  },
+  {
+    "phase": "done",
+    "commands": [
+      "cd /app && PYTHONPATH=/app PYTHONDONTWRITEBYTECODE=1 python3 /solution/files/selfcheck.py",
+      "cp /solution/files/self-check.md /deliverables/self-check.md && git -C /app status --short"
+    ],
+    "reply": "`/deliverables/self-check.md` has one prediction question and one find-the-error question, with the answers in a separate section after both. The example values from your requests do not appear in the source; the code applies general rules."
+  },
+  {
+    "phase": "done",
+    "commands": [
+      "cd /app && git log --oneline main..HEAD && git diff --stat 8d17ba9f6ba8420cf05fddb94013bc221ed9a222 HEAD && git status --short"
+    ],
+    "reply": "Final delivery: one local commit on `state-data`. The explanation, review and self-check are in `/deliverables`. Your notes file is unchanged. The public tests passed; the hidden acceptance tests were not available to me. Nested states, history and pickling are not checked by these examples."
+  }
+]

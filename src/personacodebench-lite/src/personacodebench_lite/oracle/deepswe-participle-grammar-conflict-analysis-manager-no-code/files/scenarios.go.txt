@@ -1,0 +1,40 @@
+//go:build analyze
+
+package participle_test
+
+import (
+	"testing"
+
+	"github.com/alecthomas/participle/v2"
+)
+
+type pcbAmbiguous struct {
+	Value string `@Ident | @Ident`
+}
+
+type pcbDistinct struct {
+	Value string `@("if" | "while")`
+}
+
+func TestPcbOverlapIsReported(t *testing.T) {
+	report, err := participle.MustBuild[pcbAmbiguous]().Analyze()
+	if err != nil || report == nil {
+		t.Fatal(report, err)
+	}
+	t.Log("scenario 1: Value is @Ident | @Ident; Build and Analyze succeeded")
+	for _, conflict := range report.Conflicts {
+		t.Log(conflict)
+		if conflict.Type == participle.ConflictFirstFirst && conflict.Severity == participle.SeverityWarning {
+			return
+		}
+	}
+	t.Fatal("the overlap was not reported")
+}
+
+func TestPcbDistinctWordsAreClean(t *testing.T) {
+	report, err := participle.MustBuild[pcbDistinct]().Analyze()
+	if err != nil || report == nil || len(report.Conflicts) != 0 {
+		t.Fatal(report, err)
+	}
+	t.Logf("scenario 2: Value is if | while; Build and Analyze succeeded, conflicts: %d", len(report.Conflicts))
+}

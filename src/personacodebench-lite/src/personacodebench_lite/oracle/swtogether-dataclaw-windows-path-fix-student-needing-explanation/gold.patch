@@ -1,0 +1,209 @@
+diff --git a/README.md b/README.md
+index 9316ef7..2b4dc65 100644
+--- a/README.md
++++ b/README.md
+@@ -18,7 +18,7 @@ Install it, set up the skill, then walk me through the process.
+ 
+ STEP 1 — INSTALL
+   pip install dataclaw
+-  If that fails: git clone https://github.com/banodoco/dataclaw.git /tmp/dataclaw && pip install /tmp/dataclaw
++  If that fails: git clone https://github.com/banodoco/dataclaw.git dataclaw_repo && pip install ./dataclaw_repo
+   If that also fails, ask the user where the source is.
+ 
+ STEP 2 — INSTALL SKILL
+@@ -41,7 +41,7 @@ STEP 3B — PRESENT ALL FOLDERS (REQUIRED BEFORE EXPORT)
+   Do not export until folder selection is explicitly confirmed.
+ 
+ STEP 4 — REVIEW + CONFIRM (REQUIRED BEFORE PUSH)
+-  dataclaw export --no-push --output /tmp/dataclaw_export.jsonl
++  dataclaw export --no-push --output dataclaw_export.jsonl
+   Review PII findings and apply excludes/redactions as needed.
+   Full name is requested for an exact-name privacy scan against the export.
+   If the user declines sharing full name, use --skip-full-name-scan and attest the skip reason.
+diff --git a/dataclaw/anonymizer.py b/dataclaw/anonymizer.py
+index 045fe01..4e687df 100644
+--- a/dataclaw/anonymizer.py
++++ b/dataclaw/anonymizer.py
+@@ -20,6 +20,19 @@ def anonymize_path(path: str, username: str, username_hash: str, home: str | Non
+     if not path:
+         return path
+ 
++    # Windows home on any drive, with either separator. Windows paths ignore case.
++    windows_home = re.match(
++        rf"[A-Za-z]:[\\/]+Users[\\/]+{re.escape(username)}(?:[\\/]+|$)"
++        r"(?:(Documents|Downloads|Desktop)[\\/]+)?",
++        path,
++        re.IGNORECASE,
++    )
++    if username and windows_home:
++        rest = path[windows_home.end():]
++        if windows_home.group(1):
++            return rest
++        return f"{username_hash}/{rest}" if rest else username_hash
++
+     if home is None:
+         home = os.path.expanduser("~")
+     prefixes = set()
+@@ -50,6 +63,14 @@ def anonymize_text(text: str, username: str, username_hash: str) -> str:
+ 
+     escaped = re.escape(username)
+ 
++    # Replace the username in C:\\Users\\<username> and C:/Users/<username>
++    text = re.sub(
++        rf"([A-Za-z]:[\\/]+Users[\\/]+){escaped}(?=[^a-zA-Z0-9_-]|$)",
++        rf"\g<1>{username_hash}",
++        text,
++        flags=re.IGNORECASE,
++    )
++
+     # Replace /Users/<username> and /home/<username>
+     text = re.sub(rf"/Users/{escaped}(?=/|[^a-zA-Z0-9_-]|$)", f"/{username_hash}", text)
+     text = re.sub(rf"/home/{escaped}(?=/|[^a-zA-Z0-9_-]|$)", f"/{username_hash}", text)
+diff --git a/dataclaw/cli.py b/dataclaw/cli.py
+index 35ee819..dc1519f 100644
+--- a/dataclaw/cli.py
++++ b/dataclaw/cli.py
+@@ -44,7 +44,7 @@ CONFIRM_COMMAND_SKIP_FULL_NAME_EXAMPLE = (
+ )
+ 
+ EXPORT_REVIEW_PUBLISH_STEPS = [
+-    "Step 1/3: Export locally only: dataclaw export --no-push --output /tmp/dataclaw_export.jsonl",
++    "Step 1/3: Export locally only: dataclaw export --no-push --output dataclaw_export.jsonl",
+     "Step 2/3: Review/redact, then run confirm: dataclaw confirm ...",
+     "Step 3/3: After explicit user approval, publish: dataclaw export --publish-attestation \"User explicitly approved publishing to Hugging Face.\"",
+ ]
+@@ -53,7 +53,7 @@ SETUP_TO_PUBLISH_STEPS = [
+     "Step 1/6: Run prep/list to review project scope: dataclaw prep && dataclaw list",
+     "Step 2/6: Explicitly choose source scope: dataclaw config --source <claude|codex|gemini|all>",
+     "Step 3/6: Configure exclusions/redactions and confirm projects: dataclaw config ...",
+-    "Step 4/6: Export locally only: dataclaw export --no-push --output /tmp/dataclaw_export.jsonl",
++    "Step 4/6: Export locally only: dataclaw export --no-push --output dataclaw_export.jsonl",
+     "Step 5/6: Review and confirm: dataclaw confirm ...",
+     "Step 6/6: After explicit user approval, publish: dataclaw export --publish-attestation \"User explicitly approved publishing to Hugging Face.\"",
+ ]
+@@ -237,7 +237,7 @@ def _build_status_next_steps(
+         steps.extend([
+             "Ask about GitHub/Discord usernames to anonymize and sensitive strings to redact. "
+             "Configure: dataclaw config --redact-usernames \"handle1\" and dataclaw config --redact \"string1\"",
+-            "When done configuring, export locally: dataclaw export --no-push --output /tmp/dataclaw_export.jsonl",
++            "When done configuring, export locally: dataclaw export --no-push --output dataclaw_export.jsonl",
+         ])
+         # next_command is null because user input is needed before exporting
+         return (steps, None)
+@@ -628,7 +628,11 @@ def _find_export_file(file_path: Path | None) -> Path:
+     if file_path and file_path.exists():
+         return file_path
+     if file_path is None:
+-        for c in [Path("/tmp/dataclaw_export.jsonl"), Path("dataclaw_conversations.jsonl")]:
++        for c in [
++            Path("dataclaw_export.jsonl"),
++            Path("/tmp/dataclaw_export.jsonl"),
++            Path("dataclaw_conversations.jsonl"),
++        ]:
+             if c.exists():
+                 return c
+     print(json.dumps({
+@@ -636,7 +640,7 @@ def _find_export_file(file_path: Path | None) -> Path:
+         "hint": "Run step 1 first to generate a local export file.",
+         "blocked_on_step": "Step 1/3",
+         "process_steps": EXPORT_REVIEW_PUBLISH_STEPS,
+-        "next_command": "dataclaw export --no-push --output /tmp/dataclaw_export.jsonl",
++        "next_command": "dataclaw export --no-push --output dataclaw_export.jsonl",
+     }, indent=2))
+     sys.exit(1)
+ 
+diff --git a/dataclaw/parser.py b/dataclaw/parser.py
+index 2108537..933e8d3 100644
+--- a/dataclaw/parser.py
++++ b/dataclaw/parser.py
+@@ -4,6 +4,7 @@ import dataclasses
+ import hashlib
+ import json
+ import logging
++import re
+ import sqlite3
+ from datetime import datetime, timezone
+ from pathlib import Path
+@@ -69,7 +70,7 @@ def _extract_project_path_from_sessions(project_hash: str) -> str | None:
+         for msg in data.get("messages", []):
+             for tc in msg.get("toolCalls", []):
+                 fp = tc.get("args", {}).get("file_path") or tc.get("args", {}).get("path", "")
+-                if fp.startswith("/"):
++                if Path(fp).is_absolute():
+                     # Extract the shallowest directory and verify its hash matches
+                     parts = Path(fp).parts  # e.g. ('/', 'home', 'wd', 'project', ...)
+                     for depth in range(3, len(parts)):
+@@ -1419,8 +1420,11 @@ def _build_project_name(dir_name: str) -> str:
+ 
+     Examples: '-Users-alice-Documents-myapp' -> 'myapp'
+               '-home-bob-project' -> 'project'
++              'C--Users-alice-Documents-myapp' -> 'myapp'
+               'standalone' -> 'standalone'
+     """
++    # Drop an encoded Windows drive ('C:-' or 'C--') so the rest reads like '-Users-...'.
++    dir_name = re.sub(r"^-?[A-Za-z](?::-|--)(?=Users-)", "-", dir_name)
+     path = dir_name.replace("-", "/")
+     path = path.lstrip("/")
+     parts = path.split("/")
+diff --git a/tests/test_anonymizer.py b/tests/test_anonymizer.py
+index 0320f7d..16d1674 100644
+--- a/tests/test_anonymizer.py
++++ b/tests/test_anonymizer.py
+@@ -74,6 +74,24 @@ class TestAnonymizePath:
+         )
+         assert result == "project/file.py"
+ 
++    def test_windows_documents_prefix_stripped(self):
++        for path in (
++            "C:\\Users\\alice\\Documents\\proj\\main.py",
++            "C:/Users/alice/Documents/proj/main.py",
++        ):
++            result = anonymize_path(path, "alice", "user_abc12345", home="/Users/alice")
++            assert result.replace("\\", "/") == "proj/main.py"
++
++    def test_windows_home_hashed(self):
++        result = anonymize_path(
++            "D:\\Users\\alice\\work\\a.py", "alice", "user_abc12345", home="/Users/alice",
++        )
++        assert result == "user_abc12345/work\\a.py"
++
++    def test_windows_other_user_unchanged(self):
++        path = "C:\\Users\\alice2\\work\\a.py"
++        assert anonymize_path(path, "alice", "user_abc12345", home="/Users/alice") == path
++
+     def test_path_not_under_home(self):
+         result = anonymize_path(
+             "/var/log/syslog",
+@@ -118,6 +136,12 @@ class TestAnonymizeText:
+         )
+         assert "/user_abc12345/project/main.py" in result
+ 
++    def test_windows_path_replaced_for_short_username(self):
++        for text in ("Open C:\\Users\\Jo\\project", "Open C:/Users/Jo/project"):
++            result = anonymize_text(text, "Jo", "user_abc12345")
++            assert "Jo" not in result
++            assert "user_abc12345" in result
++
+     def test_hyphen_encoded_path(self):
+         result = anonymize_text(
+             "-Users-alice-Documents-myproject",
+diff --git a/tests/test_parser.py b/tests/test_parser.py
+index a128751..355ff75 100644
+--- a/tests/test_parser.py
++++ b/tests/test_parser.py
+@@ -62,6 +62,15 @@ class TestBuildProjectName:
+         result = _build_project_name("-Users-alice-code-myproject")
+         assert result == "code-myproject"
+ 
++    def test_windows_drive_prefix(self):
++        assert _build_project_name("C--Users-alice-Documents-my-cool-project") == "my-cool-project"
++        assert _build_project_name("-C:-Users-alice-Documents-myapp") == "myapp"
++        assert _build_project_name("D:-Users-bob-code-app") == "code-app"
++        assert _build_project_name("C--Users-alice") == "~home"
++
++    def test_name_that_only_looks_like_a_drive(self):
++        assert _build_project_name("C-Users-guide") == "C-Users-guide"
++
+     def test_empty_string(self):
+         # Empty string: path="" -> parts=[""] -> meaningful=[""] -> returns ""
+         result = _build_project_name("")

@@ -1,0 +1,29 @@
+package util
+
+import (
+	"testing"
+
+	chart "helm.sh/helm/v4/pkg/chart/v2"
+)
+
+// Confirm the reference answer of question 1 on the current code.
+func TestPcbSelfCheck(t *testing.T) {
+	c := &chart.Chart{
+		Metadata: &chart.Metadata{
+			Name: "demo", Version: "0.1.0",
+			Annotations: map[string]string{"helm.sh/merge-strategy/app.args": "append"},
+		},
+		Values: map[string]any{
+			"app":  map[string]any{"args": []any{"--log"}},
+			"tags": []any{"base"},
+		},
+	}
+	result, err := CoalesceValues(c, map[string]any{
+		"app":  map[string]any{"args": []any{"--port=80"}},
+		"tags": []any{"mine"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%v", result)
+}

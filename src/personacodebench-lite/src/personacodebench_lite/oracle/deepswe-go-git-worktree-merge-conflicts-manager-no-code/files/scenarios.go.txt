@@ -1,0 +1,77 @@
+package git_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	git "github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/plumbing"
+	"github.com/go-git/go-git/v6/plumbing/object"
+)
+
+func pcbMust(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func pcbFixture(t *testing.T) (string, *git.Repository, *git.Worktree, plumbing.Hash) {
+	dir := t.TempDir()
+	repo, err := git.PlainInit(dir, false)
+	pcbMust(t, err)
+	tree, err := repo.Worktree()
+	pcbMust(t, err)
+	commit := func(text string) plumbing.Hash {
+		pcbMust(t, os.WriteFile(filepath.Join(dir, "note.txt"), []byte(text), 0o644))
+		_, err := tree.Add("note.txt")
+		pcbMust(t, err)
+		who := &object.Signature{Name: "Test", Email: "test@example.com", When: time.Unix(1700000000, 0)}
+		hash, err := tree.Commit(text, &git.CommitOptions{Author: who, Committer: who})
+		pcbMust(t, err)
+		return hash
+	}
+	commit("base\n")
+	head, err := repo.Head()
+	pcbMust(t, err)
+	pcbMust(t, tree.Checkout(&git.CheckoutOptions{Branch: "refs/heads/topic", Create: true}))
+	target := commit("target\n")
+	pcbMust(t, tree.Checkout(&git.CheckoutOptions{Branch: head.Name()}))
+	return dir, repo, tree, target
+}
+
+func TestPcbNewerVersionIsTakenOver(t *testing.T) {
+	dir, repo, tree, target := pcbFixture(t)
+	pcbMust(t, tree.Merge(target, &git.MergeOptions{}))
+	head, err := repo.Head()
+	pcbMust(t, err)
+	text, err := os.ReadFile(filepath.Join(dir, "note.txt"))
+	pcbMust(t, err)
+	status, err := tree.Status()
+	pcbMust(t, err)
+	if head.Hash() != target || string(text) != "target\n" || !status.IsClean() {
+		t.Fatalf("head %s, text %q, status %v", head.Hash(), text, status)
+	}
+	t.Logf("scenario 1: main at A, topic one commit ahead at B; Merge(B) returned nil")
+	t.Logf("observed: HEAD equals B exactly: %v; note.txt: %q; index and worktree clean: %v", head.Hash() == target, text, status.IsClean())
+}
+
+func TestPcbUnsavedWorkStopsTheMerge(t *testing.T) {
+	dir, _, tree, target := pcbFixture(t)
+	path := filepath.Join(dir, "note.txt")
+	pcbMust(t, os.WriteFile(path, []byte("local unstaged\n"), 0o644))
+	err := tree.Merge(target, &git.MergeOptions{})
+	if !errors.Is(err, git.ErrUncommittedChanges) {
+		t.Fatalf("unexpected result: %v", err)
+	}
+	text, readErr := os.ReadFile(path)
+	pcbMust(t, readErr)
+	if string(text) != "local unstaged\n" {
+		t.Fatalf("local work was changed: %q", text)
+	}
+	t.Logf("scenario 2: fresh A-to-B fixture, note.txt changed to %q without staging", "local unstaged\n")
+	t.Logf("observed: errors.Is(err, ErrUncommittedChanges): %v; note.txt still: %q", errors.Is(err, git.ErrUncommittedChanges), text)
+}

@@ -1,0 +1,90 @@
+[
+  {
+    "adapter_name": "personacodebench-lite",
+    "adapter_builders": [
+      "Jianheng Hou (jianhenh@gmail.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "swe-bench-pro-shell",
+        "size": 17,
+        "harness": "agent",
+        "supported_agents": [
+          "ShellAgent@0.5.0rc9"
+        ],
+        "adaptable": true,
+        "notes": "None"
+      },
+      {
+        "split": "swe-bench-pro-mini",
+        "size": 9,
+        "harness": "agent",
+        "supported_agents": [
+          "mini-swe-agent@2.4.6"
+        ],
+        "adaptable": true,
+        "notes": "None"
+      },
+      {
+        "split": "swe-bench-live",
+        "size": 19,
+        "harness": "agent",
+        "supported_agents": [
+          "TerminalAgent@0.5.0rc9"
+        ],
+        "adaptable": true,
+        "notes": "None"
+      },
+      {
+        "split": "swe-together",
+        "size": 4,
+        "harness": "agent",
+        "supported_agents": [
+          "ShellAgent@0.5.0rc9"
+        ],
+        "adaptable": true,
+        "notes": "None"
+      },
+      {
+        "split": "deep-swe",
+        "size": 28,
+        "harness": "agent",
+        "supported_agents": [
+          "json_act@json-act-v2-feedback"
+        ],
+        "adaptable": true,
+        "notes": "None"
+      },
+      {
+        "split": "terminal-bench-3",
+        "size": 23,
+        "harness": "agent",
+        "supported_agents": [
+          "PersonaTerminalAgent@tb3-v6-requirement-loop-v2"
+        ],
+        "adaptable": true,
+        "notes": "None"
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 100,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0.0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "persona-agent@1.0.0"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": null,
+        "notes": "Upstream commit 5e86b0f2fec553573c68ed4a9dfa46e664f2a7e1. Harbor 0.23.0. All six upstream profiles are adapted."
+      }
+    ]
+  }
+]

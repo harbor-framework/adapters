@@ -1,0 +1,25 @@
+# The persona checker needs the main image, not the verifier image.
+services:
+  main:
+    volumes:
+      - pcb-exchange:/pcb-exchange
+  runtime:
+    build:
+      context: ../environment
+      dockerfile: {{runtime_dockerfile}}
+    user: "0:0"
+    network_mode: none
+    pids_limit: 512
+    cpus: {{cpus}}
+    mem_limit: {{memory_mb}}m
+    environment:
+      PCB_TASK_ID: "{{task_id}}"
+      OMP_NUM_THREADS: "{{cpus}}"
+      OPENBLAS_NUM_THREADS: "{{cpus}}"
+      MKL_NUM_THREADS: "{{cpus}}"
+    volumes:
+      - pcb-exchange:/pcb-exchange
+      - ./persona:/pcb-persona:ro
+    entrypoint: ["/bin/sh", "/pcb-persona/check.sh"]
+volumes:
+  pcb-exchange:

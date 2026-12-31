@@ -1,0 +1,27 @@
+[project]
+name = "harbor-personacodebench-lite-adapter"
+version = "0.1.0"
+description = "Harbor adapter for PersonaCodeBench Lite"
+readme = "README.md"
+authors = [
+    { name = "Jianheng Hou", email = "jianhenh@gmail.com" }
+]
+requires-python = ">=3.12,<3.14"
+# The upstream package supplies the dataset loader, the persona controllers and
+# the graders. It pins harbor==0.23.0, so the same environment runs the agent.
+dependencies = [
+    "personacodebench",
+]
+
+[project.scripts]
+personacodebench-lite = "personacodebench_lite.main:main"
+
+[build-system]
+requires = ["uv_build>=0.9.22,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "personacodebench_lite"
+
+[tool.uv.sources]
+personacodebench = { git = "https://github.com/MatrAIx-ai/PersonaCodeBench", rev = "5e86b0f2fec553573c68ed4a9dfa46e664f2a7e1" }

@@ -1,0 +1,76 @@
+package genai
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+type pcbTransport string
+
+func (body pcbTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: 200,
+		Header:     http.Header{"Content-Type": {"text/event-stream"}},
+		Body:       io.NopCloser(strings.NewReader(string(body))),
+	}, nil
+}
+
+func pcbStream(t *testing.T, want []map[string]any, calls ...string) {
+	t.Helper()
+	body := ""
+	for _, call := range calls {
+		body += `data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":` + call + `}]}}]}` + "\n\n"
+	}
+	client, err := NewClient(context.Background(), &ClientConfig{
+		APIKey: "test", Backend: BackendGeminiAPI, HTTPClient: &http.Client{Transport: pcbTransport(body)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for response, err := range client.Models.GenerateContentStream(context.Background(), "m", Text("hi"), nil) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		part := response.Candidates[0].Content.Parts[0].FunctionCall
+		listed := response.FunctionCalls()
+		if len(listed) != 1 || listed[0].Name != "controlLight" || listed[0].ID != "call-1" {
+			t.Fatalf("unexpected calls: %+v", listed)
+		}
+		if !reflect.DeepEqual(part.Args, want[count]) || !reflect.DeepEqual(listed[0].Args, want[count]) {
+			t.Fatalf("response %d: %v and %v, want %v", count+1, part.Args, listed[0].Args, want[count])
+		}
+		t.Logf("response %d: no streaming error; Parts[0].FunctionCall.Args %v; FunctionCalls() has %d call, id %s, name %s, Args %v", count+1, part.Args, len(listed), listed[0].ID, listed[0].Name, listed[0].Args)
+		count++
+	}
+	if count != len(want) {
+		t.Fatalf("got %d responses", count)
+	}
+	t.Logf("total responses: %d", count)
+}
+
+func TestPcbControl(t *testing.T) {
+	pcbStream(t, []map[string]any{{"room": "study"}},
+		`{"id":"call-1","name":"controlLight","args":{"room":"study"}}`)
+}
+
+func TestPcbSettingsAddUp(t *testing.T) {
+	t.Log("scenario 1: room given first, then brightness 50 and enabled arrive in two pieces")
+	pcbStream(t, []map[string]any{
+		{"room": "study", "brightness": 50.0},
+		{"room": "study", "brightness": 50.0, "enabled": true},
+	},
+		`{"id":"call-1","name":"controlLight","args":{"room":"study"},"willContinue":true,"partialArgs":[{"jsonPath":"$.brightness","numberValue":50}]}`,
+		`{"id":"call-1","name":"controlLight","willContinue":false,"partialArgs":[{"jsonPath":"$.enabled","boolValue":true}]}`)
+}
+
+func TestPcbTextIsJoined(t *testing.T) {
+	t.Log("scenario 2: the label arrives as wa, then rm")
+	pcbStream(t, []map[string]any{{"label": "wa"}, {"label": "warm"}},
+		`{"id":"call-1","name":"controlLight","willContinue":true,"partialArgs":[{"jsonPath":"$.label","stringValue":"wa","willContinue":true}]}`,
+		`{"id":"call-1","name":"controlLight","willContinue":false,"partialArgs":[{"jsonPath":"$.label","stringValue":"rm","willContinue":false}]}`)
+}

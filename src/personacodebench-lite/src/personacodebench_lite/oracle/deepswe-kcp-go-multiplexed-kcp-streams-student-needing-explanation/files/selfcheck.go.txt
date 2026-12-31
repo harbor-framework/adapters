@@ -1,0 +1,20 @@
+package kcp
+
+import "testing"
+
+// Confirm the reference answer of question 1 on the current code.
+func TestPcbSelfCheck(t *testing.T) {
+	a := &Snmp{MuxFramesSent: 4}
+	b := a.Copy()
+	a.Reset()
+	b.MuxFramesSent += 2
+	at := func(s *Snmp) string {
+		for i, name := range s.Header() {
+			if name == "MuxFramesSent" {
+				return s.ToSlice()[i]
+			}
+		}
+		return "missing"
+	}
+	t.Logf("a: %s, b: %s", at(a), at(b))
+}

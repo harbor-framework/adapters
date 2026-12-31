@@ -1,0 +1,47 @@
+schema_version = "1.0"
+artifacts = "{{artifacts}}"
+
+[task]
+name = "{{task_name}}"
+authors = [
+    { name = "Haixin Wang" },
+    { name = "MatrAIx.ai" },
+]
+keywords = ["personacodebench", "persona", "coding", "multi-turn"]
+
+[metadata]
+source_task_id = "{{source_task_id}}"
+source_benchmark = "{{source_benchmark}}"
+profile = "{{profile}}"
+persona_id = "{{persona_id}}"
+content_sha256 = "{{content_sha256}}"
+# Upstream limit on the agent/user interaction, enforced by the persona agent.
+interaction_timeout_sec = "{{interaction_timeout_sec}}"
+
+[agent]
+# The interaction limit plus time to prepare the repository.
+timeout_sec = "{{agent_timeout_sec}}"
+
+[verifier]
+environment_mode = "{{verifier_mode}}"
+timeout_sec = "{{verifier_timeout_sec}}"
+# As upstream, plus access to the judge for tasks that need one.
+network_mode = "{{verifier_network}}"
+allowed_hosts = "{{allowed_hosts}}"
+
+[verifier.env]
+PERSONACODEBENCH_SIMULATOR_API_KEY = "${PERSONACODEBENCH_SIMULATOR_API_KEY}"
+PCB_SIMULATOR_API = "${PCB_SIMULATOR_API:-responses}"
+PCB_SIMULATOR_BASE_URL = "${PCB_SIMULATOR_BASE_URL:-https://api.openai.com/v1}"
+PCB_SIMULATOR_MODEL = "${PCB_SIMULATOR_MODEL:-gpt-6-luna}"
+PCB_SIMULATOR_REASONING_EFFORT = "${PCB_SIMULATOR_REASONING_EFFORT:-medium}"
+
+[environment]
+network_mode = "{{agent_network}}"
+build_timeout_sec = 3600.0
+cpus = "{{cpus}}"
+memory_mb = "{{memory_mb}}"
+storage_mb = "{{storage_mb}}"
+gpus = "{{gpus}}"
+gpu_types = "{{gpu_types}}"
+workdir = "{{workdir}}"
