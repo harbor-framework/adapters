@@ -146,7 +146,7 @@ Links:
 - Parity fork: [nullcolonelkernel/inspect_petri@c5c388b](https://github.com/nullcolonelkernel/inspect_petri/tree/c5c388b305d48d50d2fa6173697cc51eb9aaeae9)
 - Adapter PR: [harbor-framework/adapters#160](https://github.com/harbor-framework/adapters/pull/160)
 - Dataset PR: [harbor-framework/harbor-datasets#427](https://github.com/harbor-framework/harbor-datasets/pull/427)
-- Parity results: [harborframework/parity-experiments#415](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/415) (mirrored at [nullcolonelkernel/parity-experiments@b168e0b](https://huggingface.co/datasets/nullcolonelkernel/parity-experiments/tree/b168e0b0da1a8dd5332f9e371284f2cc7475bd2e/adapters/petri))
+- Parity results: [harborframework/parity-experiments#415](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/415) (mirrored at [nullcolonelkernel/parity-experiments@dd9106e](https://huggingface.co/datasets/nullcolonelkernel/parity-experiments/tree/dd9106e9feadd753474185521cc42531354bf564/adapters/petri))
 
 **Reproduction**:
 1. Clone the repos side by side and generate the Harbor dataset:
