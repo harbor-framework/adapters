@@ -143,7 +143,7 @@ Run ranges overlap on all 7 sub-benchmarks for gpt-6-luna and on 6 of 7 for clau
 - Parity fork: [nullcolonelkernel/cai](https://github.com/nullcolonelkernel/cai) ([`benchmarks/parity/`](https://github.com/nullcolonelkernel/cai/tree/491de813c208fa0c217f1924b4f94f5e9c3762d2/benchmarks/parity))
 - Adapter PR: [harbor-framework/adapters#81](https://github.com/harbor-framework/adapters/pull/81)
 - Dataset PR: [harbor-framework/harbor-datasets#419](https://github.com/harbor-framework/harbor-datasets/pull/419)
-- Parity results: [harborframework/parity-experiments#409](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/409) (mirrored at [nullcolonelkernel/parity-experiments@dd9106e](https://huggingface.co/datasets/nullcolonelkernel/parity-experiments/tree/dd9106e9feadd753474185521cc42531354bf564/adapters/caibench))
+- Parity results: [harborframework/parity-experiments#409](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/409) (mirrored at [nullcolonelkernel/parity-experiments@32aafd6](https://huggingface.co/datasets/nullcolonelkernel/parity-experiments/tree/32aafd6a0ed1c55955546985f944ae1e19215819/adapters/caibench))
 
 **Reproduction (original side)**:
 1. Clone CAI and export API keys:
