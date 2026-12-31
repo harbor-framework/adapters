@@ -16,7 +16,8 @@
       "https://github.com/harbor-framework/harbor-datasets/pull/425"
     ],
     "parity_pr": [
-      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/414"
+      "https://huggingface.co/datasets/harborframework/parity-experiments/discussions/414",
+      "https://huggingface.co/datasets/nullcolonelkernel/parity-experiments/tree/941a125b8364b06a1916d95fb4e12d883101475a/adapters/arc-agi-3"
     ],
     "metrics": [
       {
