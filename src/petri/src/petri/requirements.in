@@ -1,0 +1,7 @@
+# Runtime dependencies of the Petri auditor and verifier images
+inspect_ai==0.3.276
+inspect_scout
+agent-client-protocol
+anthropic
+openai
+inspect_petri @ git+https://github.com/meridianlabs-ai/inspect_petri.git@0727facedcd8fe21984700f9a2bc4a0589ee0a85
