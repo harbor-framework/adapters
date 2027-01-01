@@ -116,3 +116,43 @@ def test_grader_environment_carries_no_secret(verifier, monkeypatch):
     )
     assert "synthetic-secret" not in json.dumps(environment)
     assert environment["HARNESSBENCH_SEMANTIC_JUDGE_JSON"] == ""
+
+
+@pytest.mark.parametrize("link", ["web", "node_modules", "bin"])
+def test_pack_removes_only_offline_dependencies(tmp_path: Path, link: str):
+    path = VERIFIER.parents[1] / "environment/control/hb_control.py"
+    spec = importlib.util.spec_from_file_location("hb_control", path)
+    assert spec and spec.loader
+    control = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(control)
+    work = tmp_path / "workspace"
+    work.mkdir()
+    control.__dict__.update(
+        STATE=tmp_path, WORKSPACE=work, SUBMISSION=tmp_path / "submission.tar.gz"
+    )
+    outside = tmp_path / "outside"
+    (outside / "node_modules").mkdir(parents=True)
+    (work / "other").symlink_to(outside)
+    web = work / "web"
+    if link == "web":
+        web.symlink_to(outside)
+    else:
+        web.mkdir()
+        (web / "index.html").write_text("ok")
+        modules = web / "node_modules"
+        if link == "node_modules":
+            modules.symlink_to(outside)
+        else:
+            modules.mkdir()
+            (modules / ".bin").symlink_to(outside)
+            (modules / "file").touch()
+    control.pack_submission({"task_id": "001", "preserve_file_identity": True})
+    assert (outside / "node_modules").is_dir()
+    with tarfile.open(control.SUBMISSION) as archive:
+        assert archive.getmember("workspace/other").issym()
+        if link == "web":
+            assert archive.getmember("workspace/web").issym()
+        else:
+            assert archive.getmember("workspace/web/index.html").isfile()
+        assert not any("node_modules" in n for n in archive.getnames())
+    assert "node_modules" not in (tmp_path / "capture.json").read_text()

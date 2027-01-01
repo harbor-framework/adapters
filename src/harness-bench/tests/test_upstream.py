@@ -362,3 +362,16 @@ def test_judge_is_off_by_default(
     assert verifier.apply_semantic_judge(CONFIG, result) is True
     assert result["semantic_judge"]["status"] == "not_configured"
     assert result["outcome_score"] == 0.8
+
+
+def test_parity_split(tmp_path: Path):
+    from harness_bench.adapter import HarnessBenchAdapter
+
+    adapter = HarnessBenchAdapter(tmp_path, Path(SOURCE), split="parity")
+    selected = adapter.select()
+    assert selected == adapter.select()
+    assert len({t.harbor_id for t in selected}) == 28
+    assert sum(t.suite == "general" for t in selected) == 20
+    assert any(t.metadata.get("semantic_judge") for t in selected)
+    assert any(uses_controller(t) for t in selected)
+    assert not any(t.task_id in EXCLUSIONS for t in selected)

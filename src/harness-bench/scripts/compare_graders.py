@@ -25,7 +25,15 @@ from typing import Any
 import yaml
 
 SCRIPTS = Path(__file__).resolve().parent
-MODES = ("reference", "partial", "untouched", "empty", "malformed", "unsafe")
+MODES = (
+    "reference",
+    "partial",
+    "untouched",
+    "empty",
+    "malformed",
+    "unsafe",
+    "npm-leftover",
+)
 EMPTY = {"created": {}, "modified": {}, "deleted": {}}
 
 
@@ -107,6 +115,47 @@ def synthesize(upstream_task: Path, mode: str, target: Path) -> None:
 # --------------------------------------------------------------------------
 # The two graders
 # --------------------------------------------------------------------------
+
+
+def capture_npm(control: Path, task: Path, target: Path, image: str) -> None:
+    """Exercise the generated capture code with an npm-style .bin link."""
+    name = f"hb-npm-{uuid.uuid4().hex}"
+    docker(
+        "run",
+        "--detach",
+        "--name",
+        name,
+        "--network",
+        "none",
+        "--user",
+        "0:0",
+        "--mount",
+        f"type=bind,src={control},dst=/opt/harness-bench,readonly",
+        "--mount",
+        f"type=bind,src={task},dst=/fixture,readonly",
+        image,
+        "sleep",
+        "infinity",
+    )
+    try:
+        docker(
+            "exec",
+            name,
+            "sh",
+            "-ec",
+            """
+            mkdir -p /workspace /var/lib/harness-bench
+            if test -d /fixture/workspace; then cp -a /fixture/workspace/. /workspace/; fi
+            cp -a /fixture/tests/reference/. /workspace/
+            mkdir -p /workspace/web/node_modules/.bin
+            ln -s ../vite/bin/vite.js /workspace/web/node_modules/.bin/vite
+            cd /opt/harness-bench
+            python3 -B -c 'import hb_control as h; h.pack_submission(h.load_config())'
+        """,
+        )
+        docker("cp", f"{name}:/{SUBMISSION}", str(target))
+    finally:
+        docker("rm", "--force", name, check=False)
 
 
 def grade_original(
@@ -289,6 +338,7 @@ def main() -> int:
             if not (args.dataset / name / "environment/control/task").exists()
             and not (args.dataset / name / "environment/controller").exists()
             for mode in args.modes
+            if mode != "npm-leftover" or manifest[name]["suite"] == "multimodal"
         ] + job_submissions([path.resolve() for path in args.jobs], set(names))
 
         with concurrent.futures.ThreadPoolExecutor(args.workers) as pool:
@@ -307,11 +357,25 @@ def main() -> int:
                 try:
                     if submission is None:
                         submission = Path(temporary).resolve() / f"{name}-{mode}.tar.gz"
-                        synthesize(source / relative[name], mode, submission)
+                        synthesize(
+                            source / relative[name],
+                            "reference" if mode == "npm-leftover" else mode,
+                            submission,
+                        )
+                    if mode == "npm-leftover":
+                        # Compare the actual capture hook to the clean reference
+                        # archive that remains after upstream's rm -rf.
+                        control = args.dataset.resolve() / name / "environment/control"
+                        captured = submission.with_suffix(".captured.gz")
+                        capture_npm(
+                            control, source / relative[name], captured, images[name]
+                        )
+                    else:
+                        captured = submission
                     original = grade_original(
                         source, relative[name], submission, args.original_image
                     )
-                    harbor = grade_harbor(images[name], submission)
+                    harbor = grade_harbor(images[name], captured)
                     row = compare(original, harbor)
                 except (RuntimeError, OSError, ValueError, KeyError) as exc:
                     row = {"match": False, "error": f"{type(exc).__name__}: {exc}"}

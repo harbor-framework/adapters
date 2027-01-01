@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import random
 import shutil
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
@@ -123,6 +124,7 @@ class HarnessBenchAdapter:
         task_ids: Iterable[str] | None = None,
         overwrite: bool = False,
         suite: str = "all",
+        split: str = "all",
         include_excluded: bool = False,
         allow_unpinned: bool = False,
         options: GenerationOptions | None = None,
@@ -135,6 +137,7 @@ class HarnessBenchAdapter:
         self.task_ids = list(task_ids) if task_ids else None
         self.overwrite = overwrite
         self.suite = suite
+        self.split = split
         self.include_excluded = include_excluded
         self.options = options or GenerationOptions()
         self.source_commit = verify_checkout(
@@ -150,7 +153,20 @@ class HarnessBenchAdapter:
     # ------------------------------------------------------------------
 
     def select(self) -> list[UpstreamTask]:
-        tasks = [t for t in self.catalog if self.suite in {"all", t.suite}]
+        pool = self.catalog
+        if self.split == "parity":
+            eligible = sorted(
+                (t for t in pool if t.task_id not in EXCLUSIONS),
+                key=lambda t: t.harbor_id,
+            )
+            # Reserve a semantic-judge task and a live service before sampling.
+            required = ("general-001-", "general-052-")
+            fixed = [t for t in eligible if t.harbor_id.startswith(required)]
+            general = [t for t in eligible if t.suite == "general" and t not in fixed]
+            multimodal = [t for t in eligible if t.suite == "multimodal"]
+            rng = random.Random(203)
+            pool = fixed + rng.sample(general, 18) + rng.sample(multimodal, 8)
+        tasks = [t for t in pool if self.suite in {"all", t.suite}]
         if self.task_ids is None:
             if not self.include_excluded:
                 tasks = [t for t in tasks if t.task_id not in EXCLUSIONS]

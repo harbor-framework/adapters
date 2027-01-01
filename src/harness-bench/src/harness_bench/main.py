@@ -31,6 +31,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=DEFAULT_OUTPUT_DIR,
         help="dataset directory (default: %(default)s)",
     )
+    parser.add_argument("--split", choices=("all", "parity"), default="all")
     parser.add_argument("--limit", type=int, help="generate only the first N tasks")
     parser.add_argument(
         "--task-ids",
@@ -95,6 +96,7 @@ def generate(args: argparse.Namespace, benchmark_root: Path) -> list[Path]:
         task_ids=args.task_ids,
         overwrite=args.overwrite,
         suite=args.suite,
+        split=args.split,
         include_excluded=args.include_excluded,
         allow_unpinned=args.allow_unpinned,
         options=GenerationOptions(

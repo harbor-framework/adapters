@@ -93,7 +93,7 @@ commit unless you supply a clean checkout with `--source-dir`.
 (cd src/harness-bench && uv run harness-bench --output-dir ../../datasets/harness-bench)
 ```
 
-- Select tasks with `--suite`, `--limit` or `--task-ids`. IDs accept both
+- Use `--split parity` for the fixed 28-task sample. Select tasks with `--suite`, `--limit` or `--task-ids`. IDs accept both
   `general-028-excel-like-cleaning` and `028-excel-like-cleaning`.
 - The agent can reach `api.anthropic.com` and `api.openai.com` by default.
   `--allowed-host HOST` (repeatable) replaces the list with the specified hosts.
@@ -103,12 +103,13 @@ commit unless you supply a clean checkout with `--source-dir`.
 
 Upstream uses the evaluated model to reconsider a specific failed check on
 79 eligible tasks. Harbor disables this by default. To enable it, set `MODEL`
-and `HB_MODEL_URL` to the model ID and OpenAI-compatible endpoint, then export
+and `HB_VERIFIER_URL` to the model ID and container-reachable API endpoint. Set
+`HB_AGENT_HOST` to the agent endpoint hostname and export
 `HARNESSBENCH_JUDGE_API_KEY` before running Harbor. Judge calls may incur costs.
 
 ```bash
 (cd src/harness-bench && uv run harness-bench --output-dir ../../datasets/hb-judge \
-  --judge-model "$MODEL" --judge-base-url "$HB_MODEL_URL")
+  --split parity --allowed-host "$HB_AGENT_HOST" --judge-model "$MODEL" --judge-base-url "$HB_VERIFIER_URL")
 ```
 
 ## Comparison with Original Benchmark (Parity)
@@ -149,14 +150,36 @@ docker build -f "$HB_ROOT/docker/grader/Dockerfile" -t harnessbench/grader:local
   --modes reference partial untouched empty malformed unsafe --output compare.json)
 ```
 
+For a static multimodal task, include `--modes reference npm-leftover unsafe`.
+The middle case packs a reference workspace with a simulated npm .bin link
+inside Docker using the generated capture code. Compare it with a clean upstream
+reference. On multimodal-003 the two graders scored these cases 1, 1 and 0.
+
 ### Proposed parity runs
 
-Start with 5–10 tasks on both sides, then run the full set once before scaling
+The proposed split reserves general-001 (semantic judge) and general-052
+(live service), then samples 18 other general and 8 multimodal tasks from
+the sorted eligible IDs with seed 203. Budget 168 trials for three paired
+runs, plus the pilot. At 50 requests per trial that is 8,400 agent requests,
+plus semantic checks. Estimate dollars from pilot input, cached and output
+token counts per suite at the approved endpoint rates before scaling up.
+
+Set `HB_MODEL_URL` to the upstream runner endpoint. For authenticated APIs, point upstream `HB_MODEL_URL` at a trusted local
+reverse proxy that replaces Authorization on both agent and judge requests.
+The runner's `--upstream-api-key-file` covers the agent path only. The judge
+sends a placeholder bearer token directly. Restrict the proxy to the runner
+and one fixed upstream, keep credentials outside the agent container, and
+use the corresponding reachable endpoint for the Harbor verifier. In the
+pilot verify successful judge calls with `max_tokens` and temperature 0,
+the effective Codex configuration, and the offline npm log message
+"Installed pinned multimodal dependencies from the offline image."
+
+Start with 5–10 tasks on both sides, then run the full sample once before scaling
 to three runs per side. Match the model snapshot, agent version, prompts and
 limits. Confirm task 005 and judge settings before running.
 
 The example assumes the judge is enabled on both sides. Configure Codex for
-the same endpoint as upstream, set the variables above and install `jq`.
+the same deployment using its container-reachable `OPENAI_BASE_URL`, set the variables above and install `jq`.
 Run from the adapters repository root with `ROUND` set to 1, 2 and 3 in turn.
 
 ```bash
@@ -177,6 +200,8 @@ suite_ids() {
   run_suite multimodal --suite-root suites/multimodal26
 )
 harbor run -p "$DATA" -a codex --agent-kwarg version=0.145.0 -m "openai/$MODEL" \
+  --agent-kwarg reasoning_effort=high \
+  --agent-kwarg 'config={"model_context_window":200000,"model_auto_compact_token_limit":167232}' \
   -n 4 --job-name "parity-$ROUND"
 ```
 
@@ -222,18 +247,28 @@ The adapter preserves the upstream grading rules for comparability.
 Report results for the 290-task subset. Redistribution terms for included
 tasks 259, 260, 266, 270 and 271 still need confirmation. For 260, only the
 instruction has custom terms. The inputs and reference output are CC0-1.0.
+Also review redistribution for 036, 069, 077, 082, 119, 147, 150, 152,
+157, 158, 161, 163, 164, 165 and 166 before publishing task assets or
+per-trial outputs. Keep these in the local evaluation scope pending clarification.
 
 ### Differences from the original harness
 
 - **Agent setup** — Harbor installs the agent on a shared base image. Upstream
   builds a separate image per harness and defaults to 150 model turns.
-  Harbor enforces the task timeout. Set the turn limit in the agent if supported.
+  Harbor enforces the task timeout. Report hits of the upstream 150-request cap by suite.
+  Harbor has no matching Codex cap. Resolve any hits before comparing.
 - **Failed rounds** — Upstream skips `after_round` on failure. Harbor runs it
   to grade the final workspace even after a timeout.
 - **Task 005** — The prompt requires Git history. Harbor creates it by default.
   Upstream requires `--experimental-task-environments`.
+- **Offline dependencies** — Both capture paths remove only `web/node_modules`
+  before scanning and packing. The capture hook lacks the agent exit status.
+  A killed upstream container may skip cleanup. Flag timeouts for paired
+  review and withhold that comparison until a common rule is agreed.
 - **Links and special files** — Upstream treats these as infrastructure errors.
   Harbor assigns zero for workspace violations and ignores them in `/runtime`.
+  For parity, quarantine affected pairs on both sides. Never retry just one
+  arm for an agent-created link. Resolve those pairs before reporting scores.
 - **Resources** — Harbor uses `task.toml` limits. Upstream uses a read-only
   root filesystem, `noexec` on `/tmp` and lower process limits. Its grader has
   one CPU and 512 MB RAM.

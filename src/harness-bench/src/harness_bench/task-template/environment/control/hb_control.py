@@ -297,6 +297,15 @@ def pack_submission(
     """Pack the final trees with links, special files, modes and mtimes intact."""
     if WORKSPACE.is_symlink() or not WORKSPACE.is_dir():
         raise RuntimeError("workspace must be a real directory")
+    # Both upstream entrypoints remove offline npm dependencies on exit.
+    # Workers are stopped. Never follow a submitted link into another tree.
+    web = WORKSPACE / "web"
+    modules = web / "node_modules"
+    if not web.is_symlink() and web.is_dir():
+        if modules.is_symlink() or (modules.exists() and not modules.is_dir()):
+            modules.unlink()
+        elif modules.is_dir():
+            shutil.rmtree(modules)
     sockets = [
         path.relative_to(WORKSPACE).as_posix()
         for path in WORKSPACE.rglob("*")
