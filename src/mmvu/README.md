@@ -11,7 +11,7 @@ split is excluded.
 
 [MMVU](https://arxiv.org/abs/2501.12380) tests video understanding across
 27 subjects in science, healthcare, engineering and the humanities.
-A model answers each question from sampled frames. GPT-4o compares its
+A model answers each question from sampled frames. The original GPT-4o judge compares its
 response with the reference answer. The metric is accuracy.
 
 ## Adapter Features
@@ -21,7 +21,10 @@ response with the reference answer. The metric is accuracy.
 - The agent receives the question, reads frames from `/workspace/frames/` and
   writes its answer to `/workspace/response.txt`.
 - A separate verifier uses the upstream GPT-4o prompts and schema
-  (temperature 1.0, 128 output tokens). The offline mock is for testing only.
+  with `gpt-5.4-mini-2026-03-17` by default (temperature 1.0, top_p 1.0,
+  max_completion_tokens 128). This proposed replacement is pending live validation.
+  Generation is free of inference calls. Running the verifier can incur charges.
+  Use `--judge mock` explicitly for offline checks only.
 
 `reward.json` records binary correctness (`reward`), mock mode
 (`judge_is_mock`) and missing or unusable responses (`no_submission`).
@@ -45,23 +48,24 @@ From the adapters repository root, generate two tasks and run the oracle
 with the offline mock. No API key is needed.
 
 ```bash
-(cd src/mmvu && uv run mmvu --output-dir ../../datasets/mmvu --limit 2)
+(cd src/mmvu && uv run mmvu --judge mock --output-dir ../../datasets/mmvu --limit 2)
 harbor run -c src/mmvu/run_mmvu.yaml
 ```
 
 Use a fresh `datasets/mmvu` directory. The configuration runs every task in it.
 
-For a paid GPT-4o oracle run, supply a separate verifier key.
+For a paid oracle run, supply a separate verifier key.
 
 ```bash
 export MMVU_JUDGE_API_KEY="<your OpenAI key>"
-(cd src/mmvu && uv run mmvu --judge openai --output-dir ../../datasets/mmvu-gpt4o)
-harbor run -p datasets/mmvu-gpt4o -a oracle
+(cd src/mmvu && uv run mmvu --judge openai --output-dir ../../datasets/mmvu-real)
+harbor run -p datasets/mmvu-real -a oracle
 ```
 
 ## Usage: Create Task Directories
 
-From the repository root, generate all 1,000 tasks with the offline mock.
+From the repository root, generate all 1,000 tasks for the real judge.
+For offline validation only, append `--judge mock` to the generation command.
 
 ```bash
 (cd src/mmvu && uv run mmvu --output-dir ../../datasets/mmvu)
@@ -71,6 +75,7 @@ Use `--overwrite` to regenerate tasks or choose a new `--output-dir` when changi
 
 | Option | Purpose |
 |--------|---------|
+| `--split parity` | Fixed sample of 100 before other filters |
 | `--source-dir` | Use a clean checkout of the pinned upstream commit |
 | `--task-ids`, `--question-type`, `--limit` | Select a subset, e.g. `--task-ids validation-0` |
 | `--media remote` | Download each video during the image build (default) |
@@ -93,15 +98,15 @@ Harbor 0.31.0 and Docker on `linux/arm64`. Full runs used local videos.
 
 | Check | Result |
 |-------|--------|
-| Oracle with the GPT-4o judge | 1,000/1,000 scored 1.0, no exceptions |
+| Historical oracle with the GPT-4o judge | 1,000/1,000 scored 1.0, no exceptions |
 | Mock oracle | 1,000/1,000 scored 1.0 |
 | No-op | 1,000/1,000 scored 0 |
 | Mock oracle with remote downloads | 20/20 passed |
 | Sampled JPEGs | Byte-identical to upstream for all 583 videos on macOS and Linux |
-| Both prompt variants and judge requests | Matched upstream for all 1,000 questions |
+| Offline comparison | Both prompt variants and all 1,000 judge prompts matched. One recorded request matched the adapted upstream wrapper |
 
 Set `MMVU_ROOT` to the absolute path of the pinned checkout and `VIDEO_DIR`
-to the local video cache. Generate the full mock split before validation.
+to the local video cache. Generate the full mock split before offline validation.
 
 ```bash
 (cd src/mmvu && uv run --group upstream python scripts/compare_upstream.py \
@@ -117,45 +122,82 @@ Confirm the agent, judge and empty-response rule with maintainers first.
 Use the same questions, model snapshot, 32 frames, chain-of-thought prompt,
 temperature 1.0 and 1,024-token response limit on both sides.
 
-Configure [upstream credentials](https://github.com/yale-nlp/MMVU/blob/4d54223d912f498707c105ab645a921abce6e39a/acc_evaluation.py#L46-L48) separately.
-Set `MODEL` to the upstream model ID, `HARBOR_MODEL` to its Harbor equivalent and `AGENT`
-to the agreed agent. Run from the adapters repository root with the paid
-dataset above. Use a distinct `ROUND` for each paired run.
+The proposed split uses seed 204 and proportional allocation by question type
+and subject (largest remainders). It has 63 multiple-choice and 37 open-ended
+items. Pilot 5–10 paired tasks first, then one paired run, then three total.
+Budget up to 600 video requests and 600 judge calls for the three paired runs
+before retries. Price video inputs from pilot usage. Budget the separate
+standard Codex or Claude Code row independently from the single-request agent.
+The latter must send the ordered frames followed by only the upstream prompt.
+
+Use absolute paths and the adapter environment with the upstream dependency
+group. Configure the OpenAI SDK credentials for the video model separately
+from `MMVU_JUDGE_API_KEY`. Set `AGENT` and `HARBOR_MODEL` once agreed.
+Use a new output path per round. Use the same `--judge-model` on both sides
+if overriding the default.
 
 ```bash
 ROUND=1
+DATA="$PWD/datasets/mmvu-parity"
 (
   set -e
-  evaluator="$PWD/src/mmvu/scripts/evaluate_upstream.py"
+  cd src/mmvu
+  uv run mmvu --source-dir "$MMVU_ROOT" --split parity --output-dir "$DATA"
+  uv run --group upstream python scripts/generate_upstream.py \
+    --source-dir "$MMVU_ROOT" --dataset "$DATA" --video-dir "$VIDEO_DIR" \
+    --model "$MODEL" --output "$MMVU_ROOT/outputs-$ROUND/validation_cot/answers.json"
+  evaluator="$PWD/scripts/evaluate_upstream.py"
+  project="$PWD"
   cd "$MMVU_ROOT"
-  python3 main.py --model "$MODEL" --prompt cot --data_path data/validation.json \
-    --total_frames 32 --max_num -1 --output_dir "outputs-$ROUND"
-  python3 "$evaluator" --output_dir "outputs-$ROUND/validation_cot" \
-    --eval_dir "processed-$ROUND"
+  uv run --project "$project" --group upstream python "$evaluator" \
+    --output_dir "outputs-$ROUND/validation_cot" --eval_dir "processed-$ROUND"
 )
-harbor run -p datasets/mmvu-gpt4o -a "$AGENT" -m "$HARBOR_MODEL" \
-  --job-name "parity-$ROUND"
+harbor run -p "$DATA" -a "$AGENT" -m "$HARBOR_MODEL" --job-name "parity-$ROUND"
 ```
 
-The wrapper runs upstream `acc_evaluation.py` and records `judge_failed` on each
-result before a missing verdict becomes a wrong answer. Inspect failed IDs and
-re-evaluate the affected outputs in a fresh `--eval_dir` (upstream skips cached
-files). The summary rejects duplicate task IDs and failed verdicts for
-nonempty responses. With `--empty-as-zero`, empty responses always score zero
-regardless of the judge. For older files,
-a wrong answer with a nonempty response and no extraction needs re-evaluation
-because the file cannot distinguish a failed call from a genuine miss.
+The generation wrapper uses upstream video decoding, prompt construction and
+the OpenAI-compatible request helper before failures collapse to empty strings.
+A missing reply or non-text result sets `generation_failed`. Rerun failed IDs
+and retain original logs. Legacy blanks without success evidence also block
+aggregation. Only confirmed blank text qualifies for `--empty-as-zero`.
+
+The evaluator calls upstream `get_acc_async` with the shared Harbor judge
+transport and refuses existing result directories. It skips failed and empty
+generations. Rejudge saved answers after outages. A refusal or truncation
+is marked separately and stays unscored pending a common policy.
+
+To prepare the judge migration check **offline**, run from `src/mmvu` with
+`PUBLISHED` pointing to `cot_evaluation_output/gpt-4o_32frame.json`.
+
+```bash
+uv run python scripts/check_judge.py --source-dir "$MMVU_ROOT" \
+  --published "$PUBLISHED" --inputs "$MMVU_ROOT/controls"
+```
+
+This prepares 1,000 gold answers, two deliberately wrong answers and 942
+nonempty published predictions using their archived questions and references.
+After approval, run the evaluator with `--output_dir controls --eval_dir checked`
+from the upstream checkout. Compare with `scripts/check_judge.py --inputs
+"$MMVU_ROOT/controls" --results "$MMVU_ROOT/checked/controls"`. This judge-only
+check is separate from the full Harbor oracle. No video inference is needed.
 
 After three runs, compare means, sample SEM and run ranges. Use
 `--empty-as-zero` only if both sides agree to score empty responses zero.
 
 ```bash
 python3 src/mmvu/scripts/summarize_parity.py --metric reward --empty-as-zero \
-  --original "$MMVU_ROOT"/processed-{1,2,3}/validation_cot/"${MODEL##*/}_32frame.json" \
+  --original "$MMVU_ROOT"/processed-{1,2,3}/validation_cot/answers.json \
   --harbor jobs/parity-{1,2,3}
 ```
 
 ## Notes & Caveats
+
+- **Agent interface** — The task adds frame locations, “View all of them before
+  you answer” and the instruction to write plain text to `/workspace/response.txt`.
+  Responses over 100,000 bytes are invalid. Keep these additions out of the
+  single-request model prompt.
+- **Video decoding** — Use only `opencv-python-headless==4.11.0.86` on both
+  sides. An amd64 frame comparison remains pending.
 
 - **Redistribution** — [License clarification is pending](https://github.com/yale-nlp/MMVU/issues/5).
   Keep generated tasks private, including those that fetch videos remotely.

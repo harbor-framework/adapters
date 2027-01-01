@@ -30,7 +30,7 @@ def test_shipped_video_index_covers_the_pinned_revision():
 
 
 def test_task_toml_isolates_the_verifier(checkout: Path, tmp_path: Path):
-    generate(checkout, tmp_path / "out")
+    generate(checkout, tmp_path / "out", options=GenerationOptions(judge="mock"))
     config = read_task(tmp_path / "out/validation-1")
     assert config["task"]["name"] == "mmvu/validation-1"
     assert config["artifacts"] == ["/workspace/response.txt"]
@@ -137,10 +137,8 @@ def test_failed_download_leaves_no_task(
     assert {p.name for p in (tmp_path / "out").iterdir()} == {".lock", "manifest.json"}
 
 
-def test_real_judge_is_opt_in(checkout: Path, tmp_path: Path):
-    options = GenerationOptions(
-        judge="openai", judge_base_url="https://judge.example.invalid/v1"
-    )
+def test_real_judge_is_default(checkout: Path, tmp_path: Path):
+    options = GenerationOptions(judge_base_url="https://judge.example.invalid/v1")
     generate(checkout, tmp_path / "out", options=options)
     config = read_task(tmp_path / "out/validation-0")
     verifier = config["verifier"]
@@ -151,7 +149,7 @@ def test_real_judge_is_opt_in(checkout: Path, tmp_path: Path):
     assert "export MMVU_JUDGE_API_KEY=" in readme
     assert "OPENAI_API_KEY" not in readme
     assert verifier["environment"]["allowed_hosts"] == ["judge.example.invalid"]
-    assert config["metadata"]["judge"] == "gpt-4o"
+    assert config["metadata"]["judge"] == "gpt-5.4-mini-2026-03-17"
 
 
 @pytest.mark.parametrize(
@@ -265,7 +263,7 @@ def test_interrupted_option_change_never_mixes_tasks(
     checkout: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     """A resumed run must not keep tasks that have the old options."""
-    out, options = tmp_path / "out", GenerationOptions(judge="openai")
+    out, options = tmp_path / "out", GenerationOptions(judge="mock")
     generate(checkout, out)
     original = MMVUAdapter.build_task
 
@@ -328,3 +326,35 @@ def test_command_line(checkout: Path, tmp_path: Path):
     assert main([*base, "--limit", "1"]) == 0
     assert (tmp_path / "out/validation-0/task.toml").is_file()
     assert main([*base, "--task-ids", "unknown"]) == 2
+
+
+def test_parity_sample_is_stable_and_stratified():
+    from mmvu.adapter import parity_sample
+    from mmvu.main import parse_args
+
+    assert parse_args([]).judge == "openai"
+    assert parse_args(["--judge", "mock"]).judge == "mock"
+    questions = [
+        catalog.Question(
+            str(i),
+            "multiple-choice" if i % 2 else "open-ended",
+            "?",
+            {},
+            "A",
+            str(i % 5),
+            catalog.Video("path", "hash", 1),
+        )
+        for i in range(200)
+    ]
+    selected = parity_sample(questions)
+    assert selected == parity_sample(questions[::-1])
+    assert len({q.source_id for q in selected}) == 100
+    for subject in range(5):
+        for kind in ("multiple-choice", "open-ended"):
+            assert (
+                sum(
+                    q.subject == str(subject) and q.question_type == kind
+                    for q in selected
+                )
+                == 10
+            )

@@ -121,7 +121,25 @@ def test_judge_verdict_becomes_the_reward(judge: Judge, tmp_path: Path, correct:
     }
     result = files["judge_result.json"]
     assert result["status"] == ("correct" if correct else "incorrect")
-    assert result["judge"] == "gpt-4o"
+    assert result["judge"] == "gpt-5.4-mini-2026-03-17"
+
+
+@pytest.mark.parametrize(
+    ("failure", "kind"),
+    [
+        (
+            completion({"role": "assistant", "content": None, "refusal": "no"}),
+            "refused",
+        ),
+        (completion({"role": "assistant", "content": '{"extr'}, "length"), "truncated"),
+    ],
+)
+def test_response_specific_error(judge: Judge, tmp_path: Path, failure: Any, kind: str):
+    judge.replies = [failure]
+    code, files = run(tmp_path, MC, "A")
+    assert code == 1 and len(judge.requests) == 1
+    assert "reward.json" not in files
+    assert files["infrastructure_error.json"]["kind"] == kind
 
 
 def test_request_has_the_upstream_parameters(judge: Judge, tmp_path: Path):
@@ -129,9 +147,9 @@ def test_request_has_the_upstream_parameters(judge: Judge, tmp_path: Path):
     run(tmp_path, OPEN, "dolly zoom")
     (request,) = judge.requests
     assert request["path"] == "/v1/chat/completions"
-    assert request["model"] == "gpt-4o"
+    assert request["model"] == "gpt-5.4-mini-2026-03-17"
     assert (request["temperature"], request["top_p"]) == (1.0, 1.0)
-    assert request["max_tokens"] == 128
+    assert request["max_completion_tokens"] == 128
     assert request["messages"] == [
         {"role": "system", "content": "Judge. Concept."},
         {"role": "user", "content": "Dolly Zoom|dolly zoom"},
@@ -167,8 +185,6 @@ def test_unusable_submissions(judge: Judge, tmp_path: Path):
 INVALID = [
     completion({"role": "assistant", "content": "not json"}),
     completion({"role": "assistant", "content": '{"correct": "maybe"}'}),
-    completion({"role": "assistant", "content": None, "refusal": "no"}),
-    completion({"role": "assistant", "content": '{"extr'}, "length"),
     {**completion({}), "choices": []},
 ]
 
@@ -210,6 +226,7 @@ def test_permanent_failure_is_not_retried(judge: Judge, tmp_path: Path, status: 
 def test_missing_key_and_unknown_mode_are_errors(
     judge: Judge, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
+    monkeypatch.delenv("MMVU_JUDGE_MODE", raising=False)
     monkeypatch.setenv("MMVU_JUDGE_API_KEY", "")
     assert run(tmp_path, MC, "C")[0] == 1
     monkeypatch.setenv("MMVU_JUDGE_MODE", "other")
@@ -233,7 +250,7 @@ def test_missing_key_and_unknown_mode_are_errors(
 def test_mock_judge_is_offline_and_labelled(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, record: dict, response, correct
 ):
-    monkeypatch.delenv("MMVU_JUDGE_MODE", raising=False)
+    monkeypatch.setenv("MMVU_JUDGE_MODE", "mock")
     code, files = run(tmp_path, record, response)
     assert code == 0
     assert files["reward.json"]["reward"] == float(correct)

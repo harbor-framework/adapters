@@ -40,13 +40,22 @@ def load_upstream(
     """Read upstream verdicts under the task IDs and the empty-response rule."""
     scores = {}
     unresolved = []
+    failed = []
     empty = accepted = 0
     for row in rows:
         name = row["id"].replace("_", "-")
         if name in scores:
             raise ParityError(f"{path}: duplicate task {name}")
         correct = row.get("correct")
-        is_empty = not (row["response"] or "").strip()
+        response = row.get("response")
+        is_empty = not isinstance(response, str) or not response.strip()
+        if (
+            not isinstance(response, str)
+            or row.get("generation_failed", None if is_empty else False) is not False
+        ):
+            failed.append(name)
+            scores[name] = 0.0  # reserve the ID for duplicate detection only
+            continue
         if is_empty:
             empty += 1
             accepted += int(correct is True)
@@ -61,6 +70,10 @@ def load_upstream(
         ):
             unresolved.append(name)
         scores[name] = float(correct is True)
+    if failed:
+        raise ParityError(
+            f"{path}: failed or unverified generations, rerun IDs {failed}"
+        )
     if unresolved:
         raise ParityError(
             f"{path}: {len(unresolved)} unresolved judge verdicts for {unresolved[:10]}. "

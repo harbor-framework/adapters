@@ -25,8 +25,12 @@ from typing import Any
 import openai
 
 # The request parameters of the upstream ``get_acc_async``.
-DEFAULT_JUDGE_MODEL = "gpt-4o"
-JUDGE_PARAMETERS: dict[str, Any] = {"temperature": 1.0, "max_tokens": 128, "top_p": 1.0}
+DEFAULT_JUDGE_MODEL = "gpt-5.4-mini-2026-03-17"
+JUDGE_PARAMETERS: dict[str, Any] = {
+    "temperature": 1.0,
+    "max_completion_tokens": 128,
+    "top_p": 1.0,
+}
 ATTEMPTS = 10
 REQUEST_TIMEOUT_SEC = 45.0
 MAX_RESPONSE_BYTES = 100_000
@@ -34,6 +38,10 @@ MAX_RESPONSE_BYTES = 100_000
 
 class JudgeError(RuntimeError):
     """The judge gave no usable verdict. This says nothing about the answer."""
+
+
+class VerdictError(JudgeError):
+    """A response-specific failure that should not be retried as an outage."""
 
 
 def read_response(path: Path) -> tuple[str | None, str]:
@@ -88,6 +96,10 @@ def openai_judge(
                 response_format=output_format,
                 **JUDGE_PARAMETERS,
             )
+        except openai.LengthFinishReasonError as exc:
+            raise VerdictError("truncated") from exc
+        except openai.ContentFilterFinishReasonError as exc:
+            raise VerdictError("refused") from exc
         except (
             openai.BadRequestError,
             openai.AuthenticationError,
@@ -99,6 +111,10 @@ def openai_judge(
             # ValueError covers a body that does not match the output format.
             error = f"{type(exc).__name__}: {exc}"
             continue
+        if completion.choices and getattr(
+            completion.choices[0].message, "refusal", None
+        ):
+            raise VerdictError("refused")
         parsed = completion.choices[0].message.parsed if completion.choices else None
         if parsed is not None:
             return parsed.model_dump()
@@ -107,7 +123,7 @@ def openai_judge(
 
 
 def judge(record: dict[str, Any], response: str) -> tuple[dict[str, Any], str]:
-    mode = os.environ.get("MMVU_JUDGE_MODE", "mock")
+    mode = os.environ.get("MMVU_JUDGE_MODE", "openai")
     if mode == "mock":
         return mock_judge(record, response), "mock"
     if mode != "openai":
@@ -139,9 +155,14 @@ def write_json(path: Path, value: object) -> None:
 
 def verify(record: dict[str, Any], response_path: Path, logs: Path) -> int:
     logs.mkdir(parents=True, exist_ok=True)
-    for name in ("reward.json", "reward.txt", "judge_result.json"):
+    for name in (
+        "reward.json",
+        "reward.txt",
+        "judge_result.json",
+        "infrastructure_error.json",
+    ):
         (logs / name).unlink(missing_ok=True)
-    mock = os.environ.get("MMVU_JUDGE_MODE", "mock") == "mock"
+    mock = os.environ.get("MMVU_JUDGE_MODE", "openai") == "mock"
     response, status = read_response(response_path)
     result: dict[str, Any] = {"id": record["id"], "status": status, "judge": None}
     correct = False
@@ -149,7 +170,11 @@ def verify(record: dict[str, Any], response_path: Path, logs: Path) -> int:
         try:
             verdict, used = judge(record, response)
         except JudgeError as exc:
-            write_json(logs / "infrastructure_error.json", {"error": str(exc)})
+            kind = str(exc) if isinstance(exc, VerdictError) else "judge_error"
+            write_json(
+                logs / "infrastructure_error.json",
+                {"id": record["id"], "kind": kind, "error": str(exc)},
+            )
             print(f"judge failure, no reward written: {exc}", file=sys.stderr)
             return 1
         correct = bool(verdict["correct"])

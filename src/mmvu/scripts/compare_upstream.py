@@ -123,8 +123,11 @@ def compare_judge(source: Path) -> dict[str, Any]:
         != migrated.prepare_evaluation_message(question.judge_record, response)
     ]
 
+    from evaluate_upstream import evaluate
+
     client = RecordingClient(
-        types.SimpleNamespace(extracted_answer="B", correct=True), asynchronous=True
+        original.EvaluationOutput(extracted_answer="B", correct=True),
+        asynchronous=False,
     )
     row = {**rows[1], "response": response}
     with (
@@ -133,7 +136,7 @@ def compare_judge(source: Path) -> dict[str, Any]:
         contextlib.redirect_stdout(io.StringIO()),
         contextlib.redirect_stderr(io.StringIO()),
     ):
-        asyncio.run(original.get_acc_async([row], client))
+        asyncio.run(evaluate(original, [row], client))
     output_format = migrated.EvaluationOutput
     ours = RecordingClient(
         output_format(extracted_answer="B", correct=True), asynchronous=False

@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
-import subprocess
-import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import evaluate_upstream
 import pytest
 import run_validation
 import summarize_parity
+from generate_upstream import prediction
 
 
 def write_job(root: Path, rewards: dict[str, dict | None]) -> Path:
@@ -128,10 +129,10 @@ def test_loads_the_output_of_the_upstream_evaluation(tmp_path: Path):
 def test_empty_upstream_responses_need_one_rule(tmp_path: Path):
     rows = [
         {"id": "validation_0", "response": " ", "extracted_answer": "A"},
-        {"id": "validation_1", "response": None, "extracted_answer": "A"},
+        {"id": "validation_1", "response": "", "extracted_answer": "A"},
         {"id": "validation_2", "response": "x", "extracted_answer": "A"},
     ]
-    rows = [row | {"correct": True} for row in rows]
+    rows = [row | {"correct": True, "generation_failed": False} for row in rows]
     # A real verdict may have no extraction.
     rows.append(
         {
@@ -157,6 +158,7 @@ def test_empty_as_zero_needs_no_judge_verdict(tmp_path: Path):
         "correct": False,
         "extracted_answer": "",
         "judge_failed": True,
+        "generation_failed": False,
     }
     assert summarize_parity.load_upstream(tmp_path, [row], True) == {"val-1": 0.0}
 
@@ -186,39 +188,70 @@ def test_duplicate_upstream_ids(tmp_path: Path, other_id: str, correct: bool):
         summarize_parity.load_upstream(tmp_path, rows, False)
 
 
-def test_record_failures_before_upstream_converts_them_to_misses(tmp_path: Path):
-    # Exercise the entry point with the pinned evaluator's two module boundaries.
-    utils = tmp_path / "utils"
-    utils.mkdir()
-    (utils / "__init__.py").touch()
-    (utils / "eval_utils.py").write_text(
-        """
-from types import SimpleNamespace
+@pytest.mark.parametrize("response", ["", " ", None, "A"])
+def test_generation_status_before_flattening(tmp_path: Path, response):
+    example = {"id": "val_1"}
+    message = SimpleNamespace(content=response, refusal=None)
+    reply = SimpleNamespace(choices=[SimpleNamespace(message=message)])
+    row = prediction(example, reply)
+    assert row["generation_failed"] == (response is None)
+    for invalid in [
+        prediction(example, None),
+        prediction(example, SimpleNamespace(choices=[])),
+        dict(example, response=""),
+        dict(row, generation_failed=True),
+    ]:
+        with pytest.raises(summarize_parity.ParityError, match="rerun IDs.*val-1"):
+            summarize_parity.load_upstream(tmp_path, [invalid], True)
 
-async def generate_from_openai_chat_completion_structured_format(**kwargs):
-    return [SimpleNamespace(extracted_answer="", correct=False), None]
 
-async def get_acc_async(examples, client):
-    outputs = await generate_from_openai_chat_completion_structured_format(client=client)
-    assert outputs[1] is None
-    return 0.0, [dict(row, extracted_answer="", correct=False) for row in examples]
-"""
+def test_record_failures_before_upstream_converts_them_to_misses(
+    tmp_path: Path, monkeypatch
+):
+    evaluator = SimpleNamespace(
+        generate_from_openai_chat_completion_structured_format=None
     )
-    (tmp_path / "acc_evaluation.py").write_text(
-        """
-import json
-from utils.eval_utils import get_acc_async
 
-async def main():
-    examples = [{"id": "val_1", "response": "x"}, {"id": "val_2", "response": "y"}]
-    _, rows = await get_acc_async(examples, None)
-    print(json.dumps(rows))
-"""
-    )
-    output = subprocess.check_output(
-        [sys.executable, evaluate_upstream.__file__], cwd=tmp_path
-    )
-    rows = json.loads(output)
+    async def get_acc_async(examples, client):
+        outputs = (
+            await evaluator.generate_from_openai_chat_completion_structured_format(
+                messages=[row["response"] for row in examples],
+                structured_format=SimpleNamespace,
+                max_tokens=128,
+                engine_name="gpt-4o",
+            )
+        )
+        assert outputs[1] is None
+        return 0.0, [
+            {
+                "id": row["id"],
+                "response": row["response"],
+                "extracted_answer": "",
+                "correct": False,
+            }
+            for row in examples
+        ]
+
+    def judge(client, model, message, schema):
+        assert model == "custom"
+        if message == "y":
+            raise evaluate_upstream.verifier.VerdictError("truncated")
+        assert message == "x"
+        return {"extracted_answer": "", "correct": False}
+
+    evaluator.get_acc_async = get_acc_async
+    monkeypatch.setattr(evaluate_upstream.verifier, "openai_judge", judge)
+    examples = [
+        {"id": "val_1", "response": "x"},
+        {"id": "val_2", "response": "y"},
+        {"id": "val_3", "response": "", "generation_failed": True},
+        {"id": "val_4", "response": "", "generation_failed": False},
+    ]
+    rows = asyncio.run(evaluate_upstream.evaluate(evaluator, examples, None, "custom"))
+    assert rows[2]["generation_failed"] is True
+    assert rows[1]["judge_error"] == "truncated"
+    assert summarize_parity.load_upstream(tmp_path, rows[3:], True) == {"val-4": 0.0}
+    rows = rows[:2]
     assert [row["judge_failed"] for row in rows] == [False, True]
     assert summarize_parity.load_upstream(tmp_path, rows[:1], False) == {"val-1": 0.0}
     with pytest.raises(summarize_parity.ParityError, match="verdicts for .*val-2"):
@@ -229,3 +262,47 @@ def test_ambiguous_legacy_miss_needs_review(tmp_path: Path):
     row = {"id": "val_1", "response": "x", "extracted_answer": "", "correct": False}
     with pytest.raises(summarize_parity.ParityError, match="unresolved.*val-1"):
         summarize_parity.load_upstream(tmp_path, [row], False)
+
+
+def test_judge_controls_preserve_archived_gold(tmp_path: Path, capsys):
+    from check_judge import prepare, report
+
+    data = tmp_path / "data"
+    data.mkdir()
+    rows = [
+        {"id": "validation_0", "question_type": "open-ended", "answer": "Dolly Zoom"},
+        {"id": "validation_1", "question_type": "multiple-choice", "answer": "A"},
+    ]
+    (data / "validation.json").write_text(json.dumps(rows))
+    archived = {
+        "id": "validation_0",
+        "question": "old",
+        "choices": {},
+        "response": "x",
+        "ground_truth_answer": "old answer",
+        "correct": True,
+    }
+    published = tmp_path / "published.json"
+    published.write_text(json.dumps([archived, dict(archived, response="")]))
+    inputs = tmp_path / "inputs"
+    prepare(tmp_path, published, inputs)
+    historical = json.loads((inputs / "historical.json").read_text())
+    assert len(historical) == 1 and historical[0]["answer"] == "old answer"
+    results = tmp_path / "results"
+    results.mkdir()
+    for path in inputs.glob("*.json"):
+        examples = json.loads(path.read_text())
+        if path.stem == "negative":
+            assert all(
+                row["response"] and row["response"] != row["answer"] for row in examples
+            )
+        (results / path.name).write_text(
+            json.dumps(
+                [
+                    dict(row, judge_failed=False, correct=path.stem != "negative")
+                    for row in examples
+                ]
+            )
+        )
+    report(inputs, results)
+    assert "historical agreement 1 / 1" in capsys.readouterr().out

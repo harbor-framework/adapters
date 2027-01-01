@@ -33,6 +33,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=DEFAULT_OUTPUT_DIR,
         help="dataset directory (default: %(default)s)",
     )
+    parser.add_argument("--split", choices=("all", "parity"), default="all")
     parser.add_argument("--limit", type=int, help="generate only the first N tasks")
     parser.add_argument(
         "--task-ids",
@@ -73,7 +74,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--judge",
         choices=("mock", "openai"),
-        default="mock",
+        default="openai",
         help="mock is offline and not a benchmark score; openai calls a paid API",
     )
     parser.add_argument("--judge-model", default=DEFAULT_JUDGE_MODEL)
@@ -100,6 +101,7 @@ def generate(args: argparse.Namespace, source_dir: Path) -> list[Path]:
         output_dir=args.output_dir,
         source_dir=source_dir,
         limit=args.limit,
+        split=args.split,
         task_ids=args.task_ids,
         overwrite=args.overwrite,
         question_type=args.question_type,

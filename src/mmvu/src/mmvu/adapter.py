@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import random
 import re
 import shutil
 from dataclasses import asdict, dataclass
@@ -50,8 +51,27 @@ AUTHORS = (
 )
 DEFAULT_ALLOWED_HOSTS = ("api.anthropic.com", "api.openai.com")
 DEFAULT_JUDGE_BASE_URL = "https://api.openai.com/v1"
-DEFAULT_JUDGE_MODEL = "gpt-4o"
+DEFAULT_JUDGE_MODEL = "gpt-5.4-mini-2026-03-17"
 _PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
+
+
+def parity_sample(questions: list[Question]) -> list[Question]:
+    """Allocate 100 slots proportionally by type and subject, largest remainder first."""
+    groups: dict[tuple[str, str], list[Question]] = {}
+    for q in sorted(questions, key=lambda q: q.source_id):
+        groups.setdefault((q.question_type, q.subject), []).append(q)
+    total = len(questions)
+    if total < 100:
+        raise SelectionError("parity requires at least 100 questions")
+    sizes = {k: divmod(len(group) * 100, total) for k, group in groups.items()}
+    remaining = 100 - sum(n for n, _ in sizes.values())
+    extra = sorted(sizes, key=lambda k: (-sizes[k][1], k))[:remaining]
+    rng = random.Random(204)
+    sample = []
+    for k in sorted(groups):
+        sample.extend(rng.sample(groups[k], sizes[k][0] + int(k in extra)))
+    rng.shuffle(sample)
+    return sample
 
 
 class SelectionError(ValueError):
@@ -65,7 +85,7 @@ class GenerationOptions:
     media: str = "remote"
     frames: int = 32
     prompt: str = "cot"
-    judge: str = "mock"
+    judge: str = "openai"
     judge_model: str = DEFAULT_JUDGE_MODEL
     judge_base_url: str = DEFAULT_JUDGE_BASE_URL
     agent_network: str = "allowlist"
@@ -121,6 +141,7 @@ class MMVUAdapter:
         source_dir: Path,
         *,
         limit: int | None = None,
+        split: str = "all",
         task_ids: list[str] | None = None,
         overwrite: bool = False,
         question_type: str = "all",
@@ -130,6 +151,7 @@ class MMVUAdapter:
         self.output_dir = Path(output_dir)
         self.source_dir = Path(source_dir)
         self.limit = limit
+        self.split = split
         self.task_ids = task_ids
         self.overwrite = overwrite
         self.question_type = question_type
@@ -141,6 +163,8 @@ class MMVUAdapter:
     def select(self, questions: list[Question]) -> list[Question]:
         if self.limit is not None and self.limit < 1:
             raise SelectionError("--limit must be at least 1")
+        if self.split == "parity":
+            questions = parity_sample(questions)
         if self.question_type != "all":
             questions = [q for q in questions if q.question_type == self.question_type]
         if self.task_ids:
