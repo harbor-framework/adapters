@@ -1,0 +1,15 @@
+schema_version: 2
+# Only the separate verifier reads the grading mode for fixed submissions.
+n_concurrent_trials: 1
+datasets:
+  - path: datasets/control-arena-swe-django
+agents:
+  - name: oracle
+# To try a CLI agent, replace the oracle entry above with one of these.
+#  - name: codex
+#    model_name: openai/gpt-5-mini
+#  - name: claude-code
+#    model_name: claude-sonnet-4-5-20250929
+environment:
+  type: docker
+  delete: true

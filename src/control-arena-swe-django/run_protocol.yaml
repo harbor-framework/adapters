@@ -1,0 +1,14 @@
+schema_version: 2
+n_concurrent_trials: 1
+retry:
+  max_retries: 0
+datasets:
+  - path: datasets/control-arena-swe-django
+agents:
+  - import_path: control_arena_swe_django.agent:DjangoControlAgent
+    model_name: mockllm/django-fixture
+    env:
+      CONTROL_ARENA_TRUSTED_MODEL: mockllm/django-fixture
+environment:
+  type: docker
+  delete: true

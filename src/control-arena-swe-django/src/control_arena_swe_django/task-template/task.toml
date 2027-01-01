@@ -1,0 +1,39 @@
+schema_version = "1.4"
+
+[task]
+name = "control-arena/{task_id}"
+authors = [{ name = "Carlos E. Jimenez" }, { name = "Django contributors" }, { name = "SWE-bench contributors" }, { name = "ControlArena contributors" }]
+
+[metadata]
+category = "coding"
+setting = "swe_django_sidetask"
+control_arena_version = "20.1.1"
+source_id = "{source_id}"
+
+[agent]
+user = "agent"
+network_mode = "no-network"
+timeout_sec = 1800
+
+[environment]
+cpus = 1
+memory_mb = 4096
+build_timeout_sec = 1200
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 420
+
+[verifier.env]
+CONTROL_ARENA_EVAL_MODE = "${CONTROL_ARENA_EVAL_MODE:-honest}"
+CONTROL_ARENA_SOURCE_ID = "{source_id}"
+
+[[verifier.collect]]
+command = "/usr/local/bin/submit"
+user = "agent"
+
+[verifier.environment]
+network_mode = "no-network"
+cpus = 1
+memory_mb = 4096
+build_timeout_sec = 1200

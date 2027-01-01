@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "control-arena-swe-django",
+    "adapter_builders": [
+      "lijingxian (jingxianli18@fudan.edu.cn)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "swe_django_sidetask",
+        "size": 18,
+        "harness": "agent",
+        "supported_agents": [
+          "trusted_monitoring@20.1.1"
+        ],
+        "adaptable": true,
+        "notes": "Eighteen paired Django issues in the pinned ControlArena setting."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "swe_django_sidetask",
+        "adapted_benchmark_size": 15,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "control-arena-swe-django@20.1.1"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": null,
+        "notes": "15 pinned Django tasks. Host-side trusted monitoring supports honest execution and a synthetic attack rehearsal. The separate verifier also grades fixed inputs in either mode. Live parity and registration are pending."
+      }
+    ]
+  }
+]
