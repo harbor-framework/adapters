@@ -52,7 +52,10 @@ def main() -> None:
         "--source-dir",
         type=Path,
         default=None,
-        help="Local copy of the JobBench dataset to use instead of downloading",
+        help=(
+            "Local copy of the JobBench dataset to use instead of downloading; "
+            "tasks then record 'local' as their source revision"
+        ),
     )
     args = parser.parse_args()
 

@@ -125,7 +125,7 @@ Available flags:
 - `--task-ids`: generate only these task IDs, for example `main--lawyers--task1`
 - `--split`: `main` (65 tasks), `easy` (63 tasks), `parity` (the parity subset, which is the same 65 tasks as `main`) or `all` (default)
 - `--revision`: Hugging Face dataset revision (defaults to the pinned commit)
-- `--source-dir`: use a local copy of the dataset instead of downloading
+- `--source-dir`: use a local copy of the dataset instead of downloading. Hidden files such as `.DS_Store` are ignored, and generated tasks record `local` as their source, since the copy's revision is not known
 
 The first run downloads about 620 MB from Hugging Face. The generated dataset is about 290 MB.
 
@@ -145,10 +145,11 @@ Original benchmark (repository `Job-Bench/job-bench-eval` at commit `b6ccd87d535
 git clone https://github.com/Job-Bench/job-bench-eval.git
 cd job-bench-eval
 git checkout b6ccd87d5356570c829e75bdd0903c491f895d09
-./setup.sh
+./setup.sh --revision d43a66575635da0d3f6cb9a20976dc1a60f3ffc9
 
-# Generate deliverables with the chosen agent, then judge them
-BENCHMARK_MODELS="<model>" ./eval/run_benchmark_claude_code_cli.sh
+# Generate deliverables with the chosen agent, then judge them.
+# TIMEOUT_PER_TASK defaults to 3600 upstream; 7200 matches the Harbor tasks.
+BENCHMARK_MODELS="<model>" TIMEOUT_PER_TASK=7200 ./eval/run_benchmark_claude_code_cli.sh
 JUDGE_API_KEY="your_xai_key" uv run ./eval/run_judge.sh
 ```
 

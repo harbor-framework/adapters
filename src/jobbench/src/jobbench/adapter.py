@@ -13,6 +13,7 @@ are not modified here, so scores stay comparable with the original benchmark.
 from __future__ import annotations
 
 import json
+import math
 import re
 import shutil
 from dataclasses import dataclass
@@ -31,6 +32,10 @@ SPLIT_ALIASES = {"parity": "main"}
 
 # Never copy interpreter or Finder leftovers into generated tasks.
 _TEMPLATE_IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", ".DS_Store")
+
+# Written to task.toml when tasks are generated from a local copy of the
+# dataset, whose Hugging Face revision is not known.
+LOCAL_SOURCE = "local"
 
 TEMPLATE_DIR = Path(__file__).parent / "task-template"
 ORACLE_DIR = Path(__file__).parent / "oracle-deliverables"
@@ -59,6 +64,18 @@ def _allow_patterns(splits: list[str]) -> list[str]:
     return patterns
 
 
+def _toml_escape(value: str) -> str:
+    """Escape a value for use inside a TOML basic (double-quoted) string."""
+    escaped = json.dumps(value, ensure_ascii=False)[1:-1]
+    # JSON leaves DEL unescaped; TOML does not allow it in a basic string.
+    return escaped.replace("\x7f", "\\u007f")
+
+
+def _is_stray(path: Path) -> bool:
+    """Hidden files and folders (.DS_Store, .git, ...) in a local dataset copy."""
+    return path.name.startswith(".")
+
+
 def _validate_rubric(path: Path) -> None:
     """Fail at generation time on a rubric the judge could not score."""
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -67,11 +84,23 @@ def _validate_rubric(path: Path) -> None:
         raise ValueError(f"{path}: expected a non-empty 'rubrics' list")
     total = 0.0
     for index, entry in enumerate(rubrics):
-        criteria = entry.get("criterion") if isinstance(entry, dict) else None
-        weight = entry.get("weight") if isinstance(entry, dict) else None
+        if not isinstance(entry, dict):
+            raise ValueError(f"{path}: rubric {index} is not an object")
+        text = entry.get("rubric")
+        criteria = entry.get("criterion")
+        weight = entry.get("weight")
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError(f"{path}: rubric {index} has no rubric text")
         if not isinstance(criteria, list) or not criteria:
             raise ValueError(f"{path}: rubric {index} has no criteria")
-        if isinstance(weight, bool) or not isinstance(weight, (int, float)) or weight < 0:
+        if any(not isinstance(item, str) or not item.strip() for item in criteria):
+            raise ValueError(f"{path}: rubric {index} has an empty or non-text criterion")
+        if (
+            isinstance(weight, bool)
+            or not isinstance(weight, (int, float))
+            or not math.isfinite(weight)
+            or weight < 0
+        ):
             raise ValueError(f"{path}: rubric {index} has an invalid weight")
         total += weight
     if total <= 0:
@@ -100,6 +129,8 @@ class JobBenchAdapter:
                 "parity" (the parity subset, which is the main split).
             revision: Hugging Face dataset revision to generate from.
             source_dir: Use this local copy of the dataset instead of downloading.
+                Generated tasks then record "local" as their source, because
+                the copy's Hugging Face revision is not known.
         """
         split = SPLIT_ALIASES.get(split, split)
         if split != "all" and split not in SPLIT_DIRS:
@@ -132,10 +163,14 @@ class JobBenchAdapter:
             split_root = snapshot / SPLIT_DIRS[split]
             if not split_root.is_dir():
                 raise FileNotFoundError(f"Dataset has no {SPLIT_DIRS[split]}/ directory")
-            for occupation_dir in sorted(p for p in split_root.iterdir() if p.is_dir()):
+            for occupation_dir in sorted(
+                p for p in split_root.iterdir() if p.is_dir() and not _is_stray(p)
+            ):
                 if not _OCCUPATION_RE.fullmatch(occupation_dir.name):
                     raise ValueError(f"Unexpected occupation directory: {occupation_dir}")
                 for task_dir in occupation_dir.iterdir():
+                    if _is_stray(task_dir):
+                        continue
                     match = _TASK_RE.fullmatch(task_dir.name)
                     if not task_dir.is_dir() or match is None:
                         raise ValueError(f"Unexpected task directory: {task_dir}")
@@ -183,7 +218,14 @@ class JobBenchAdapter:
 
         deliverables = ORACLE_DIR / task.task_id
         if deliverables.is_dir():
-            shutil.copytree(deliverables, destination / "solution" / "deliverables")
+            # Dereference symlinks (the verifier rejects them) and leave out
+            # interpreter and Finder leftovers so the judge never sees them.
+            shutil.copytree(
+                deliverables,
+                destination / "solution" / "deliverables",
+                ignore=_TEMPLATE_IGNORE,
+                copy_function=shutil.copyfile,
+            )
 
         (destination / "tests" / "test.sh").chmod(0o755)
         (destination / "solution" / "solve.sh").chmod(0o755)
@@ -194,10 +236,10 @@ class JobBenchAdapter:
             "split": task.split,
             "occupation": task.occupation,
             "task_number": f"task{task.task_number}",
-            "repo_id": HF_REPO_ID,
-            "revision": self.revision,
+            "repo_id": LOCAL_SOURCE if self.source_dir is not None else HF_REPO_ID,
+            "revision": LOCAL_SOURCE if self.source_dir is not None else self.revision,
         }.items():
-            config = config.replace("{" + key + "}", value)
+            config = config.replace("{" + key + "}", _toml_escape(value))
         (destination / "task.toml").write_text(config, encoding="utf-8")
 
     def run(self) -> None:

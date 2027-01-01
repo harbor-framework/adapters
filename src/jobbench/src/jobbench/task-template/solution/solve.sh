@@ -14,4 +14,5 @@ if [ ! -d "$DELIVERABLES" ] || [ -z "$(ls -A "$DELIVERABLES")" ]; then
 fi
 
 mkdir -p /workspace/output
-cp -R "$DELIVERABLES"/. /workspace/output/
+# -L copies what symlinks point to; the verifier rejects symlinks in the output.
+cp -RL "$DELIVERABLES"/. /workspace/output/

@@ -6,8 +6,16 @@
     ],
     "original_benchmark": [
       {
-        "split": "test",
-        "size": null,
+        "split": "main",
+        "size": 65,
+        "harness": null,
+        "supported_agents": null,
+        "adaptable": true,
+        "notes": null
+      },
+      {
+        "split": "easy",
+        "size": 63,
         "harness": null,
         "supported_agents": null,
         "adaptable": true,
@@ -16,8 +24,8 @@
     ],
     "harbor_adapter": [
       {
-        "split": "test",
-        "adapted_benchmark_size": null,
+        "split": "full",
+        "adapted_benchmark_size": 128,
         "parity_benchmark_size": null,
         "parity_sampling_rate": null,
         "registry_benchmark_size": null,

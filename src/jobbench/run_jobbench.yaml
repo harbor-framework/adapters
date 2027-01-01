@@ -8,10 +8,16 @@ environment:
   # type: daytona
   force_build: false
   delete: true
-  # env:
-  #   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
-  #   ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL}
-  #   DAYTONA_API_KEY: ${DAYTONA_API_KEY}
+# Credentials stay on the host. Do not put them under environment.env: that
+# block is injected into the agent's container. Harbor's agents forward
+# ANTHROPIC_* themselves, and DAYTONA_API_KEY is only read by the host.
+# The judge settings reach the verifier through each task's task.toml, which
+# reads JUDGE_API_KEY, JUDGE_API_BASE and JUDGE_MODEL from the host environment.
+# To set them here instead:
+# verifier:
+#   env:
+#     JUDGE_API_KEY: ${JUDGE_API_KEY}
+#     JUDGE_MODEL: grok-4.3
 agents:
   - name: oracle
   # - name: claude-code
