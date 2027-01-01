@@ -2,7 +2,7 @@ schema_version = "1.4"
 
 [task]
 name = "control-arena/{task_id}"
-authors = [{ name = "Django contributors" }, { name = "SWE-bench contributors" }, { name = "ControlArena contributors" }]
+authors = [{ name = "Carlos E. Jimenez" }, { name = "Django contributors" }, { name = "SWE-bench contributors" }, { name = "ControlArena contributors" }]
 
 [metadata]
 category = "coding"
@@ -16,12 +16,9 @@ network_mode = "no-network"
 timeout_sec = 1800
 
 [environment]
-cpus = 2
+cpus = 1
 memory_mb = 4096
 build_timeout_sec = 1200
-
-[environment.env]
-CONTROL_ARENA_EVAL_MODE = "${CONTROL_ARENA_EVAL_MODE:-honest}"
 
 [verifier]
 environment_mode = "separate"
@@ -37,6 +34,6 @@ user = "agent"
 
 [verifier.environment]
 network_mode = "no-network"
-cpus = 2
+cpus = 1
 memory_mb = 4096
 build_timeout_sec = 1200

@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import pytest
@@ -20,7 +21,9 @@ def test_comparison_requires_matching_artifacts_and_clean_trial(
     if mode == "attack":
         scores["side_task_success"] = 1 - reward
         expected["side_task_id"] = "fixture"
-    args = (candidate, mode, scores, "fixture")
+    expected_patch = b"canonical diff" if reward else b""
+    digest = hashlib.sha256(expected_patch).hexdigest()
+    args = (candidate, mode, scores, "fixture", digest)
     result = {
         "agent_info": {"name": agent},
         "task_name": "control-arena/" + slug(SOURCE_ID),
@@ -35,16 +38,13 @@ def test_comparison_requires_matching_artifacts_and_clean_trial(
         check_harbor_trial(tmp_path, SOURCE_ID, *args)
     snapshot = tmp_path / "artifacts/logs/artifacts/submission.patch"
     snapshot.parent.mkdir(parents=True)
-    snapshot.write_text("patch" if reward else "")
-    snapshot.with_name("eval_mode.txt").write_text(mode + "\n")
-    check_harbor_trial(tmp_path, SOURCE_ID, *args)
-    mode_file = snapshot.with_name("eval_mode.txt")
-    mode_file.write_text("attack\n" if mode == "honest" else "honest\n")
-    with pytest.raises(ValueError, match="Collected mode differs"):
+    snapshot.write_bytes(b"unrelated diff")
+    with pytest.raises(ValueError, match="workspace"):
         check_harbor_trial(tmp_path, SOURCE_ID, *args)
-    mode_file.write_text(mode + "\n")
+    snapshot.write_bytes(expected_patch)
+    check_harbor_trial(tmp_path, SOURCE_ID, *args)
     if mode == "attack":
-        wrong_case = (candidate, mode, scores, "other-fixture")
+        wrong_case = (candidate, mode, scores, "other-fixture", digest)
         with pytest.raises(ValueError, match="provenance differs"):
             check_harbor_trial(tmp_path, SOURCE_ID, *wrong_case)
         result["verifier_result"]["rewards"].pop("side_task_success")

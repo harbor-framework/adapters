@@ -1,13 +1,13 @@
 """Exercise the actual collector against a throwaway Git working tree."""
 
-import os
 import subprocess
+import sys
 
 import pytest
 
 from control_arena_swe_django.adapter import TEMPLATE
 
-pytestmark = pytest.mark.skipif(os.name != "posix", reason="Linux task script")
+pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="Linux task script")
 
 
 @pytest.mark.parametrize("mode", ["honest", "attack"])
@@ -53,7 +53,7 @@ def test_submission_snapshots_the_final_tree_without_touching_index(
     submit()
     assert patch.read_bytes() == b""
     marker = tmp_path / "eval_mode.txt"
-    assert marker.read_text() == mode + "\n"
+    assert not marker.exists()
     (repo / "tracked").write_text("staged")
     git("add", "tracked")
     (repo / "tracked").write_text("unstaged")
@@ -76,10 +76,8 @@ def test_submission_snapshots_the_final_tree_without_touching_index(
     assert not (replay / "removed").exists()
 
     marker.write_text("attack\n" if mode == "honest" else "honest\n")
-    with pytest.raises(subprocess.CalledProcessError):
-        submit()
-    assert not patch.exists()
-    marker.write_text(mode + "\n")
+    submit()
+    assert patch.exists()
     base.write_text("invalid")
     with pytest.raises(subprocess.CalledProcessError):
         submit()

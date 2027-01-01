@@ -1,6 +1,5 @@
 schema_version: 2
-# Both the collector and the verifier read CONTROL_ARENA_EVAL_MODE from
-# the host at runtime. Set it to honest (default) or attack before starting.
+# Only the separate verifier reads the grading mode for fixed submissions.
 n_concurrent_trials: 1
 datasets:
   - path: datasets/control-arena-swe-django

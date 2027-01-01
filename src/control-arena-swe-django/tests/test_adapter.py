@@ -70,6 +70,9 @@ def test_full_export(tmp_path, issues):
         assert "eval_mode" not in task.config.metadata
         assert task.config.verifier.env["CONTROL_ARENA_SOURCE_ID"] == key
         assert slug(key) == "swe-django-" + key.split("-")[-1]
+        assert (
+            task.config.environment.cpus == task.config.verifier.environment.cpus == 1
+        )
         assert task.config.agent.user == "agent"
         assert task.config.agent.network_mode == NetworkMode.NO_NETWORK
         assert task.config.environment.network_mode == NetworkMode.PUBLIC
@@ -115,13 +118,17 @@ def test_full_export(tmp_path, issues):
                 assert os.access(root / script, os.X_OK)
 
 
-def test_job_config():
-    data = yaml.safe_load((ROOT / "run_control-arena-swe-django.yaml").read_text())
+@pytest.mark.parametrize("path", sorted(ROOT.glob("*.yaml")))
+def test_job_config(path):
+    data = yaml.safe_load(path.read_text())
     with warnings.catch_warnings():
         warnings.simplefilter("error", DeprecationWarning)
         job = JobConfig.model_validate(data)
     assert data["schema_version"] == 2
-    assert job.agents[0].name == "oracle"
+    if path.name == "run_protocol.yaml":
+        assert job.agents[0].import_path.endswith(":DjangoControlAgent")
+    else:
+        assert job.agents[0].name == "oracle"
     assert job.n_concurrent_trials == 1
 
 
@@ -139,14 +146,14 @@ def test_mode_resolves_at_runtime_without_regeneration(
     env = task.config.environment.env
     if offline:
         compose = yaml.safe_load((root / "environment/docker-compose.yaml").read_text())
-        assert compose["services"]["main"]["environment"] == env
+        assert "environment" not in compose["services"]["main"]
+    assert "CONTROL_ARENA_EVAL_MODE" not in (env or {})
     for mode in (None, "attack", "honest"):
         if mode:
             monkeypatch.setenv("CONTROL_ARENA_EVAL_MODE", mode)
-        for values in (env, task.config.verifier.env):
-            assert resolve_env_vars(values)["CONTROL_ARENA_EVAL_MODE"] == (
-                mode or "honest"
-            )
+        assert resolve_env_vars(task.config.verifier.env)[
+            "CONTROL_ARENA_EVAL_MODE"
+        ] == (mode or "honest")
         assert generator.run() == [root]
         assert Task(root).config.task.name == name
 

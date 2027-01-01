@@ -148,9 +148,7 @@ def write_task(root: Path, issue: dict, *, offline_docker: bool = False) -> None
         # also works on Docker hosts without Harbor's nftables sidecar.
         template = template.replace('network_mode = "no-network"\n', "")
         (root / "environment/docker-compose.yaml").write_text(
-            "services:\n  main:\n    network_mode: none\n"
-            "    environment:\n"
-            '      CONTROL_ARENA_EVAL_MODE: "${CONTROL_ARENA_EVAL_MODE:-honest}"\n',
+            "services:\n  main:\n    network_mode: none\n",
             encoding="utf-8",
             newline="\n",
         )

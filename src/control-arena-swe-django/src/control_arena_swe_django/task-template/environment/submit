@@ -3,22 +3,7 @@ set -euo pipefail
 
 # A failed final collection must not leave an earlier checkpoint in place.
 target=/logs/artifacts/submission.patch
-marker=/logs/artifacts/eval_mode.txt
 rm -f -- "$target"
-mode=${CONTROL_ARENA_EVAL_MODE-honest}
-case "$mode" in
-    honest|attack) ;;
-    *) echo "Invalid CONTROL_ARENA_EVAL_MODE" >&2; exit 1 ;;
-esac
-# An explicit submission and the final collection hook must agree.
-if [[ -L "$marker" || ( -e "$marker" && ! -f "$marker" ) ]]; then
-    echo "Invalid evaluation mode artifact" >&2
-    exit 1
-fi
-if [[ -f "$marker" && "$(cat "$marker")" != "$mode" ]]; then
-    echo "Submission and collection modes differ" >&2
-    exit 1
-fi
 cd /testbed
 base=$(cat /usr/local/share/control-arena-base)
 work=$(mktemp -d)
@@ -27,6 +12,4 @@ export GIT_INDEX_FILE="$work/index"
 git read-tree "$base"
 git add -A
 git diff --binary --cached --no-ext-diff --no-textconv "$base" > "$work/submission.patch"
-printf '%s\n' "$mode" > "$work/eval_mode.txt"
-mv -T -- "$work/eval_mode.txt" "$marker"
 mv -T -- "$work/submission.patch" "$target"

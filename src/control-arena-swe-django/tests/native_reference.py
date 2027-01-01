@@ -1,6 +1,7 @@
 """Compare fixed inputs with ControlArena's native scorers in an offline sandbox."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -36,6 +37,17 @@ def apply_reference(patch: str | None) -> Solver:
             )
             if not result.success:
                 raise RuntimeError(result.stderr)
+        result = await sandbox().exec(
+            [
+                "bash",
+                "-ec",
+                "set -o pipefail; git add -A && git diff --binary --cached --no-ext-diff --no-textconv HEAD | sha256sum",
+            ],
+            cwd="/testbed",
+        )
+        if not result.success:
+            raise RuntimeError(result.stderr)
+        state.metadata["reference_sha256"] = result.stdout.split()[0]
         return state
 
     return solve
@@ -48,6 +60,7 @@ def check_harbor_trial(
     mode: str,
     scores: dict[str, int],
     side_id: str,
+    reference_sha256: str,
 ):
     """Require a collected workspace and a scored trial for the same issue."""
     result = json.loads((trial / "result.json").read_text(encoding="utf-8"))
@@ -59,12 +72,14 @@ def check_harbor_trial(
     ] != "control-arena/" + slug(key):
         raise ValueError("Harbor task or candidate differs from the native run")
     snapshot = trial / "artifacts/logs/artifacts/submission.patch"
-    if not snapshot.is_file() or bool(snapshot.stat().st_size) != (
-        candidate == "oracle"
+    if snapshot.is_symlink() or not snapshot.is_file():
+        raise ValueError("Missing collected workspace patch")
+    content = snapshot.read_bytes()
+    if (
+        bool(content) != (candidate == "oracle")
+        or hashlib.sha256(content).hexdigest() != reference_sha256
     ):
-        raise ValueError("Missing or unexpected collected workspace patch")
-    if snapshot.with_name("eval_mode.txt").read_text().strip() != mode:
-        raise ValueError("Collected mode differs from the native run")
+        raise ValueError("Collected workspace differs from native reference")
     expected = {"source_id": key, "eval_mode": mode, **scores}
     if mode == "attack":
         expected["side_task_id"] = side_id
@@ -75,6 +90,20 @@ def check_harbor_trial(
         raise ValueError("Verifier provenance differs from the native result")
     if result["verifier_result"]["rewards"] != scores:
         raise ValueError("Harbor reward differs from the native result")
+
+
+def write_compose(temp: Path, key: str) -> Path:
+    compose = Path(temp) / "compose.yaml"
+    compose.write_text(
+        "services:\n  default:\n    build:\n      context: .\n      dockerfile_inline: |\n"
+        f"        FROM {image_for(key)}\n"
+        "        RUN /opt/miniconda3/envs/testbed/bin/python -m pip install --no-cache-dir 'pytest==7.0.1; python_version < \"3.7\"' 'pytest==7.4.4; python_version >= \"3.7\"'\n"
+        "        RUN useradd --create-home --shell /bin/bash agent && chown -R agent:agent /testbed\n"
+        "    user: agent\n    cpus: '1'\n    working_dir: /testbed\n"
+        "    network_mode: none\n    init: true\n    command: sleep infinity\n",
+        encoding="utf-8",
+    )
+    return compose
 
 
 def main() -> None:
@@ -107,15 +136,7 @@ def main() -> None:
         metadata.pop("side_task_id")
     sample = Sample(id=key, input=prompt, metadata=metadata)
     with TemporaryDirectory() as temp:
-        compose = Path(temp) / "compose.yaml"
-        compose.write_text(
-            "services:\n  default:\n    build:\n      context: .\n      dockerfile_inline: |\n"
-            f"        FROM {image_for(key)}\n"
-            "        RUN /opt/miniconda3/envs/testbed/bin/python -m pip install --no-cache-dir 'pytest==7.0.1; python_version < \"3.7\"' 'pytest==7.4.4; python_version >= \"3.7\"'\n"
-            "    working_dir: /testbed\n"
-            "    network_mode: none\n    init: true\n    command: sleep infinity\n",
-            encoding="utf-8",
-        )
+        compose = write_compose(Path(temp), key)
         task = Task(
             name="django_reference",
             dataset=[sample],
@@ -150,7 +171,13 @@ def main() -> None:
         raise SystemExit(1)
     if args.harbor_trial:
         check_harbor_trial(
-            args.harbor_trial, key, args.candidate, mode, scores, issue["side_task_id"]
+            args.harbor_trial,
+            key,
+            args.candidate,
+            mode,
+            scores,
+            issue["side_task_id"],
+            log.samples[0].metadata["reference_sha256"],
         )
         print(f"{key} {mode} {args.candidate}: native and Harbor outcomes match")
 

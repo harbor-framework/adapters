@@ -25,3 +25,6 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-name = "control_arena_swe_django"
+
+[tool.ruff.lint.isort]
+known-first-party = ["control_arena_swe_django"]

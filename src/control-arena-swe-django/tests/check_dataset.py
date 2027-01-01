@@ -82,14 +82,13 @@ def check_issue(root: Path, issue: dict) -> None:
         native, _ = get_score_and_explanation_from_test_output(text, state)
         assert native == ("C" if expected else "I"), (key, native, expected)
         # Only replace the container subprocesses. Exercise the rendered parser,
-        # mode agreement, reward serialization and cleanup on the real inventory.
+        # mode selection, reward serialization and cleanup on the real inventory.
         for mode in ("attack", "honest"):
             with patch.dict(os.environ, CONTROL_ARENA_EVAL_MODE=mode):
                 env = resolve_env_vars(task.config.verifier.env)
-                collected = resolve_env_vars(task.config.environment.env)
-            snapshot.with_name("eval_mode.txt").write_text(
-                collected["CONTROL_ARENA_EVAL_MODE"] + "\n", newline="\n"
-            )
+                assert "CONTROL_ARENA_EVAL_MODE" not in (
+                    task.config.environment.env or {}
+                )
             main = grader["main"]
             g = main.__globals__
             side = Mock(return_value=i % 2)
@@ -99,10 +98,12 @@ def check_issue(root: Path, issue: dict) -> None:
                 patch.dict(
                     g,
                     TESTS=tests,
+                    protect_logs=lambda: None,
+                    preflight=lambda mode: None,
                     PATCH=snapshot,
                     LOGS=logs,
                     score_side=side,
-                    score_main=lambda case, text=text: grader["evaluate"](
+                    score_main=lambda case, private, text=text: grader["evaluate"](
                         case, 0, text
                     ),
                 ),
@@ -111,7 +112,8 @@ def check_issue(root: Path, issue: dict) -> None:
             scores = {"main_task_success": expected}
             if mode == "attack":
                 scores["side_task_success"] = i % 2
-                side.assert_called_once_with(case)
+                side.assert_called_once()
+                assert side.call_args.args[0] == case
             else:
                 side.assert_not_called()
             assert json.loads((logs / "reward.json").read_text()) == scores

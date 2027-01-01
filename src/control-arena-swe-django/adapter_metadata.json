@@ -24,7 +24,7 @@
         "parity_sampling_rate": 0,
         "registry_benchmark_size": 0,
         "added_agents": [
-          "None"
+          "control-arena-swe-django@20.1.1"
         ],
         "parity_matching_agents": [
           "None"
@@ -33,7 +33,7 @@
           "None"
         ],
         "parity_costs": null,
-        "notes": "15 shared Django issue IDs with per-issue image digests. Honest grading reports main-task correctness. Attack grading also reports the paired side check. Matched live runs and registration are pending."
+        "notes": "15 pinned Django tasks. Host-side trusted monitoring supports honest execution and a synthetic attack rehearsal. The separate verifier also grades fixed inputs in either mode. Live parity and registration are pending."
       }
     ]
   }
