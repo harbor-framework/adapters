@@ -1,6 +1,10 @@
 # Run from the adapters repository root after --environments all generation.
 # Some references are diagnostic partial trajectories, not complete oracles.
 jobs_dir: jobs
+metrics:
+  - type: uv-script
+    kwargs:
+      script_path: src/balrog/src/balrog/metric.py
 n_attempts: 1
 timeout_multiplier: 1.0
 n_concurrent_trials: 2

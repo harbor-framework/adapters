@@ -1,10 +1,10 @@
 Complete the BabyAI mission in the running game.
 
-Run `balrog observe` to read the original BALROG instructions, mission, current
+Run `game observe` to read the original game instructions, mission, current
 text observation, and step budget. Then take one action at a time with:
 
 ```bash
-balrog act "go forward"
+game act "go forward"
 ```
 
 Available action strings are `turn left`, `turn right`, `go forward`, `pick up`,

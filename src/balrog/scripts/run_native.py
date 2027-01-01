@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 from parity_launch import (ENVIRONMENTS, PACKAGE, PROJECT, file_sha256, load_settings,
-                           native_build_provenance, select_episodes, validate_timeout)
+                           native_build_provenance, select_episodes, configured_timeout)
 
 
 def load_model_key(path):
@@ -49,7 +49,7 @@ def main(argv=None):
     parser.add_argument("--dry-run", action="store_true", help="Show selected task IDs; do not build or call the API")
     args = parser.parse_args(argv)
     try:
-        timing = validate_timeout(args.episode_timeout, dry_run=args.dry_run)
+        timing = configured_timeout(args)
         episodes, plan = select_episodes(args.environment, args.split, selection_plan=args.selection_plan,
                                         task_ids_file=args.task_ids_file)
         settings, settings_metadata = load_settings(args.settings)

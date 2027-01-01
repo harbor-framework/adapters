@@ -41,9 +41,11 @@ def check_trial(trial_path: Path, trial: dict, case: dict) -> dict:
     require(trial.get("exception_info") is None, prefix + "trial exception")
     require(trial["agent_info"]["name"] == "oracle", prefix + "unexpected agent")
     require(trial["task_name"] == "balrog/" + task_id, prefix + "Harbor task name mismatch")
-    require(trial["verifier_result"]["rewards"] == {"reward": 1.0}, prefix + "Harbor score is not 1")
+    require(trial["verifier_result"]["rewards"].get("reward") == 1.0, prefix + "Harbor score is not 1")
     verifier = trial_path.parent / "verifier"
-    require(float((verifier / "reward.txt").read_text()) == 1.0, prefix + "reward.txt is not 1")
+    reward_file = verifier / "reward.json"
+    reward = read_json(reward_file)["reward"] if reward_file.exists() else float((verifier / "reward.txt").read_text())
+    require(reward == 1.0, prefix + "reward.json is not 1")
     result = read_json(verifier / "result.json")
     for field, value in (
         ("task_id", task_id), ("task", episode["task"]), ("seed", episode["seed"]),

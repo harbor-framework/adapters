@@ -81,7 +81,12 @@ def check_trial(path, trial, episode, reference, reference_status, job, naive_ti
     require(same_score(score, expected_score) and same_score(score, replay_score),
             prefix + "native/Harbor reference score mismatch")
     rewards = trial.get("verifier_result", {}).get("rewards")
-    require(isinstance(rewards, dict) and set(rewards) == {"reward"}, prefix + "missing Harbor reward")
+    require(isinstance(rewards, dict) and set(rewards) in ({"reward"}, {"reward", "environment_id", "episode_complete"}), prefix + "missing Harbor reward")
+    if "public_id" in result or "environment_id" in rewards:
+        names = ("babyai", "babaisai", "textworld", "crafter", "nle", "minihack")
+        require(rewards.get("environment_id") == names.index(env_name) and
+                rewards.get("episode_complete") == int(result["terminated"] or result["truncated"]),
+                prefix + "reward metadata mismatch")
     legacy_rounding = serialized_score(rewards["reward"], score, prefix + "Harbor reward")
     reward_found = False
     for filename in ("reward.json", "reward.txt"):
@@ -91,7 +96,7 @@ def check_trial(path, trial, episode, reference, reference_status, job, naive_ti
         reward_found = True
         if filename.endswith(".json"):
             payload = read_json(reward_path)
-            require(isinstance(payload, dict) and set(payload) == {"reward"}, prefix + "invalid reward.json")
+            require(isinstance(payload, dict) and payload == rewards, prefix + "reward.json mismatch")
             value = payload["reward"]
         else:
             value = float(reward_path.read_text(encoding="utf-8"))
@@ -105,6 +110,11 @@ def check_trial(path, trial, episode, reference, reference_status, job, naive_ti
         require(type(result.get(key)) is bool, prefix + f"invalid {key}")
         if "expected_" + key in reference:
             require(result[key] == reference["expected_" + key], prefix + f"native {key} mismatch")
+    if "transition_sha256" in reference:
+        keys = ("raw_action", "executed_action", "observation_sha256", "reward", "terminated", "truncated")
+        trace = [[t[k] for k in keys] for t in actual]
+        require(hashlib.sha256(json.dumps(trace, separators=(",", ":")).encode()).hexdigest()
+                == reference["transition_sha256"], prefix + "native transition digest mismatch")
     expected_transitions = reference.get("expected_transitions")
     if "expected_transitions" in reference:
         require(isinstance(expected_transitions, list) and len(expected_transitions) == len(actions),
@@ -137,8 +147,8 @@ def check_trial(path, trial, episode, reference, reference_status, job, naive_ti
     return {"task_id": task_id, "env_name": env_name, "progression": score,
             "full_reward": score == 1.0, "full_oracle": declared_oracle and score == 1.0,
             "steps": result["steps"], "replay_verified": True,
-            "native_transitions_checked": expected_transitions is not None,
-            "validation_level": "native_transitions_and_server_replay" if expected_transitions is not None
+            "native_transitions_checked": expected_transitions is not None or "transition_sha256" in reference,
+            "validation_level": "native_transitions_and_server_replay" if expected_transitions is not None or "transition_sha256" in reference
                 else "server_replay_and_native_final_score_only",
             "legacy_reward_rounding": legacy_rounding}
 
@@ -160,6 +170,7 @@ def check_job(dataset, job_path, naive_timezone=None):
     stats = job["stats"]
     require(job.get("n_total_trials") == stats.get("n_completed_trials") == len(expected),
             "Job total/completed counts differ from selected dataset")
+    require(stats.get("n_retries", 0) == 0, "Unexpected automatic retries")
     for state in ("errored", "cancelled", "running", "pending"):
         require(stats.get(f"n_{state}_trials", 0) == 0, f"Job contains {state} trials")
     paths = sorted(job_path.glob("*/result.json"))

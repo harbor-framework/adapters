@@ -15,7 +15,8 @@ RUN mkdir /opt/balrog /opt/minihack && tar -xzf /tmp/vendor/balrog.tar.gz -C /op
     && sed -i 's/\r$//' /opt/minihack/minihack/scripts/*.sh \
     && python -m pip install --no-cache-dir --no-deps --no-build-isolation /opt/minihack \
     && mkdir -p /usr/local/lib/python3.10/site-packages/minihack/dat/boxoban-levels-master \
-    && tar -xzf /tmp/vendor/boxoban.tar.gz -C /usr/local/lib/python3.10/site-packages/minihack/dat/boxoban-levels-master \
+    && echo "286b1c6955f9cc55946dcf023dde96136a937512bc2503741af37eacf2a47c27  /usr/local/lib/python3.10/site-packages/minihack/envs/boxohack.py" | sha256sum -c - \
+    && if [ -f /tmp/vendor/boxoban.tar.gz ]; then tar -xzf /tmp/vendor/boxoban.tar.gz -C /usr/local/lib/python3.10/site-packages/minihack/dat/boxoban-levels-master; fi \
     && rm -rf /tmp/vendor && python /opt/runtime_guard.py verify \
     && python -m pip freeze --all > /opt/runtime-requirements.txt \
     && useradd --create-home --uid 1000 game

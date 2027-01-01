@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -17,6 +16,7 @@ from urllib.request import Request, urlopen
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--server", default="http://localhost:8080")
+    parser.add_argument("--token-file", type=Path, default=Path("/var/lib/balrog/.result-token"))
     parser.add_argument("--output", type=Path, default=Path("/var/lib/balrog/result.json"))
     parser.add_argument("--request-timeout", type=float, default=100.0)
     args = parser.parse_args()
@@ -27,7 +27,7 @@ def main():
     # survive such a failure and become an apparently valid submission.
     args.output.unlink(missing_ok=True)
     temporary.unlink(missing_ok=True)
-    token = os.environ.get("RESULT_TOKEN")
+    token = args.token_file.read_text(encoding="ascii").strip()
     if not token:
         raise ValueError("RESULT_TOKEN is required by the game exporter")
     request = Request(args.server.rstrip("/") + "/result", headers={"Authorization": "Bearer " + token})

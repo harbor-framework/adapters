@@ -1,6 +1,5 @@
 {
-  "status": "PROPOSED_NOT_APPROVED_NOT_RUN",
-  "prepared_on": "2026-12-13",
+  "status": "PROPOSED_NOT_APPROVED",
   "purpose": "Proposed text-only matched subset, pending confirmation in PR #117.",
   "scope": {
     "environments": {
@@ -309,7 +308,7 @@
           "nle-nethackchallenge-v0-seed-4"
         ],
         "manifest": "src/balrog/fixtures/nle_manifest.json",
-        "manifest_sha256": "a3dd82982886f5f1897529883c194dc960889a9a68baa9764ee3c8b08c502a0e",
+        "manifest_sha256": "61311330e21638b4767c0897dcf122802020cd3562c8a7bc5e0514a21253e1a7",
         "native_action_budget_per_full_run": 500000
       },
       "minihack": {
@@ -365,14 +364,14 @@
           "minihack-quest-medium-v0-seed-4"
         ],
         "manifest": "src/balrog/fixtures/minihack_manifest.json",
-        "manifest_sha256": "e640441628c2642c7b8d886d82f9d49916a9dbb9819d174776afcc70b87065fe",
+        "manifest_sha256": "597193ecbc139467ce77211b9f42292594d92cf8c40feb307f23ca75950f6b43",
         "native_action_budget_per_full_run": 4000
       }
     },
     "modality": "text only",
     "episodes_per_full_run": 255,
     "sanity_episodes_per_side": 10,
-    "selection": "22/255 (8.63%). Retain the ten sanity cases and eight additional seed-0 families for mechanic coverage. Add seeds 1 and 2 for Crafter and NetHack to sample multiple worlds in each single-family environment. No model results used.",
+    "selection": "25/255. Expand MiniHack to all eight families and reduce NLE to seed 0 based on diagnostic cost. Keep three Crafter seeds. No replacement by model score.",
     "sanity": "Ten predetermined seed-0 cases span all six environments and several interaction families. Selection is based on coverage, not observed success. Sanity executions are excluded from formal statistics.",
     "excluded": [
       "Image/VLM evaluation",
@@ -410,13 +409,16 @@
       "crafter-default-seed-1",
       "crafter-default-seed-2",
       "nle-nethackchallenge-v0-seed-0",
-      "nle-nethackchallenge-v0-seed-1",
-      "nle-nethackchallenge-v0-seed-2",
+      "minihack-boxoban-hard-v0-seed-0",
       "minihack-boxoban-medium-v0-seed-0",
       "minihack-mazewalk-9x9-v0-seed-0",
-      "minihack-quest-easy-v0-seed-0"
+      "minihack-mazewalk-15x15-v0-seed-0",
+      "minihack-corridor-r3-v0-seed-0",
+      "minihack-corridorbattle-dark-v0-seed-0",
+      "minihack-quest-easy-v0-seed-0",
+      "minihack-quest-medium-v0-seed-0"
     ],
-    "parity_episodes_per_side": 22
+    "parity_episodes_per_side": 25
   },
   "primary_experiment": {
     "original_agent": "upstream BALROG naive",
@@ -429,7 +431,7 @@
     "api": "OpenAI-compatible Chat Completions",
     "model_id": "deepseek-v4.1-flash",
     "selection_reason": "DeepSeek V4.1 Flash as recommended by Harbor-Index.",
-    "provider_availability": "Verified locally on 2077ai; confirmation pending for formal Daytona runs.",
+    "provider_availability": "Verified locally on 2077ai. Docker is proposed for both sides, pending confirmation.",
     "settings_file": "parity/settings.proposed.json",
     "temperature": 1,
     "max_tokens": 256,
@@ -450,7 +452,6 @@
       "nle": 100000,
       "minihack": 100
     },
-    "outer_episode_timeout_seconds": null,
     "max_model_calls_per_episode": 100000,
     "client": {
       "max_retries": 3,
@@ -467,35 +468,22 @@
     "nle_native_no_progress_timeout": 150,
     "outer_timeout_policy": "Measure per-environment latency, actual calls and retries during the approved diagnostic sanity stage, then agree and freeze sufficiently provisioned formal deadlines on both sides before the first full pair. Early native termination is valid; outer timeout or cost-cap interruption is an incomplete infrastructure outcome, never score zero or native completion. Do not silently shorten native action limits. If the unchanged scope is infeasible, obtain agreement for a separately versioned symmetric scope/budget revision and rerun its validation before paid formal execution.",
     "settings_file_sha256": "e41fc6e56d77cdb72f2168b5bf83ff5b755c93f69c427b303ee0ea9fb409a188",
-    "harbor_revision_policy": "0.27.0 is the host-harness candidate pinned by parity/requirements-harbor.lock for current offline preparation; the completed historical 255-task reference run used 0.26.0. Agree the final harness pin before paid runs and repeat preflight after any version change. Local preparation does not establish Daytona runtime compatibility.",
+    "harbor_revision_policy": "The revised 255-task reference run used 0.27.0 as pinned in parity/requirements-harbor.lock. The older baseline used 0.26.0. Agree the final harness pin before paid runs and repeat preflight after any version change. Local preparation does not establish Daytona runtime compatibility.",
     "adapter_revision_policy": "Freeze the reviewed PR commit plus generated task, runner and image digests before each experiment revision; the current proposal does not certify an uncommitted checkout as a final execution pin.",
     "implementation_status": {
-      "native": "Implemented via the original Evaluator.run_episode with transparent recorders. Docker and Daytona launch paths are implemented; the Daytona lifecycle has only local fake-provider validation, not a cloud run.",
-      "harbor": "Implemented as balrog.agent:BalrogNativeAgent using the same pinned upstream naive agent through public HTTP observations/actions.",
-      "real_model_validation": "Ten completed local pairs across two decoding profiles; see parity/sanity-dec11.md. Formal Daytona parity pending.",
-      "preflight_gaps": [
-        "Confirm model/protocol availability and compare actual prompts, effective settings and request behavior during approved paired sanity before scaling.",
-        "Validate both implemented execution paths on Daytona with the supplied credentials. Local schemas, provider source interfaces and fake lifecycle tests pass, but remote builds, exact runtime inventories, permissions, service isolation, protected collection, verifier execution and deletion still need a real preflight. If the platform changes the locked runtime, diagnose or agree a matched alternative; do not weaken the drift guard.",
-        "Agree explicit diagnostic and formal per-environment deadlines and finite stage resource limits; null formal deadlines remain a launch blocker, not unlimited runtime.",
-        "Freeze the final reviewed commit, generated task snapshots and built image digests; retain the local clean-build/reference evidence separately from historical 0.26 results."
-      ],
-      "offline_preparation": {
-        "selection": "Implemented: exact ten tasks across six unchanged manifests; duplicate, unknown, wrong-environment and drifted-plan rejection.",
-        "host_configuration": "Implemented and locally tested: hash-locked Harbor[daytona] 0.27.0, explicit ten-task selection, Docker/Daytona launch paths for both sides, top-level Harbor concurrency, retry=0, correct CLI entry and explicit live deadlines. Remote execution is untested.",
-        "dependencies": "Six complete Python artifact/hash locks, exact Debian snapshot versions and drift guards; all eight runtime images built without cache, all 255 frozen initial states matched and representative reference/replay checks passed. See docs/parity_preparation.md for the separate validation scopes.",
-        "model_calls": 0,
-        "approval": false
-      }
+      "native": "Pinned Evaluator.run_episode in game image",
+      "harbor": "Same naive agent via game HTTP",
+      "remote": "Daytona runtime untested. Docker proposed on both sides."
     },
     "nle_native_no_progress_timeout_meaning": "150 native calls without a game-clock advance; not 150 elapsed game turns and not a reward-progress timeout.",
     "diagnostic_outer_episode_timeout_seconds": 1800,
     "formal_outer_episode_timeout_seconds_by_environment": {
-      "babyai": null,
-      "babaisai": null,
-      "textworld": null,
-      "crafter": null,
-      "nle": null,
-      "minihack": null
+      "babyai": 1800,
+      "babaisai": 7200,
+      "textworld": 3600,
+      "crafter": 14400,
+      "nle": 43200,
+      "minihack": 3600
     },
     "nle_timeout_feasibility": {
       "native_action_limit": 100000,
@@ -510,31 +498,32 @@
       "nle": 14400
     }
   },
-  "platform": "Daytona",
+  "platform": "Docker",
   "schedule": {
     "sanity_per_side": 10,
-    "formal_per_side_per_run": 22,
+    "formal_per_side_per_run": 25,
     "runs_per_side": 3,
-    "formal_episodes": 132,
-    "total_episodes": 152,
-    "order": "Daytona preflight, paired round 1, then paired rounds 2 and 3. Exclude diagnostic sanity. Standard-agent scope pending confirmation.",
+    "formal_episodes": 150,
+    "total_episodes": 170,
+    "order": "Preflight and 50 fresh episodes. Inspect scores, cost, deadlines and failures before rounds 2 and 3. Historical mixed-profile sanity excluded.",
     "concurrency": 1,
-    "job_retries": 0
+    "job_retries": 0,
+    "replacement": "Fresh same-round, same-side, same-ID replacement only after an infrastructure failure. Keep every attempt. Stop on repeated failure. Never replace valid low scores."
   },
   "estimate": {
     "basis": "Measured 2077ai meter deltas and token volumes, scaled by environment. See parity/sanity-dec11.md.",
     "sanity_spent_usd": 9.76412,
-    "formal_usd": 76.0,
-    "first_paired_round_usd": 25.33,
+    "formal_usd": 28.28,
+    "first_paired_round_usd": 9.43,
     "formal_usd_by_environment": {
       "babyai": 0.15,
       "babaisai": 1.48,
       "textworld": 0.41,
       "crafter": 1.92,
-      "nle": 71.91,
-      "minihack": 0.13
+      "nle": 23.97,
+      "minihack": 0.35
     },
-    "formal_usd_if_nle_averages_10000_calls": 180.72,
+    "formal_usd_if_nle_averages_10000_calls": 63.19,
     "excludes": [
       "Daytona",
       "additional preflight",
@@ -544,26 +533,24 @@
   "statistics": {
     "metric": "Native progression. Average within environment, then equally across six environments. Report both sides mean and sample SEM over three repeats.",
     "mse": "Mean squared difference of paired run scores over three repeats, overall and per environment.",
-    "match": "Check run-score range overlap and diagnose non-informative outcomes."
+    "match": "Require overall three-run range overlap. Treat each environment as diagnostic. Investigate systematic differences regardless of overall overlap."
   },
   "preferred_benchmark_treatment": {
-    "status": "PROPOSED_NOT_APPROVED; original 255 case IDs, hashes, native budgets and scorer remain unchanged",
+    "status": "PROPOSED_NOT_APPROVED; preserve 255 IDs and native budgets",
     "nle": {
       "preferred": "Preserve the pinned native fractional scorer for the first adapter-parity target and explicitly request acceptance of the partial reference/scorer limitation. Keep scorer correctness and the separate lack of a five-seed ascension policy distinct.",
       "score_limit": "Pinned reachable-key ceiling 0.8067964442444019; no normalization, synthetic win or applied scorer patch.",
       "alternative": "If a correction is required, propose and pin an explicit upstream ascension-event fix identically on both sides, revalidate and issue a new experiment revision. A scorer fix alone does not supply successful ascension oracles."
     },
     "minihack": {
-      "preferred": "Preserve the original 100-action benchmark target and request an explicit documented exception for Hard Boxoban seed 0. Independent push-level A* and exact player-step BFS establish a 104-move minimum for the documented instance/model; native validation confirms truncation at 100. This is an upstream action-budget limitation, not evidence that the adapter lowered the budget.",
-      "upstream_proposal": "https://github.com/balrog-ai/BALROG/pull/70",
-      "upstream_proposal_status": "Open unmerged Draft as reviewed on 2026-11-21; no acceptance claimed.",
-      "alternative": "If full task solvability is required, prefer the separately proposed symmetric 200-action revision for all ten Boxoban cases, preserving 100 for other MiniHack cases, rather than changing or dropping only the failing seed. Pin the approved upstream/fork revision on both sides, regenerate hashes and action-budget totals, validate, and create a new experiment revision before formal runs. The existing original 255-case target is not claimed to be fully solvable."
+      "preferred": "Sort Boxoban filenames in both runtimes, retaining 100 actions. Do not apply BALROG #70."
     },
     "crafter": {
-      "preferred": "Request acceptance of V45 as oracle-only privileged reference evidence and, separately, of the protected authoritative-native-state fallback for upstream object-order replay divergence. Normal model agents continue using public text/actions only.",
+      "preferred": "Keep the public action traces as partial references. Cite V45 separately as privileged evidence and request review of the fallback for native replay divergence. Normal model agents continue using public text/actions only.",
       "evidence": "40/40 native games achieved 22/22 within 2,000 actions; 10/10 separate-verifier Harbor trials and 10/10 saved-artifact-only regrades scored 1. All ten Harbor trials used the fallback with replay_verified=false; regrading is not fresh gameplay.",
       "promotion_gate": "Maintainer acceptance, production integration, published reproducible oracle/controller and evidence, and appropriate validation are required before promoting canonical references. No promotion, deterministic replay, ordinary-agent result or model parity is claimed here."
     },
     "revision_rule": "Any accepted scorer, native-budget or scope change requires explicit new source/fork pins and experiment identity, matching changes on both sides, refreshed manifest/runtime hashes and budget arithmetic, and validation before launch. Never pool results across revisions or silently rewrite the archived baseline."
-  }
+  },
+  "revision": "sorted-boxoban-v2"
 }

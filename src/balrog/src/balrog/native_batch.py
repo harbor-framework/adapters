@@ -20,7 +20,7 @@ def main():
     parser.add_argument("--episodes", type=Path, required=True)
     parser.add_argument("--settings", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--episode-timeout", type=int, default=1800)
+    parser.add_argument("--episode-timeout", type=int, required=True)
     args = parser.parse_args()
     episodes = json.loads(args.episodes.read_text(encoding="utf-8"))
     if not isinstance(episodes, list) or not episodes or args.episode_timeout < 1:
@@ -88,11 +88,15 @@ def main():
             if report.get("status") != "completed" or report.get("mode") != "native" or report.get("task_id") != task_id:
                 raise RuntimeError("Native runner did not produce a valid fresh result")
         except (subprocess.TimeoutExpired, RuntimeError, OSError, ValueError) as exc:
-            status.update(status="error", failed_task=task_id, error_type=type(exc).__name__)
+            status.setdefault("failures", {})[task_id] = type(exc).__name__
             write_status(status_path, status)
-            return 1
+            continue
         status["completed"].append(task_id)
         write_status(status_path, status)
+    if status.get("failures"):
+        status["status"] = "error"
+        write_status(status_path, status)
+        return 1
     status["status"] = "completed"
     write_status(status_path, status)
     return 0

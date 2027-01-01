@@ -28,6 +28,10 @@ UPSTREAM_REVISION = "b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
 MINIGRID_REVISION = "cf73dd148e51276bd675a37e3bfb0bf2b42329b2"
 
 
+class ProviderFailure(RuntimeError):
+    """Sanitized provider failure. Only the exception class crosses the boundary."""
+
+
 def source_commits(task_id):
     env_name = (task_id or "babyai-").split("-", 1)[0]
     extras = {
@@ -157,7 +161,7 @@ class HTTPEnvironment:
         if not isinstance(observation["text"], dict) or not isinstance(observation["instruction"], str):
             raise RuntimeError("Invalid game observation")
         if not isinstance(observation["task_id"], str) or not observation["task_id"]:
-            raise RuntimeError("Missing authoritative task identity")
+            raise RuntimeError("Missing public episode identity")
         for field in ("step", "max_steps"):
             if type(observation[field]) is not int:
                 raise RuntimeError("Invalid game step budget")
@@ -220,7 +224,7 @@ class RecordingClient:
         except Exception as exc:
             # Provider exception text may contain sensitive request information.
             record["error_type"] = type(exc).__name__
-            raise
+            raise ProviderFailure(type(exc).__name__) from None
         finally:
             record["elapsed_seconds"] = time.monotonic() - started
             append_record(self.output_dir / "model_calls.jsonl", record)
@@ -268,7 +272,9 @@ def run_episode(agent, environment, output_dir, config_metadata, *, mode, max_mo
         if task_id is not None and task_id != obs["task_id"]:
             raise ValueError("Requested task identity differs from the game service")
         task_id = obs["task_id"]
-        summary.update(task_id=task_id, source_commits=source_commits(task_id))
+        summary.update(task_id=task_id, source_commits=None, pins_by_environment={
+            name: source_commits(name) for name in ("babyai", "babaisai", "textworld", "crafter", "nle", "minihack")
+        })
         if obs["step"] != 0 or obs["done"]:
             raise RuntimeError("Parity must start from an unused, live episode")
         summary["initial_observation_sha256"] = observed_hash(obs)
@@ -303,6 +309,8 @@ def run_episode(agent, environment, output_dir, config_metadata, *, mode, max_mo
             # native Evaluator.run_episode does NOT remember the fallback action.
             prev_action = response.completion
             obs = environment.action(response.completion, previous_step)
+            if obs["task_id"] != task_id:
+                raise RuntimeError("Game episode identity changed")
             if obs["step"] != previous_step + 1:
                 raise RuntimeError("Environment action did not advance exactly one step")
             action_step["observation"] = {"results": [{"content": encoded(obs)}]}
@@ -499,7 +507,7 @@ def main():
     parser.add_argument("--settings", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--episode", type=Path)
-    parser.add_argument("--server", default="http://game:8080")
+    parser.add_argument("--server", default=os.environ.get("BALROG_SERVER", "http://game:8080"))
     parser.add_argument("--session-id")
     parser.add_argument("--task-id")
     args = parser.parse_args()
@@ -545,6 +553,7 @@ def main():
         return 0
     except Exception as exc:
         write_json(args.output_dir / "error.json", {"status": "error", "error_type": type(exc).__name__,
+                                                   "provider_type": str(exc) if isinstance(exc, ProviderFailure) else None,
                                                    "message": "Parity runner failed; no score is certified.", "timestamp": now()})
         print("Parity runner failed: " + type(exc).__name__, flush=True)
         return 1

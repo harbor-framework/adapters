@@ -1,5 +1,7 @@
 # Offline preparation for BALROG parity
 
+> Historical snapshot from before the sorted Boxoban rebuild and AutoAscend v2 Harbor replay. See the [current validation](review_validation.md) for updated results and scope.
+
 Prepared on 2026-11-22. **No model API calls, Daytona sandboxes or paid experiments were started.** The [proposal](../parity/proposal.md) remains unapproved and `parity_experiment.json` remains `[]`. Reference checks below use frozen action sequences; they are not model sanity results.
 
 ## Exact ten-task selection

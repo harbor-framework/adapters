@@ -24,9 +24,11 @@ def check_job(path, agent, expected_score, fixture):
     trial = read_json(trials[0])
     require(trial.get("exception_info") is None, f"{agent}: trial exception")
     require(trial["agent_info"]["name"] == agent, f"{agent}: unexpected agent")
-    require(trial["verifier_result"]["rewards"] == {"reward": expected_score}, f"{agent}: Harbor score mismatch")
+    require(trial["verifier_result"]["rewards"].get("reward") == expected_score, f"{agent}: Harbor score mismatch")
     verifier = trials[0].parent / "verifier"
-    require(float((verifier / "reward.txt").read_text()) == expected_score, f"{agent}: reward.txt mismatch")
+    reward_file = verifier / "reward.json"
+    reward = read_json(reward_file)["reward"] if reward_file.exists() else float((verifier / "reward.txt").read_text())
+    require(reward == expected_score, f"{agent}: reward.json mismatch")
     result = read_json(verifier / "result.json")
     require(result["replay_verified"] is True and result["finalized"] is True, f"{agent}: replay was not verified")
     require(result["progression"] == result["replay_progression"] == expected_score, f"{agent}: native progression mismatch")

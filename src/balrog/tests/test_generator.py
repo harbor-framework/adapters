@@ -11,7 +11,7 @@ import tomllib
 import unittest
 from unittest.mock import patch
 
-from balrog import adapter
+from balrog import adapter, suite
 from separate_verifier_support import assert_separate_verifier_contract
 
 
@@ -41,7 +41,7 @@ class GeneratorTests(unittest.TestCase):
 
     @contextmanager
     def fake_sources(self):
-        with patch.object(adapter, "_source_archive", return_value=gzip.compress(tiny_archive(), mtime=0)) as mocked:
+        with patch.object(suite, "_source_archive", return_value=gzip.compress(tiny_archive(), mtime=0)) as mocked:
             yield mocked
 
     def test_scope_and_splits_are_fixed_and_balanced(self):
@@ -76,15 +76,14 @@ class GeneratorTests(unittest.TestCase):
 
     def test_all_outputs_are_self_contained_and_archives_are_built_once(self):
         with self.fake_sources() as source:
-            generated = adapter.BALROGAdapter(self.output).run()
+            generated = adapter.BALROGAdapter(self.output, environments=["babyai"]).run()
         self.assertEqual(len(generated), 50)
         self.assertEqual(source.call_count, 2)
-        tokens = set()
         for destination, case in zip(generated, adapter.select_cases("full", None, None)):
             config = tomllib.loads((destination / "task.toml").read_text(encoding="utf-8"))
             self.assertEqual(config["task"]["name"], "balrog/" + case["episode"]["task_id"])
-            tokens.add(assert_separate_verifier_contract(self, destination, case["episode"]))
-            for relative, expected in (("environment/episode.json", case["episode"]), ("solution/oracle_actions.json", case["oracle"])):
+            assert_separate_verifier_contract(self, destination, {"env_name": "babyai", **case["episode"]})
+            for relative, expected in (("environment/episode.json", {"env_name": "babyai", **case["episode"]}), ("solution/oracle_actions.json", case["oracle"])):
                 self.assertEqual(json.loads((destination / relative).read_text(encoding="utf-8")), expected)
             for name in ("balrog", "minigrid"):
                 archive = destination / "environment" / "vendor" / f"{name}.tar.gz"
@@ -93,38 +92,49 @@ class GeneratorTests(unittest.TestCase):
             for path in destination.rglob("*"):
                 if path.is_file() and not path.name.endswith(".tar.gz"):
                     self.assertNotIn(b"\r\n", path.read_bytes(), str(path))
-        self.assertEqual(len(tokens), 50)
+
+    def test_generation_is_identical_across_selectors(self):
+        def inventory(task):
+            return {f.relative_to(task): f.read_bytes() for f in task.rglob("*") if f.is_file()}
+        with self.fake_sources():
+            single, = adapter.BALROGAdapter(self.output, environments=["babyai"], limit=1).run()
+            all_games, = adapter.BALROGAdapter(self.root / "all", limit=1).run()
+            cli, = adapter.BALROGAdapter(self.root / "cli", docker_cli=True, limit=1).run()
+        self.assertEqual(inventory(single), inventory(all_games))
+        config = tomllib.loads((cli / "task.toml").read_text(encoding="utf-8"))
+        self.assertEqual(config["agent"]["network_mode"], "allowlist")
+        self.assertEqual(config["agent"]["allowed_hosts"], ["app.ppapi.ai"])
+        self.assertEqual(len(config["task"]["authors"]), 13)
+        self.assertIn("127.0.0.1:8080", (cli / "environment/Dockerfile").read_text())
+        self.assertNotIn("balrog", (cli / "instruction.md").read_text().lower())
 
     def test_existing_later_task_prevents_partial_generation(self):
         existing = self.output / "babyai-pickup-seed-0"
         existing.mkdir(parents=True)
         (existing / "keep.txt").write_text("keep", encoding="utf-8")
         with self.fake_sources() as source, self.assertRaises(FileExistsError):
-            adapter.BALROGAdapter(self.output, split="sanity").run()
+            adapter.BALROGAdapter(self.output, environments=["babyai"], split="sanity").run()
         source.assert_not_called()
         self.assertFalse((self.output / adapter.TASK_ID).exists())
         self.assertEqual((existing / "keep.txt").read_text(), "keep")
 
     def test_overwrite_only_changes_selected_task(self):
         with self.fake_sources():
-            first = adapter.BALROGAdapter(self.output, split="sanity").run()
+            first = adapter.BALROGAdapter(self.output, environments=["babyai"], split="sanity").run()
             old_configs = {p.name: (p / "environment/docker-compose.yaml").read_bytes() for p in first}
-            updated = adapter.BALROGAdapter(self.output, task_ids=[adapter.TASK_ID], overwrite=True).run()
+            updated = adapter.BALROGAdapter(self.output, environments=["babyai"], task_ids=[adapter.TASK_ID], overwrite=True).run()
         self.assertEqual([p.name for p in updated], [adapter.TASK_ID])
         for p in first:
             current = (p / "environment/docker-compose.yaml").read_bytes()
-            if p.name == adapter.TASK_ID:
-                self.assertNotEqual(current, old_configs[p.name])
-            else:
-                self.assertEqual(current, old_configs[p.name])
+            self.assertEqual(current, old_configs[p.name])
 
     def test_source_failure_preserves_existing_output(self):
         existing = self.output / adapter.TASK_ID
         existing.mkdir(parents=True)
         (existing / "keep.txt").write_text("keep", encoding="utf-8")
-        with patch.object(adapter, "_source_archive", side_effect=ValueError("wrong commit")):
+        with patch.object(suite, "_source_archive", side_effect=ValueError("wrong commit")):
             with self.assertRaisesRegex(ValueError, "wrong commit"):
-                adapter.BALROGAdapter(self.output, limit=1, overwrite=True).run()
+                adapter.BALROGAdapter(self.output, environments=["babyai"], limit=1, overwrite=True).run()
         self.assertEqual((existing / "keep.txt").read_text(), "keep")
 
     def test_output_symlink_is_rejected_without_touching_target(self):
@@ -135,7 +145,7 @@ class GeneratorTests(unittest.TestCase):
         except OSError:
             self.skipTest("This host does not permit creating symlinks")
         with self.fake_sources(), self.assertRaises(ValueError):
-            adapter.BALROGAdapter(self.output, overwrite=True).run()
+            adapter.BALROGAdapter(self.output, environments=["babyai"], overwrite=True).run()
         self.assertEqual(list(target.iterdir()), [])
         self.output.unlink()
 

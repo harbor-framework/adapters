@@ -1,5 +1,7 @@
 # NLE scoring review at the pinned BALROG revision
 
+> Historical snapshot from before the sorted Boxoban rebuild and AutoAscend v2 Harbor replay. See the [current validation](review_validation.md) for updated results and scope.
+
 Status: WIP source review and saved offline runtime evidence. No upstream issue
 was posted, no score was changed, and no model parity is claimed. The committed
 [NLE audit summary](../validation/diagnostics/nle_ceiling.json) records the source

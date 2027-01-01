@@ -1,5 +1,7 @@
 # NLE AutoAscend v2 validation
 
+> Historical snapshot from before the sorted Boxoban rebuild and AutoAscend v2 Harbor replay. See the [current validation](review_validation.md) for updated results and scope.
+
 The bounded offline controller completed **49,451 accepted BALROG language actions** over the five original fixed seeds. All **5 fresh native-process replays matched every recorded transition**. There were **0 controller errors and 0 ascensions**. The host integrity audit passed and verified **91 protected files unchanged**.
 
 This is research evidence for an adapted controller. It is **not model parity or a complete NLE oracle**, and **no v2 Harbor task replay was performed**. Official oracle fixtures and production code remain unchanged; the proposed scorer patch remains unapplied.

@@ -1,5 +1,7 @@
 # MiniHack reset ordering and Boxoban budget review
 
+> Historical snapshot from before the sorted Boxoban rebuild and AutoAscend v2 Harbor replay. See the [current validation](review_validation.md) for updated results and scope.
+
 The fixed scope remains the eight native configured task types and seeds 0..4
 for every task. No task or seed was replaced to obtain a successful oracle.
 The native maximum episode length remains 100 actions.

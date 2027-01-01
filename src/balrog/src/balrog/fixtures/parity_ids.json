@@ -24,13 +24,16 @@
     "crafter-default-seed-2"
   ],
   "nle": [
-    "nle-nethackchallenge-v0-seed-0",
-    "nle-nethackchallenge-v0-seed-1",
-    "nle-nethackchallenge-v0-seed-2"
+    "nle-nethackchallenge-v0-seed-0"
   ],
   "minihack": [
+    "minihack-boxoban-hard-v0-seed-0",
     "minihack-boxoban-medium-v0-seed-0",
     "minihack-mazewalk-9x9-v0-seed-0",
-    "minihack-quest-easy-v0-seed-0"
+    "minihack-mazewalk-15x15-v0-seed-0",
+    "minihack-corridor-r3-v0-seed-0",
+    "minihack-corridorbattle-dark-v0-seed-0",
+    "minihack-quest-easy-v0-seed-0",
+    "minihack-quest-medium-v0-seed-0"
   ]
 }

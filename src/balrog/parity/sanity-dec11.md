@@ -1,5 +1,7 @@
 # Local Docker sanity and formal budget estimate
 
+> Historical snapshot from before the sorted Boxoban rebuild and AutoAscend v2 Harbor replay. See the [current validation](../docs/review_validation.md) for updated results and scope.
+
 Each row is one independent original/Harbor pair using the pinned BALROG naive agent and 2077ai DeepSeek V4.1 Flash. Eight pairs completed on December 10 with the earlier decoding profile. The two December 11 replacements used the proposed formal profile. The rows are diagnostic observations from different profiles. Formal statistics will use fresh, matched Daytona runs.
 
 | Seed-0 task | Original progression | Harbor progression | Decoding profile |

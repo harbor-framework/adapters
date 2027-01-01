@@ -97,9 +97,9 @@ class OfflineVerifierTests(unittest.TestCase):
         self.stale_outputs()
         completed = self.verify()
         self.assertEqual(completed.returncode, 0, completed.stderr)
-        self.assertEqual(float((self.output / "reward.txt").read_text()), 1)
+        self.assertEqual(json.loads((self.output / "reward.json").read_text())["reward"], 1)
         self.assertEqual(json.loads((self.output / "result.json").read_text(encoding="utf-8")), self.positive)
-        self.assertFalse((self.output / "reward.json").exists())
+        self.assertFalse((self.output / "reward.txt").exists())
         self.assertFalse((self.output / "error.json").exists())
 
     def test_valid_unfinished_native_zero_is_a_scored_outcome(self):
@@ -108,7 +108,7 @@ class OfflineVerifierTests(unittest.TestCase):
         write_json(self.result_path, negative)
         completed = self.verify(use_result_env=True)
         self.assertEqual(completed.returncode, 0, completed.stderr)
-        self.assertEqual(float((self.output / "reward.txt").read_text()), 0)
+        self.assertEqual(json.loads((self.output / "reward.json").read_text())["reward"], 0)
         self.assertEqual(json.loads((self.output / "result.json").read_text(encoding="utf-8")), negative)
 
     def test_frozen_fractional_reference_is_not_binarized(self):
@@ -127,7 +127,7 @@ class OfflineVerifierTests(unittest.TestCase):
         write_json(self.result_path, result)
         completed = self.verify()
         self.assertEqual(completed.returncode, 0, completed.stderr)
-        self.assertEqual(float((self.output / "reward.txt").read_text()), 2 / 22)
+        self.assertEqual(json.loads((self.output / "reward.json").read_text())["reward"], 2 / 22)
 
     def test_explicit_crafter_divergence_keeps_authoritative_fractional_score(self):
         episode = {**self.episode, "env_name": "crafter", "task": "default",
@@ -144,7 +144,7 @@ class OfflineVerifierTests(unittest.TestCase):
         write_json(self.result_path, result)
         completed = self.verify()
         self.assertEqual(completed.returncode, 0, completed.stderr)
-        self.assertEqual(float((self.output / "reward.txt").read_text()), 2 / 22)
+        self.assertEqual(json.loads((self.output / "reward.json").read_text())["reward"], 2 / 22)
 
     def test_missing_current_artifact_cannot_reuse_previous_success(self):
         write_json(self.result_path, self.positive)
@@ -244,9 +244,11 @@ class TrustedExportTests(unittest.TestCase):
         self.temporary.cleanup()
 
     def export(self, server, token=TOKEN):
-        env = {**os.environ, "RESULT_TOKEN": token}
+        token_path = self.output.parent / "token"
+        token_path.write_text(token)
+        env = os.environ.copy()
         return subprocess.run(
-            [sys.executable, "-I", str(EXPORTER), "--server", server,
+            [sys.executable, "-I", str(EXPORTER), "--server", server, "--token-file", str(token_path),
              "--output", str(self.output), "--request-timeout", "2"],
             env=env, capture_output=True, text=True, encoding="utf-8", timeout=10,
         )

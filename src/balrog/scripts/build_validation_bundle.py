@@ -7,6 +7,7 @@ original development workspace; --check needs only this adapter checkout.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import math
@@ -344,9 +345,13 @@ def check(*, historical=False):
             baseline["all_oracle_requirement_met"] is False, "Misleading completion claim")
     by_id = {r["task_id"]: r for r in rows}
     for env in ENVS:
-        manifest = read(fixture_path(env))
+        source = fixture_path(env)
+        data = source.read_bytes()
         pin = provenance["fixture_manifests"][env]
-        require(sha(fixture_path(env)) == pin["sha256"] and manifest["source_commits"] == pin["source_commits"],
+        if historical and env in {"minihack", "nle"}:
+            data = gzip.decompress((PROJECT / "docs/historical" / (source.name + ".gz")).read_bytes())
+        manifest = json.loads(data)
+        require(hashlib.sha256(data).hexdigest() == pin["sha256"] and manifest["source_commits"] == pin["source_commits"],
                 "Fixture source pin/hash differs from saved evidence")
         selected = [r for r in rows if r["env_name"] == env]
         expected_ids = {c["episode"]["task_id"] for c in manifest["cases"]}

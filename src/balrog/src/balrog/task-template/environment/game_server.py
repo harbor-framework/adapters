@@ -18,6 +18,7 @@ import math
 import os
 from pathlib import Path
 import random
+import secrets
 import re
 import threading
 import traceback
@@ -53,6 +54,7 @@ def observation_hash(observation: dict) -> str:
 class Episode:
     def __init__(self, episode: dict, config_path: Path):
         self.task = episode["task"]
+        self.public_id = secrets.token_hex(16)
         self.seed = episode["seed"]
         self.env_name = episode.get("env_name", "babyai")
         if self.env_name not in {"babyai", "babaisai", "textworld", "crafter", "nle", "minihack"}:
@@ -112,7 +114,7 @@ class Episode:
     def public_observation(self) -> dict:
         with self.lock:
             return {
-                "task_id": self.task_id,
+                "task_id": self.public_id,
                 "step": len(self.transitions),
                 "max_steps": self.max_steps,
                 "done": self.terminated or self.truncated or self.finalized,
@@ -233,6 +235,8 @@ class Episode:
                     "replay_verified": replay_diagnostic is None,
                     "scoring_mode": "authoritative_native_state" if replay_diagnostic else "deterministic_replay",
                     "replay_diagnostic": replay_diagnostic,
+                    "public_id": self.public_id,
+                    "episode_complete": self.terminated or self.truncated,
                     "finalized": True,
                     "terminated": self.terminated,
                     "truncated": self.truncated,
@@ -334,8 +338,13 @@ def main():
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args()
     episode = Episode(json.loads(args.episode.read_text(encoding="utf-8")), args.config)
-    server = build_server(episode, os.environ.get("RESULT_TOKEN", ""), (args.host, args.port))
-    print(f"BabyAI game service ready on port {args.port}", flush=True)
+    token = secrets.token_hex(32)
+    path = Path("/var/lib/balrog/.result-token")
+    path.unlink(missing_ok=True)
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
+        handle.write(token)
+    server = build_server(episode, token, (args.host, args.port))
+    print(f"Game service ready on port {args.port}", flush=True)
     try:
         server.serve_forever()
     finally:

@@ -14,7 +14,7 @@ RUN useradd --create-home --uid 1000 agent \
     && mkdir -p /app /logs/agent /logs/verifier \
     && chown agent:agent /app /logs/agent
 COPY play.py /usr/local/lib/balrog/play.py
-RUN printf '#!/bin/sh\nexec /usr/local/bin/python3 -I /usr/local/lib/balrog/play.py "$@"\n' > /usr/local/bin/balrog \
-    && chmod 755 /usr/local/bin/balrog
+RUN printf '#!/bin/sh\nexec /usr/local/bin/python3 -I /usr/local/lib/balrog/play.py "$@"\n' > /usr/local/bin/game \
+    && chmod 755 /usr/local/bin/game
 ENV BALROG_SERVER=http://game:8080 PYTHONPATH=/opt/balrog PYTHONUNBUFFERED=1
 WORKDIR /app

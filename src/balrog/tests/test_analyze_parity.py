@@ -59,7 +59,7 @@ class AnalysisTests(unittest.TestCase):
     def game_result(self, episode, value):
         return {"task_id": episode["task_id"], "task": episode["task"], "seed": episode["seed"],
                 "max_steps": episode["expected_max_steps"], "initial_observation_sha256": episode["expected_initial_observation_sha256"],
-                "steps": 1, "progression": value, "terminated": bool(value), "truncated": False}
+                "steps": 1, "progression": value, "terminated": bool(value), "truncated": not bool(value)}
 
     def write_episode(self, directory, episode, value, mode):
         settings = {"client": {"model_id": "synthetic-test-model"}, "agent": {"type": "naive"}}
@@ -88,6 +88,52 @@ class AnalysisTests(unittest.TestCase):
         self.assertTrue(result["analysis_only"])
         self.assertNotIn("adapter_pr", result)
         self.assertAlmostEqual(analyze.summary([0, .5, 1])["sample_sem"], math.sqrt(1 / 12))
+
+    def test_first_round_is_diagnostic_and_rejects_unfinished_runs(self):
+        result = analyze.analyze(self.manifest, self.pairs[:1], first_round=True)
+        self.assertEqual(result["kind"], "first_round_diagnostic")
+        self.assertNotIn("sample_sem", result)
+        path = self.pairs[0][0] / self.ids[0] / "episode_result.json"
+        record = analyze.read_json(path)
+        write(path, dict(record, terminated=False, truncated=False))
+        with self.assertRaisesRegex(analyze.ValidationError, "Unfinished"):
+            analyze.analyze(self.manifest, self.pairs[:1], first_round=True)
+
+    def test_public_identity_is_bound_to_game_evidence(self):
+        trial = self.pairs[0][1] / (self.ids[0] + "__synthetic")
+        report, artifact = trial / "agent/episode_result.json", trial / "verifier/result.json"
+        raw = analyze.read_json(report)
+        write(report, dict(raw, task_id="nonce", source_commits=None, pins_by_environment={"babyai": self.pins}))
+        evidence = analyze.read_json(artifact)
+        result = analyze.read_json(trial / "result.json")
+        result["verifier_result"]["rewards"].update(episode_complete=1, environment_id=0)
+        write(trial / "result.json", result)
+        write(artifact, dict(evidence, public_id="nonce", episode_complete=True))
+        analyze.analyze(self.manifest, self.pairs)
+        write(artifact, dict(evidence, public_id="different"))
+        with self.assertRaisesRegex(analyze.ValidationError, "Public episode"):
+            analyze.analyze(self.manifest, self.pairs)
+
+    def test_same_side_replacement_is_audited(self):
+        manifest = analyze.load_manifest(self.manifest, "parity")
+        root = self.root / "attempts"
+        write(root / "attempts.json", {"ids": self.ids, "side": "native", "manifest": manifest["sha256"],
+                                      "runner": "d" * 64})
+        for index, episode in enumerate(self.episodes):
+            task = episode["task_id"]
+            path = root / task / "attempt-1"
+            if index == 0:
+                write(path / "failure.json", {"task_id": task, "return_code": 1})
+                path = path.with_name("attempt-2")
+                write(path / "replacement.json", {"reason": "provider"})
+            self.write_episode(path / "job" / task, episode, 0, "native")
+            write(path / "completed.json", {"task_id": task, "return_code": 0})
+        checked = analyze.load_side(root, manifest, "native")
+        self.assertEqual(checked[self.ids[0]]["attempt_count"], 2)
+        self.assertEqual(checked[self.ids[1]]["score"], 0)
+        write(root / self.ids[0] / "attempt-1/completed.json", {"return_code": 0})
+        with self.assertRaisesRegex(analyze.ValidationError, "Cannot replace"):
+            analyze.load_side(root, manifest, "native")
 
     def test_requires_two_independent_paired_runs(self):
         for pairs in (self.pairs[:1], [self.pairs[0], self.pairs[0]]):
@@ -172,7 +218,7 @@ class AnalysisTests(unittest.TestCase):
     def test_all_committed_environment_manifests_have_parity_splits(self):
         fixtures = Path(__file__).resolve().parents[1] / "src/balrog/fixtures"
         for name, count in (("babyai", 4), ("babaisai", 6), ("textworld", 3),
-                            ("crafter", 3), ("nle", 3), ("minihack", 3)):
+                            ("crafter", 3), ("nle", 1), ("minihack", 8)):
             with self.subTest(environment=name):
                 path = fixtures / ("manifest.json" if name == "babyai" else name + "_manifest.json")
                 manifest = analyze.load_manifest(path, "parity")
@@ -195,7 +241,7 @@ class AnalysisTests(unittest.TestCase):
                 self.write_episode(trial / "agent", episode, harbor_score, "http")
                 verified = analyze.read_json(trial / "verifier/result.json")
                 verified.update(progression=harbor_score, replay_progression=harbor_score,
-                                terminated=bool(harbor_score))
+                                terminated=bool(harbor_score), truncated=not bool(harbor_score))
                 write(trial / "verifier/result.json", verified)
                 result = analyze.read_json(trial / "result.json")
                 result["verifier_result"]["rewards"]["reward"] = harbor_score

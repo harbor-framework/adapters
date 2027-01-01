@@ -1,0 +1,115 @@
+{
+  "job_id": "9c988574-243e-4808-9445-163cdc8a781c",
+  "started_at": "2026-12-27T23:31:09.218718",
+  "finished_at": "2026-12-28T00:27:47.260467",
+  "elapsed": "0:56:38.041749",
+  "platform": "Docker",
+  "agent": "oracle",
+  "harbor": "0.27.0",
+  "concurrency": 5,
+  "verified_trials": 255,
+  "full_score": 240,
+  "retries": 0,
+  "errors": 0,
+  "metric": {
+    "balrog_score": 0.6874475399508261,
+    "babyai": 1.0,
+    "babaisai": 1.0,
+    "textworld": 1.0,
+    "crafter": 0.09090909090909091,
+    "nle": 0.03377614879586564,
+    "minihack": 1.0,
+    "environments": 6,
+    "graded": 255,
+    "completed": 241,
+    "missing": 0
+  },
+  "by_environment": {
+    "babyai": {
+      "trials": 50,
+      "full": 50,
+      "reward_mean": 1.0,
+      "previous_mean": 1.0,
+      "complete": 50,
+      "steps": 411,
+      "replay": 50,
+      "native_checked": 50
+    },
+    "babaisai": {
+      "trials": 120,
+      "full": 120,
+      "reward_mean": 1.0,
+      "previous_mean": 1.0,
+      "complete": 120,
+      "steps": 1522,
+      "replay": 120,
+      "native_checked": 120
+    },
+    "textworld": {
+      "trials": 30,
+      "full": 30,
+      "reward_mean": 1.0,
+      "previous_mean": 1.0,
+      "complete": 30,
+      "steps": 996,
+      "replay": 30,
+      "native_checked": 30
+    },
+    "crafter": {
+      "trials": 10,
+      "full": 0,
+      "reward_mean": 0.09090909090909091,
+      "previous_mean": 0.09090909090909091,
+      "complete": 0,
+      "steps": 204,
+      "replay": 10,
+      "native_checked": 10
+    },
+    "nle": {
+      "trials": 5,
+      "full": 0,
+      "reward_mean": 0.03377614879586564,
+      "previous_mean": 0.0030784538150722346,
+      "complete": 1,
+      "steps": 49451,
+      "replay": 5,
+      "native_checked": 5
+    },
+    "minihack": {
+      "trials": 40,
+      "full": 40,
+      "reward_mean": 1.0,
+      "previous_mean": 0.975,
+      "complete": 40,
+      "steps": 1561,
+      "replay": 40,
+      "native_checked": 40
+    }
+  },
+  "scoring_modes": {
+    "deterministic_replay": 255
+  },
+  "prior_job_id": "2e04219d-d836-4933-80ac-e4f0c9df3367",
+  "prior_equally_weighted_mean": 0.6781645907873605,
+  "prior_full": 239,
+  "reward_changes": [
+    "minihack-boxoban-hard-v0-seed-0",
+    "nle-nethackchallenge-v0-seed-0",
+    "nle-nethackchallenge-v0-seed-1",
+    "nle-nethackchallenge-v0-seed-2",
+    "nle-nethackchallenge-v0-seed-3",
+    "nle-nethackchallenge-v0-seed-4"
+  ],
+  "trial_digests_checked": 255,
+  "sha256": {
+    "jobs\\full01\\result.json": "7cd917c997ced0baae20fe2b2234eedf8c84afb0f29e22c8a80d79063ba2689a",
+    "jobs\\full01\\config.json": "6ec376d143e521ad30a378117a22f8759bd6c4cf3793f558c85f8db3f2ef6ee0",
+    "full255\\dataset.toml": "c8017835794be6d98af528b1681901826192335c59e2930542a0e187de2779a8",
+    "full01-score.json": "21b5ba954cac256561aef5475ddce17692f15840bb214e3c467a13a46a9a239b"
+  },
+  "total_steps": 54145,
+  "model_calls": 0,
+  "separate_verifier_trials": 255,
+  "task_table_sha256": "f9ed2565c6f2a0ca02d205dcd66e58c478bbfc1d5d05e67a2467f934a4fe21db",
+  "timestamps": "Job timestamps are local UTC-08:00."
+}

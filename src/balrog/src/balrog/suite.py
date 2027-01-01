@@ -1,13 +1,17 @@
 """Generate frozen cases for all six BALROG environments without changing scores."""
 from __future__ import annotations
 
+import gzip
 import hashlib
+import io
 import json
 from pathlib import Path
 import re
-import secrets
 import shutil
+import tarfile
 import tempfile
+
+from .limits import DEADLINES, LOG_GRACE
 
 from .adapter import (BALROG_COMMIT, PACKAGE_DIR, _check_plain_tree, _is_link,
                       _source_archive, _write_json, load_manifest, parity_ids)
@@ -81,20 +85,20 @@ def select_suite_cases(environments, split="full", task_ids=None, limit=None):
 
 
 def instruction(env_name):
-    return f"""Play the {env_name} task in the running BALROG game.
+    return f"""Complete the task in the running game.
 
-Run `balrog observe` to read the original task instructions, available actions,
+Run `game observe` to read the original task instructions, available actions,
 current text observation and native action budget. Execute one action at a time:
 
-    balrog act "ACTION_FROM_THE_ORIGINAL_INSTRUCTIONS"
+    game act "ACTION_FROM_THE_ORIGINAL_INSTRUCTIONS"
 
 Use the exact action strings from the game instructions. Every action returns
 the updated observation and whether the episode has ended. There is one episode
 and no reset endpoint. Stop when `done` is true.
 
-Evaluation uses the original BALROG progression metric for this environment,
-on a scale from 0 to 1, and independently replays the recorded actions. Partial
-progress is preserved where the native benchmark awards it. Interact with the
+Evaluation uses the native progression metric for this environment,
+on a scale from 0 to 1, and independently replays the recorded actions. Stopping before done
+can lose progress. Some games only award progression at the end. Interact with the
 game to submit your work; writing an answer or reward file does not submit actions.
 """
 
@@ -116,6 +120,31 @@ for action in payload["actions"]:
         observation = json.load(response)
 print(json.dumps({"steps": observation["step"], "terminated": observation["terminated"], "reference_kind": payload.get("kind", "oracle")}))
 '''
+
+
+def textworld_archive(data):
+    """Keep exactly the prefix used by the frozen seeds for each game family."""
+    episodes = [case["episode"] for case in load_environment_manifest("textworld")["cases"]]
+    files = {ep["assets"][kind + "_file"]: ep["assets"][kind + "_sha256"]
+             for ep in episodes for kind in ("game", "metadata")}
+    output = io.BytesIO()
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as src, \
+            gzip.GzipFile(fileobj=output, mode="wb", mtime=0) as stream, \
+            tarfile.open(fileobj=stream, mode="w") as dst:
+        # Upstream registers sorted .ulx files first, then sorted .z8 files.
+        for ep in episodes:
+            prefix = "tw_games/" + ep["task"] + "/"
+            catalog = [name for suffix in (".ulx", ".z8") for name in sorted(files)
+                       if name.startswith(prefix) and name.endswith(suffix)]
+            if ep["seed"] >= len(catalog) or catalog[ep["seed"]] != ep["assets"]["game_file"]:
+                raise ValueError("Pruning would change TextWorld game selection")
+        for name, digest in sorted(files.items()):
+            entry = src.getmember(name)
+            content = src.extractfile(entry).read()
+            if not entry.isfile() or hashlib.sha256(content).hexdigest() != digest:
+                raise ValueError("TextWorld asset mismatch")
+            dst.addfile(entry, io.BytesIO(content))
+    return output.getvalue()
 
 
 def generate_suite(adapter):
@@ -143,6 +172,11 @@ def generate_suite(adapter):
             content = source.read_bytes()
             if hashlib.sha256(content).hexdigest() != resource["sha256"]:
                 raise ValueError(f"Pinned source/asset checksum mismatch: {source}")
+            if resource["archive"] == "minihack.tar.gz":
+                from .boxoban import runtime_archive
+                content = runtime_archive(content)
+            elif resource["archive"] == "assets.tar.gz" and env_name == "textworld":
+                content = textworld_archive(content)
             archives[resource["archive"]] = content
     if "babyai" in needed_names:
         from .adapter import MINIGRID_COMMIT
@@ -151,7 +185,7 @@ def generate_suite(adapter):
     for case, destination in zip(cases, destinations):
         ep = case["episode"]
         env_name, task_id = ep["env_name"], ep["task_id"]
-        replacements = {"__TASK_ID__": task_id, "__RESULT_TOKEN__": secrets.token_hex(32)}
+        replacements = {"__TASK_ID__": task_id, "__AGENT_TIMEOUT__": str(DEADLINES[env_name] + LOG_GRACE)}
         with tempfile.TemporaryDirectory(prefix=f".{task_id}-", dir=output) as temporary:
             staged = Path(temporary) / task_id
             shutil.copytree(template, staged, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
@@ -167,7 +201,6 @@ def generate_suite(adapter):
                 (staged / "solution/replay_oracle.py").write_text(REFERENCE_SCRIPT, encoding="utf-8", newline="\n")
                 config = (staged / "task.toml").read_text(encoding="utf-8")
                 config = config.replace('"babyai"', json.dumps(env_name)).replace('difficulty = "easy"', 'difficulty = "hard"')
-                config = config.replace("timeout_sec = 300.0", "timeout_sec = 1800.0")
                 config = config.replace("timeout_sec = 120.0", "timeout_sec = 1800.0")
                 config = config.replace("--request-timeout 100", "--request-timeout 1700")
                 config = config.replace("build_timeout_sec = 900.0", "build_timeout_sec = 1800.0")
@@ -177,9 +210,21 @@ def generate_suite(adapter):
                 shutil.copyfile(PACKAGE_DIR / "runtime-dockerfiles/nethack_calendar.c",
                                 staged / "environment/nethack_calendar.c")
             stage_runtime_lock(PACKAGE_DIR, env_name, staged / "environment")
+            if adapter.docker_cli:
+                config = (staged / "task.toml").read_text(encoding="utf-8")
+                # Harbor Docker routes both services through the egress sidecar's
+                # network namespace. Compose DNS no longer exposes a game alias.
+                for relative in ("environment/Dockerfile", "environment/play.py", "solution/replay_oracle.py"):
+                    target = staged / relative
+                    target.write_text(target.read_text(encoding="utf-8").replace("http://game:8080", "http://127.0.0.1:8080"),
+                                      encoding="utf-8", newline="\n")
+                policy = '[agent]\nnetwork_mode = "allowlist"\nallowed_hosts = ["app.ppapi.ai"]'
+                (staged / "task.toml").write_text(config.replace("[agent]", policy), encoding="utf-8", newline="\n")
             vendor = staged / "environment/vendor"
             vendor.mkdir()
             selected = ["balrog.tar.gz"] + (["minigrid.tar.gz"] if env_name == "babyai" else [r["archive"] for r in source_lock[env_name]])
+            if env_name == "minihack" and "Boxoban" not in ep["task"]:
+                selected.remove("boxoban.tar.gz")
             metadata = {}
             for archive in selected:
                 (vendor / archive).write_bytes(archives[archive])

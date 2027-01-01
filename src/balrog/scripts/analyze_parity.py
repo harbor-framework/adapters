@@ -154,13 +154,19 @@ def require_int(value, label, minimum=0):
     return value
 
 
-def load_episode(path, mode, manifest):
+def load_episode(path, mode, manifest, *, evidence=None):
     record = read_json(path)
     label = str(path)
     require(isinstance(record, dict), f"Invalid episode record: {label}")
     require(record.get("status") == "completed", f"Episode did not complete: {label}")
     require(not any(record.get(key) for key in ("error", "error_type", "exception_info")), f"Episode reports an error: {label}")
+    require(record.get("terminated") is True or record.get("truncated") is True, f"Unfinished episode: {label}")
     require(record.get("mode") == mode, f"Wrong runner mode: {label}")
+    if evidence is not None and "public_id" in evidence:
+        require(record.get("task_id") == evidence["public_id"] and bool(evidence["public_id"]),
+                f"Public episode ID differs from collected game: {label}")
+        record["task_id"] = evidence["task_id"]
+        record["source_commits"] = record.get("pins_by_environment", {}).get(manifest["env_name"])
     task_id = record.get("task_id")
     require(isinstance(task_id, str) and task_id in manifest["episodes"], f"Unexpected task in {label}")
     settings = record.get("settings")
@@ -243,12 +249,12 @@ def load_harbor(root, manifest):
         require(isinstance(trial, dict) and trial.get("finished_at"), f"Harbor trial did not finish: {directory}")
         require("exception_info" in trial and trial["exception_info"] is None, f"Harbor trial has an exception: {directory}")
         require(trial.get("reward_valid") is True, f"Harbor reward is not valid: {directory}")
-        item = load_episode(directory / "agent" / "episode_result.json", "http", manifest)
+        verified = read_json(directory / "verifier" / "result.json")
+        item = load_episode(directory / "agent" / "episode_result.json", "http", manifest, evidence=verified)
         record = item["record"]
         task_id = record["task_id"]
         require(task_id not in found, f"Duplicate Harbor episode {task_id} in {root}")
         require(trial.get("task_name") == f"balrog/{task_id}", f"Harbor trial/agent task IDs differ: {directory}")
-        verified = read_json(directory / "verifier" / "result.json")
         item["score"] = check_game_result(verified, manifest["episodes"][task_id], str(directory))
         require(verified.get("finalized") is True, f"Harbor result was not finalized: {directory}")
         require(isinstance(verified.get("transitions"), list) and len(verified["transitions"]) == verified["steps"],
@@ -270,6 +276,12 @@ def load_harbor(root, manifest):
             item["verification_mode"] = "authoritative_native_state"
             item["replay_diagnostic"] = diagnostic
         rewards = (trial.get("verifier_result") or {}).get("rewards")
+        if "public_id" in verified:
+            names = ("babyai", "babaisai", "textworld", "crafter", "nle", "minihack")
+            require(verified.get("episode_complete") is True and isinstance(rewards, dict)
+                    and rewards.get("episode_complete") == 1
+                    and rewards.get("environment_id") == names.index(manifest["env_name"]),
+                    f"Harbor reward metadata differs from completed game: {directory}")
         require(isinstance(rewards, dict) and score(rewards.get("reward"), str(directory)) == item["score"],
                 f"Harbor reported reward differs from trusted verifier: {directory}")
         for key in ("steps", "max_steps", "initial_observation_sha256", "terminated", "truncated"):
@@ -295,8 +307,42 @@ def tokens(episodes):
     return {key: sum(record[key] for record in records) for key in ("input_tokens", "output_tokens", "model_calls")}
 
 
-def analyze(manifest_path, pairs, split="parity"):
-    require(len(pairs) >= 2, "At least two explicit native/Harbor run pairs are required")
+def load_side(root, manifest, side):
+    """Read either a strict legacy batch or independent, append-only episode attempts."""
+    loader = load_native if side == "native" else load_harbor
+    if not (root / "attempts.json").exists():
+        return loader(root, manifest)
+    ledger = read_json(root / "attempts.json")
+    require(ledger["side"] == side and ledger["manifest"] == manifest["sha256"]
+            and ledger["ids"] == manifest["task_ids"], "Attempt scope differs")
+    exact_tasks({p.name: p for p in root.iterdir() if p.is_dir()}, manifest["task_ids"], str(root))
+    found = {}
+    for task in manifest["task_ids"]:
+        attempts = sorted((root / task).glob("attempt-*"))
+        require([a.name for a in attempts] in (["attempt-1"], ["attempt-1", "attempt-2"]),
+                f"Invalid attempt sequence for {task}")
+        if len(attempts) == 2:
+            require(not (attempts[0] / "completed.json").exists(), "Cannot replace a completed task")
+            failure = read_json(attempts[0] / "failure.json")
+            require(failure.get("return_code") and failure.get("task_id") == task,
+                    f"Cannot replace a successful trial for {task}")
+            require(read_json(attempts[1] / "replacement.json")["reason"] in
+                    {"provider", "host", "deadline", "collection"}, "Missing infrastructure diagnosis")
+        last = attempts[-1]
+        require(not (last / "failure.json").exists() and (last / "completed.json").exists(),
+                f"Unresolved attempt for {task}")
+        sub = {**manifest, "task_ids": [task], "episodes": {task: manifest["episodes"][task]}}
+        require(read_json(last / "completed.json") == {"task_id": task, "return_code": 0},
+                "Attempt result does not match task")
+        item = loader(last / "job", sub)[task]
+        require(item["record"]["runner_sha256"] == ledger["runner"], "Runner differs from frozen ledger")
+        item["attempt_count"] = len(attempts)
+        found[task] = item
+    return found
+
+
+def analyze(manifest_path, pairs, split="parity", *, first_round=False):
+    require(len(pairs) == 1 if first_round else len(pairs) >= 2, "At least two explicit native/Harbor run pairs are required")
     manifest = load_manifest(manifest_path, split)
     paths = [(Path(native).resolve(), Path(harbor).resolve()) for native, harbor in pairs]
     flattened = [path for pair in paths for path in pair]
@@ -308,8 +354,22 @@ def analyze(manifest_path, pairs, split="parity"):
     paired_runs, native_means, harbor_means = [], [], []
     task_scores = {task_id: {"native": [], "harbor": []} for task_id in manifest["task_ids"]}
     totals = {side: {key: 0 for key in ("input_tokens", "output_tokens", "model_calls")} for side in ("native", "harbor")}
+    protocol = None
     for index, (native_path, harbor_path) in enumerate(paths, 1):
-        sides = {"native": load_native(native_path, manifest), "harbor": load_harbor(harbor_path, manifest)}
+        ledgers = [root / "attempts.json" for root in (native_path, harbor_path)]
+        if any(path.exists() for path in ledgers):
+            require(all(path.is_file() for path in ledgers), "Cannot mix batch and attempt layouts")
+            for path in ledgers:
+                ledger = read_json(path)
+                require(ledger["round"] == index, "Incorrect round order")
+                identity = {key: ledger[key] for key in ("plan", "settings", "runner", "inputs")}
+                if protocol is None and index == 1:
+                    protocol = identity
+                require(identity == protocol, "Attempt protocol drift")
+        else:
+            require(protocol is None, "Missing attempt ledger")
+        sides = {"native": load_side(native_path, manifest, "native"),
+                 "harbor": load_side(harbor_path, manifest, "harbor")}
         evidence = {"native": {}, "harbor": {}}
         for side, episodes in sides.items():
             for task_id in manifest["task_ids"]:
@@ -348,6 +408,9 @@ def analyze(manifest_path, pairs, split="parity"):
             "harbor_only": [task for task in manifest["task_ids"] if harbor_scores[task] > native_scores[task]],
             "evidence": evidence,
         })
+    if first_round:
+        return {"kind": "first_round_diagnostic", "environment": manifest["env_name"],
+                "pair": paired_runs[0], "scores": task_scores, "usage": totals}
     native_stats, harbor_stats = summary(native_means), summary(harbor_means)
     overlap = native_stats["max"] >= harbor_stats["min"] and harbor_stats["max"] >= native_stats["min"]
     per_task = []
@@ -372,17 +435,21 @@ def analyze(manifest_path, pairs, split="parity"):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--first-round", action="store_true")
     parser.add_argument("--split", default="parity")
     parser.add_argument("--pair", nargs=2, action="append", required=True, metavar=("NATIVE_RUN", "HARBOR_JOB"))
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     try:
         require(args.output.name != "parity_experiment.json", "Write an analysis artifact; assemble formal parity_experiment.json separately")
-        result = analyze(args.manifest, args.pair, args.split)
+        result = analyze(args.manifest, args.pair, args.split, first_round=args.first_round)
         require(not args.output.exists(), "Output already exists; choose a new analysis path to avoid stale evidence")
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("x", encoding="utf-8", newline="\n") as stream:
             stream.write(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
+        if args.first_round:
+            print(json.dumps(result["usage"]))
+            return 0
         print(json.dumps({"output": str(args.output.resolve()), "native": result["native"], "harbor": result["harbor"],
                           "run_score_ranges_overlap": result["run_score_ranges_overlap"]}, ensure_ascii=False))
         return 0

@@ -7,14 +7,24 @@ name = "balrog/__TASK_ID__"
 authors = [
     { name = "Davide Paglieri" },
     { name = "Bartłomiej Cupiał" },
-    { name = "BALROG contributors" },
+    { name = "Sam Coward" },
+    { name = "Ulyana Piterbarg" },
+    { name = "Maciej Wołczyk" },
+    { name = "Akbir Khan" },
+    { name = "Eduardo Pignatelli" },
+    { name = "Łukasz Kuciński" },
+    { name = "Lerrel Pinto" },
+    { name = "Rob Fergus" },
+    { name = "Jakob Nicolaus Foerster" },
+    { name = "Jack Parker-Holder" },
+    { name = "Tim Rocktäschel" },
 ]
 [metadata]
 category = "games"
 difficulty = "easy"
 tags = ["balrog", "babyai", "interactive", "text-only"]
 [agent]
-timeout_sec = 300.0
+timeout_sec = __AGENT_TIMEOUT__.0
 user = "agent"
 [verifier]
 timeout_sec = 120.0

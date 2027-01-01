@@ -17,6 +17,7 @@ from parity_launch import (
 from native_daytona import preview as preview_native_daytona
 
 sys.path.insert(0, str(PROJECT / "src"))
+from balrog.limits import DEADLINES
 from balrog.adapter import BALROGAdapter, default_source_directory
 
 
@@ -48,7 +49,7 @@ def prepare(args):
         for env in ENVIRONMENTS
     }
     ids = [e["task_id"] for episodes, _ in selected.values() for e in episodes]
-    if len(ids) != len(set(ids)) or len(ids) != {"sanity": 10, "parity": 22}[split]:
+    if len(ids) != len(set(ids)) or len(ids) != {"sanity": 10, "parity": 25}[split]:
         raise ValueError("This preparation command requires the declared unique tasks")
     # Validate the installed JobConfig and version before creating any outputs.
     version = harbor_version()
@@ -56,7 +57,7 @@ def prepare(args):
         env: {platform: build_harbor_job(
             dataset=output / "datasets" / env, settings_path=args.settings,
             model_id=settings["client"]["model_id"], jobs_dir=output / "jobs",
-            job_name=split + "-" + env, concurrency=1, episode_timeout=None,
+            job_name=split + "-" + env, concurrency=1, episode_timeout=DEADLINES[env],
             environment_type=platform,
         ) for platform in ("docker", "daytona")} for env in ENVIRONMENTS
     }
@@ -76,11 +77,11 @@ def prepare(args):
         all_inputs = {task.name: task_inventory(task) for task in generated}
         environment_dir = dataset / episodes[0]["task_id"] / "environment"
         native = native_build_provenance(environment_dir, episodes)
-        native_daytona = preview_native_daytona(environment_dir, episodes, settings, native, None)
+        native_daytona = preview_native_daytona(environment_dir, episodes, settings, native, DEADLINES[env])
         preview = {
             "status": "PREVIEW_ONLY_NOT_APPROVED_NOT_RUN",
             "model_execution_performed": False,
-            "formal_timeout_seconds": None,
+            "formal_timeout_seconds": DEADLINES[env],
             "selection": selection, "settings": settings_metadata,
             "native_build": native, "generated_task_hashes": tasks,
             "native_daytona_preview": native_daytona,
@@ -105,7 +106,7 @@ def prepare(args):
         "model_api_calls": 0, "credentials_loaded": False,
         "containers_built_or_run": False, "parity_approved": False,
         "limitations": [
-            "Configuration previews have no agreed execution timeout and must not be launched as formal jobs.",
+            "Configuration previews use proposed deadlines and must not be launched as formal jobs.",
             "This command does not validate game installation or gameplay; clean-build/reference evidence is separate.",
             "Daytona, provider model availability and paid experiments require their own approval and preflight.",
         ],

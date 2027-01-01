@@ -1,5 +1,7 @@
 # Full separate-verifier reference validation
 
+> Historical snapshot from before the sorted Boxoban rebuild and AutoAscend v2 Harbor replay. See the [current validation](review_validation.md) for updated results and scope.
+
 Harbor **0.26.0**, Docker, standard `oracle` agent: **255/255 tasks completed with zero exceptions**. All 255 trials used a separate verifier and successfully transferred the protected game result. There were **239 full-score oracles and 16 diagnostic references**. Completion does not mean that every task earned full reward.
 
 | Environment | Completed | Full-score oracles | Diagnostic references | Mean native progression | Actions |

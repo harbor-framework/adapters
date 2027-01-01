@@ -1,6 +1,7 @@
 """Prepare an unpublished dataset.toml with Harbor's canonical task digests."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import tomllib
@@ -10,8 +11,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--split", choices=("full", "sanity", "parity"), default="full")
-    parser.add_argument("--name", default="balrog/babyai")
-    parser.add_argument("--environments", nargs="+", default=["babyai"])
+    parser.add_argument("--name", default="balrog/balrog")
+    parser.add_argument("--environments", nargs="+", default=["all"])
     args = parser.parse_args()
     project = Path(__file__).resolve().parents[1]
     import sys
@@ -28,10 +29,16 @@ def main():
         if config.get("task", {}).get("name") != "balrog/" + task_id:
             parser.error("Task name missing or inconsistent: " + task_id)
     from harbor.cli.add import _resolve_local_task
-    from harbor.models.dataset.manifest import DatasetInfo, DatasetManifest
+    from harbor.models.dataset.manifest import DatasetFileRef, DatasetInfo, DatasetManifest
     from harbor.models.task.config import Author
 
+    metric = (project / "src/balrog/metric.py").read_bytes()
+    metric_path = args.dataset / "metric.py"
+    if metric_path.is_symlink() or (metric_path.exists() and metric_path.read_bytes() != metric):
+        parser.error("Refusing to replace a different dataset metric")
+    metric_path.write_bytes(metric)
     result = DatasetManifest(
+        files=[DatasetFileRef(path="metric.py", digest="sha256:" + hashlib.sha256(metric).hexdigest())],
         dataset=DatasetInfo(
             name=args.name,
             description=(f"BALROG text-only adaptation: {len(ids)} fixed episodes across {', '.join(env_names)}. "

@@ -7,11 +7,14 @@ import math
 from pathlib import Path
 import re
 import tomllib
+import sys
 from urllib.parse import urlsplit
 
 
 PROJECT = Path(__file__).resolve().parents[1]
 PACKAGE = PROJECT / "src/balrog"
+sys.path.insert(0, str(PROJECT / "src"))
+from balrog.limits import DEADLINES, LOG_GRACE
 ENVIRONMENTS = ("babyai", "babaisai", "textworld", "crafter", "nle", "minihack")
 COUNTS = dict(zip(ENVIRONMENTS, (50, 120, 30, 10, 5, 40)))
 
@@ -89,6 +92,8 @@ def select_episodes(environment, split="sanity", *, selection_plan=None, task_id
     if selection_plan:
         plan = read_json(selection_plan)
         scope = plan["scope"]
+        _require(plan["primary_experiment"]["formal_outer_episode_timeout_seconds_by_environment"] == DEADLINES,
+                 "Proposed deadlines differ from task generation")
         _require(set(scope["environments"]) == set(ENVIRONMENTS), "Plan must declare exactly all six environments")
         all_ids, available = [], {}
         for env in ENVIRONMENTS:
@@ -109,7 +114,7 @@ def select_episodes(environment, split="sanity", *, selection_plan=None, task_id
         _require(set(sanity) <= set(all_ids), "Unknown task ID in plan sanity")
         _require({available[i]["env_name"] for i in sanity} == set(ENVIRONMENTS) and
                  all(available[i]["seed"] == 0 for i in sanity), "Plan sanity must span six environments at seed 0")
-        _require(scope["parity_task_ids"] == formal and len(formal) == scope["parity_episodes_per_side"] == 22
+        _require(scope["parity_task_ids"] == formal and len(formal) == scope["parity_episodes_per_side"] == 25
                  and set(sanity) <= set(formal) <= set(all_ids), "Plan differs from packaged parity subset")
         global_ids = {"sanity": sanity, "parity": formal, "full": all_ids}[split]
         selected_ids = [i for i in global_ids if available[i]["env_name"] == environment]
@@ -204,6 +209,14 @@ def validate_timeout(value, *, dry_run):
             "Unresolved preview only: an explicit per-environment timeout is required before live execution"}
 
 
+def configured_timeout(args):
+    if args.split == "parity":
+        seconds = DEADLINES[args.environment]
+        _require(args.episode_timeout in (None, seconds), "Parity deadline differs from task generation")
+        args.episode_timeout = seconds
+    return validate_timeout(args.episode_timeout, dry_run=args.dry_run)
+
+
 def validate_dataset(dataset, episodes):
     dataset = Path(dataset)
     _assert_no_links(dataset)
@@ -220,6 +233,8 @@ def validate_dataset(dataset, episodes):
         config = tomllib.loads((path / "task.toml").read_text(encoding="utf-8"))
         _require(config.get("task", {}).get("name") == "balrog/" + episode["task_id"] and
                  config.get("verifier", {}).get("environment_mode") == "separate", "Task name or separate verifier configuration differs")
+        _require(config.get("agent", {}).get("timeout_sec") == DEADLINES[episode["env_name"]] + LOG_GRACE,
+                 "Task agent deadline differs from generated settings")
         result[episode["task_id"]] = {name: file_sha256(path / name) for name in
             ("task.toml", "environment/episode.json", "tests/task_config.json")}
     return result
@@ -230,6 +245,8 @@ def native_build_provenance(environment_dir, episodes, *, package=PACKAGE):
     _assert_no_links(directory)
     _require(directory.is_dir() and not directory.is_symlink(), "Generated environment directory is missing or symlinked")
     environment = episodes[0]["env_name"]
+    if any("Boxoban" in item["task"] for item in episodes) and not (directory / "vendor/boxoban.tar.gz").is_file():
+        raise ValueError("Use a Boxoban task build context for a batch containing Boxoban")
     full, _ = _manifest(package, environment)
     image_episode = _episode_identity(read_json(directory / "episode.json"))
     _require(image_episode in full, "Generated image episode is not an unchanged case in this environment")
@@ -269,9 +286,9 @@ def build_harbor_job(*, dataset, settings_path, model_id, jobs_dir, job_name, co
     job = {"job_name": job_name, "jobs_dir": str(Path(jobs_dir).resolve()), "n_attempts": 1,
            "n_concurrent_trials": concurrency, "retry": {"max_retries": 0},
            "environment": environment,
+           "metrics": [{"type": "uv-script", "kwargs": {"script_path": str(PACKAGE / "metric.py")}}],
            "agents": [{"import_path": "balrog.agent:BalrogNativeAgent", "model_name": model_id,
                        "skip_model_parsing": True,
-                       "override_timeout_sec": episode_timeout + collection_grace if episode_timeout is not None else None,
                        "kwargs": kwargs}],
            "datasets": [{"path": str(Path(dataset).resolve())}]}
     normalized = JobConfig.model_validate(job).model_dump(mode="json")

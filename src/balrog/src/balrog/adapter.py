@@ -1,19 +1,15 @@
-"""Generate the frozen 50-episode BALROG BabyAI subset."""
+"""Generate the fixed BALROG suite or an explicitly selected subset."""
 
 from __future__ import annotations
 
 import gzip
-import hashlib
 import io
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
-import secrets
-import shutil
 import subprocess
 import tarfile
-import tempfile
 
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -207,6 +203,7 @@ class BALROGAdapter:
         split: str = "full",
         environments: list[str] | None = None,
         assets_dir: Path | None = None,
+        docker_cli: bool = False,
     ) -> None:
         self.output_dir = Path(output_dir)
         self.limit = limit
@@ -215,8 +212,9 @@ class BALROGAdapter:
         self.benchmark_source = benchmark_source or default_source_directory("BALROG")
         self.minigrid_source = minigrid_source or default_source_directory("minigrid-source")
         self.split = split
-        self.environments = environments or ["babyai"]
+        self.environments = ["all"] if environments is None else environments
         self.assets_dir = assets_dir
+        self.docker_cli = docker_cli
 
     def _check_destination(self, output: Path, task_id: str) -> Path:
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", task_id):
@@ -231,66 +229,5 @@ class BALROGAdapter:
         return destination
 
     def run(self) -> list[Path]:
-        if self.environments != ["babyai"]:
-            from .suite import generate_suite
-            return generate_suite(self)
-        cases = select_cases(self.split, self.task_ids, self.limit)
-        if not cases:
-            return []
-        # Resolve the caller's output root once, then operate only on manifest IDs.
-        output = self.output_dir.expanduser().absolute()
-        for ancestor in (output, *output.parents):
-            if _is_link(ancestor):
-                raise ValueError(f"Refusing output directory through a symlink or junction: {ancestor}")
-        output = output.resolve()
-        # Preflight every selected destination before creating or replacing any task.
-        destinations = [self._check_destination(output, case["episode"]["task_id"]) for case in cases]
-        template = PACKAGE_DIR / "task-template"
-        _check_plain_tree(template)
-        # Each source archive is computed once per invocation and reused in memory.
-        # Every emitted task still receives independent files, with no shared mounts.
-        archives = {
-            "balrog": _source_archive(Path(self.benchmark_source), BALROG_COMMIT),
-            "minigrid": _source_archive(Path(self.minigrid_source), MINIGRID_COMMIT),
-        }
-        source_manifest = {
-            name: {
-                "commit": BALROG_COMMIT if name == "balrog" else MINIGRID_COMMIT,
-                "archive": f"{name}.tar.gz",
-                "sha256": hashlib.sha256(archive).hexdigest(),
-                "included": list(SOURCE_PATHS[BALROG_COMMIT if name == "balrog" else MINIGRID_COMMIT]),
-                "excluded_path_components_case_insensitive": sorted(EXCLUDED_COMPONENTS),
-                "excluded_name_prefixes_case_insensitive": [".env."],
-            }
-            for name, archive in archives.items()
-        }
-        output.mkdir(parents=True, exist_ok=True)
-        for case, destination in zip(cases, destinations):
-            episode, oracle = case["episode"], case["oracle"]
-            task_id = episode["task_id"]
-            replacements = {"__TASK_ID__": task_id, "__RESULT_TOKEN__": secrets.token_hex(32)}
-            with tempfile.TemporaryDirectory(prefix=f".{task_id}-", dir=output) as temporary:
-                staged = Path(temporary) / task_id
-                shutil.copytree(template, staged, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-                for path in staged.rglob("*"):
-                    if path.is_file():
-                        # Literal replacement leaves Python braces alone.
-                        content = path.read_text(encoding="utf-8")
-                        for placeholder, value in replacements.items():
-                            content = content.replace(placeholder, value)
-                        path.write_text(content, encoding="utf-8", newline="\n")
-                from .runtime_locks import stage_runtime_lock
-                stage_runtime_lock(PACKAGE_DIR, "babyai", staged / "environment")
-                (staged / "environment" / "vendor").mkdir(parents=True, exist_ok=True)
-                _write_json(staged / "environment" / "episode.json", episode)
-                _write_json(staged / "tests" / "task_config.json", episode)
-                _write_json(staged / "solution" / "oracle_actions.json", oracle)
-                for name, archive in archives.items():
-                    (staged / "environment" / "vendor" / f"{name}.tar.gz").write_bytes(archive)
-                _write_json(staged / "environment" / "vendor" / "manifest.json", source_manifest)
-                # Revalidate immediately before deleting exactly this manifest task.
-                self._check_destination(output, task_id)
-                if destination.exists():
-                    shutil.rmtree(destination)
-                staged.rename(destination)
-        return destinations
+        from .suite import generate_suite
+        return generate_suite(self)

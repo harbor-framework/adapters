@@ -42,7 +42,7 @@ class SuiteAggregationTest(unittest.TestCase):
             m.update(split="parity", task_ids=ids, task_ids_sha256=canonical_hash(ids))
         rows[0]["harbor"] = summary([1, 0, 0])
         result = aggregate(rows)
-        self.assertEqual(result["episodes_per_suite_run"], 22)
+        self.assertEqual(result["episodes_per_suite_run"], 25)
         self.assertAlmostEqual(result["paired_run_mse"], 1 / 108)
         rows[-1] = fixtures()[-1]
         with self.assertRaises(ValidationError):

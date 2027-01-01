@@ -83,7 +83,7 @@
           "None"
         ],
         "parity_costs": "$0",
-        "notes": "Native expert and Harbor full-oracle validation passed 50/50, reward 1, zero exceptions; all 411 native transitions matched. Across all six complete environment reference jobs, 255/255 tasks completed with zero infrastructure errors: 239 full-score oracles and 16 diagnostic references. All five new environments have passing zero-action Harbor controls; the MiniHack initial-stat error was fixed and verified in a fresh retry, with the original failed attempt retained. Model parity has not run, provider credentials have not been provisioned for these experiments, and nothing is published to the registry. The full six-environment parity proposal is not approved or executed. This is work in progress, not Ready for Review."
+        "notes": "50 expert oracles. All 50 scored 1 on Harbor 0.27.0. The separate nop control for goto seed 0 scored 0. Formal parity and registry publication pending."
       },
       {
         "split": "babaisai-fixed-seeds-0-2",
@@ -101,7 +101,7 @@
           "None"
         ],
         "parity_costs": "$0",
-        "notes": "All 120 native search oracles passed two fresh Linux replays per case. The complete 120-case Harbor run passed at reward 1 with zero exceptions; strict full-scope checks validated all 1522 transitions. Model parity has not run, provider credentials have not been provisioned for these experiments, and nothing is published to the registry. The full six-environment parity proposal is not approved or executed. This is work in progress, not Ready for Review."
+        "notes": "120 native search oracles. All 120 scored 1 on Harbor 0.27.0. Formal parity and registry publication pending."
       },
       {
         "split": "textworld-fixed-seeds-0-9",
@@ -119,7 +119,7 @@
           "None"
         ],
         "parity_costs": "$0",
-        "notes": "All 30 native walkthroughs and 30/30 Harbor reference trials passed at reward 1 with zero exceptions and strict complete-scope checks. All 996 transitions also matched the independent original-reset-order audit. Model parity has not run, provider credentials have not been provisioned for these experiments, and nothing is published to the registry. The full six-environment parity proposal is not approved or executed. This is work in progress, not Ready for Review."
+        "notes": "30 compiled games and walkthroughs. The reduced archive preserves all 30 selected games and their metadata. All 30 scored 1 on Harbor 0.27.0 with the reduced archive. Formal parity and registry publication pending."
       },
       {
         "split": "crafter-fixed-seeds-0-9",
@@ -137,7 +137,7 @@
           "None"
         ],
         "parity_costs": "$0",
-        "notes": "All ten Harbor short reference trials completed at native partial progression 2/22; they are diagnostics, not full-score oracles. Their 204 reference transitions passed the original-reset-order audit. The separate long Harbor diagnostic completed 180 actions with zero errors and progression 2/22, explicitly reporting replay_verified=false, scoring_mode=authoritative_native_state and first divergence at step 152. Longer unmodified native replays can diverge through object-identity set order. This disclosed scoring exception needs maintainer acceptance. Model parity has not run, provider credentials have not been provisioned for these experiments, and nothing is published to the registry. The full six-environment parity proposal is not approved or executed. This is work in progress, not Ready for Review."
+        "notes": "All ten public diagnostic traces scored 2/22 in the full run with exact replay. They stopped before termination. Privileged V45 scored 1 in 40 native games, ten Harbor trials and ten regrades. Long replays required the documented native-state fallback. Formal parity and registry publication pending."
       },
       {
         "split": "nle-fixed-seeds-0-4",
@@ -155,7 +155,7 @@
           "None"
         ],
         "parity_costs": "$0",
-        "notes": "All five predetermined Harbor diagnostic cases completed with zero errors and verified replay. Seed 1 scored 0.015392269075361172; the other four scored 0. No full-score oracle is available. The pinned original scorer never checks the ascension entry and cannot reach progression 1.0 through its Xp/Dlvl lookups. Scoring is preserved without rescaling; maintainer handling of the oracle requirement remains pending. Model parity has not run, provider credentials have not been provisioned for these experiments, and nothing is published to the registry. The full six-environment parity proposal is not approved or executed. This is work in progress, not Ready for Review."
+        "notes": "Five AutoAscend v2 partial references matched 49,451 native actions through the separate verifier, mean progression 0.03377615. Four research cutoffs and one starvation. The unchanged scorer has an upper bound of 0.8067964442444019. Formal parity and registry publication pending."
       },
       {
         "split": "minihack-fixed-seeds-0-4",
@@ -173,7 +173,7 @@
           "None"
         ],
         "parity_costs": "$0",
-        "notes": "All 40 corrected Harbor tasks completed with zero errors and verified replay: 39 full-score oracles and one zero-score diagnostic, mean progression 0.975. Matching the original make_env-then-seed-then-reset order changed all ten Boxoban instances and supersedes their earlier results. For Hard Boxoban seed 0, exhaustive static Sokoban search has a 104-move minimum while the unchanged native 100-action budget truncates its first 100 actions at progression 0. All 40 cases remain selected; no replacement seed or budget extension is introduced. Maintainer handling is required for this oracle gap. Model parity has not run, provider credentials have not been provisioned for these experiments, and nothing is published to the registry. The full six-environment parity proposal is not approved or executed. This is work in progress, not Ready for Review."
+        "notes": "All 40 cases achieved reward 1 on Harbor 0.27.0. Shared MiniHack runtime sorts Boxoban filenames before sampling. Ten updated solutions use 30 to 76 moves within the unchanged 100-action budget. Formal parity and registry publication pending."
       }
     ]
   }

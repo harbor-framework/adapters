@@ -95,7 +95,7 @@ class SuiteGenerationTests(unittest.TestCase):
                 self.assertFalse(status["full_oracle_available"])
                 self.assertTrue(status["reference_available"])
                 self.assertLess(status["expected_progression"], 1)
-                self.assertIn("not_full_oracle", reference["kind"])
+                self.assertRegex(reference["kind"], "not_full_oracle|autoascend_v2_partial")
                 self.assertEqual({p.name for p in (path / "environment/vendor").iterdir()},
                                  {"balrog.tar.gz", "manifest.json"})
 
@@ -254,7 +254,7 @@ class SuiteReferenceTests(unittest.TestCase):
 
     def test_smoke_without_native_transitions_is_explicit(self):
         self.prepare(suite.load_environment_manifest("nle")["cases"][0])
-        self.mutate(self.task / "solution/oracle_actions.json", lambda x: x.pop("expected_transitions", None))
+        self.mutate(self.task / "solution/oracle_actions.json", lambda x: (x.pop("expected_transitions", None), x.pop("transition_sha256", None)))
         report = checker.check_job(self.dataset, self.job)
         result = next(c for c in report["checks"] if c["env_name"] == "nle")
         self.assertFalse(result["full_oracle"])

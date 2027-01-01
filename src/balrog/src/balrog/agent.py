@@ -9,6 +9,7 @@ import shlex
 import uuid
 
 from harbor.agents.base import BaseAgent
+from harbor.agents.installed.base import ApiError, ApiRateLimitError, AgentAuthenticationError
 from harbor.agents.capabilities import AgentCapabilities
 from harbor.models.agent.context import AgentContext
 
@@ -31,7 +32,7 @@ class BalrogNativeAgent(BaseAgent):
         return None, model_name
 
     def __init__(self, logs_dir, model_name=None, *, settings_path, runner_path=None,
-                 task_id=None, api_key_env="OPENAI_API_KEY", execution_timeout_sec=7200,
+                 task_id=None, api_key_env="OPENAI_API_KEY", execution_timeout_sec=43200,
                  extra_env=None, **kwargs):
         super().__init__(logs_dir=logs_dir, model_name=model_name, extra_env=extra_env, **kwargs)
         self.settings_path = Path(settings_path).resolve()
@@ -63,15 +64,13 @@ class BalrogNativeAgent(BaseAgent):
         # supplies the exact native instruction to the upstream prompt builder.
         key = self._extra_env.get(self.api_key_env) or os.environ.get(self.api_key_env)
         if not key and self.settings["client"].get("client_name", "openai") != "vllm":
-            raise RuntimeError("Required model credential is missing")
+            raise AgentAuthenticationError("Required model credential is missing")
         arguments = [
             "python", self._remote_root + "/parity_runner.py", "--mode", "http",
             "--settings", self._remote_root + "/settings.json",
             "--output-dir", str(self.environment_logs_dir),
             "--session-id", self.session_id or str(uuid.uuid4()),
         ]
-        if self.task_id is not None:
-            arguments.extend(["--task-id", self.task_id])
         command = shlex.join(arguments)
         child_env = {"PYTHONPATH": "/opt/balrog", "PYTHONUNBUFFERED": "1"}
         if key:
@@ -91,6 +90,12 @@ class BalrogNativeAgent(BaseAgent):
                     pass
             self.populate_context_post_run(context)
         if result is None or result.return_code != 0:
+            failure = self.logs_dir / "error.json"
+            if failure.exists():
+                error = json.loads(failure.read_text(encoding="utf-8"))
+                if error.get("error_type") == "ProviderFailure":
+                    cls = {"RateLimitError": ApiRateLimitError, "AuthenticationError": AgentAuthenticationError}
+                    raise cls.get(error.get("provider_type"), ApiError)("BALROG model request failed")
             raise RuntimeError("BALROG native agent failed; inspect agent/error.json")
         report_path = self.logs_dir / "episode_result.json"
         if not report_path.exists() or json.loads(report_path.read_text(encoding="utf-8"))["status"] != "completed":

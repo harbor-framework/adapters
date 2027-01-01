@@ -43,7 +43,7 @@ class LauncherTests(unittest.TestCase):
             for relative in ("environment/episode.json", "tests/task_config.json"):
                 write_json(task / relative, payload)
             (task / "task.toml").write_text(
-                f'[task]\nname = "balrog/{episode["task_id"]}"\n[verifier]\nenvironment_mode = "separate"\n',
+                f'[task]\nname = "balrog/{episode["task_id"]}"\n[agent]\ntimeout_sec = {launch.DEADLINES[episode["env_name"]] + 120}\n[verifier]\nenvironment_mode = "separate"\n',
                 encoding="utf-8")
             environment = task / "environment"
             for name in ("Dockerfile.game", "game_server.py", "export_result.py", "requirements-agent.lock",
@@ -72,7 +72,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(len(full), 255)
         for env in ("crafter", "nle"):
             episodes, _ = launch.select_episodes(env, "parity", selection_plan=PLAN)
-            self.assertEqual([e["seed"] for e in episodes], [0, 1, 2])
+            self.assertEqual([e["seed"] for e in episodes], [0] if env == "nle" else [0, 1, 2])
             self.assertEqual([e["seed"] for e in launch.select_episodes(env, "sanity", selection_plan=PLAN)[0]], [0])
         self.assertEqual(len(legacy), 58)
 
@@ -153,7 +153,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(parsed.n_concurrent_trials, 2)
         self.assertEqual(parsed.retry.max_retries, 0)
         self.assertEqual(job["agents"][0]["kwargs"]["execution_timeout_sec"], 700)
-        self.assertEqual(job["agents"][0]["override_timeout_sec"], 820)
+        self.assertIsNone(job["agents"][0]["override_timeout_sec"])
         self.assertEqual(job["environment"]["kwargs"], {"auto_mounting": False})
 
     def test_daytona_options_and_job_preview_never_construct_provider_or_read_keys(self):

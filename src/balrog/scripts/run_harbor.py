@@ -9,8 +9,8 @@ import sys
 import tempfile
 
 from run_native import PACKAGE, PROJECT, load_model_key
-from parity_launch import (ENVIRONMENTS, build_harbor_job, file_sha256, harbor_version,
-                           load_settings, select_episodes, validate_dataset, validate_timeout)
+from parity_launch import (DEADLINES, LOG_GRACE, ENVIRONMENTS, build_harbor_job, file_sha256, harbor_version,
+                           load_settings, select_episodes, validate_dataset, configured_timeout)
 
 
 def main(argv=None):
@@ -31,11 +31,11 @@ def main(argv=None):
     parser.add_argument("--harbor-python", default=sys.executable, help="Must match the current interpreter, which validates JobConfig")
     parser.add_argument("--concurrency", type=int, default=1)
     parser.add_argument("--episode-timeout", type=int, help="Explicit remote episode seconds, required for live execution")
-    parser.add_argument("--collection-grace", type=int, default=120, help="Additional outer agent seconds for collecting artifacts")
+    parser.add_argument("--collection-grace", type=int, choices=[LOG_GRACE], default=LOG_GRACE, help="Fixed agent log collection allowance")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     try:
-        timing = validate_timeout(args.episode_timeout, dry_run=args.dry_run)
+        timing = configured_timeout(args)
         if Path(args.harbor_python).resolve() != Path(sys.executable).resolve():
             raise ValueError("Run this script with the intended Harbor Python; validation and execution must use the same interpreter")
         episodes, plan = select_episodes(args.environment, args.split, selection_plan=args.selection_plan,
@@ -56,7 +56,7 @@ def main(argv=None):
                 environment_type=args.environment_type,
                 platform_note=("Daytona options/schema validated only; remote runtime remains untested"
                                if args.environment_type == "daytona" else "Local Docker provider selected"),
-                outer_agent_timeout_sec=job["agents"][0]["override_timeout_sec"])
+                outer_agent_timeout_sec=DEADLINES[args.environment] + LOG_GRACE)
     if args.dry_run:
         print(json.dumps({"plan": plan, "job": job}, indent=2))
         return

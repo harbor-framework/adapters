@@ -7,8 +7,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.game
-    environment:
-      RESULT_TOKEN: "__RESULT_TOKEN__"
     restart: "no"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=3)"]

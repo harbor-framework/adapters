@@ -22,6 +22,8 @@ def validate_result(result):
     for key in ("terminated", "truncated"):
         if type(result.get(key)) is not bool:
             raise ValueError(f"Invalid {key}")
+    if "episode_complete" in result and result["episode_complete"] is not (result["terminated"] or result["truncated"]):
+        raise ValueError("Inconsistent episode completion")
     steps, max_steps = result.get("steps"), result.get("max_steps")
     if type(steps) is not int or type(max_steps) is not int or not 0 <= steps <= max_steps:
         raise ValueError("Invalid step counts")
@@ -84,7 +86,10 @@ def main():
         score = validate_result(result)
         validate_task_identity(result, episode)
         (args.output_dir / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-        reward_path.write_text(f"{score:.17g}\n", encoding="utf-8")
+        environments = ("babyai", "babaisai", "textworld", "crafter", "nle", "minihack")
+        rewards = {"reward": score, "environment_id": environments.index(episode.get("env_name", "babyai")),
+                   "episode_complete": int(result["terminated"] or result["truncated"])}
+        (args.output_dir / "reward.json").write_text(json.dumps(rewards) + "\n", encoding="utf-8")
         print(f"BALROG {result.get('env_name', 'babyai')} progression={score:g}; replay_verified={result['replay_verified']}; steps={result['steps']}")
         # A valid failed task is scored 0, not an infrastructure failure.
         return 0
