@@ -1,0 +1,23 @@
+schema_version: 2
+
+datasets:
+  - path: ../../datasets/brick-bench
+
+# Default: oracle agent for verification
+agents:
+  - name: oracle
+
+# Uncomment to run with coding agents (matches upstream BrickAgent Codex setup):
+# agents:
+#   - name: codex
+#     model_name: deepseek/deepseek-v4.1-flash
+#
+# agents:
+#   - name: claude-code
+#     model_name: claude-sonnet-4-5-20250929
+
+environment:
+  type: docker
+  delete: true
+
+n_concurrent_trials: 1

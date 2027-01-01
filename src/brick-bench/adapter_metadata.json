@@ -1,0 +1,36 @@
+[
+  {
+    "adapter_name": "brick-bench",
+    "adapter_builders": [
+      "Vyomkesh Vishwakarma (dvyomkesh.vishwakarma@gmail.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 300,
+        "harness": "agent",
+        "supported_agents": [
+          "codex"
+        ],
+        "adaptable": true,
+        "notes": "300 text-conditioned LEGO design tasks across 3 constraint settings (100 model <=400 parts, 100 set 400-4000 parts, 100 alt-build using retail set 10698 inventory) and 10 BrickLink categories (10 tasks each per setting), with 5,270 DSG VQA questions (1,719 model + 2,369 set + 1,182 alt-build). Pinned to kulits/BrickAgent@b3df55e36c669b22ef089b13db1ee841907d09b3."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 300,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0.0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": [],
+        "parity_costs": "TBD",
+        "notes": "WIP adapter awaiting maintainer approval for parity runs and creative-benchmark oracle criteria. Static generation verified across all 300 tasks on Harbor 0.27.0 and 0.32.0; E2E Harbor 0.32.0 GPU validation passed 9/9 oracle tasks (valid=1.0, mean vqa_gated=0.9923, 0 exceptions) plus 8 negative/security/Py3.14/verifier-error controls. parity_experiment.json will be added once parity runs complete."
+      }
+    ]
+  }
+]
