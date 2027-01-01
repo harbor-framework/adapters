@@ -5,6 +5,7 @@ ARG BRICKNET="bricknet==0.1.1"
 ARG BRICKAGENT_COMMIT="b3df55e36c669b22ef089b13db1ee841907d09b3"
 ARG LDRAW="https://codeload.github.com/kulits/ldraw-parts/tar.gz/b61b905f1173f120f528be9521bb870619c36785"
 ARG COLLIDER_URL="https://keeper.mpdl.mpg.de/seafhttp/f/24c17eb2d4d14c7ebd41/?op=view"
+ARG COLLIDER_SHA256="07c6cdc97b6b38e1fef5a6dbea8790cdc96e19e180620a20b78334dab76d6538"
 ARG NODE="22.23.2"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -24,13 +25,14 @@ RUN apt-get update \
     && mkdir /opt/ldraw \
     && curl -fsSL "$LDRAW" | tar -xz -C /opt/ldraw --strip-components=2 --wildcards '*/ldraw/parts' '*/ldraw/p' \
         '*/ldraw/LDConfig.ldr' '*/ldraw/CA*.txt' \
-    && python -m pip install --no-cache-dir "${BRICKNET}" numpy scipy pybullet==3.2.7 \
+    && python -m pip install --no-cache-dir "${BRICKNET}" numpy==2.6.0 scipy==1.18.1 pybullet==3.2.7 \
     && apt-get purge -y --auto-remove build-essential \
     && rm -rf /var/lib/apt/lists/*
 
 RUN mkdir -p /opt/bricknet/cvx \
     && curl -4 -fsSL --retry 5 --retry-all-errors --connect-timeout 20 --speed-time 30 --speed-limit 10000 \
         "$COLLIDER_URL" -o /tmp/cvx.tar.xz \
+    && echo "${COLLIDER_SHA256}  /tmp/cvx.tar.xz" | sha256sum -c - \
     && tar -xJf /tmp/cvx.tar.xz -C /opt/bricknet/cvx \
     && rm -f /tmp/cvx.tar.xz \
     && mkdir -p /opt/brickagent \

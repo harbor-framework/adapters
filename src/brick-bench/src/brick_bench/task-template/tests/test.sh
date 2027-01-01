@@ -2,10 +2,12 @@
 set -uo pipefail
 
 mkdir -p /logs/verifier
+rm -f /logs/verifier/reward.json /logs/verifier/reward.txt
 python3 /tests/grade.py
 status=$?
 
 if [ "$status" -ne 0 ]; then
+  rm -f /logs/verifier/reward.json /logs/verifier/reward.txt
   echo "grade.py exited with status $status" >&2
   exit "$status"
 fi

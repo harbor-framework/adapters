@@ -1,3 +1,5 @@
+schema_version: 2
+
 datasets:
   - path: ../../datasets/brick-bench
 
@@ -8,7 +10,7 @@ agents:
 # Uncomment to run with coding agents (matches upstream BrickAgent Codex setup):
 # agents:
 #   - name: codex
-#     model_name: openai/gpt-5.4
+#     model_name: deepseek/deepseek-v4.1-flash
 #
 # agents:
 #   - name: claude-code
@@ -18,6 +20,4 @@ environment:
   type: docker
   delete: true
 
-orchestrator:
-  type: local
-  n_concurrent_trials: 1
+n_concurrent_trials: 1

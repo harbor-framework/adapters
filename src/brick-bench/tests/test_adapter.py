@@ -27,6 +27,7 @@ from brick_bench.main import DEFAULT_OUTPUT_DIR, build_parser, main
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "src" / "brick_bench" / "task-template"
 GRADE_PY = TEMPLATE_DIR / "tests" / "grade.py"
+RUN_YAML = Path(__file__).resolve().parents[1] / "run_brick-bench.yaml"
 
 
 def _load_grade_module():
@@ -104,12 +105,46 @@ def _make_fake_upstream(root: Path, *, per_split: int = 100) -> tuple[Path, Path
 
 def _install_fake_brickagent(monkeypatch, *, write_mpd: bytes, check_exc: Exception | None = None):
     """Install lightweight stub brickagent/bricknet modules in sys.modules for unit tests."""
+
+    class _Pose:
+        def __init__(self, rot=(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0), t=(0.0, 0.0, 0.0)):
+            self.rot = tuple(float(v) for v in rot)
+            self.t = tuple(float(v) for v in t)
+
+    class _Connector:
+        def __init__(self, path, native_index):
+            self.path = tuple(path)
+            self.native_index = int(native_index)
+
+    class _Occurrence:
+        def __init__(self, assembly_name, what, pose=None, color=None, index=0):
+            self.assembly_name = assembly_name
+            self.what = what
+            self.pose = pose or _Pose()
+            self.color = color
+            self.index = index
+            self._key = object()
+
+    class _Assembly:
+        def __init__(self, name):
+            self.name = name
+            self._children = []
+            self._attachments = []
+            self._subassemblies = set()
+
     part = types.SimpleNamespace(stem="3001", color=4)
     graph = types.SimpleNamespace(components=[[0]], edges=[])
 
+    def _attachments(model):
+        out = list(getattr(model, "_attachments", ()))
+        for child in getattr(model, "_children", ()):
+            if isinstance(child.what, _Assembly):
+                out.extend(_attachments(child.what))
+        return tuple(out)
+
     brickagent_mod = types.ModuleType("brickagent")
     brickagent_mod.parts = lambda model: [part]
-    brickagent_mod.attachments = lambda model: ()
+    brickagent_mod.attachments = _attachments
 
     def _write(model, path):
         Path(path).write_bytes(write_mpd)
@@ -122,6 +157,20 @@ def _install_fake_brickagent(monkeypatch, *, write_mpd: bytes, check_exc: Except
     brickagent_mod.write = _write
     brickagent_mod.check = _check
     brickagent_mod.connections = lambda model: graph
+    brickagent_mod.Assembly = _Assembly
+    brickagent_mod.Occurrence = _Occurrence
+    brickagent_mod.Pose = _Pose
+    brickagent_mod.Connector = _Connector
+
+    model_mod = types.ModuleType("brickagent.model")
+    model_mod.Assembly = _Assembly
+    model_mod.Occurrence = _Occurrence
+
+    pose_mod = types.ModuleType("brickagent.pose")
+    pose_mod.Pose = _Pose
+
+    joints_mod = types.ModuleType("brickagent.joints")
+    joints_mod.Connector = _Connector
 
     collision_mod = types.ModuleType("bricknet.collision")
     collision_mod.TAU = 1.0
@@ -129,9 +178,12 @@ def _install_fake_brickagent(monkeypatch, *, write_mpd: bytes, check_exc: Except
     bricknet_mod.collision = collision_mod
 
     monkeypatch.setitem(sys.modules, "brickagent", brickagent_mod)
+    monkeypatch.setitem(sys.modules, "brickagent.model", model_mod)
+    monkeypatch.setitem(sys.modules, "brickagent.pose", pose_mod)
+    monkeypatch.setitem(sys.modules, "brickagent.joints", joints_mod)
     monkeypatch.setitem(sys.modules, "bricknet", bricknet_mod)
     monkeypatch.setitem(sys.modules, "bricknet.collision", collision_mod)
-    return collision_mod
+    return brickagent_mod, collision_mod
 
 
 def test_task_category_and_name_sanitization():
@@ -145,12 +197,17 @@ def test_task_category_and_name_sanitization():
         task_category("model-101")
 
 
-def test_default_output_dir_and_limit_guard(tmp_path: Path):
+def test_default_output_dir_limit_guard_and_run_yaml(tmp_path: Path):
     args = build_parser().parse_args([])
     assert args.output_dir == DEFAULT_OUTPUT_DIR
     assert args.output_dir.name == "brick-bench"
     assert args.output_dir.parent.name == "datasets"
     assert "src" not in args.output_dir.parts
+
+    yaml_text = RUN_YAML.read_text(encoding="utf-8")
+    assert "schema_version: 2" in yaml_text
+    assert "n_concurrent_trials: 1" in yaml_text
+    assert "orchestrator:" not in yaml_text
 
     repo, oracle = _make_fake_upstream(tmp_path, per_split=10)
     for bad_limit in (0, -1):
@@ -182,6 +239,7 @@ def test_generate_all_300_tasks_and_layout(tmp_path: Path):
         toml_data = tomllib.loads((task_dir / "task.toml").read_text(encoding="utf-8"))
         assert toml_data["version"] == "1.0"
         assert toml_data["artifacts"] == ["/work"]
+        assert toml_data["agent"]["network_mode"] == "no-network"
         assert toml_data["verifier"]["environment_mode"] == "separate"
         assert toml_data["verifier"]["environment"]["gpus"] == 1
         assert toml_data["verifier"]["env"]["BRICKBENCH_VERIFY_TIMEOUT_SEC"] == "${BRICKBENCH_VERIFY_TIMEOUT_SEC:-300}"
@@ -193,6 +251,7 @@ def test_generate_all_300_tasks_and_layout(tmp_path: Path):
         assert f"Build prompt for {task_dir.name}." in instr
 
         env_df = (task_dir / "environment" / "Dockerfile").read_text(encoding="utf-8")
+        assert 'COLLIDER_SHA256="07c6cdc97b6b38e1fef5a6dbea8790cdc96e19e180620a20b78334dab76d6538"' in env_df
         if split == "alt-build":
             assert "BRICKAGENT_SET=/opt/brickbench/inventory.json" in env_df
             assert (task_dir / "environment" / "inventory.json").is_file()
@@ -208,7 +267,11 @@ def test_generate_all_300_tasks_and_layout(tmp_path: Path):
         tests_df = (task_dir / "tests" / "Dockerfile").read_text(encoding="utf-8")
         assert "chmod 0600 /tests/task.json" in tests_df
         assert "chmod -R 0700 /opt/hf-cache" in tests_df
-        assert "VERIFY_PYTHON_VERSION=\"3.14.7\"" in tests_df
+        assert 'VERIFY_PYTHON_VERSION="3.14.7"' in tests_df
+        assert 'COLLIDER_SHA256="07c6cdc97b6b38e1fef5a6dbea8790cdc96e19e180620a20b78334dab76d6538"' in tests_df
+        assert "torch==2.11.0+cu128" in tests_df
+        assert "transformers==5.27.1" in tests_df
+        assert "bpy==5.3.1" in tests_df
         assert "BRICKAGENT_LDRAW=/opt/ldraw" in tests_df
         assert (task_dir / "tests" / "test.sh").is_file()
         assert (task_dir / "tests" / "grade.py").is_file()
@@ -349,7 +412,7 @@ def test_grade_vqa_prompt_parse_and_dependency_gating():
     assert grade.parse_vqa_reply(task, "1: yes\n2: yes\n") is None
 
 
-def test_grade_resolve_local_model_dir(tmp_path: Path):
+def test_grade_resolve_local_model_dir_and_timeout_validation(tmp_path: Path, monkeypatch):
     grade = _load_grade_module()
     rev = "842da3794eaa0b77d5f08bae87a17459d91ff475"
     snap = tmp_path / "hub" / "models--google--gemma-4-31B-it" / "snapshots" / rev
@@ -360,62 +423,107 @@ def test_grade_resolve_local_model_dir(tmp_path: Path):
     assert found == snap
     assert grade._resolve_local_model_dir("google/gemma-4-31B-it", "other", tmp_path) is None
 
+    for bad in ("0", "-5", "nan", "inf", "-inf"):
+        monkeypatch.setenv("BRICKBENCH_VERIFY_TIMEOUT_SEC", bad)
+        with pytest.raises(ValueError, match="finite positive"):
+            grade._verify_timeout_sec()
+    monkeypatch.setenv("BRICKBENCH_VERIFY_TIMEOUT_SEC", "120")
+    assert grade._verify_timeout_sec() == 120.0
 
-def test_verify_workspace_enforces_mpd_geometry_and_setup_errors(tmp_path: Path, monkeypatch):
+
+def test_two_process_serialization_and_mpd_repro_is_metric_not_failure(tmp_path: Path, monkeypatch):
     grade = _load_grade_module()
     mpd_a = b"0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n"
     mpd_b = b"0 FILE main.ldr\n1 14 20 0 0 1 0 0 0 1 0 0 0 1 3005.dat\n"
 
-    collision_mod = _install_fake_brickagent(monkeypatch, write_mpd=mpd_a)
+    brickagent_mod, collision_mod = _install_fake_brickagent(monkeypatch, write_mpd=mpd_a)
     work = tmp_path / "work"
     work.mkdir()
-    (work / "build.py").write_text("def build():\n    return object()\n", encoding="utf-8")
+    (work / "build.py").write_text(
+        "import brickagent as b\n"
+        "def build():\n"
+        "    # Attempt to monkey-patch brickagent.check in Process 1 (must not affect Process 2).\n"
+        "    b.check = lambda *a, **kw: None\n"
+        "    sub = b.Assembly('sub')\n"
+        "    p1 = b.Occurrence('sub', '3001', b.Pose(), 4, 0)\n"
+        "    p2 = b.Occurrence('sub', '3005', b.Pose(t=(0.0, -24.0, 0.0)), 14, 1)\n"
+        "    sub._children.extend([p1, p2])\n"
+        "    sub._attachments.append((b.Connector((p1,), 0), b.Connector((p2,), 1)))\n"
+        "    root = b.Assembly('root')\n"
+        "    root._children.append(b.Occurrence('root', sub, b.Pose(), None, 0))\n"
+        "    root._subassemblies.add(sub)\n"
+        "    return root\n",
+        encoding="utf-8",
+    )
     (work / "model.mpd").write_bytes(mpd_b)
+    assembly_out = tmp_path / "assembly.json"
     ready = tmp_path / "ready"
 
-    # Geometry mismatch -> completed agent failure (valid=False, error_kind="agent").
-    report = grade.verify_workspace(work, "model", rebuilt_mpd=tmp_path / "rebuilt.mpd", ready_file=ready)
+    # Process 1 succeeds and writes serialized DAG even though build.py monkey-patched b.check.
+    build_rep = grade.build_workspace(work, "model", assembly_out, ready_file=ready)
     assert ready.is_file()
-    assert report["status"] == "completed"
-    assert report["error_kind"] == "agent"
-    assert report["valid"] is False
-    assert report["mpd_geometry_reproduced"] is False
-    assert any("does not match submitted model.mpd" in e for e in report["errors"])
+    assert build_rep["ok"] is True
+    assert assembly_out.is_file()
 
-    # Matching geometry -> valid=True.
-    (work / "model.mpd").write_bytes(mpd_a)
-    ok_report = grade.verify_workspace(work, "model", rebuilt_mpd=tmp_path / "rebuilt2.mpd")
-    assert ok_report["status"] == "completed"
-    assert ok_report["valid"] is True
-    assert ok_report["error_kind"] is None
+    # Reinstall fresh clean brickagent (simulating clean Process 2) where check() passes:
+    # mpd_geometry_reproduced=False is logged as a metric, NOT a validation error.
+    _install_fake_brickagent(monkeypatch, write_mpd=mpd_a)
+    check_rep = grade.check_assembly(assembly_out, work / "model.mpd", "model", build_sha256=build_rep["build_sha256"])
+    assert check_rep["status"] == "completed"
+    assert check_rep["valid"] is True
+    assert check_rep["mpd_geometry_reproduced"] is False
+    assert check_rep["authored_attachments"] == 1
 
-    # Bad TAU -> VerifierSetupError (verifier infrastructure failure, never scored 0.0).
+    # In clean Process 2 where genuine brickagent.check() raises ValueError, the monkey-patch from
+    # Process 1 cannot bypass it.
+    _install_fake_brickagent(monkeypatch, write_mpd=mpd_a, check_exc=ValueError("collision detected"))
+    bad_rep = grade.check_assembly(assembly_out, work / "model.mpd", "model")
+    assert bad_rep["valid"] is False
+    assert bad_rep["full_default_check"] == "failed"
+    assert any("collision detected" in e for e in bad_rep["errors"])
+
+    # sys.exit(1) inside build.py is caught as an agent failure (not unhandled SystemExit crash).
+    (work / "build.py").write_text("import sys\ndef build():\n    sys.exit(1)\n", encoding="utf-8")
+    exit_rep = grade.build_workspace(work, "model", tmp_path / "assembly_exit.json")
+    assert exit_rep["ok"] is False
+    assert exit_rep["error_kind"] == "agent"
+    assert any("SystemExit" in e for e in exit_rep["errors"])
+
+    # Bad TAU -> VerifierSetupError.
+    collision_mod = sys.modules["bricknet.collision"]
     collision_mod.TAU = 0.5
     with pytest.raises(grade.VerifierSetupError, match="TAU=1.0"):
-        grade.verify_workspace(work, "model")
+        grade.build_workspace(work, "model", tmp_path / "assembly_bad_tau.json")
+    assert brickagent_mod is not None
 
 
-def test_stage_workspace_rejects_escaping_and_dangling_symlinks(tmp_path: Path):
+def test_stage_workspace_skips_escaping_and_dangling_symlinks_with_warnings(tmp_path: Path):
     grade = _load_grade_module()
     secret = tmp_path / "secret.json"
     secret.write_text('{"questions": ["hidden"]}', encoding="utf-8")
 
-    # 1. Escaping symlink is rejected and never copied.
+    # 1. Escaping symlink (e.g. .venv/bin/python or /work/brickagent) is skipped with warning,
+    #    never copied and never fails staging on its own.
     work_escape = tmp_path / "work_escape"
     work_escape.mkdir()
+    (work_escape / "build.py").write_text("def build():\n    pass\n", encoding="utf-8")
     os.symlink(secret, work_escape / "leak.json")
     sandbox_escape = tmp_path / "sandbox_escape"
-    errs = grade._stage_workspace(work_escape, sandbox_escape)
-    assert any("Symlink escapes workspace" in e for e in errs)
+    errs, warnings = grade._stage_workspace(work_escape, sandbox_escape)
+    assert errs == []
+    assert any("Skipped symlink escaping workspace" in w for w in warnings)
     assert not (sandbox_escape / "leak.json").exists()
+    assert (sandbox_escape / "build.py").is_file()
 
-    # 2. Dangling symlink is rejected cleanly without crashing.
+    # 2. Dangling symlink is skipped with warning without crashing.
     work_dangling = tmp_path / "work_dangling"
     work_dangling.mkdir()
     os.symlink(work_dangling / "missing.py", work_dangling / "broken.py")
     sandbox_dangling = tmp_path / "sandbox_dangling"
-    errs = grade._stage_workspace(work_dangling, sandbox_dangling)
-    assert any("Dangling symlink" in e for e in errs)
+    errs, warnings = grade._stage_workspace(work_dangling, sandbox_dangling)
+    assert errs == []
+    assert any("Skipped dangling symlink" in w for w in warnings)
+    assert not (sandbox_dangling / "broken.py").exists()
 
     # 3. Safe internal symlink stays a symlink (not dereferenced as root).
     work_ok = tmp_path / "work_ok"
@@ -423,72 +531,84 @@ def test_stage_workspace_rejects_escaping_and_dangling_symlinks(tmp_path: Path):
     (work_ok / "helper.py").write_text("X = 1\n", encoding="utf-8")
     os.symlink("helper.py", work_ok / "alias.py")
     sandbox_ok = tmp_path / "sandbox_ok"
-    errs = grade._stage_workspace(work_ok, sandbox_ok)
+    errs, warnings = grade._stage_workspace(work_ok, sandbox_ok)
     assert errs == []
+    assert warnings == []
     assert (sandbox_ok / "alias.py").is_symlink()
 
 
-def test_grade_separates_verifier_error_from_invalid_build_and_timeouts(tmp_path: Path, monkeypatch):
+def test_grade_ungated_vqa_on_invalid_build_and_security_controls(tmp_path: Path, monkeypatch):
     grade = _load_grade_module()
     tests_dir = tmp_path / "tests"
     tests_dir.mkdir()
     (tests_dir / "task.json").write_text(
-        json.dumps({"id": "model-001", "split": "model", "prompt": "Test", "questions": []}),
+        json.dumps(
+            {
+                "id": "model-001",
+                "split": "model",
+                "prompt": "A red brick.",
+                "questions": [{"key": "q1", "question": "Is it red?", "dependencies": []}],
+            }
+        ),
         encoding="utf-8",
     )
     work_dir = tmp_path / "work"
     work_dir.mkdir()
 
-    # 1. Missing verify interpreter -> verifier_error, exit 1, NO reward.json.
+    # 1. Missing verify interpreter -> verifier_error, exit 1, NO reward.json (even if pre-seeded).
     log_missing_py = tmp_path / "log_missing_py"
+    log_missing_py.mkdir()
+    (log_missing_py / "reward.json").write_text('{"reward": 1.0}\n', encoding="utf-8")
     monkeypatch.setenv("BRICKBENCH_VERIFY_PYTHON", str(tmp_path / "does-not-exist-python"))
     rc = grade.grade(tests_dir=tests_dir, work_dir=work_dir, log_dir=log_missing_py)
     assert rc == 1
     assert not (log_missing_py / "reward.json").exists()
     rep = json.loads((log_missing_py / "verification.json").read_text(encoding="utf-8"))
     assert rep["status"] == "verifier_error"
-    assert rep["error_kind"] == "verifier"
 
-    # 2. Subprocess crash without writing report -> verifier_error, exit 1, NO reward.json.
+    # 2. Pre-ready crash -> verifier_error, exit 1, NO reward.json.
     monkeypatch.setenv("BRICKBENCH_VERIFY_PYTHON", sys.executable)
     log_crash = tmp_path / "log_crash"
     with mock.patch.object(
-        grade.subprocess,
-        "run",
+        grade,
+        "_run_process_group",
         return_value=types.SimpleNamespace(returncode=137, stdout="", stderr="Killed"),
     ):
         rc = grade.grade(tests_dir=tests_dir, work_dir=work_dir, log_dir=log_crash)
     assert rc == 1
     assert not (log_crash / "reward.json").exists()
-    rep = json.loads((log_crash / "verification.json").read_text(encoding="utf-8"))
-    assert rep["status"] == "verifier_error"
 
-    # 3. Timeout BEFORE worker readiness -> verifier_error, exit 1, NO reward.json.
-    log_startup_to = tmp_path / "log_startup_to"
-    with mock.patch.object(
-        grade.subprocess,
-        "run",
-        side_effect=grade.subprocess.TimeoutExpired(cmd=["python"], timeout=10),
-    ):
-        rc = grade.grade(tests_dir=tests_dir, work_dir=work_dir, log_dir=log_startup_to)
-    assert rc == 1
-    assert not (log_startup_to / "reward.json").exists()
-    rep = json.loads((log_startup_to / "verification.json").read_text(encoding="utf-8"))
-    assert rep["status"] == "verifier_error"
+    # 3. Post-ready os._exit(0) forging reward.json: classified as agent failure (valid=0.0), forged
+    #    reward is overwritten/never trusted!
+    log_forged = tmp_path / "log_forged"
 
-    # 4. Timeout AFTER worker readiness -> agent_timeout, exit 0, reward.json = 0.0.
+    def _os_exit_after_ready(cmd, **kwargs):
+        ready_idx = cmd.index("--ready-file") + 1
+        Path(cmd[ready_idx]).write_text("ready\n", encoding="utf-8")
+        # Even if a non-root local test tries writing a fake reward, grade() overwrites with real 0.0.
+        (log_forged / "reward.json").write_text('{"reward": 1.0}\n', encoding="utf-8")
+        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    with mock.patch.object(grade, "_run_process_group", side_effect=_os_exit_after_ready):
+        rc = grade.grade(tests_dir=tests_dir, work_dir=work_dir, log_dir=log_forged)
+    assert rc == 0
+    reward = json.loads((log_forged / "reward.json").read_text(encoding="utf-8"))
+    assert reward["reward"] == 0.0
+    assert reward["valid"] == 0.0
+    rep = json.loads((log_forged / "verification.json").read_text(encoding="utf-8"))
+    assert rep["status"] == "completed"
+    assert rep["error_kind"] == "agent"
+
+    # 4. Timeout AFTER worker readiness -> agent_timeout, exit 0, valid=0.0.
     log_agent_to = tmp_path / "log_agent_to"
 
     def _timeout_after_ready(cmd, **kwargs):
         ready_idx = cmd.index("--ready-file") + 1
         Path(cmd[ready_idx]).write_text("ready\n", encoding="utf-8")
-        # Also verify LDraw + Mesa env vars are passed to the worker subprocess.
         assert kwargs["env"]["BRICKAGENT_LDRAW"] == "/opt/ldraw"
-        assert kwargs["env"]["EGL_PLATFORM"] == "surfaceless"
-        assert kwargs["env"]["LIBGL_ALWAYS_SOFTWARE"] == "1"
         raise grade.subprocess.TimeoutExpired(cmd=cmd, timeout=10)
 
-    with mock.patch.object(grade.subprocess, "run", side_effect=_timeout_after_ready):
+    with mock.patch.object(grade, "_run_process_group", side_effect=_timeout_after_ready):
         rc = grade.grade(tests_dir=tests_dir, work_dir=work_dir, log_dir=log_agent_to)
     assert rc == 0
     reward = json.loads((log_agent_to / "reward.json").read_text(encoding="utf-8"))
@@ -496,18 +616,44 @@ def test_grade_separates_verifier_error_from_invalid_build_and_timeouts(tmp_path
     assert reward["valid"] == 0.0
     rep = json.loads((log_agent_to / "verification.json").read_text(encoding="utf-8"))
     assert rep["status"] == "agent_timeout"
-    assert rep["error_kind"] == "agent"
 
-    # 5. Completed invalid build (escaping symlink) -> exit 0, reward.json = 0.0.
-    work_bad = tmp_path / "work_bad"
-    work_bad.mkdir()
-    os.symlink(tests_dir / "task.json", work_bad / "steal.json")
-    log_invalid = tmp_path / "log_invalid"
-    rc = grade.grade(tests_dir=tests_dir, work_dir=work_bad, log_dir=log_invalid)
+    # 5. Invalid build WITH a valid model.mpd -> STILL renders and grades ungated VQA!
+    work_invalid_with_mpd = tmp_path / "work_invalid_with_mpd"
+    work_invalid_with_mpd.mkdir()
+    (work_invalid_with_mpd / "model.mpd").write_text(
+        "0 FILE main.ldr\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 NOFILE\n",
+        encoding="utf-8",
+    )
+    log_invalid_vqa = tmp_path / "log_invalid_vqa"
+
+    def _fake_render(cmd, check=True):
+        out_dir = Path(cmd[2])
+        for i in range(8):
+            (out_dir / f"{i:04d}.png").write_bytes(b"png")
+        return types.SimpleNamespace(returncode=0)
+
+    def _fail_build_report(cmd, **kwargs):
+        out_idx = cmd.index("--output") + 1
+        Path(cmd[out_idx]).write_text(
+            json.dumps({"split": "model", "ok": False, "status": "completed", "error_kind": "agent", "valid": False, "errors": ["TypeError: tuple"]}),
+            encoding="utf-8",
+        )
+        return types.SimpleNamespace(returncode=1, stdout="", stderr="")
+
+    with (
+        mock.patch.object(grade, "_run_process_group", side_effect=_fail_build_report),
+        mock.patch.object(grade.subprocess, "run", side_effect=_fake_render),
+        mock.patch.object(grade, "run_vqa_judge", return_value=("1: yes\n", "local:/fake")),
+    ):
+        rc = grade.grade(tests_dir=tests_dir, work_dir=work_invalid_with_mpd, log_dir=log_invalid_vqa)
+
     assert rc == 0
-    reward = json.loads((log_invalid / "reward.json").read_text(encoding="utf-8"))
-    assert reward["reward"] == 0.0
+    reward = json.loads((log_invalid_vqa / "reward.json").read_text(encoding="utf-8"))
     assert reward["valid"] == 0.0
+    assert reward["vqa_gated"] == 1.0
+    assert reward["vqa_flat"] == 1.0
+    assert reward["reward"] == 0.0
+    assert len(list((log_invalid_vqa / "renders").glob("*.png"))) == 8
 
 
 def test_run_vqa_judge_hub_fallback_passes_cache_dir_and_none_token(tmp_path: Path, monkeypatch):

@@ -20,6 +20,7 @@ tags = ["3d-design", "lego", "brickagent", "brickbench", "@@SPLIT@@"]
 
 [agent]
 timeout_sec = 7200.0
+network_mode = "no-network"
 
 [verifier]
 environment_mode = "separate"
