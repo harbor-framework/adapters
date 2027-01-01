@@ -1,0 +1,180 @@
+[
+  {
+    "adapter_name": "balrog",
+    "adapter_builders": [
+      "QYechang (qiyechang@gmail.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "babyai-fixed-seeds-0-9",
+        "size": 50,
+        "harness": "llm",
+        "supported_agents": [
+          "naive@b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
+        ],
+        "adaptable": true,
+        "notes": "BabyAI: All five configured task families, seeds 0-9, original num_dists=0 and 64/128-action budgets. Predetermined seeds are a reproducible adaptation of upstream sampling, not an official fixed upstream test set. The six splits total 255 text-only episodes; VLM mode and other seeds are excluded."
+      },
+      {
+        "split": "babaisai-fixed-seeds-0-2",
+        "size": 120,
+        "harness": "llm",
+        "supported_agents": [
+          "naive@b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
+        ],
+        "adaptable": true,
+        "notes": "Baba Is AI: All 40 configured task families, seeds 0-2, original 100-action budget. Predetermined seeds are a reproducible adaptation of upstream sampling, not an official fixed upstream test set. The six splits total 255 text-only episodes; VLM mode and other seeds are excluded."
+      },
+      {
+        "split": "textworld-fixed-seeds-0-9",
+        "size": 30,
+        "harness": "llm",
+        "supported_agents": [
+          "naive@b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
+        ],
+        "adaptable": true,
+        "notes": "TextWorld: All three configured task families, seeds 0-9, original compiled games and 80-action budget. Predetermined seeds are a reproducible adaptation of upstream sampling, not an official fixed upstream test set. The six splits total 255 text-only episodes; VLM mode and other seeds are excluded."
+      },
+      {
+        "split": "crafter-fixed-seeds-0-9",
+        "size": 10,
+        "harness": "llm",
+        "supported_agents": [
+          "naive@b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
+        ],
+        "adaptable": true,
+        "notes": "Crafter: The configured default task, seeds 0-9, identical constructor seeds/kwargs and original 2000-action budget. Predetermined seeds are a reproducible adaptation of upstream sampling, not an official fixed upstream test set. The six splits total 255 text-only episodes; VLM mode and other seeds are excluded."
+      },
+      {
+        "split": "nle-fixed-seeds-0-4",
+        "size": 5,
+        "harness": "llm",
+        "supported_agents": [
+          "naive@b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
+        ],
+        "adaptable": true,
+        "notes": "NetHack / NLE: The configured NetHackChallenge-v0 task, seeds 0-4, original 100000-action budget and no-progress timeout 150. Predetermined seeds are a reproducible adaptation of upstream sampling, not an official fixed upstream test set. The six splits total 255 text-only episodes; VLM mode and other seeds are excluded."
+      },
+      {
+        "split": "minihack-fixed-seeds-0-4",
+        "size": 40,
+        "harness": "llm",
+        "supported_agents": [
+          "naive@b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
+        ],
+        "adaptable": true,
+        "notes": "MiniHack: All eight configured task families, seeds 0-4, original Boxoban assets and 100-action budget. Predetermined seeds are a reproducible adaptation of upstream sampling, not an official fixed upstream test set. The six splits total 255 text-only episodes; VLM mode and other seeds are excluded."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "babyai-fixed-seeds-0-9",
+        "adapted_benchmark_size": 50,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "balrog-native@b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$0",
+        "notes": "50 expert oracles. All 50 scored 1 on Harbor 0.27.0. The separate nop control for goto seed 0 scored 0. Formal parity and registry publication pending."
+      },
+      {
+        "split": "babaisai-fixed-seeds-0-2",
+        "adapted_benchmark_size": 120,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "balrog-native@b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$0",
+        "notes": "120 native search oracles. All 120 scored 1 on Harbor 0.27.0. Formal parity and registry publication pending."
+      },
+      {
+        "split": "textworld-fixed-seeds-0-9",
+        "adapted_benchmark_size": 30,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "balrog-native@b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$0",
+        "notes": "30 compiled games and walkthroughs. The reduced archive preserves all 30 selected games and their metadata. All 30 scored 1 on Harbor 0.27.0 with the reduced archive. Formal parity and registry publication pending."
+      },
+      {
+        "split": "crafter-fixed-seeds-0-9",
+        "adapted_benchmark_size": 10,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "balrog-native@b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$0",
+        "notes": "All ten public diagnostic traces scored 2/22 in the full run with exact replay. They stopped before termination. Privileged V45 scored 1 in 40 native games, ten Harbor trials and ten regrades. Long replays required the documented native-state fallback. Formal parity and registry publication pending."
+      },
+      {
+        "split": "nle-fixed-seeds-0-4",
+        "adapted_benchmark_size": 5,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "balrog-native@b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$0",
+        "notes": "Five AutoAscend v2 partial references matched 49,451 native actions through the separate verifier, mean progression 0.03377615. Four research cutoffs and one starvation. The unchanged scorer has an upper bound of 0.8067964442444019. Formal parity and registry publication pending."
+      },
+      {
+        "split": "minihack-fixed-seeds-0-4",
+        "adapted_benchmark_size": 40,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0,
+        "registry_benchmark_size": 0,
+        "added_agents": [
+          "balrog-native@b7afe79e3e4265811cfa985ed7c95c4d1a11e3f5"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": "$0",
+        "notes": "All 40 cases achieved reward 1 on Harbor 0.27.0. Shared MiniHack runtime sorts Boxoban filenames before sampling. Ten updated solutions use 30 to 76 moves within the unchanged 100-action budget. Formal parity and registry publication pending."
+      }
+    ]
+  }
+]
