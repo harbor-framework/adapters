@@ -1,0 +1,26 @@
+jobs_dir: jobs
+n_attempts: 1
+timeout_multiplier: 1.0
+n_concurrent_trials: 4
+quiet: false
+environment:
+  type: docker
+  # type: daytona
+  force_build: false
+  delete: true
+# Credentials stay on the host. Do not put them under environment.env: that
+# block is injected into the agent's container. Harbor's agents forward
+# ANTHROPIC_* themselves, and DAYTONA_API_KEY is only read by the host.
+# The judge settings reach the verifier through each task's task.toml, which
+# reads JUDGE_API_KEY, JUDGE_API_BASE and JUDGE_MODEL from the host environment.
+# To set them here instead:
+# verifier:
+#   env:
+#     JUDGE_API_KEY: ${JUDGE_API_KEY}
+#     JUDGE_MODEL: grok-4.3
+agents:
+  - name: oracle
+  # - name: claude-code
+  #   model_name: anthropic/claude-haiku-4-5
+datasets:
+  - path: datasets/jobbench

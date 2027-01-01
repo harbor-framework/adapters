@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "jobbench",
+    "adapter_builders": [
+      "Yogya Mehrotra (ymehrotra@ucsd.edu)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "main",
+        "size": 65,
+        "harness": null,
+        "supported_agents": null,
+        "adaptable": true,
+        "notes": null
+      },
+      {
+        "split": "easy",
+        "size": 63,
+        "harness": null,
+        "supported_agents": null,
+        "adaptable": true,
+        "notes": null
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 128,
+        "parity_benchmark_size": null,
+        "parity_sampling_rate": null,
+        "registry_benchmark_size": null,
+        "added_agents": [],
+        "parity_matching_agents": [],
+        "parity_unmatching_agents": null,
+        "parity_costs": null,
+        "notes": null
+      }
+    ]
+  }
+]
