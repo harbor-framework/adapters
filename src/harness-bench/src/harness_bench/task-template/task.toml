@@ -1,0 +1,57 @@
+version = "1.0"
+source = "Harness-Bench"
+# One archive carries the frozen workspace. Packing it as root keeps symbolic
+# links and special files, which the upstream safety checks have to see.
+artifacts = [{artifact}]
+
+[task]
+name = "harness-bench/{harbor_task_id}"
+description = {description}
+authors = [
+{authors}
+]
+keywords = {keywords}
+
+[metadata]
+source = "Harness-Bench"
+source_repository = "https://github.com/Qihoo360/harness-bench"
+source_commit = "{source_commit}"
+source_task_id = "{source_task_id}"
+suite = "{suite}"
+license = "Apache-2.0"
+{attribution}difficulty = {difficulty}
+domain = {domain}
+category = {category}
+subcategory = {subcategory}
+semantic_judge = "{judge_mode}"
+
+[agent]
+timeout_sec = {agent_timeout_sec}
+user = "node"
+{agent_network}
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 900.0
+user = "root"
+
+[[verifier.collect]]
+command = "python3 /opt/harness-bench/hb_control.py capture"
+timeout_sec = 300.0
+user = "root"{collect_service}
+{verifier_env}
+[verifier.environment]
+{verifier_network}
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 10240
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+workdir = "/workspace"
+{healthcheck}
