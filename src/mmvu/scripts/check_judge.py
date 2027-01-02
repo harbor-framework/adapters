@@ -31,6 +31,8 @@ def prepare(source: Path, published: Path, target: Path) -> None:
         "negative": [dict(questions[k], response=v) for k, v in wrong.items()],
         "oracle": [dict(q, response=q["answer"]) for q in data],
     }
+    if target.resolve().is_relative_to(source.resolve()):
+        raise ValueError("write controls outside source checkout")
     target.mkdir(parents=True, exist_ok=False)
     for name, rows in cases.items():
         (target / f"{name}.json").write_text(json.dumps(rows, indent=2) + "\n")
@@ -38,30 +40,48 @@ def prepare(source: Path, published: Path, target: Path) -> None:
 
 
 def report(inputs: Path, results: Path) -> None:
+    failed = []
     for name in ("negative", "oracle", "historical"):
         filename = name + ".json"
         rows = json.loads((inputs / filename).read_text())
         verdicts = json.loads((results / filename).read_text())
+        if not rows:
+            raise ValueError(f"empty {name} controls")
         changed = []
+        unresolved = {}
+        flips: dict[str, int] = {}
         for row, verdict in zip(rows, verdicts, strict=True):
-            if (
-                row["id"] != verdict["id"]
-                or row["response"] != verdict["response"]
-                or verdict.get("judge_failed") is not False
-                or not isinstance(verdict.get("correct"), bool)
-            ):
+            if row["id"] != verdict["id"] or row["response"] != verdict["response"]:
                 raise ValueError(f"unresolved or mismatched verdict for {row['id']}")
+            if verdict.get("judge_failed") is not False or not isinstance(
+                verdict.get("correct"), bool
+            ):
+                unresolved[row["id"]] = verdict.get("judge_error")
+                continue
             if verdict["correct"] != row.get("published_correct", name == "oracle"):
                 changed.append(row["id"])
+                direction = "gain" if verdict["correct"] else "loss"
+                key = f"{row['question_type']} {direction}"
+                flips[key] = flips.get(key, 0) + 1
+        if unresolved:
+            print(name, "unresolved", len(unresolved), unresolved)
+            failed.extend(unresolved)
+        if name == "historical":
+            print("verdict flips", flips)
+        elif changed:
+            failed.extend(changed)
         print(
             name,
             "agreement",
-            len(rows) - len(changed),
+            len(rows) - len(unresolved) - len(changed),
             "/",
-            len(rows),
+            len(rows) - len(unresolved),
             "disagreements",
             changed,
         )
+
+    if failed:
+        raise ValueError(f"failed controls {failed}")
 
 
 if __name__ == "__main__":

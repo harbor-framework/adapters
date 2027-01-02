@@ -132,7 +132,10 @@ def test_empty_upstream_responses_need_one_rule(tmp_path: Path):
         {"id": "validation_1", "response": "", "extracted_answer": "A"},
         {"id": "validation_2", "response": "x", "extracted_answer": "A"},
     ]
-    rows = [row | {"correct": True, "generation_failed": False} for row in rows]
+    rows = [
+        row | {"correct": True, "generation_failed": False, "finish_reason": "stop"}
+        for row in rows
+    ]
     # A real verdict may have no extraction.
     rows.append(
         {
@@ -159,6 +162,7 @@ def test_empty_as_zero_needs_no_judge_verdict(tmp_path: Path):
         "extracted_answer": "",
         "judge_failed": True,
         "generation_failed": False,
+        "finish_reason": "stop",
     }
     assert summarize_parity.load_upstream(tmp_path, [row], True) == {"val-1": 0.0}
 
@@ -192,9 +196,11 @@ def test_duplicate_upstream_ids(tmp_path: Path, other_id: str, correct: bool):
 def test_generation_status_before_flattening(tmp_path: Path, response):
     example = {"id": "val_1"}
     message = SimpleNamespace(content=response, refusal=None)
-    reply = SimpleNamespace(choices=[SimpleNamespace(message=message)])
+    reply = SimpleNamespace(
+        choices=[SimpleNamespace(message=message, finish_reason="stop")]
+    )
     row = prediction(example, reply)
-    assert row["generation_failed"] == (response is None)
+    assert row["generation_failed"] is False
     for invalid in [
         prediction(example, None),
         prediction(example, SimpleNamespace(choices=[])),
@@ -245,7 +251,12 @@ def test_record_failures_before_upstream_converts_them_to_misses(
         {"id": "val_1", "response": "x"},
         {"id": "val_2", "response": "y"},
         {"id": "val_3", "response": "", "generation_failed": True},
-        {"id": "val_4", "response": "", "generation_failed": False},
+        {
+            "id": "val_4",
+            "response": "",
+            "generation_failed": False,
+            "finish_reason": "stop",
+        },
     ]
     rows = asyncio.run(evaluate_upstream.evaluate(evaluator, examples, None, "custom"))
     assert rows[2]["generation_failed"] is True
@@ -267,8 +278,8 @@ def test_ambiguous_legacy_miss_needs_review(tmp_path: Path):
 def test_judge_controls_preserve_archived_gold(tmp_path: Path, capsys):
     from check_judge import prepare, report
 
-    data = tmp_path / "data"
-    data.mkdir()
+    data = tmp_path / "source/data"
+    data.mkdir(parents=True)
     rows = [
         {"id": "validation_0", "question_type": "open-ended", "answer": "Dolly Zoom"},
         {"id": "validation_1", "question_type": "multiple-choice", "answer": "A"},
@@ -285,7 +296,7 @@ def test_judge_controls_preserve_archived_gold(tmp_path: Path, capsys):
     published = tmp_path / "published.json"
     published.write_text(json.dumps([archived, dict(archived, response="")]))
     inputs = tmp_path / "inputs"
-    prepare(tmp_path, published, inputs)
+    prepare(data.parent, published, inputs)
     historical = json.loads((inputs / "historical.json").read_text())
     assert len(historical) == 1 and historical[0]["answer"] == "old answer"
     results = tmp_path / "results"
@@ -306,3 +317,17 @@ def test_judge_controls_preserve_archived_gold(tmp_path: Path, capsys):
         )
     report(inputs, results)
     assert "historical agreement 1 / 1" in capsys.readouterr().out
+
+    wrong = json.loads((inputs / "negative.json").read_text())
+    (results / "negative.json").write_text(
+        json.dumps([dict(x, correct=True, judge_failed=False) for x in wrong])
+    )
+    with pytest.raises(ValueError, match="failed controls"):
+        report(inputs, results)
+
+    verdicts = json.loads((results / "historical.json").read_text())
+    verdicts[0].update(judge_failed=True, judge_error="truncated")
+    (results / "historical.json").write_text(json.dumps(verdicts))
+    with pytest.raises(ValueError, match="failed controls"):
+        report(inputs, results)
+    assert "historical unresolved 1" in capsys.readouterr().out

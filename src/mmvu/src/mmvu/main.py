@@ -77,6 +77,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default="openai",
         help="mock is offline and not a benchmark score; openai calls a paid API",
     )
+    parser.add_argument(
+        "--terminal-as-zero",
+        action="store_true",
+        help="Only with agreement: score refusal or exhausted judge truncation as zero",
+    )
     parser.add_argument("--judge-model", default=DEFAULT_JUDGE_MODEL)
     parser.add_argument("--judge-base-url", default=DEFAULT_JUDGE_BASE_URL)
     parser.add_argument(
@@ -111,6 +116,7 @@ def generate(args: argparse.Namespace, source_dir: Path) -> list[Path]:
             frames=args.frames,
             prompt=args.prompt,
             judge=args.judge,
+            terminal_as_zero=args.terminal_as_zero,
             judge_model=args.judge_model,
             judge_base_url=args.judge_base_url,
             agent_network=args.agent_network,

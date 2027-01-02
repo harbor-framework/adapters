@@ -69,6 +69,14 @@ def judge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Judge]:
                 return
             status = reply if isinstance(reply, int) else 200
             payload = {"error": {"message": "synthetic"}} if status != 200 else reply
+            if reply == "quota":
+                status = 429
+                payload = {
+                    "error": {
+                        "code": "insufficient_quota",
+                        "message": "quota exhausted",
+                    }
+                }
             data = json.dumps(payload).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -137,7 +145,7 @@ def test_judge_verdict_becomes_the_reward(judge: Judge, tmp_path: Path, correct:
 def test_response_specific_error(judge: Judge, tmp_path: Path, failure: Any, kind: str):
     judge.replies = [failure]
     code, files = run(tmp_path, MC, "A")
-    assert code == 1 and len(judge.requests) == 1
+    assert code == 1 and len(judge.requests) == (2 if kind == "truncated" else 1)
     assert "reward.json" not in files
     assert files["infrastructure_error.json"]["kind"] == kind
 
@@ -166,7 +174,9 @@ def test_missing_answer_scores_zero_without_a_judge_call(
     assert code == 0
     assert files["reward.json"]["reward"] == 0.0
     assert files["reward.json"]["no_submission"] == 1.0
-    assert files["judge_result.json"]["status"] == "no_submission"
+    assert files["judge_result.json"]["status"] == (
+        "missing_submission" if response is None else "empty_submission"
+    )
     assert judge.requests == []
 
 
@@ -178,7 +188,7 @@ def test_unusable_submissions(judge: Judge, tmp_path: Path):
     (tmp_path / "secret").write_text("C")
     (tmp_path / "response.txt").symlink_to(tmp_path / "secret")
     _, files = run(tmp_path, MC, None)
-    assert files["judge_result.json"]["status"] == "no_submission"
+    assert files["judge_result.json"]["status"] == "missing_submission"
     assert judge.requests == []
 
 
@@ -215,8 +225,10 @@ def test_exhausted_judge_is_an_error_not_a_wrong_answer(
     assert len(judge.requests) == mmvu_verify.ATTEMPTS
 
 
-@pytest.mark.parametrize("status", [400, 401, 403, 404])
-def test_permanent_failure_is_not_retried(judge: Judge, tmp_path: Path, status: int):
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 422, "quota"])
+def test_permanent_failure_is_not_retried(
+    judge: Judge, tmp_path: Path, status: int | str
+):
     judge.replies = [status]
     code, files = run(tmp_path, MC, "C")
     assert code == 1 and "reward.json" not in files
@@ -256,3 +268,26 @@ def test_mock_judge_is_offline_and_labelled(
     assert files["reward.json"]["reward"] == float(correct)
     assert files["reward.json"]["judge_is_mock"] == 1.0
     assert files["judge_result.json"]["judge"] == "mock"
+
+
+def test_truncated_then_valid(judge: Judge, tmp_path: Path):
+    judge.replies = [
+        completion({"role": "assistant", "content": "{"}, "length"),
+        verdict(True),
+    ]
+    code, files = run(tmp_path, MC, "C")
+    assert code == 0 and files["reward.json"]["reward"] == 1
+    assert len(judge.requests) == 2
+
+
+def test_terminal_scoring_is_opt_in(judge: Judge, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("MMVU_TERMINAL_AS_ZERO", "1")
+    judge.replies = [
+        completion({"role": "assistant", "content": None, "refusal": "declined"})
+    ]
+    code, files = run(tmp_path, MC, "A")
+    assert code == 0 and files["reward.json"]["reward"] == 0
+    assert files["judge_result.json"]["status"] == "refused"
+    judge.replies = [401]
+    code, files = run(tmp_path, MC, "A")
+    assert code == 1 and files["infrastructure_error.json"]["kind"] == "configuration"

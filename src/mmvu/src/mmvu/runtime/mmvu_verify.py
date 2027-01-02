@@ -21,6 +21,7 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import openai
 
@@ -40,6 +41,27 @@ class JudgeError(RuntimeError):
     """The judge gave no usable verdict. This says nothing about the answer."""
 
 
+class ConfigurationError(JudgeError):
+    """Stop scheduling requests until the caller fixes the configuration."""
+
+
+def endpoint(url: str) -> str:
+    parts = urlsplit(url)
+    if (
+        parts.scheme not in {"http", "https"}
+        or not parts.hostname
+        or parts.username is not None
+        or parts.query
+        or parts.fragment
+    ):
+        raise ValueError("expected a credential-free HTTP(S) judge endpoint")
+    return f"{parts.scheme}://{parts.netloc.lower()}{parts.path.rstrip('/')}"
+
+
+def judge_url() -> str:
+    return endpoint(os.getenv("MMVU_JUDGE_BASE_URL") or "https://api.openai.com/v1")
+
+
 class VerdictError(JudgeError):
     """A response-specific failure that should not be retried as an outage."""
 
@@ -47,12 +69,12 @@ class VerdictError(JudgeError):
 def read_response(path: Path) -> tuple[str | None, str]:
     """Return the response, or ``None`` and the reason it cannot be judged."""
     if path.is_symlink() or not path.is_file():
-        return None, "no_submission"
+        return None, "missing_submission"
     data = path.read_bytes()
     if len(data) > MAX_RESPONSE_BYTES:
         return None, "invalid_submission"
     text = data.decode("utf-8", errors="replace")
-    return (text, "") if text.strip() else (None, "no_submission")
+    return (text, "") if text.strip() else (None, "empty_submission")
 
 
 def _final_answer(response: str) -> str:
@@ -85,6 +107,7 @@ def openai_judge(
 ) -> dict[str, Any]:
     """Send the upstream request with the upstream number of attempts."""
     error = ""
+    truncated = False
     for attempt in range(ATTEMPTS):
         if attempt:
             limited = error.startswith("RateLimitError")
@@ -97,7 +120,10 @@ def openai_judge(
                 **JUDGE_PARAMETERS,
             )
         except openai.LengthFinishReasonError as exc:
-            raise VerdictError("truncated") from exc
+            if truncated or attempt + 1 == ATTEMPTS:
+                raise VerdictError("truncated") from exc
+            truncated = True
+            continue
         except openai.ContentFilterFinishReasonError as exc:
             raise VerdictError("refused") from exc
         except (
@@ -105,11 +131,19 @@ def openai_judge(
             openai.AuthenticationError,
             openai.PermissionDeniedError,
             openai.NotFoundError,
+            openai.UnprocessableEntityError,
         ) as exc:
-            raise JudgeError(f"{type(exc).__name__}: {exc}") from exc
+            if getattr(exc, "code", None) in {
+                "content_filter",
+                "content_policy_violation",
+            }:
+                raise VerdictError("refused") from exc
+            raise ConfigurationError(type(exc).__name__) from exc
         except (openai.OpenAIError, ValueError) as exc:
+            if getattr(exc, "code", None) == "insufficient_quota":
+                raise ConfigurationError("insufficient_quota") from exc
             # ValueError covers a body that does not match the output format.
-            error = f"{type(exc).__name__}: {exc}"
+            error = type(exc).__name__
             continue
         if completion.choices and getattr(
             completion.choices[0].message, "refusal", None
@@ -140,7 +174,7 @@ def judge(record: dict[str, Any], response: str) -> tuple[dict[str, Any], str]:
     model = os.environ.get("MMVU_JUDGE_MODEL") or DEFAULT_JUDGE_MODEL
     client = openai.OpenAI(
         api_key=key,
-        base_url=os.environ.get("MMVU_JUDGE_BASE_URL") or None,
+        base_url=judge_url(),
         timeout=REQUEST_TIMEOUT_SEC,
         max_retries=0,
     )
@@ -162,29 +196,50 @@ def verify(record: dict[str, Any], response_path: Path, logs: Path) -> int:
         "infrastructure_error.json",
     ):
         (logs / name).unlink(missing_ok=True)
-    mock = os.environ.get("MMVU_JUDGE_MODE", "openai") == "mock"
+    mode = os.environ.get("MMVU_JUDGE_MODE", "openai")
+    mock = mode == "mock"
+    terminal = os.getenv("MMVU_TERMINAL_AS_ZERO", "0") == "1"
     response, status = read_response(response_path)
     result: dict[str, Any] = {"id": record["id"], "status": status, "judge": None}
     correct = False
-    if response is not None:
-        try:
+    try:
+        if not mock:
+            if mode != "openai" or not os.getenv("MMVU_JUDGE_API_KEY", "").strip():
+                raise ConfigurationError("invalid judge mode or missing key")
+            result.update(
+                judge_model=os.getenv("MMVU_JUDGE_MODEL") or DEFAULT_JUDGE_MODEL,
+                judge_endpoint=judge_url(),
+                terminal_as_zero=terminal,
+                frames=int(os.getenv("MMVU_FRAMES", "32")),
+                prompt=os.getenv("MMVU_PROMPT", "cot"),
+            )
+        if response is not None:
             verdict, used = judge(record, response)
-        except JudgeError as exc:
-            kind = str(exc) if isinstance(exc, VerdictError) else "judge_error"
+            correct = bool(verdict["correct"])
+            status = "correct" if correct else "incorrect"
+            result.update(status=status, judge=used, **verdict)
+    except (JudgeError, ValueError) as exc:
+        if isinstance(exc, VerdictError) and terminal:
+            result.update(status=str(exc), judge=result["judge_model"], correct=False)
+        else:
+            kind = (
+                "configuration"
+                if isinstance(exc, (ConfigurationError, ValueError))
+                else "judge_error"
+            )
+            if isinstance(exc, VerdictError):
+                kind = str(exc)
             write_json(
                 logs / "infrastructure_error.json",
                 {"id": record["id"], "kind": kind, "error": str(exc)},
             )
             print(f"judge failure, no reward written: {exc}", file=sys.stderr)
             return 1
-        correct = bool(verdict["correct"])
-        status = "correct" if correct else "incorrect"
-        result |= {"status": status, "judge": used, **verdict}
     write_json(logs / "judge_result.json", result)
     rewards = {
         "reward": float(correct),
         "judge_is_mock": float(mock),
-        "no_submission": float(status in {"no_submission", "invalid_submission"}),
+        "no_submission": float(response is None),
     }
     write_json(logs / "reward.json", rewards)
     print(json.dumps({**result, **rewards}, ensure_ascii=False))

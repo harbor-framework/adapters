@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import random
@@ -86,6 +87,7 @@ class GenerationOptions:
     frames: int = 32
     prompt: str = "cot"
     judge: str = "openai"
+    terminal_as_zero: bool = False
     judge_model: str = DEFAULT_JUDGE_MODEL
     judge_base_url: str = DEFAULT_JUDGE_BASE_URL
     agent_network: str = "allowlist"
@@ -107,7 +109,7 @@ class GenerationOptions:
         url = urlsplit(self.judge_base_url)
         if url.scheme not in {"http", "https"} or not url.hostname:
             raise ValueError("--judge-base-url must be an http(s) URL")
-        if url.username or url.password:
+        if url.username is not None or url.query or url.fragment:
             raise ValueError("--judge-base-url must not contain credentials")
 
     @property
@@ -183,6 +185,9 @@ class MMVUAdapter:
         selected = self.select(catalog.questions)
         identity = {
             "adapter": "mmvu",
+            "verifier_sha256": hashlib.sha256(
+                (RUNTIME / "mmvu_verify.py").read_bytes()
+            ).hexdigest(),
             "source_commit": UPSTREAM_COMMIT,
             "dataset_revision": DATASET_REVISION,
             "options": json.loads(json.dumps(asdict(self.options))),
@@ -261,6 +266,9 @@ class MMVUAdapter:
         if options.judge == "openai":
             verifier_env = {
                 "MMVU_JUDGE_MODE": "openai",
+                "MMVU_TERMINAL_AS_ZERO": str(int(options.terminal_as_zero)),
+                "MMVU_PROMPT": options.prompt,
+                "MMVU_FRAMES": str(options.frames),
                 "MMVU_JUDGE_MODEL": options.judge_model,
                 "MMVU_JUDGE_BASE_URL": options.judge_base_url,
                 "MMVU_JUDGE_API_KEY": "${MMVU_JUDGE_API_KEY}",

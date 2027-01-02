@@ -130,63 +130,93 @@ before retries. Price video inputs from pilot usage. Budget the separate
 standard Codex or Claude Code row independently from the single-request agent.
 The latter must send the ordered frames followed by only the upstream prompt.
 
-Use absolute paths and the adapter environment with the upstream dependency
-group. Configure the OpenAI SDK credentials for the video model separately
-from `MMVU_JUDGE_API_KEY`. Set `AGENT` and `HARBOR_MODEL` once agreed.
-Use a new output path per round. Use the same `--judge-model` on both sides
-if overriding the default.
+Use absolute paths. Keep all files outside the clean upstream checkout.
+Set the OpenAI SDK credentials for generation separately from
+`MMVU_JUDGE_API_KEY`. Set `AGENT`, `MODEL` and `HARBOR_MODEL` to the agreed
+agent, video model and its Harbor ID. Check the video endpoint accepts
+`max_tokens=1024` and the judge accepts `max_completion_tokens=128` first.
+Run the following as a standalone Bash script from the adapters root with
+`ROUND` set to 1, 2 and 3 in turn. Keep the same round number when resuming.
 
 ```bash
-ROUND=1
+set -euo pipefail
+: "${ROUND:?set ROUND}" "${MODEL:?}" "${AGENT:?}" "${HARBOR_MODEL:?}" "${MMVU_JUDGE_API_KEY:?}"
 DATA="$PWD/datasets/mmvu-parity"
+OUT="$PWD/mmvu-runs/$ROUND"
 (
-  set -e
   cd src/mmvu
   uv run mmvu --source-dir "$MMVU_ROOT" --split parity --output-dir "$DATA"
   uv run --group upstream python scripts/generate_upstream.py \
     --source-dir "$MMVU_ROOT" --dataset "$DATA" --video-dir "$VIDEO_DIR" \
-    --model "$MODEL" --output "$MMVU_ROOT/outputs-$ROUND/validation_cot/answers.json"
-  evaluator="$PWD/scripts/evaluate_upstream.py"
-  project="$PWD"
-  cd "$MMVU_ROOT"
-  uv run --project "$project" --group upstream python "$evaluator" \
-    --output_dir "outputs-$ROUND/validation_cot" --eval_dir "processed-$ROUND"
+    --model "$MODEL" --output "$OUT/predictions/answers.json" --round "$ROUND" --resume
+  uv run --group upstream python scripts/evaluate_upstream.py --source-dir "$MMVU_ROOT" \
+    --output_dir "$OUT/predictions" --eval_dir "$OUT/scored" --round "$ROUND" --resume
 )
 harbor run -p "$DATA" -a "$AGENT" -m "$HARBOR_MODEL" --job-name "parity-$ROUND"
 ```
 
-The generation wrapper uses upstream video decoding, prompt construction and
-the OpenAI-compatible request helper before failures collapse to empty strings.
-A missing reply or non-text result sets `generation_failed`. Rerun failed IDs
-and retain original logs. Legacy blanks without success evidence also block
-aggregation. Only confirmed blank text qualifies for `--empty-as-zero`.
+Both scripts keep private per-ID attempt histories beside their outputs in
+hidden `.NAME.json.state` directories. Preserve them with the raw results.
+`--resume` reuses successful calls and retries only missing or recoverable
+ones. Different settings, rounds or input answers require new outputs.
+Generation uses upstream decoding and prompt construction with a direct
+OpenAI-compatible request to retain HTTP failures. The evaluation wrapper
+runs upstream `get_acc_async` with four concurrent judge workers by default
+(`--workers`). For Harbor outages, keep the recorded answers and use
+`harbor jobs regrade` on saved artifacts where supported. Retain the original
+job and avoid repeating video generation for a judge failure. Pass the
+new job directory to `--harbor` in place of the corresponding original job.
 
-The evaluator calls upstream `get_acc_async` with the shared Harbor judge
-transport and refuses existing result directories. It skips failed and empty
-generations. Rejudge saved answers after outages. A refusal or truncation
-is marked separately and stays unscored pending a common policy.
+A blank Harbor file requires the single-request agent to log
+`agent/mmvu_generation.json` under the trial with the source `id`,
+`generation_failed: false`, `finish_reason: "stop"` and no generation error.
+A missing file or missing evidence blocks parity even with `--empty-as-zero`.
+Both arms score responses over 100,000 bytes zero. Refusals, filtered completions, empty length-limited
+generations and a second judge truncation block publication by default.
+They never trigger automatic resampling on resume. Only if agreed in advance,
+add `--terminal-as-zero` to **both** task generation and evaluation and use
+`--empty-as-zero` when summarizing. This scores terminal outcomes zero on
+both sides. The agent must record `generation_error` as `refused` or
+`empty_length` for these terminal blanks. Transport and credential failures
+always block reporting. Use a fresh dataset directory after a policy change.
+For example, if approved, replace the task generation and evaluation commands
+above with the following inside the same Bash script. The video generation
+command stays between them. The summary still requires `--empty-as-zero`.
 
-To prepare the judge migration check **offline**, run from `src/mmvu` with
-`PUBLISHED` pointing to `cot_evaluation_output/gpt-4o_32frame.json`.
+```bash
+uv run mmvu --source-dir "$MMVU_ROOT" --split parity --output-dir "$DATA" --terminal-as-zero
+uv run --group upstream python scripts/generate_upstream.py --source-dir "$MMVU_ROOT" \
+  --dataset "$DATA" --video-dir "$VIDEO_DIR" --model "$MODEL" \
+  --output "$OUT/predictions/answers.json" --round "$ROUND" --resume
+uv run --group upstream python scripts/evaluate_upstream.py --source-dir "$MMVU_ROOT" \
+  --output_dir "$OUT/predictions" --eval_dir "$OUT/scored" --round "$ROUND" --resume --terminal-as-zero
+```
+
+Prepare migration controls offline from `src/mmvu` using the published
+`cot_evaluation_output/gpt-4o_32frame.json` as `PUBLISHED`.
 
 ```bash
 uv run python scripts/check_judge.py --source-dir "$MMVU_ROOT" \
-  --published "$PUBLISHED" --inputs "$MMVU_ROOT/controls"
+  --published "$PUBLISHED" --inputs "$PWD/controls"
 ```
 
-This prepares 1,000 gold answers, two deliberately wrong answers and 942
-nonempty published predictions using their archived questions and references.
-After approval, run the evaluator with `--output_dir controls --eval_dir checked`
-from the upstream checkout. Compare with `scripts/check_judge.py --inputs
-"$MMVU_ROOT/controls" --results "$MMVU_ROOT/checked/controls"`. This judge-only
-check is separate from the full Harbor oracle. No video inference is needed.
-
-After three runs, compare means, sample SEM and run ranges. Use
-`--empty-as-zero` only if both sides agree to score empty responses zero.
+After approval only, score 1,000 gold answers, two deliberately wrong
+answers and 942 historical predictions. Historical comparisons preserve the
+archived questions and references. This is separate from the Harbor oracle.
 
 ```bash
-python3 src/mmvu/scripts/summarize_parity.py --metric reward --empty-as-zero \
-  --original "$MMVU_ROOT"/processed-{1,2,3}/validation_cot/answers.json \
+set -euo pipefail
+uv run --group upstream python scripts/evaluate_upstream.py --source-dir "$MMVU_ROOT" \
+  --output_dir controls --eval_dir checked --round migration --controls --resume
+uv run python scripts/check_judge.py --inputs controls --results checked/controls
+```
+
+From the adapters root after three paired runs, with an agreed blank policy:
+
+```bash
+uv run --project src/mmvu python src/mmvu/scripts/summarize_parity.py \
+  --dataset datasets/mmvu-parity --metric reward --empty-as-zero \
+  --original mmvu-runs/{1,2,3}/scored/predictions/answers.json \
   --harbor jobs/parity-{1,2,3}
 ```
 

@@ -123,11 +123,9 @@ def compare_judge(source: Path) -> dict[str, Any]:
         != migrated.prepare_evaluation_message(question.judge_record, response)
     ]
 
-    from evaluate_upstream import evaluate
-
     client = RecordingClient(
         original.EvaluationOutput(extracted_answer="B", correct=True),
-        asynchronous=False,
+        asynchronous=True,
     )
     row = {**rows[1], "response": response}
     with (
@@ -136,7 +134,7 @@ def compare_judge(source: Path) -> dict[str, Any]:
         contextlib.redirect_stdout(io.StringIO()),
         contextlib.redirect_stderr(io.StringIO()),
     ):
-        asyncio.run(evaluate(original, [row], client))
+        asyncio.run(original.get_acc_async([row], client))
     output_format = migrated.EvaluationOutput
     ours = RecordingClient(
         output_format(extracted_answer="B", correct=True), asynchronous=False
@@ -153,6 +151,11 @@ def compare_judge(source: Path) -> dict[str, Any]:
         return {**request, "response_format": schema}
 
     left, right = normalized(client.requests[0]), normalized(ours.requests[0])
+    # Keep upstream transport independent. Permit exactly the two migration deltas.
+    if left.pop("model") != "gpt-4o":
+        raise ValueError("upstream judge changed")
+    left["model"] = mmvu_verify.DEFAULT_JUDGE_MODEL
+    left["max_completion_tokens"] = left.pop("max_tokens")
     return {
         "compared": len(rows),
         "different": different,
@@ -215,6 +218,7 @@ def replay_history(source: Path, results_dir: Path) -> dict[str, Any]:
                 response_path.write_text(text, encoding="utf-8")
                 verdict = {k: row[k] for k in ("extracted_answer", "correct")}
                 with (
+                    mock.patch.dict(os.environ, {"MMVU_JUDGE_MODE": "mock"}),
                     mock.patch.object(
                         mmvu_verify, "judge", return_value=(verdict, "replay")
                     ),
