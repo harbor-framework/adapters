@@ -1,0 +1,50 @@
+[
+  {
+    "adapter_name": "mmvu",
+    "adapter_builders": [
+      "harvoy (harvoy@users.noreply.github.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "validation",
+        "size": 1000,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "625 multiple-choice and 375 open-ended questions across 583 videos. GPT-4o judges responses."
+      },
+      {
+        "split": "test",
+        "size": 2000,
+        "harness": "llm",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": false,
+        "notes": "Private test split evaluated by the authors on request."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "validation",
+        "adapted_benchmark_size": 1000,
+        "parity_benchmark_size": 0,
+        "parity_sampling_rate": 0.0,
+        "registry_benchmark_size": 1000,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": null,
+        "notes": "The agent receives 32 frames per question. The verifier defaults to gpt-5.4-mini-2026-03-17. The offline mock requires --judge mock. Registry size is planned pending license clarification."
+      }
+    ]
+  }
+]

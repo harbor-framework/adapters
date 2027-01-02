@@ -1,0 +1,44 @@
+[project]
+name = "harbor-mmvu-adapter"
+version = "0.1.0"
+description = "Harbor adapter for the public MMVU validation set"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+mmvu = "mmvu.main:main"
+
+[dependency-groups]
+dev = [
+    # The same media and judge pins as the generated images.
+    "numpy==2.2.2",
+    "openai==1.59.9",
+    "opencv-python-headless==4.11.0.86",
+    "pydantic==2.10.5",
+    "pytest>=8.3",
+    "ruff>=0.13",
+    "ty>=0.0.1a21",
+]
+# Imported by the original MMVU code. Only scripts/compare_upstream.py needs them.
+upstream = [
+    "aiohttp>=3.14.5",
+    "aiolimiter>=1.3.0",
+    "anthropic>=2.25.0",
+    "requests>=2.34.2",
+    "tqdm>=4.70.2",
+]
+
+[build-system]
+requires = ["uv_build>=0.8.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "mmvu"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scripts"]
+
+[tool.ty.environment]
+extra-paths = ["scripts"]
