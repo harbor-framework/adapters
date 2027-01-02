@@ -375,3 +375,14 @@ def test_parity_split(tmp_path: Path):
     assert any(t.metadata.get("semantic_judge") for t in selected)
     assert any(uses_controller(t) for t in selected)
     assert not any(t.task_id in EXCLUSIONS for t in selected)
+
+
+def test_missing_parity_task_cannot_silently_change_sample(tmp_path: Path):
+    from harness_bench.adapter import HarnessBenchAdapter, SelectionError
+
+    adapter = HarnessBenchAdapter(tmp_path, Path(SOURCE), split="parity")
+    adapter.catalog = [
+        t for t in adapter.catalog if t.harbor_id != "general-001-meeting-summary"
+    ]
+    with pytest.raises(SelectionError, match="general-001"):
+        adapter.select()

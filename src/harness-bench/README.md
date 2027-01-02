@@ -109,7 +109,7 @@ and `HB_VERIFIER_URL` to the model ID and container-reachable API endpoint. Set
 
 ```bash
 (cd src/harness-bench && uv run harness-bench --output-dir ../../datasets/hb-judge \
-  --split parity --allowed-host "$HB_AGENT_HOST" --judge-model "$MODEL" --judge-base-url "$HB_VERIFIER_URL")
+  --allowed-host "$HB_AGENT_HOST" --judge-model "$MODEL" --judge-base-url "$HB_VERIFIER_URL")
 ```
 
 ## Comparison with Original Benchmark (Parity)
@@ -152,14 +152,16 @@ docker build -f "$HB_ROOT/docker/grader/Dockerfile" -t harnessbench/grader:local
 
 For a static multimodal task, include `--modes reference npm-leftover unsafe`.
 The middle case packs a reference workspace with a simulated npm .bin link
-inside Docker using the generated capture code. Compare it with a clean upstream
-reference. On multimodal-003 the two graders scored these cases 1, 1 and 0.
+on both sides. Docker runs the pinned Codex entrypoint with a stub executable
+and the generated Harbor capture code on independent copies. On multimodal-003 the two graders scored these cases 1, 1 and 0.
 
 ### Proposed parity runs
 
+Use a new output directory after a capture script change, or regenerate the
+full previous selection with `--overwrite`. The manifest checks the script hash.
 The proposed split reserves general-001 (semantic judge) and general-052
-(live service), then samples 18 other general and 8 multimodal tasks from
-the sorted eligible IDs with seed 203. Budget 168 trials for three paired
+(live service), plus 18 other general and 8 multimodal tasks originally
+sampled with seed 203. The 28 IDs are pinned. An excluded ID stops generation. Budget 168 trials for three paired
 runs, plus the pilot. At 50 requests per trial that is 8,400 agent requests,
 plus semantic checks. Estimate dollars from pilot input, cached and output
 token counts per suite at the approved endpoint rates before scaling up.
@@ -180,11 +182,16 @@ limits. Confirm task 005 and judge settings before running.
 
 The example assumes the judge is enabled on both sides. Configure Codex for
 the same deployment using its container-reachable `OPENAI_BASE_URL`, set the variables above and install `jq`.
-Run from the adapters repository root with `ROUND` set to 1, 2 and 3 in turn.
+Run as a standalone Bash script from the repository root. Set `ROUND` to 1, 2 and 3 in turn.
 
 ```bash
-ROUND=1
-DATA="$PWD/datasets/hb-judge"
+set -euo pipefail
+: "${ROUND:?set ROUND}" "${MODEL:?}" "${HB_ROOT:?}" "${HB_MODEL_URL:?}"
+: "${HB_AGENT_HOST:?}" "${HB_VERIFIER_URL:?}" "${HARNESSBENCH_JUDGE_API_KEY:?}"
+DATA="$PWD/datasets/hb-parity"
+(cd src/harness-bench && uv run harness-bench --source-dir "$HB_ROOT" --output-dir "$DATA" \
+  --split parity --allowed-host "$HB_AGENT_HOST" --judge-model "$MODEL" \
+  --judge-base-url "$HB_VERIFIER_URL")
 OUT="$PWD/original/parity-$ROUND"
 suite_ids() {
   jq -r --arg suite "$1" '[.tasks[] | select(.suite == $suite)
@@ -193,8 +200,11 @@ suite_ids() {
 (
   cd "$HB_ROOT" || exit 1
   run_suite() {
+    local ids
+    ids=$(suite_ids "$1")
+    test -n "$ids"
     python3 tools/run_benchmark.py --base-url "$HB_MODEL_URL" --model "$MODEL" \
-      --harness codex --workers 4 --tasks "$(suite_ids "$1")" --run-root "$OUT/$1" "${@:2}"
+      --harness codex --workers 4 --tasks "$ids" --run-root "$OUT/$1" "${@:2}"
   }
   run_suite general
   run_suite multimodal --suite-root suites/multimodal26

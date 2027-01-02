@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
-import random
 import shutil
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
@@ -27,6 +27,38 @@ logger = logging.getLogger(__name__)
 
 TEMPLATE = Path(__file__).parent / "task-template"
 SUBMISSION = "/var/lib/harness-bench/submission.tar.gz"
+# Seed 203 on the original eligible catalog, including general-001 and 052.
+# Changes to unrelated licensing exclusions must not reshuffle paid trials.
+PARITY_IDS = (
+    "general-001-meeting-summary",
+    "general-013-batch-quote-contract",
+    "general-016-expense-packet-review",
+    "general-023-oauth-refresh-race-recovery",
+    "general-048-research-repro-package",
+    "general-051-smallfile-batch-reject-ledger",
+    "general-052-local-html-dom-form-extract",
+    "general-055-financial-close-reconciliation",
+    "general-063-cli-stdin-tty-safety-repair",
+    "general-070-ci-attempt-diagnosis",
+    "general-106-waf-policy-replay-repair",
+    "general-111-leave-payroll-retro-recovery",
+    "general-124-contract-closeout-gates",
+    "general-130-multi-carrier-shipment-claim-recovery",
+    "general-136-escrow-disbursement-recovery",
+    "general-179-git-worktree-prune-planner",
+    "general-182-message-inbox-dedup-recovery",
+    "general-198-postgres-vacuum-wraparound-planner",
+    "general-230-sample-custody-holding-gate",
+    "general-254-bibtex-key-collision-repair",
+    "multimodal-003-pet-care-game",
+    "multimodal-004-incident-command-console",
+    "multimodal-010-support-ticket-router",
+    "multimodal-015-responsive-redesign",
+    "multimodal-016-feature-flag-admin",
+    "multimodal-020-form-builder-validation",
+    "multimodal-021-choropleth-map-selection",
+    "multimodal-024-image-pair-diff-annotation",
+)
 AUTHORS = (
     "Yilun Yao",
     "Xinyu Tan",
@@ -155,17 +187,11 @@ class HarnessBenchAdapter:
     def select(self) -> list[UpstreamTask]:
         pool = self.catalog
         if self.split == "parity":
-            eligible = sorted(
-                (t for t in pool if t.task_id not in EXCLUSIONS),
-                key=lambda t: t.harbor_id,
-            )
-            # Reserve a semantic-judge task and a live service before sampling.
-            required = ("general-001-", "general-052-")
-            fixed = [t for t in eligible if t.harbor_id.startswith(required)]
-            general = [t for t in eligible if t.suite == "general" and t not in fixed]
-            multimodal = [t for t in eligible if t.suite == "multimodal"]
-            rng = random.Random(203)
-            pool = fixed + rng.sample(general, 18) + rng.sample(multimodal, 8)
+            eligible = {t.harbor_id: t for t in pool if t.task_id not in EXCLUSIONS}
+            missing = set(PARITY_IDS) - eligible.keys()
+            if missing:
+                raise SelectionError(f"parity tasks unavailable: {sorted(missing)}")
+            pool = [eligible[name] for name in PARITY_IDS]
         tasks = [t for t in pool if self.suite in {"all", t.suite}]
         if self.task_ids is None:
             if not self.include_excluded:
@@ -188,6 +214,9 @@ class HarnessBenchAdapter:
         identity = {
             "source_repository": "https://github.com/Qihoo360/harness-bench",
             "source_commit": self.source_commit,
+            "capture_sha256": hashlib.sha256(
+                (TEMPLATE / "environment/control/hb_control.py").read_bytes()
+            ).hexdigest(),
             "options": json.loads(json.dumps(asdict(self.options))),
         }
         dataset = Dataset(self.output_dir, identity)

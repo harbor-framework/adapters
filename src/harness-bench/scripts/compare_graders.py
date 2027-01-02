@@ -117,7 +117,9 @@ def synthesize(upstream_task: Path, mode: str, target: Path) -> None:
 # --------------------------------------------------------------------------
 
 
-def capture_npm(control: Path, task: Path, target: Path, image: str) -> None:
+def capture_npm(
+    control: Path, entrypoint: Path, original: Path, target: Path, image: str
+) -> None:
     """Exercise the generated capture code with an npm-style .bin link."""
     name = f"hb-npm-{uuid.uuid4().hex}"
     docker(
@@ -132,27 +134,42 @@ def capture_npm(control: Path, task: Path, target: Path, image: str) -> None:
         "--mount",
         f"type=bind,src={control},dst=/opt/harness-bench,readonly",
         "--mount",
-        f"type=bind,src={task},dst=/fixture,readonly",
+        f"type=bind,src={entrypoint},dst=/entrypoint.sh,readonly",
         image,
         "sleep",
         "infinity",
     )
     try:
+        # Start from the same reference and npm link on both arms. Run the
+        # actual upstream exit path, stubbing only the external Codex binary.
+        docker("cp", str(original), f"{name}:/clean.tar.gz")
         docker(
             "exec",
             name,
-            "sh",
-            "-ec",
+            "bash",
+            "-euc",
             """
-            mkdir -p /workspace /var/lib/harness-bench
-            if test -d /fixture/workspace; then cp -a /fixture/workspace/. /workspace/; fi
-            cp -a /fixture/tests/reference/. /workspace/
-            mkdir -p /workspace/web/node_modules/.bin
-            ln -s ../vite/bin/vite.js /workspace/web/node_modules/.bin/vite
+            mkdir -p /var/lib/harness-bench /original /stub
+            cd /original
+            tar xzf /clean.tar.gz
+            mkdir -p workspace/web/node_modules/.bin
+            ln -s ../vite/bin/vite.js workspace/web/node_modules/.bin/vite
+            mkdir -p /workspace
+            test -z "$(ls -A /workspace)"
+            cp -a workspace/. /workspace/
+            printf '%s\\n' '#!/bin/sh' 'cat >/dev/null' 'exit 0' >/stub/codex
+            chmod +x /stub/codex
+            PATH=/stub:$PATH HARNESSBENCH_PROMPT=/dev/null HARNESSBENCH_CONFIG=/dev/null \
+              HARNESSBENCH_WORKSPACE=/original/workspace HARNESSBENCH_STATE=/tmp/state \
+              HARNESSBENCH_TRACE=/tmp/trace bash /entrypoint.sh
+            test ! -e workspace/web/node_modules
+            tar czf /original.tar.gz control workspace
             cd /opt/harness-bench
             python3 -B -c 'import hb_control as h; h.pack_submission(h.load_config())'
+            test ! -e /workspace/web/node_modules
         """,
         )
+        docker("cp", f"{name}:/original.tar.gz", str(original))
         docker("cp", f"{name}:/{SUBMISSION}", str(target))
     finally:
         docker("rm", "--force", name, check=False)
@@ -363,12 +380,14 @@ def main() -> int:
                             submission,
                         )
                     if mode == "npm-leftover":
-                        # Compare the actual capture hook to the clean reference
-                        # archive that remains after upstream's rm -rf.
                         control = args.dataset.resolve() / name / "environment/control"
                         captured = submission.with_suffix(".captured.gz")
                         capture_npm(
-                            control, source / relative[name], captured, images[name]
+                            control,
+                            source / "docker/harnesses/codex/entrypoint.sh",
+                            submission,
+                            captured,
+                            images[name],
                         )
                     else:
                         captured = submission

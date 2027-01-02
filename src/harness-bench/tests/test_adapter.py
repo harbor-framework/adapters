@@ -353,3 +353,15 @@ def test_command_line(checkout: Path, tmp_path: Path, capsys: pytest.CaptureFixt
     assert main([*base, "--task-ids", "unknown"]) == 2
     assert main(["--list-excluded"]) == 0
     assert "267-eldercare-research-evidence-report" in capsys.readouterr().out
+
+
+def test_pre_cleanup_dataset_requires_regeneration(checkout: Path, tmp_path: Path):
+    out = tmp_path / "old"
+    generate(checkout, out)
+    manifest = out / "manifest.json"
+    data = json.loads(manifest.read_text())
+    data["identity"].pop("capture_sha256", None)
+    manifest.write_text(json.dumps(data))
+    with pytest.raises(DatasetError, match="overwrite"):
+        generate(checkout, out)
+    assert len(generate(checkout, out, overwrite=True)) == 4
