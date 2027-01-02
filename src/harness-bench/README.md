@@ -236,7 +236,12 @@ done
 
 ### Upstream grading limitations
 
-Task 050 requires exact restart reasons that the instructions and starter
+An [earlier review](https://github.com/harbor-framework/adapters/pull/203#pullrequestreview-6504683880)
+identified 16 general tasks whose graders expect exact strings that the
+prompt and starter files do not fully specify. The affected IDs are 036,
+050, 069, 077, 082, 119, 147, 150, 152, 157, 158, 161, 163, 164, 165 and 166.
+
+For example, task 050 requires exact restart reasons that the instructions and starter
 files do not fully specify. A correct restart decision can lose credit if
 the reason is worded differently.
 
@@ -257,9 +262,6 @@ The adapter preserves the upstream grading rules for comparability.
 Report results for the 290-task subset. Redistribution terms for included
 tasks 259, 260, 266, 270 and 271 still need confirmation. For 260, only the
 instruction has custom terms. The inputs and reference output are CC0-1.0.
-Also review redistribution for 036, 069, 077, 082, 119, 147, 150, 152,
-157, 158, 161, 163, 164, 165 and 166 before publishing task assets or
-per-trial outputs. Keep these in the local evaluation scope pending clarification.
 
 ### Differences from the original harness
 
